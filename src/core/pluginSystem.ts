@@ -1,0 +1,300 @@
+import { DspPreset } from './dspPresets';
+import { HarmonicaHole, HarmonicaKey, HarmonicaType, PitchMatchResult } from './harmonicaMap';
+
+export interface PluginTuningExtension {
+  id: string;
+  name: string;
+  targetType: HarmonicaType;
+  /** 基于 C 调的孔位排列（系统会自动按当前调性做半音偏移） */
+  holesC: HarmonicaHole[];
+}
+
+export interface PluginTheme {
+  id: string;
+  name: string;
+  vars: {
+    bg: string;
+    panel: string;
+    card: string;
+    border: string;
+    text: string;
+    textSub: string;
+    muted: string;
+    accent: string;
+  };
+}
+
+export interface PluginAction {
+  id: string;
+  label: string;
+  onTrigger: (host: PluginHostContext) => void;
+}
+
+export interface PluginHostContext {
+  getHarpType: () => HarmonicaType;
+  getHarpKey: () => HarmonicaKey;
+  setStatusMessage: (msg: string) => void;
+  selectPresetById: (id: string) => void;
+}
+
+export interface HarpStudioPlugin {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  isBuiltin?: boolean;
+  /** 插件注入的专属音色预设 */
+  presets?: DspPreset[];
+  /** 插件注入的自定义口琴调弦 */
+  tunings?: PluginTuningExtension[];
+  /** 插件注入的界面主题 */
+  themes?: PluginTheme[];
+  /** 插件注入的快捷动作按钮 */
+  actions?: PluginAction[];
+  /** 实时音高识别钩子 */
+  onPitchDetected?: (match: PitchMatchResult | null, freqHz: number | null) => void;
+  /** 录音完成钩子 */
+  onRecordingComplete?: (durationSec: number, trackName: string) => void;
+}
+
+export interface PluginRegistryEntry {
+  plugin: HarpStudioPlugin;
+  enabled: boolean;
+}
+
+export class PluginManager {
+  private entries: Map<string, PluginRegistryEntry> = new Map();
+  private listeners: Set<() => void> = new Set();
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify(): void {
+    for (const l of this.listeners) l();
+  }
+
+  register(plugin: HarpStudioPlugin, enabled = true): void {
+    this.entries.set(plugin.id, { plugin, enabled });
+    this.notify();
+  }
+
+  unregister(id: string): void {
+    if (this.entries.delete(id)) {
+      this.notify();
+    }
+  }
+
+  setEnabled(id: string, enabled: boolean): void {
+    const entry = this.entries.get(id);
+    if (entry && entry.enabled !== enabled) {
+      entry.enabled = enabled;
+      this.notify();
+    }
+  }
+
+  getAll(): PluginRegistryEntry[] {
+    return Array.from(this.entries.values());
+  }
+
+  getEnabledPlugins(): HarpStudioPlugin[] {
+    return Array.from(this.entries.values())
+      .filter((e) => e.enabled)
+      .map((e) => e.plugin);
+  }
+
+  getEnabledPresets(): DspPreset[] {
+    return this.getEnabledPlugins().flatMap((p) => p.presets ?? []);
+  }
+
+  getEnabledTunings(targetType?: HarmonicaType): PluginTuningExtension[] {
+    const all = this.getEnabledPlugins().flatMap((p) => p.tunings ?? []);
+    return targetType ? all.filter((t) => t.targetType === targetType) : all;
+  }
+
+  getEnabledThemes(): PluginTheme[] {
+    return this.getEnabledPlugins().flatMap((p) => p.themes ?? []);
+  }
+
+  getEnabledActions(): { pluginId: string; action: PluginAction }[] {
+    const list: { pluginId: string; action: PluginAction }[] = [];
+    for (const p of this.getEnabledPlugins()) {
+      for (const act of p.actions ?? []) {
+        list.push({ pluginId: p.id, action: act });
+      }
+    }
+    return list;
+  }
+
+  emitPitch(match: PitchMatchResult | null, freqHz: number | null): void {
+    for (const p of this.getEnabledPlugins()) {
+      p.onPitchDetected?.(match, freqHz);
+    }
+  }
+
+  emitRecordingComplete(durationSec: number, trackName: string): void {
+    for (const p of this.getEnabledPlugins()) {
+      p.onRecordingComplete?.(durationSec, trackName);
+    }
+  }
+}
+
+/** 从用户脚本字符串安全加载插件对象（支持 export / return 形式） */
+export function evaluatePluginScript(code: string): HarpStudioPlugin {
+  const fn = new Function(`"use strict"; ${code}`);
+  const result = fn();
+  if (!result || typeof result !== 'object' || !result.id || !result.name) {
+    throw new Error('插件必须返回包含 id 和 name 的对象');
+  }
+  return result as HarpStudioPlugin;
+}
+
+/** 内置示例插件 1：进阶口琴音色与和声小调扩展包 */
+export const BUILTIN_TONE_PACK_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.jazz-ballad-pack',
+  name: '爵士抒情音色扩展包',
+  version: '1.0.0',
+  author: 'HarpStudio Official',
+  description: '新增「午夜爵士大厅」与「复古唱片机」两套高阶 DSP 音色预设',
+  isBuiltin: true,
+  presets: [
+    {
+      id: 'plugin_midnight_jazz',
+      name: '午夜爵士大厅',
+      subtitle: '[插件] 丝滑中低频 + 2.4s 宽广厅堂混响',
+      highPassHz: 70,
+      lowPassHz: 9500,
+      eqLowDb: 2.0,
+      eqMidFreq: 650,
+      eqMidDb: 1.5,
+      eqHighDb: -2.5,
+      compThresholdDb: -21,
+      compRatio: 3.5,
+      overdriveAmount: 0.08,
+      reverbWet: 0.34,
+      reverbDecaySec: 2.4,
+      delayMs: 0,
+      delayFeedback: 0,
+    },
+    {
+      id: 'plugin_lofi_vinyl',
+      name: '复古 Lo-Fi 唱片',
+      subtitle: '[插件] 窄频带复古滤波 + 轻微电子管饱和',
+      highPassHz: 220,
+      lowPassHz: 3600,
+      eqLowDb: -2.5,
+      eqMidFreq: 1100,
+      eqMidDb: 4.0,
+      eqHighDb: -4.5,
+      compThresholdDb: -20,
+      compRatio: 4.0,
+      overdriveAmount: 0.35,
+      reverbWet: 0.16,
+      reverbDecaySec: 1.0,
+      delayMs: 0,
+      delayFeedback: 0,
+    },
+  ],
+};
+
+/** 内置示例插件 3：主题扩展包（赛博霓虹 & 森林墨绿） */
+export const BUILTIN_THEME_PACK_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.theme-pack',
+  name: '主题扩展包（赛博 / 森林）',
+  version: '1.0.0',
+  author: 'HarpStudio Official',
+  description: '通过插件 themes 接口注入「赛博霓虹」与「森林墨绿」两套界面主题',
+  isBuiltin: true,
+  themes: [
+    {
+      id: 'plugin_cyber_neon',
+      name: '[插件] 赛博霓虹',
+      vars: {
+        bg: '#090614',
+        panel: '#120c24',
+        card: '#1b1336',
+        border: '#3b246b',
+        text: '#f5f3ff',
+        textSub: '#ddd6fe',
+        muted: '#a78bfa',
+        accent: '#e879f9',
+      },
+    },
+    {
+      id: 'plugin_forest_ink',
+      name: '[插件] 森林墨绿',
+      vars: {
+        bg: '#09120e',
+        panel: '#101d17',
+        card: '#162820',
+        border: '#254436',
+        text: '#ecfdf5',
+        textSub: '#a7f3d0',
+        muted: '#6ee7b7',
+        accent: '#10b981',
+      },
+    },
+  ],
+};
+
+/** 内置示例插件 2：练琴准音率实时统计插件 */
+export function createAccuracyTrackerPlugin(): {
+  plugin: HarpStudioPlugin;
+  getStats: () => { totalFrames: number; inTuneFrames: number; accuracyPct: number };
+  reset: () => void;
+} {
+  let totalFrames = 0;
+  let inTuneFrames = 0;
+
+  const plugin: HarpStudioPlugin = {
+    id: 'builtin.pitch-accuracy-tracker',
+    name: '练琴准音率统计器',
+    version: '1.0.0',
+    author: 'HarpStudio Official',
+    description: '通过 onPitchDetected 钩子实时统计本次吹奏的准音命中率（±10¢ 以内）',
+    isBuiltin: true,
+    onPitchDetected(match) {
+      if (!match) return;
+      totalFrames++;
+      if (Math.abs(match.centsOffset) <= 10) {
+        inTuneFrames++;
+      }
+    },
+    actions: [
+      {
+        id: 'report',
+        label: '查看本次准音率',
+        onTrigger(host) {
+          const pct = totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0;
+          host.setStatusMessage(
+            `[准音统计插件] 有效检测 ${totalFrames} 次，准音率：${pct}%（±10¢ 内）`
+          );
+        },
+      },
+      {
+        id: 'reset',
+        label: '重置准音统计',
+        onTrigger(host) {
+          totalFrames = 0;
+          inTuneFrames = 0;
+          host.setStatusMessage('[准音统计插件] 已清零重新统计');
+        },
+      },
+    ],
+  };
+
+  return {
+    plugin,
+    getStats: () => ({
+      totalFrames,
+      inTuneFrames,
+      accuracyPct: totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0,
+    }),
+    reset: () => {
+      totalFrames = 0;
+      inTuneFrames = 0;
+    },
+  };
+}

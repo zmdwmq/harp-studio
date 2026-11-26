@@ -1,0 +1,176 @@
+# 项目变更日志 (Log)
+
+## [2026-11-26] init | 项目立项、规划与 LLM-Wiki 初始化
+- 完成 Windows 平台口琴录音软件可行性评估与本机开发环境检测（已具备 Node.js / npm / Git；暂无 Rust / MSVC / CMake / FFmpeg）。
+- 创建项目根目录 `harp-studio`，建立 `AGENTS.md` 维护规范与 `raw/`、`wiki/` 三层知识库结构。
+- 输出核心规划文档：项目章程、M0-M3 路线图、音频引擎与数据流设计、口琴声学与压音映射领域文档，以及 ADR-001 技术栈决策。
+- 当前状态：**M0（规划与建库）已完成，准备进入 M1（MVP 工程初始化）**。
+
+## [2026-11-26] update | 扩展口琴类型支持（十孔 + 半音阶 + 复音口琴）
+- 更新 `domain/harmonica-acoustics.md`：补充复音口琴双簧片拍频震音的声学特性与录音/音高检测注意事项。
+- 更新 `domain/pitch-and-bending.md`：新增半音阶（12/16 孔 Solo Tuning + Slide 推杆指示）与复音口琴（24 孔东方标准排列 + 帧间平滑）映射方案。
+- 更新 `domain/dsp-presets.md` 与 `overview/roadmap.md`：将三类口琴纳入 M2 预设与音高可视化范围。
+
+## [2026-11-26] update | 增加面向移动端（Android / iOS / 鸿蒙）的跨平台解耦架构
+- 新增 `decisions/adr-002-cross-platform-decoupling.md`：确立 `src/core/`（零平台依赖纯 TS）+ `src/adapters/`（平台能力抽象）的分层规范，明确未来向 Capacitor（Android/iOS）与 ArkWeb/OHAudio（HarmonyOS）的迁移路径。
+- 同步更新 `architecture/tech-stack.md`、`overview/roadmap.md` 与 `index.md`。
+
+## [2026-11-26] update | 纳入 macOS 桌面端支持
+- 更新 `decisions/adr-002-cross-platform-decoupling.md` 与 `overview/project-charter.md`：明确 Electron + Web Audio 架构可直接覆盖 macOS（CoreAudio 低延迟优势，需配置麦克风权限描述），与 Windows 同步支持。
+
+## [2026-11-26] update | 纳入 Linux 桌面端支持
+- 更新 `decisions/adr-002-cross-platform-decoupling.md`、`overview/project-charter.md` 与 `index.md`：将 Linux（PipeWire / PulseAudio，`.AppImage` / `.deb` 打包）纳入桌面端全平台覆盖范围。
+
+## [2026-11-26] update | 确认 UI 风格与硬件工作流规格，启动 M1
+- 新增 `overview/ui-spec.md`：确定暗色专业工作站风、一体化工作台布局、桌面声卡（如 AG06mk2）硬件监听优先策略（软件耳返默认关闭）。
+- M1 优先交付：伴奏导入与升降调/变速/AB循环 + 防爆音录音与音色预设 + 导出 WAV/MP3。
+
+## [2026-11-26] build | 完成 M1+M2 核心原型工程搭建与首次编译通过
+- 初始化 Electron + Vite + React + TypeScript + Tailwind 工程骨架。
+- 实现零平台依赖纯 TS 核心层（`src/core/`）：十孔/半音阶/复音口琴孔位映射、YIN 音高与音分检测、4 套口琴专属 DSP 预设、16-bit WAV 编码器。
+- 实现 `AudioEngine` 与暗色一体化工作台 UI：支持伴奏波形、AB 循环、移调/变速、干声录制、实时孔位高亮、离线混音导出 WAV。
+
+## [2026-11-26] update | 补全 14/16 孔半音阶与 10 孔全 12 调性支持
+- 更新 `src/core/harmonicaMap.ts`、`src/components/HarmonicaVisualizer.tsx`、`src/App.tsx`：新增 14 孔（G3 起音）与 16 孔（C3 起音）半音阶口琴映射，以及全部 12 个调性（G/Ab/A/Bb/B/C/Db/D/Eb/E/F/F#）。
+- 同步更新 `wiki/domain/pitch-and-bending.md`。
+
+## [2026-11-26] fix | 修正 24 孔复音口琴标准音高排列
+- 修复 `src/core/harmonicaMap.ts` 中 `TREMOLO_24_C` 的音高序列：改为东方标准 24 孔复音排列（1 孔 G3 起音，奇吹 `G3/C4/E4/G4...`、偶吸 `B3/D4/F4/A4/B4...`）。
+- 修复 `buildChromaticC` 最高音孔吸气音高：12/14/16 孔半音阶最后一孔吸气改为 `D7`（推杆 `D#7`），匹配标准 C4–D7 / C3–D7 音域。
+- 更新 `HarmonicaVisualizer.tsx`：半音阶琴格图谱补全推杆升半音音名显示（推杆吹/推杆吸），并在检测到推杆音时实时高亮对应音名。
+
+## [2026-11-26] feat | 图谱新增「简谱 / 音名」一键切换开关
+- `src/core/harmonicaMap.ts` 新增 `midiToJianpuParts`：按口琴首调简谱规则转换（十孔第4孔吹为中音1，半音阶与复音以基准C4为中音1），支持高低音点与半音阶升降号。
+- `src/components/HarmonicaVisualizer.tsx` 新增 `简谱 / 音名` 切换按钮（默认简谱，更贴合国内业余爱好者读谱习惯）。
+
+## [2026-11-26] update | 规范 14/16 孔半音阶口琴倍低音区孔号表示
+- 14 孔半音阶孔号改为 `•3, •4` + `1–12`；16 孔半音阶孔号改为 `•1, •2, •3, •4` + `1–12`，与真琴琴身刻字及主流半音阶谱面一致。
+
+## [2026-11-26] feat | 新增多轨叠录（Overdubbing）与独立分轨混音
+- 升级 `src/audio/AudioEngine.ts`：由单轨改为 `HarpTrack[]` 多轨管理，支持在播放伴奏与已有未静音音轨的同时叠录新轨；支持每轨独立音色预设、音量、静音（M）、独奏（S）、删除与离线多轨混音导出 WAV。
+- 新增 `src/components/TrackListPanel.tsx` 并集成至 `src/App.tsx`。
+
+## [2026-11-26] feat | 导出新增 320kbps MP3 格式支持
+- 引入 `@breezystack/lamejs`，新增纯 TS `src/core/mp3Encoder.ts`（跨平台零原生依赖）。
+- 抽离 `AudioEngine.renderMixToAudioBuffer()` 共用离线混音渲染逻辑，新增 `exportMixMp3()`；主界面与桌面端保存对话框支持 WAV 与 MP3 一键导出。
+
+## [2026-11-26] feat | 新增音色自定义调音台与专属模版保存
+- 扩展 `src/core/dspPresets.ts` 与 `src/audio/AudioEngine.ts`：支持自定义预设注册、实时无爆音参数调节（低切/高切/三段EQ/压缩比/电子管过载/空间混响）。
+- 新增 `src/components/PresetPanel.tsx`，并在 `App.tsx` 与 `TrackListPanel.tsx` 中打通自定义模版的持久化保存、删除与多轨独立选用。
+
+## [2026-11-26] feat | 追加调琴专用高精度频率监测模式
+- `src/core/harmonicaMap.ts` 支持 `A4` 基准频率配置（440/442/443/444 Hz），新增 `detectChromaticNote` 十二平均律高精度音分计算。
+- `src/components/HarmonicaVisualizer.tsx` 新增「练琴孔位 / 调琴频率监测」切换：提供实测/目标频率（精确到 0.01 Hz）、`±0.1 cents` 标尺与簧片锉修方向提示。
+
+## [2026-11-26] feat | 新增多主题切换（跟随系统 / 暗色 / 亮色 / 复古电子管）
+- `src/index.css` 与 `src/App.tsx` 引入 CSS 变量主题系统：默认「跟随系统」，支持一键切换「暗色工作站」「极简亮色」「复古电子管」并持久化保存。
+
+## [2026-11-26] feat | 新增高精度 Web Audio 练琴节拍器
+- `src/audio/AudioEngine.ts` 新增基于 `AudioContext.currentTime` 前瞻调度的节拍器引擎（强弱拍音色区分，独立输出不混入导出成品）。
+- 新增 `src/components/MetronomeBar.tsx`：支持 40–220 BPM、Tap 测速、`4/4, 3/4, 2/4, 6/8` 拍号、拍点指示灯与独立音量。
+
+## [2026-11-26] feat | 丰富节拍器拍号、节奏细分与 4 种合成音色
+- 扩展 `AudioEngine.ts` 与 `MetronomeBar.tsx`：拍号扩充至 `4/4, 3/4, 2/4, 6/8, 12/8(布鲁斯), 5/4, 7/8`，新增 5 种节奏型（四分/八分/三连音/十六分/摇摆 Shuffle），以及 4 种音色（木鱼敲击、电子滴答、架子鼓踩镲、金属牛铃）。
+
+## [2026-11-26] feat | 优化 UI 空间留白并新增「简洁模式 / 高级模式」切换
+- `src/App.tsx`、`WaveformPanel.tsx`、`PresetPanel.tsx` 支持 `simple / advanced` 双模式持久化切换：简洁模式聚焦伴奏播放、琴格显示、一键预设与录音导出，留白更舒展；高级模式展开 AB 循环、移调变速、节拍器、多轨叠录与 8 参数调音台。
+
+## [2026-11-26] feat | 新增初学者伴奏移调调性换算助手
+- `src/core/harmonicaMap.ts` 新增 `calculateBackingTransposeSemitones`：根据伴奏原调、手里口琴调性与把位（1把位直吹 / 十孔2把位布鲁斯）自动计算最短半音移调数（`-6 ~ +6`）。
+- `src/components/WaveformPanel.tsx` 新增一键调性换算栏。
+
+## [2026-11-26] update | 十孔口琴把位换算扩展至全 12 把位
+- `src/core/harmonicaMap.ts` 与 `src/components/WaveformPanel.tsx` 支持十孔口琴 1~12 全把位（按五度圈 `+7*(pos-1) mod 12` 换算）。
+
+## [2026-11-26] feat | 多轨叠录机架支持导入本地音频文件
+- `AudioEngine.ts` 新增 `importTrackFromFile()`，支持将本地 MP3/WAV/FLAC/OGG/M4A 等音频文件解码并直接加入多轨机架（默认 `dry` 预设，可独立调音色、音量、M/S 与混音导出）。
+- `TrackListPanel.tsx` 与 `App.tsx` 新增「导入音轨文件」入口。
+
+## [2026-11-26] feat | 新增多语言支持（简体中文 / English / 日本語）
+- 新增纯 TS 词典 `src/core/i18n.ts`，覆盖主界面、波形伴奏区、节拍器、练琴/调琴舞台、多轨机架与自定义音色调音台。
+- 顶部工作栏新增语言切换下拉框，自动持久化保存。
+
+## [2026-11-26] feat | 新增长辈大字模式（针对老花眼与中老年用户优化）
+- `src/index.css`、`HarmonicaVisualizer.tsx` 与 `App.tsx` 新增长辈大字模式（`简洁 | 长辈大字 | 高级`）：全局放大字号（19px 基准）、加粗按钮与滑块热区、多排折行展示 16/24 孔大字号琴格。
+
+## [2026-11-26] revert | 移除长辈大字模式，恢复「简洁 / 高级」双模式
+- 按用户反馈移除 `elder` 模式相关样式与布局切换，恢复上一版简洁/高级双模式。
+
+## [2026-11-26] feat | 新增 .harpproj 工程文件保存与还原打开
+- 新增 `src/core/projectSerializer.ts`：自包含打包伴奏音频、多轨干声、移调/变速/AB循环参数、口琴配置与自定义音色模版。
+- 扩展 `electron/main.ts`、`platformAdapter.ts`、`AudioEngine.ts` 与 `App.tsx`，支持保存与重新打开 `.harpproj` 工程继续编辑与叠录。
+
+## [2026-11-26] feat | 新增帮助文档、初次使用引导与底部滚动小提示
+- 新增 `src/components/HelpAndOnboarding.tsx`：包含中/英/日三语「新手 4 步引导弹窗（首次启动自动弹出，可从帮助重播）」、「使用帮助与常见问题弹窗」以及底部状态栏「定时滚动小提示」。
+
+## [2026-11-26] build | 配置 electron-builder 并打包 Windows 绿色版
+- 在 `package.json` 新增 `dist:win` 脚本与 `portable` / `dir` 目标配置，输出免安装单文件 `HarpStudio-Portable-0.1.0.exe` 与 `release/win-unpacked` 绿色目录。
+
+## [2026-11-26] fix | 修复代码审查高优先级问题（独立移调变速、播放结束同步、麦克风切换重连）
+- 新增 `src/audio/pitchShifterWorklet.ts`：实现立体声颗粒移调 `AudioWorklet`，将伴奏 `playbackRate`（变速）与 `pitchFactor`（移调）彻底解耦，实时播放与离线 WAV/MP3 导出均生效。
+- 修复 `AudioEngine.ts` 与 `App.tsx`：新增 `onPlaybackEndedCallback` 同步自然播放结束后的按钮状态；在麦克风开启状态下切换输入设备时自动重连。
+
+## [2026-11-26] refactor | 第二轮修复：模块拆分、AudioWorklet 录音与全量状态多语言
+- 拆分 `src/audio/DspChain.ts`、`src/audio/Metronome.ts`（含 UI 定时器统一清理）与 `src/components/HeaderBar.tsx`，大幅降低 `AudioEngine.ts` 与 `App.tsx` 复杂度。
+- 新增 `src/audio/recorderWorklet.ts`：优先使用 `AudioWorkletNode` 采集干声 PCM，替代已废弃的 `ScriptProcessorNode`。
+- 补全 `src/core/i18n.ts` 状态栏消息的中/英/日三语翻译。
+
+## [2026-11-26] test | 完成低优先级改进：.harpproj Gzip 压缩与核心算法单元测试
+- `src/core/projectSerializer.ts`、`electron/main.ts`、`platformAdapter.ts`、`App.tsx`：接入零依赖原生 `CompressionStream('gzip')` 压缩工程文件，并自动兼容读取旧版明文 JSON 工程。
+- 引入 `vitest` 并新增 `src/core/__tests__/core.test.ts`，覆盖口琴孔位映射、12 把位换算、YIN 音高检测、WAV 编码与工程压缩往返校验。
+
+## [2026-11-26] feat | 吸收竞品 HarpMaster 3 项特色功能
+- 扩展 `harmonicaMap.ts`、`HeaderBar.tsx`、`HarmonicaVisualizer.tsx`：新增十孔特殊调弦（Paddy Richter / Country / Natural Minor）、4 个低音调（Low C/D/Eb/F）与超吹/超吸（Overblow/Overdraw）识别。
+- 新增 `BluesJamEngine.ts` 与 `BluesJamBar.tsx`：内置 Web Audio 12 小节布鲁斯即兴伴奏器（Walking 贝斯 + 属七和弦 + Shuffle 鼓点 + 实时小节格子高亮）。
+- 新增 `CircleOfFifthsModal.tsx`：交互式五度圈 12 把位速查圆盘。
+
+## [2026-11-26] remove | 移除 12 小节布鲁斯即兴伴奏器
+- 按用户反馈删除 `BluesJamEngine.ts` 与 `BluesJamBar.tsx`，保持高级模式界面精简聚焦。
+
+## [2026-11-26] feat | 十孔口琴新增 Melody Maker (MM) 调音
+- `harmonicaMap.ts`、`HeaderBar.tsx` 与 `core.test.ts` 新增 `melody_maker` 调音支持（3孔吹升高大二度，5孔与9孔吸升高半音）。
+
+## [2026-11-26] feat | 半音阶口琴新增 C6 调音
+- `harmonicaMap.ts`、`AudioEngine.ts`、`HeaderBar.tsx`、`HarmonicaVisualizer.tsx` 与 `core.test.ts` 新增半音阶 `C6` 调音（吹气 C-E-G-A，吸气 D-F-G-B，支持 12/14/16 孔）。
+
+## [2026-11-26] fix | 按龙登杰 C6 官方音阶图修正半音阶 C6 排列
+- 修正 `harmonicaMap.ts` 与 `core.test.ts`：吹气 `1 3 5 6`（C-E-G-A），吸气 `2 4 6 7`（D-F-A-B），第 12 孔吹高八度 `1`（C7）、吸 `7`（B6）/ 推杆 `2`（D7）。
+
+## [2026-11-26] fix | 修复半音阶推杆音识别时标题栏转行跳动问题
+- 优化 `HarmonicaVisualizer.tsx` 头部音高读数与音分条的固定宽度与 `whitespace-nowrap` 布局，并固定推杆子标签的 `px-1` 占位，消除推杆音高亮时的布局抖动。
+
+## [2026-11-26] feat | 新增「标准音高 / 口琴音高 (-8va)」显示切换开关
+- `HarmonicaVisualizer.tsx` 与 `i18n.ts` 新增 `标准音高 | 口琴音高` 切换：保留底层真实声学频率识别不变，支持将图谱音名与简谱八度按口琴记谱习惯降低一个八度（-12 半音）显示。
+
+## [2026-11-26] chore | 底部状态栏居中显示版本号（v0.11）并确立迭代递增规范
+- 新增 `src/core/version.ts`（`v0.11`），同步更新 `package.json`（`0.11.0`）与 `AGENTS.md`（每迭代一次加 `0.01`）。
+- 更新 `src/App.tsx` 底部状态栏为三栏布局，居中显示 `HarpStudio v0.11`。
+
+## [2026-11-26] ui | 替换为标准简谱音符排版（v0.12）
+- 升级 `HarmonicaVisualizer.tsx` 中的 `NoteOrJianpu`：采用标准简谱排版（`#` / `♭` 上标靠左，高/低音点纵向叠加并精准居中于数字 `1–7` 正上方/正下方）。
+- 版本号递增至 `v0.12`（`0.12.0`）。
+
+## [2026-11-26] fix | 修复口琴琴格孔位上下不对齐问题（v0.13）
+- 将 `HarmonicaVisualizer.tsx` 单孔卡片改为三行等高网格（`grid-rows-[1fr_auto_1fr]`），确保所有孔号方框绝对水平对齐，不再因高低音点数量不同而上下错位。
+- 版本号递增至 `v0.13`（`0.13.0`）。
+
+## [2026-11-26] fix | 固定简谱高低音点占位高度，实现所有音符数字水平对齐（v0.14）
+- 更新 `HarmonicaVisualizer.tsx` 中的 `NoteOrJianpu`：为数字上下方统一预留 `8px` 固定高度点位槽，使所有吹气/吸气音符数字严格保持在同一水平基线上。
+- 版本号递增至 `v0.14`（`0.14.0`）。
+
+## [2026-11-26] feat | 实时音准与孔位舞台支持折叠收起（v0.15）
+- `HarmonicaVisualizer.tsx` 与 `i18n.ts` 新增舞台折叠开关（状态持久化至本地），收起后仍保留顶部实时音高与音分条，方便专注录音。
+- 版本号递增至 `v0.15`（`0.15.0`）。
+
+## [2026-11-26] feat | 开放「一切皆插件」扩展架构与插件管理中心（v0.16）
+- 新增 `src/core/pluginSystem.ts`：定义 `HarpStudioPlugin` 接口、`PluginManager` 注册中心、音高/录音钩子、音色/调弦/动作扩展点与动态 JS 插件加载器；内置「爵士抒情音色扩展包」与「练琴准音率统计器」两款示例插件。
+- 新增 `src/components/PluginManagerModal.tsx` 并集成至 `HeaderBar.tsx` / `App.tsx`，支持启用/禁用、查看详情及编写/安装自定义 JS 插件。
+- 补充 `pluginSystem` 单元测试，版本号递增至 `v0.16`（`0.16.0`）。
+
+## [2026-11-26] feat | 多轨叠录机架支持折叠收起（v0.17）
+- 更新 `TrackListPanel.tsx`：标题栏新增折叠开关（状态持久化至本地），收起后仍保留轨道数统计与「导入音轨文件」按钮。
+- 版本号递增至 `v0.17`（`0.17.0`）。
+
+## [2026-11-26] feat | 开放插件主题扩展接口并内置「赛博 / 森林」主题包（v0.18）
+- `pluginSystem.ts`、`index.css`、`HeaderBar.tsx` 与 `App.tsx` 新增 `themes?: PluginTheme[]` 扩展点，支持动态注入 CSS 变量主题并实时切换。
+- 内置 `BUILTIN_THEME_PACK_PLUGIN`（赛博霓虹 & 森林墨绿），补充单元测试，版本号递增至 `v0.18`（`0.18.0`）。
