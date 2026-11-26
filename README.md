@@ -1,6 +1,10 @@
+**中文** | [English](README.en.md) | [日本語](README.ja.md)
+
 # HarpStudio · 口琴录音工坊
 
 > 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Web / Electron 桌面端）。
+
+- **直接下载（Windows 便携版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `.exe` 双击运行，无需配置环境。
 
 ## 核心功能
 
