@@ -25,6 +25,7 @@ import {
   matchTriggerToAction,
   parseMidiMessageToTrigger,
 } from '../pedalController';
+import { NoiseGateProcessor } from '../noiseGate';
 
 describe('harmonicaMap', () => {
   it('supports all 12 standard 10-hole keys plus low keys, Paddy Richter & overblow', () => {
@@ -292,5 +293,21 @@ describe('pluginSystem', () => {
     secondCalled = false;
     expect(() => pm.emitRecordingComplete(1.5, 'Track 1')).not.toThrow();
     expect(secondCalled).toBe(true);
+  });
+
+  it('attenuates quiet background noise below threshold in NoiseGateProcessor', () => {
+    const gate = new NoiseGateProcessor();
+    gate.configure(true, -30); // -30 dB ≈ 0.0316 linear
+    gate.reset();
+
+    // Quiet noise (0.002 << 0.0316) should stay muted after hold/release
+    const quiet = new Float32Array(4800).fill(0.002);
+    const quietOut = gate.process(quiet, 48000);
+    expect(Math.abs(quietOut[quietOut.length - 1])).toBeLessThan(0.0002);
+
+    // Loud harmonica signal (0.4 >> 0.0316) should open gate near 1.0
+    const loud = new Float32Array(4800).fill(0.4);
+    const loudOut = gate.process(loud, 48000);
+    expect(Math.abs(loudOut[loudOut.length - 1])).toBeGreaterThan(0.35);
   });
 });

@@ -10,6 +10,8 @@ export interface SerializedTrack {
   muted: boolean;
   solo: boolean;
   offsetMs?: number;
+  fadeInMs?: number;
+  fadeOutMs?: number;
   durationSec: number;
   wavBase64: string;
 }

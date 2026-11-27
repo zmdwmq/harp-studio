@@ -11,6 +11,7 @@ import {
   matchFrequencyToHarmonica,
 } from '../core/harmonicaMap';
 import { detectPitchYin } from '../core/pitchYin';
+import { NoiseGateProcessor } from '../core/noiseGate';
 import { encodeWav } from '../core/wavEncoder';
 import { encodeMp3 } from '../core/mp3Encoder';
 import {
@@ -59,6 +60,8 @@ export interface HarpTrackMeta {
   muted: boolean;
   solo: boolean;
   offsetMs: number;
+  fadeInMs: number;
+  fadeOutMs: number;
   durationSec: number;
   peaks: number[];
 }
@@ -85,6 +88,32 @@ function computeWaveformPeaks(buffer: AudioBuffer, bars = 220): number[] {
   return peaks;
 }
 
+/** 为单轨 GainNode 应用首尾淡入淡出包络（消除起音/收尾咔哒声） */
+function applyTrackFadeEnvelope(
+  gainParam: AudioParam,
+  baseTime: number,
+  volume: number,
+  playDurationSec: number,
+  fadeInMs: number,
+  fadeOutMs: number
+): void {
+  const fadeInSec = Math.min(playDurationSec * 0.45, Math.max(0, fadeInMs / 1000));
+  const fadeOutSec = Math.min(playDurationSec * 0.45, Math.max(0, fadeOutMs / 1000));
+
+  if (fadeInSec > 0.001) {
+    gainParam.setValueAtTime(0.0001, baseTime);
+    gainParam.linearRampToValueAtTime(volume, baseTime + fadeInSec);
+  } else {
+    gainParam.setValueAtTime(volume, baseTime);
+  }
+
+  if (fadeOutSec > 0.001 && playDurationSec > fadeOutSec) {
+    const fadeOutStart = baseTime + playDurationSec - fadeOutSec;
+    gainParam.setValueAtTime(volume, fadeOutStart);
+    gainParam.linearRampToValueAtTime(0.0001, baseTime + playDurationSec);
+  }
+}
+
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private micStream: MediaStream | null = null;
@@ -95,6 +124,7 @@ export class AudioEngine {
   private dspHandle: DspChainHandle | null = null;
 
   private readonly metronome = new Metronome();
+  private readonly noiseGate = new NoiseGateProcessor();
 
   // 伴奏与多轨状态
   private backingTrackName = '';
@@ -202,7 +232,7 @@ export class AudioEngine {
           if (this.isCalibrating) {
             this.calibratingChunks.push(samples);
           } else if (this.isRecording) {
-            this.recordedChunks.push(samples);
+            this.recordedChunks.push(this.noiseGate.process(samples, ctx.sampleRate));
           }
         })
       : null;
@@ -215,7 +245,8 @@ export class AudioEngine {
         if (this.isCalibrating) {
           this.calibratingChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
         } else if (this.isRecording) {
-          this.recordedChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+          const raw = new Float32Array(e.inputBuffer.getChannelData(0));
+          this.recordedChunks.push(this.noiseGate.process(raw, ctx.sampleRate));
         }
       };
       this.recorderNode = legacyNode;
@@ -314,6 +345,10 @@ export class AudioEngine {
 
   setLatencyCompensationMs(ms: number): void {
     this.latencyCompensationMs = Math.max(-500, Math.min(500, Math.round(ms)));
+  }
+
+  setNoiseGateConfig(enabled: boolean, thresholdDb: number): void {
+    this.noiseGate.configure(enabled, thresholdDb);
   }
 
   getLatencyCompensationMs(): number {
@@ -535,13 +570,22 @@ export class AudioEngine {
         tSrc.buffer = track.buffer;
         const dsp = createDspChain(ctx, this.getPresetById(track.presetId));
         const tGain = ctx.createGain();
-        tGain.gain.value = track.volume;
+        const startAt = ctx.currentTime + whenOffset;
+        const playDur = track.buffer.duration - bufOffset;
+        applyTrackFadeEnvelope(
+          tGain.gain,
+          startAt,
+          track.volume,
+          playDur,
+          track.fadeInMs ?? 0,
+          track.fadeOutMs ?? 0
+        );
         tSrc.connect(dsp.input);
         dsp.output.connect(tGain);
         tGain.connect(ctx.destination);
         remainingNonLoopSources++;
         tSrc.onended = handleSourceEnded;
-        tSrc.start(ctx.currentTime + whenOffset, bufOffset);
+        tSrc.start(startAt, bufOffset);
         this.activeTrackSources.push(tSrc);
       }
     }
@@ -597,6 +641,7 @@ export class AudioEngine {
   startRecording(withPlayAlong: boolean): void {
     this.ensureContext();
     this.recordedChunks = [];
+    this.noiseGate.reset();
     this.recordingWithPlayAlong = withPlayAlong;
     this.isRecording = true;
     if (withPlayAlong && (this.backingBuffer || this.tracks.length > 0)) {
@@ -635,6 +680,8 @@ export class AudioEngine {
       muted: false,
       solo: false,
       offsetMs: autoOffsetMs,
+      fadeInMs: 15,
+      fadeOutMs: 30,
       durationSec: buf.duration,
       peaks: computeWaveformPeaks(buf, 80),
       buffer: buf,
@@ -652,6 +699,8 @@ export class AudioEngine {
       muted: t.muted,
       solo: t.solo,
       offsetMs: t.offsetMs,
+      fadeInMs: t.fadeInMs,
+      fadeOutMs: t.fadeOutMs,
       durationSec: t.durationSec,
       peaks: t.peaks,
     };
@@ -674,6 +723,8 @@ export class AudioEngine {
       muted: false,
       solo: false,
       offsetMs: 0,
+      fadeInMs: 0,
+      fadeOutMs: 0,
       durationSec: decoded.duration,
       peaks: computeWaveformPeaks(decoded, 80),
       buffer: decoded,
@@ -684,7 +735,12 @@ export class AudioEngine {
 
   updateTrack(
     id: string,
-    patch: Partial<Pick<HarpTrackMeta, 'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs'>>
+    patch: Partial<
+      Pick<
+        HarpTrackMeta,
+        'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
+      >
+    >
   ): HarpTrackMeta[] {
     const target = this.tracks.find((t) => t.id === id);
     if (target) Object.assign(target, patch);
@@ -810,7 +866,15 @@ export class AudioEngine {
       rSrc.buffer = track.buffer;
       const dsp = createDspChain(offline, this.getPresetById(track.presetId));
       const rGain = offline.createGain();
-      rGain.gain.value = track.volume;
+      const playDur = track.buffer.duration - bufOffset;
+      applyTrackFadeEnvelope(
+        rGain.gain,
+        whenSec,
+        track.volume,
+        playDur,
+        track.fadeInMs ?? 0,
+        track.fadeOutMs ?? 0
+      );
       rSrc.connect(dsp.input);
       dsp.output.connect(rGain);
       rGain.connect(offline.destination);
@@ -900,6 +964,8 @@ export class AudioEngine {
         muted: t.muted,
         solo: t.solo,
         offsetMs: t.offsetMs,
+        fadeInMs: t.fadeInMs,
+        fadeOutMs: t.fadeOutMs,
         durationSec: t.durationSec,
         wavBase64: audioBufferToWavBase64(t.buffer),
       })),
@@ -952,6 +1018,8 @@ export class AudioEngine {
         muted: st.muted,
         solo: st.solo,
         offsetMs: st.offsetMs ?? 0,
+        fadeInMs: st.fadeInMs ?? 0,
+        fadeOutMs: st.fadeOutMs ?? 0,
         durationSec: decoded.duration,
         peaks: computeWaveformPeaks(decoded, 80),
         buffer: decoded,

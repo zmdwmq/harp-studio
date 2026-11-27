@@ -11,7 +11,12 @@ interface TrackListPanelProps {
   onImportTrack: () => void;
   onUpdateTrack: (
     id: string,
-    patch: Partial<Pick<HarpTrackMeta, 'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs'>>
+    patch: Partial<
+      Pick<
+        HarpTrackMeta,
+        'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
+      >
+    >
   ) => void;
   onDeleteTrack: (id: string) => void;
 }
@@ -176,6 +181,44 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                   className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
                 >
                   +5
+                </button>
+              </div>
+
+              {/* 首尾淡入淡出 (ms) */}
+              <div className="flex items-center gap-1 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const steps = [0, 15, 30, 80, 150, 300];
+                    const cur = t.fadeInMs ?? 0;
+                    const next = steps[(steps.indexOf(cur) + 1) % steps.length];
+                    onUpdateTrack(t.id, { fadeInMs: next });
+                  }}
+                  title="点击切换首部淡入时长"
+                  className={`rounded border px-1.5 py-0.5 font-mono transition ${
+                    (t.fadeInMs ?? 0) > 0
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  淡入{t.fadeInMs ?? 0}ms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const steps = [0, 15, 30, 80, 150, 300];
+                    const cur = t.fadeOutMs ?? 0;
+                    const next = steps[(steps.indexOf(cur) + 1) % steps.length];
+                    onUpdateTrack(t.id, { fadeOutMs: next });
+                  }}
+                  title="点击切换尾部淡出时长"
+                  className={`rounded border px-1.5 py-0.5 font-mono transition ${
+                    (t.fadeOutMs ?? 0) > 0
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  淡出{t.fadeOutMs ?? 0}ms
                 </button>
               </div>
 

@@ -232,3 +232,8 @@
 ## [2026-11-27] docs | 补全程序内置新手引导、帮助弹窗与底部小贴士（v0.29）
 - 更新 `src/components/HelpAndOnboarding.tsx`（中/英/日三语）：补全「标准/口琴高八度切换、把位与布鲁斯音阶高亮、实时音高轨迹图、可折叠舞台/多轨机架、预备拍与延迟校准、单轨 ±5ms 微调、720p 一键出片视频导出、MIDI/蓝牙脚踏控制与零代码 JSON 插件」等全部新功能说明。
 - 版本号递增至 `v0.29`（`0.29.0`）。
+
+## [2026-11-27] feat | 录音降噪与音频精修：前端噪声门与单轨淡入淡出（v0.30）
+- 新增 `src/core/noiseGate.ts`（`NoiseGateProcessor`）：在录音前端平滑过滤呼吸、风扇与环境底噪，支持开关与 `-60dB ~ -25dB` 阈值调节。
+- `AudioEngine.ts`、`projectSerializer.ts` 与 `TrackListPanel.tsx`：新增单轨 `fadeInMs` / `fadeOutMs` 淡入淡出包络（新录轨默认 `15ms / 30ms` 消除起音/收尾咔哒声，机架支持一键循环切换 `0~300ms`），实时试听、离线 WAV/MP3/视频导出及 `.harpproj` 存档全链路生效。
+- 补充 `core.test.ts` 噪声门阈值衰减与放行单元测试，版本号递增至 `v0.30`（`0.30.0`）。

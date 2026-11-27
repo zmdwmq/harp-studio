@@ -200,6 +200,21 @@ export default function App() {
     }
   });
   const [isCalibrating, setIsCalibrating] = React.useState(false);
+  const [noiseGateEnabled, setNoiseGateEnabled] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem('harpstudio_noisegate_enabled_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [noiseGateThresholdDb, setNoiseGateThresholdDb] = React.useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('harpstudio_noisegate_db_v1'));
+      return Number.isFinite(saved) ? Math.max(-60, Math.min(-25, Math.round(saved))) : -45;
+    } catch {
+      return -45;
+    }
+  });
   const [videoExportProgress, setVideoExportProgress] = React.useState<number | null>(null);
   const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
@@ -229,6 +244,16 @@ export default function App() {
       // ignore
     }
   }, [engine, latencyCompensationMs]);
+
+  React.useEffect(() => {
+    engine.setNoiseGateConfig(noiseGateEnabled, noiseGateThresholdDb);
+    try {
+      localStorage.setItem('harpstudio_noisegate_enabled_v1', noiseGateEnabled ? '1' : '0');
+      localStorage.setItem('harpstudio_noisegate_db_v1', String(noiseGateThresholdDb));
+    } catch {
+      // ignore
+    }
+  }, [engine, noiseGateEnabled, noiseGateThresholdDb]);
 
   React.useEffect(() => {
     try {
@@ -1014,6 +1039,33 @@ export default function App() {
                   >
                     {isCalibrating ? t.calibratingBtn : t.calibrateBtn}
                   </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+                <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={noiseGateEnabled}
+                    onChange={(e) => setNoiseGateEnabled(e.target.checked)}
+                    className="rounded"
+                  />
+                  <span>前端降噪门</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={-60}
+                    max={-25}
+                    step={1}
+                    value={noiseGateThresholdDb}
+                    disabled={!noiseGateEnabled}
+                    onChange={(e) => setNoiseGateThresholdDb(Number(e.target.value))}
+                    className="w-24 disabled:opacity-40"
+                  />
+                  <span className="min-w-[42px] text-right font-mono text-[11px] text-slate-400">
+                    {noiseGateThresholdDb}dB
+                  </span>
                 </div>
               </div>
 
