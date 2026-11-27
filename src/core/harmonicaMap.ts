@@ -402,3 +402,74 @@ export function matchFrequencyToHarmonica(
 
   return minAbsCents <= 65 ? best : null;
 }
+
+export type ScaleOverlayMode = 'off' | 'blues' | 'major_pentatonic' | 'natural_minor';
+
+const SCALE_INTERVALS: Record<Exclude<ScaleOverlayMode, 'off'>, number[]> = {
+  blues: [0, 3, 5, 6, 7, 10],
+  major_pentatonic: [0, 2, 4, 7, 9],
+  natural_minor: [0, 2, 3, 5, 7, 8, 10],
+};
+
+/** 获取口琴调性对应的音级（0=C, 1=Db, ..., 11=B） */
+export function getKeyPitchClass(key: HarmonicaKey): number {
+  const found = HARMONICA_KEYS.find((k) => k.key === key);
+  const offset = found ? found.semitoneOffset : 0;
+  return ((offset % 12) + 12) % 12;
+}
+
+/** 根据口琴调性与曲目/伴奏调性（0=C..11=B），按五度圈计算把位（1~12） */
+export function calculatePositionFromSongKey(
+  harpKey: HarmonicaKey,
+  songKeyIndex: number
+): number {
+  const harpPc = getKeyPitchClass(harpKey);
+  const steps = (((songKeyIndex - harpPc) * 7) % 12 + 12) % 12;
+  return steps + 1;
+}
+
+/** 获取指定主音与音阶模式的 12 平均律音级集合 */
+export function getScalePitchClasses(
+  rootPitchClass: number,
+  mode: Exclude<ScaleOverlayMode, 'off'>
+): Set<number> {
+  const root = ((rootPitchClass % 12) + 12) % 12;
+  return new Set(SCALE_INTERVALS[mode].map((iv) => (root + iv) % 12));
+}
+
+export interface HoleScaleMatchInfo {
+  blowInScale: boolean;
+  drawInScale: boolean;
+  bendInScale: boolean;
+  slideInScale: boolean;
+  blowIsRoot: boolean;
+  drawIsRoot: boolean;
+}
+
+/** 检查单个孔位的吹/吸/压音/推杆音是否落在目标音阶内 */
+export function getHoleScaleMatches(
+  hole: HarmonicaHole,
+  rootPitchClass: number,
+  mode: Exclude<ScaleOverlayMode, 'off'>
+): HoleScaleMatchInfo {
+  const root = ((rootPitchClass % 12) + 12) % 12;
+  const scaleSet = getScalePitchClasses(root, mode);
+  const inScale = (midi: number | undefined) =>
+    midi !== undefined && midi >= 0 && scaleSet.has(((midi % 12) + 12) % 12);
+  const isRoot = (midi: number | undefined) =>
+    midi !== undefined && midi >= 0 && ((midi % 12) + 12) % 12 === root;
+
+  const bendInScale =
+    (hole.drawBendMidis?.some((m) => inScale(m)) ?? false) ||
+    (hole.blowBendMidis?.some((m) => inScale(m)) ?? false);
+  const slideInScale = inScale(hole.slideBlowMidi) || inScale(hole.slideDrawMidi);
+
+  return {
+    blowInScale: inScale(hole.blowMidi),
+    drawInScale: inScale(hole.drawMidi),
+    bendInScale,
+    slideInScale,
+    blowIsRoot: isRoot(hole.blowMidi),
+    drawIsRoot: isRoot(hole.drawMidi),
+  };
+}

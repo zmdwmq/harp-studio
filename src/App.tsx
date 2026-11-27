@@ -1,5 +1,5 @@
 import React from 'react';
-import { Circle, Square, Play, Download, Volume2, Save, FolderOpen } from 'lucide-react';
+import { Circle, Square, Play, Download, Volume2, Save, FolderOpen, Video } from 'lucide-react';
 import {
   AudioEngine,
   AudioInputDevice,
@@ -9,6 +9,7 @@ import {
   MetronomeSound,
   MetronomeSubdivision,
 } from './audio/AudioEngine';
+import { startVideoExport } from './audio/VideoExporter';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
 import { ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
 import { AppLocale, TRANSLATIONS } from './core/i18n';
@@ -218,6 +219,8 @@ export default function App() {
     }
   });
   const [isCalibrating, setIsCalibrating] = React.useState(false);
+  const [videoExportProgress, setVideoExportProgress] = React.useState<number | null>(null);
+  const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const [backingVol, setBackingVol] = React.useState(0.75);
   const [statusMsg, setStatusMsg] = React.useState<string>(() => TRANSLATIONS[loadLocalePreference()].statusReady);
@@ -330,6 +333,7 @@ export default function App() {
     });
     return () => {
       cancelCountInRef.current?.();
+      cancelVideoExportRef.current?.();
       engine.setMetronomeConfig({ enabled: false });
       engine.setOnBeatCallback(null);
       engine.setOnPlaybackEndedCallback(null);
@@ -576,6 +580,71 @@ export default function App() {
         ? `${t.status.exportDone}${result.filePath ?? `${baseName}.${format}`}`
         : t.status.exportCanceled
     );
+  };
+
+  const handleExportVideo = async () => {
+    if (videoExportProgress !== null) {
+      cancelVideoExportRef.current?.();
+      cancelVideoExportRef.current = null;
+      setVideoExportProgress(null);
+      setStatusMsg(t.status.exportCanceled);
+      return;
+    }
+
+    setStatusMsg('正在渲染混音与口琴孔位动画视频...');
+    setVideoExportProgress(0);
+    try {
+      const buffers = await engine.renderMixAndHarpBuffers();
+      if (!buffers) {
+        setVideoExportProgress(null);
+        setStatusMsg(t.status.exportEmpty);
+        return;
+      }
+      const cfg = engine.getHarmonicaConfig();
+      const baseName = track
+        ? track.name.replace(/\.[^.]+$/, '')
+        : tracks[0]?.name || 'HarpStudio_Cover';
+      const exporter = startVideoExport({
+        ctx: engine.getAudioContextForExport(),
+        mixBuffer: buffers.mixBuffer,
+        harpBuffer: buffers.harpBuffer,
+        harmonicaType: cfg.harmonicaType,
+        harmonicaKey: cfg.harmonicaKey,
+        diatonicTuning: cfg.diatonicTuning,
+        chromaticTuning: cfg.chromaticTuning,
+        a4Hz: cfg.a4Hz,
+        title: baseName,
+        subtitle: `${cfg.harmonicaKey} · ${t.harpTypes[cfg.harmonicaType]}`,
+        versionText: APP_VERSION,
+        onProgress: (p, elapsed, total) => {
+          setVideoExportProgress(p);
+          setStatusMsg(
+            `正在生成视频 ${Math.round(p * 100)}% (${elapsed.toFixed(1)}s / ${total.toFixed(1)}s)...`
+          );
+        },
+      });
+      cancelVideoExportRef.current = exporter.cancel;
+      const blob = await exporter.promise;
+      cancelVideoExportRef.current = null;
+      setVideoExportProgress(null);
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${baseName}_HarpStudio.webm`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setStatusMsg(`${t.status.exportDone}${baseName}_HarpStudio.webm`);
+    } catch (err) {
+      cancelVideoExportRef.current = null;
+      setVideoExportProgress(null);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg === 'EXPORT_CANCELLED') {
+        setStatusMsg(t.status.exportCanceled);
+      } else {
+        setStatusMsg(`视频导出失败: ${msg}`);
+      }
+    }
   };
 
   const handleSaveProject = async () => {
@@ -960,11 +1029,27 @@ export default function App() {
 
                 <button
                   onClick={() => handleExport('mp3')}
-                  disabled={tracks.length === 0 && !track}
+                  disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
                   className="inline-flex items-center justify-center gap-1 rounded-xl bg-sky-500 px-3 py-3 text-xs font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40 transition"
                 >
                   <Download className="h-4 w-4" />
                   MP3
+                </button>
+
+                <button
+                  onClick={handleExportVideo}
+                  disabled={tracks.length === 0 && !track}
+                  title="一键导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）"
+                  className={`inline-flex items-center justify-center gap-1 rounded-xl px-3 py-3 text-xs font-bold transition disabled:opacity-40 ${
+                    videoExportProgress !== null
+                      ? 'bg-amber-500 text-slate-950 animate-pulse'
+                      : 'bg-violet-500 text-white hover:bg-violet-400'
+                  }`}
+                >
+                  <Video className="h-4 w-4" />
+                  {videoExportProgress !== null
+                    ? `${Math.round(videoExportProgress * 100)}%`
+                    : t.exportVideoBtn}
                 </button>
               </div>
             </div>

@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   HARMONICA_KEYS,
   calculateBackingTransposeSemitones,
+  calculatePositionFromSongKey,
   detectChromaticNote,
   getHarmonicaLayout,
+  getHoleScaleMatches,
   matchFrequencyToHarmonica,
   midiToHz,
   midiToJianpuParts,
@@ -166,5 +168,22 @@ describe('pluginSystem', () => {
     pm.setEnabled('test.p1', false);
     expect(pm.getEnabledPlugins()).toHaveLength(0);
     expect(pm.getEnabledThemes()).toHaveLength(0);
+  });
+
+  it('computes harmonica position and blues scale hole matches', () => {
+    expect(calculatePositionFromSongKey('C', 0)).toBe(1); // C on C harp -> 1st pos
+    expect(calculatePositionFromSongKey('C', 7)).toBe(2); // G on C harp -> 2nd pos
+    expect(calculatePositionFromSongKey('C', 2)).toBe(3); // D on C harp -> 3rd pos
+
+    const layout = getHarmonicaLayout('diatonic10', 'C', 'richter');
+    // 2nd pos G Blues (G=7): Hole 2 draw is G4 (root), Hole 3 draw bend includes Bb (10)
+    const hole2 = layout[1];
+    const m2 = getHoleScaleMatches(hole2, 7, 'blues');
+    expect(m2.drawInScale).toBe(true);
+    expect(m2.drawIsRoot).toBe(true);
+
+    const hole3 = layout[2];
+    const m3 = getHoleScaleMatches(hole3, 7, 'blues');
+    expect(m3.bendInScale).toBe(true);
   });
 });

@@ -758,12 +758,14 @@ export class AudioEngine {
     };
   }
 
-  private async renderMixToAudioBuffer(): Promise<AudioBuffer | null> {
+  private async renderMixToAudioBuffer(onlyTracks = false): Promise<AudioBuffer | null> {
     const audible = this.getAudibleTracks();
-    if (audible.length === 0 && !this.backingBuffer) return null;
+    if (onlyTracks && audible.length === 0) return null;
+    if (!onlyTracks && audible.length === 0 && !this.backingBuffer) return null;
 
     const sampleRate = audible[0]?.buffer.sampleRate ?? this.backingBuffer?.sampleRate ?? 48000;
-    const backingDur = this.backingBuffer ? this.backingBuffer.duration / this.tempoRate : 0;
+    const backingDur =
+      !onlyTracks && this.backingBuffer ? this.backingBuffer.duration / this.tempoRate : 0;
     const maxTrackDur = audible.reduce(
       (m, t) => Math.max(m, Math.max(0, t.buffer.duration + (t.offsetMs ?? 0) / 1000)),
       0
@@ -774,7 +776,7 @@ export class AudioEngine {
     const offline = new OfflineAudioContext(2, totalFrames, sampleRate);
     await ensurePitchShifterWorklet(offline);
 
-    if (this.backingBuffer) {
+    if (!onlyTracks && this.backingBuffer) {
       const bSrc = offline.createBufferSource();
       bSrc.buffer = this.backingBuffer;
       bSrc.playbackRate.value = this.tempoRate;
@@ -830,6 +832,36 @@ export class AudioEngine {
       rendered.sampleRate,
       kbps
     );
+  }
+
+  async renderMixAndHarpBuffers(): Promise<{
+    mixBuffer: AudioBuffer;
+    harpBuffer: AudioBuffer | null;
+  } | null> {
+    const mixBuffer = await this.renderMixToAudioBuffer(false);
+    if (!mixBuffer) return null;
+    const harpBuffer = await this.renderMixToAudioBuffer(true);
+    return { mixBuffer, harpBuffer };
+  }
+
+  getAudioContextForExport(): AudioContext {
+    return this.ensureContext();
+  }
+
+  getHarmonicaConfig(): {
+    harmonicaType: HarmonicaType;
+    harmonicaKey: HarmonicaKey;
+    diatonicTuning: DiatonicTuning;
+    chromaticTuning: ChromaticTuning;
+    a4Hz: number;
+  } {
+    return {
+      harmonicaType: this.harmonicaType,
+      harmonicaKey: this.harmonicaKey,
+      diatonicTuning: this.diatonicTuning,
+      chromaticTuning: this.chromaticTuning,
+      a4Hz: this.a4Hz,
+    };
   }
 
   exportProjectData(customPresets: DspPreset[]): HarpProjectFile {

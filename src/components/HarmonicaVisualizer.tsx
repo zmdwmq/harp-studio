@@ -4,10 +4,15 @@ import {
   ChromaticTunerResult,
   ChromaticTuning,
   DiatonicTuning,
+  HARMONICA_POSITIONS,
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
+  SONG_KEYS,
+  ScaleOverlayMode,
+  calculatePositionFromSongKey,
   getHarmonicaLayout,
+  getHoleScaleMatches,
   midiToJianpuParts,
   midiToNoteName,
 } from '../core/harmonicaMap';
@@ -86,6 +91,32 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   const [stageMode, setStageMode] = React.useState<'practice' | 'tuner'>('practice');
   const [notationMode, setNotationMode] = React.useState<'note' | 'jianpu'>('jianpu');
   const [pitchDisplay, setPitchDisplay] = React.useState<'standard' | 'harmonica'>('standard');
+  const [songKeyIndex, setSongKeyIndex] = React.useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('harpstudio_song_key_v1'));
+      return Number.isInteger(saved) && saved >= 0 && saved < 12 ? saved : 7;
+    } catch {
+      return 7;
+    }
+  });
+  const [scaleMode, setScaleMode] = React.useState<ScaleOverlayMode>(() => {
+    try {
+      const saved = localStorage.getItem('harpstudio_scale_mode_v1');
+      if (saved === 'blues' || saved === 'major_pentatonic' || saved === 'natural_minor') {
+        return saved;
+      }
+      return 'off';
+    } catch {
+      return 'off';
+    }
+  });
+  const [showPitchCurve, setShowPitchCurve] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem('harpstudio_pitch_curve_v1') !== '0';
+    } catch {
+      return true;
+    }
+  });
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('harpstudio_stage_collapsed_v1') === '1';
@@ -109,6 +140,38 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
     () => getHarmonicaLayout(type, harpKey, diatonicTuning, chromaticTuning),
     [type, harpKey, diatonicTuning, chromaticTuning]
   );
+  const positionNum = React.useMemo(
+    () => calculatePositionFromSongKey(harpKey, songKeyIndex),
+    [harpKey, songKeyIndex]
+  );
+  const positionLabel = React.useMemo(
+    () => HARMONICA_POSITIONS.find((p) => p.pos === positionNum)?.label ?? `${positionNum}把位`,
+    [positionNum]
+  );
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('harpstudio_song_key_v1', String(songKeyIndex));
+    } catch {
+      // ignore
+    }
+  }, [songKeyIndex]);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('harpstudio_scale_mode_v1', scaleMode);
+    } catch {
+      // ignore
+    }
+  }, [scaleMode]);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('harpstudio_pitch_curve_v1', showPitchCurve ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [showPitchCurve]);
 
   const cents = match ? Math.max(-50, Math.min(50, match.centsOffset)) : 0;
   const inTune = match ? Math.abs(match.centsOffset) <= 10 : false;
@@ -276,112 +339,190 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
       {!collapsed && (stageMode === 'tuner' ? (
         <ReedTunerPanel t={t} tuner={tuner} a4Hz={a4Hz} onChangeA4Hz={onChangeA4Hz} />
       ) : (
-        <div
-          className="grid gap-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] p-3"
-          style={{ gridTemplateColumns: `repeat(${holes.length}, minmax(0, 1fr))` }}
-        >
-          {holes.map((h) => {
-            const highlight = getHoleHighlight(h.hole);
-            const isSmall = type === 'tremolo24' || type === 'chromatic16';
-            const isChromatic =
-              type === 'chromatic12' || type === 'chromatic14' || type === 'chromatic16';
-            const activeHole = match?.hole === h.hole;
-            const activeAction = activeHole ? match?.action : null;
-
-            return (
-              <div
-                key={h.hole}
-                className={`grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md border border-[#242c3d] bg-[#181d28] py-2 transition-all duration-75 ${highlight}`}
+        <div className="flex flex-col gap-2.5">
+          {/* 把位与音阶高亮工具条 */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-slate-400">曲目调性</span>
+              <select
+                value={songKeyIndex}
+                onChange={(e) => setSongKeyIndex(Number(e.target.value))}
+                className="rounded border border-[#283042] bg-[#181d28] px-2 py-0.5 text-[11px] text-slate-200"
               >
-                {/* 吹气 + 半音阶推杆吹（底部对齐紧贴孔号） */}
-                <div className="flex flex-col items-center justify-end self-end gap-0.5 leading-tight min-h-[24px]">
-                  <span
-                    className={`font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
-                      activeAction === 'blow' ? 'font-bold text-sky-200' : 'text-sky-300/90'
-                    }`}
-                  >
-                    {h.blowMidi >= 0 ? (
-                      <NoteOrJianpu
-                        midi={h.blowMidi}
-                        mode={notationMode}
-                        harpKey={harpKey}
-                        type={type}
-                        octaveShift={octaveShift}
-                      />
-                    ) : (
-                      '·'
-                    )}
-                  </span>
-                  {isChromatic && h.slideBlowMidi !== undefined && (
-                    <span
-                      className={`font-mono ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
-                        activeAction === 'slide_blow'
-                          ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
-                          : 'text-teal-400/70'
-                      }`}
-                    >
-                      <NoteOrJianpu
-                        midi={h.slideBlowMidi}
-                        mode={notationMode}
-                        harpKey={harpKey}
-                        type={type}
-                        octaveShift={octaveShift}
-                      />
-                    </span>
-                  )}
-                </div>
+                {SONG_KEYS.map((sk) => (
+                  <option key={sk.index} value={sk.index}>
+                    {sk.name}
+                  </option>
+                ))}
+              </select>
+              <span className="rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                {positionLabel}
+              </span>
+            </div>
 
-                <span
-                  title={h.isBassExtension ? '倍低音区孔位' : undefined}
-                  className={`flex items-center justify-center rounded font-mono font-bold ${
-                    h.isBassExtension
-                      ? 'bg-indigo-950/70 text-indigo-300 border border-indigo-500/30'
-                      : 'bg-[#0c0e14] text-slate-200'
-                  } ${isSmall ? 'h-5 w-6 text-[10px]' : 'h-7 w-7 text-xs'}`}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-slate-400">音阶高亮</span>
+              <select
+                value={scaleMode}
+                onChange={(e) => setScaleMode(e.target.value as ScaleOverlayMode)}
+                className="rounded border border-[#283042] bg-[#181d28] px-2 py-0.5 text-[11px] text-slate-200"
+              >
+                <option value="off">关闭</option>
+                <option value="blues">布鲁斯音阶 (Blues)</option>
+                <option value="major_pentatonic">大调五声音阶</option>
+                <option value="natural_minor">自然小调音阶</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setShowPitchCurve((v) => !v)}
+                className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
+                  showPitchCurve
+                    ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                    : 'border-[#283042] bg-[#181d28] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {showPitchCurve ? '隐藏音高轨迹' : '显示音高轨迹'}
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="grid gap-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] p-3"
+            style={{ gridTemplateColumns: `repeat(${holes.length}, minmax(0, 1fr))` }}
+          >
+            {holes.map((h) => {
+              const highlight = getHoleHighlight(h.hole);
+              const isSmall = type === 'tremolo24' || type === 'chromatic16';
+              const isChromatic =
+                type === 'chromatic12' || type === 'chromatic14' || type === 'chromatic16';
+              const activeHole = match?.hole === h.hole;
+              const activeAction = activeHole ? match?.action : null;
+              const scaleInfo =
+                scaleMode !== 'off' ? getHoleScaleMatches(h, songKeyIndex, scaleMode) : null;
+
+              return (
+                <div
+                  key={h.hole}
+                  className={`grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md border border-[#242c3d] bg-[#181d28] py-2 transition-all duration-75 ${highlight}`}
                 >
-                  {h.holeLabel}
-                </span>
-
-                {/* 吸气 + 半音阶推杆吸（顶部对齐紧贴孔号） */}
-                <div className="flex flex-col items-center justify-start self-start gap-0.5 leading-tight min-h-[24px]">
-                  <span
-                    className={`font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
-                      activeAction === 'draw' ? 'font-bold text-orange-200' : 'text-orange-300/90'
-                    }`}
-                  >
-                    {h.drawMidi >= 0 ? (
-                      <NoteOrJianpu
-                        midi={h.drawMidi}
-                        mode={notationMode}
-                        harpKey={harpKey}
-                        type={type}
-                        octaveShift={octaveShift}
-                      />
-                    ) : (
-                      '·'
-                    )}
-                  </span>
-                  {isChromatic && h.slideDrawMidi !== undefined && (
+                  {/* 吹气 + 半音阶推杆吹（底部对齐紧贴孔号） */}
+                  <div className="flex flex-col items-center justify-end self-end gap-0.5 leading-tight min-h-[24px]">
                     <span
-                      className={`font-mono ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
-                        activeAction === 'slide_draw'
-                          ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
-                          : 'text-teal-400/70'
+                      className={`inline-flex items-center gap-0.5 font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
+                        activeAction === 'blow' ? 'font-bold text-sky-200' : 'text-sky-300/90'
+                      } ${
+                        scaleInfo?.blowInScale
+                          ? 'rounded bg-sky-500/15 px-1 ring-1 ring-sky-400/50'
+                          : ''
                       }`}
                     >
-                      <NoteOrJianpu
-                        midi={h.slideDrawMidi}
-                        mode={notationMode}
-                        harpKey={harpKey}
-                        type={type}
-                        octaveShift={octaveShift}
-                      />
+                      {scaleInfo?.blowIsRoot && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="主音 (Root)" />
+                      )}
+                      {h.blowMidi >= 0 ? (
+                        <NoteOrJianpu
+                          midi={h.blowMidi}
+                          mode={notationMode}
+                          harpKey={harpKey}
+                          type={type}
+                          octaveShift={octaveShift}
+                        />
+                      ) : (
+                        '·'
+                      )}
                     </span>
-                  )}
+                    {isChromatic && h.slideBlowMidi !== undefined && (
+                      <span
+                        className={`font-mono ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
+                          activeAction === 'slide_blow'
+                            ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
+                            : 'text-teal-400/70'
+                        }`}
+                      >
+                        <NoteOrJianpu
+                          midi={h.slideBlowMidi}
+                          mode={notationMode}
+                          harpKey={harpKey}
+                          type={type}
+                          octaveShift={octaveShift}
+                        />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative flex items-center justify-center">
+                    <span
+                      title={h.isBassExtension ? '倍低音区孔位' : undefined}
+                      className={`flex items-center justify-center rounded font-mono font-bold ${
+                        h.isBassExtension
+                          ? 'bg-indigo-950/70 text-indigo-300 border border-indigo-500/30'
+                          : 'bg-[#0c0e14] text-slate-200'
+                      } ${isSmall ? 'h-5 w-6 text-[10px]' : 'h-7 w-7 text-xs'}`}
+                    >
+                      {h.holeLabel}
+                    </span>
+                    {scaleInfo?.bendInScale && (
+                      <span
+                        title="此孔压音包含音阶音"
+                        className="absolute -right-2 -bottom-1 rounded bg-purple-500/80 px-0.5 text-[8px] font-bold leading-tight text-white"
+                      >
+                        压
+                      </span>
+                    )}
+                  </div>
+
+                  {/* 吸气 + 半音阶推杆吸（顶部对齐紧贴孔号） */}
+                  <div className="flex flex-col items-center justify-start self-start gap-0.5 leading-tight min-h-[24px]">
+                    <span
+                      className={`inline-flex items-center gap-0.5 font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
+                        activeAction === 'draw' ? 'font-bold text-orange-200' : 'text-orange-300/90'
+                      } ${
+                        scaleInfo?.drawInScale
+                          ? 'rounded bg-orange-500/15 px-1 ring-1 ring-orange-400/50'
+                          : ''
+                      }`}
+                    >
+                      {scaleInfo?.drawIsRoot && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="主音 (Root)" />
+                      )}
+                      {h.drawMidi >= 0 ? (
+                        <NoteOrJianpu
+                          midi={h.drawMidi}
+                          mode={notationMode}
+                          harpKey={harpKey}
+                          type={type}
+                          octaveShift={octaveShift}
+                        />
+                      ) : (
+                        '·'
+                      )}
+                    </span>
+                    {isChromatic && h.slideDrawMidi !== undefined && (
+                      <span
+                        className={`font-mono ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
+                          activeAction === 'slide_draw'
+                            ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
+                            : 'text-teal-400/70'
+                        }`}
+                      >
+                        <NoteOrJianpu
+                          midi={h.slideDrawMidi}
+                          mode={notationMode}
+                          harpKey={harpKey}
+                          type={type}
+                          octaveShift={octaveShift}
+                        />
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+
+          {showPitchCurve && (
+            <PitchTrajectoryPanel match={match} pitchHz={pitchHz} />
+          )}
         </div>
       ))}
     </section>
@@ -389,6 +530,106 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
 };
 
 const A4_PRESETS = [440, 442, 443, 444];
+
+const PitchTrajectoryPanel: React.FC<{
+  match: PitchMatchResult | null;
+  pitchHz: number | null;
+}> = ({ match, pitchHz }) => {
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const historyRef = React.useRef<Array<{ cents: number; key: string } | null>>([]);
+  const maxPoints = 140;
+
+  React.useEffect(() => {
+    const arr = historyRef.current;
+    if (match && pitchHz) {
+      const clamped = Math.max(-50, Math.min(50, match.centsOffset));
+      arr.push({ cents: clamped, key: `${match.hole}-${match.action}` });
+    } else {
+      arr.push(null);
+    }
+    if (arr.length > maxPoints) {
+      arr.splice(0, arr.length - maxPoints);
+    }
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // 中心 ±10¢ 稳定绿区
+    const bandTop = h * 0.4;
+    const bandHeight = h * 0.2;
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.08)';
+    ctx.fillRect(0, bandTop, w, bandHeight);
+
+    // 基准线 0¢
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    // ±25¢ 虚线
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    for (const ratio of [0.25, 0.75]) {
+      ctx.beginPath();
+      ctx.moveTo(0, h * ratio);
+      ctx.lineTo(w, h * ratio);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 绘制实时音高轨迹折线
+    const stepX = w / (maxPoints - 1);
+    const offsetStart = maxPoints - arr.length;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (let i = 1; i < arr.length; i++) {
+      const prev = arr[i - 1];
+      const curr = arr[i];
+      if (!prev || !curr) continue;
+      if (prev.key !== curr.key && Math.abs(prev.cents - curr.cents) > 35) continue;
+
+      const x1 = (offsetStart + i - 1) * stepX;
+      const y1 = h / 2 - (prev.cents / 50) * (h * 0.44);
+      const x2 = (offsetStart + i) * stepX;
+      const y2 = h / 2 - (curr.cents / 50) * (h * 0.44);
+
+      const inTune = Math.abs(curr.cents) <= 10;
+      ctx.strokeStyle = inTune ? '#34d399' : curr.cents < 0 ? '#38bdf8' : '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+  }, [match, pitchHz]);
+
+  return (
+    <div className="rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2">
+      <div className="mb-1 flex items-center justify-between text-[11px] text-slate-400">
+        <span className="font-medium text-slate-300">实时音高轨迹（压音 / 颤音波形）</span>
+        <span className="font-mono text-[10px] text-slate-500">
+          绿区 ±10¢ 稳定 · 上高(+50¢) / 下低(-50¢)
+        </span>
+      </div>
+      <canvas
+        ref={canvasRef}
+        width={760}
+        height={64}
+        className="h-16 w-full rounded bg-[#080a0f]"
+      />
+    </div>
+  );
+};
 
 const ReedTunerPanel: React.FC<{
   t: I18nDict;

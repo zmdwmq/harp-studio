@@ -184,3 +184,13 @@
 - 新增矢量图标 `build/icon.svg`、`public/icon.svg` 及多尺寸 Windows 图标 `build/icon.ico` / `build/icon.png`。
 - 配置 `package.json`（`build.win.icon`）、`electron/main.ts`（窗口图标）与 `index.html`（网页 Favicon）。
 - 版本号递增至 `v0.20`（`0.20.0`）。
+
+## [2026-11-27] feat | 一键出片：导出带动态口琴孔位动画的 720p 视频（v0.21）
+- 新增 `src/audio/VideoExporter.ts`：基于 Canvas 720p + WebAudio + `MediaRecorder`（VP9/VP8 + Opus）合成 `.webm` 视频，渲染曲名/调性标题、44 段动态音频波形、口琴实时音高孔位高亮动画与进度水印。
+- `AudioEngine.ts` 新增 `renderMixAndHarpBuffers()`，分离口琴纯轨用于无伴奏干扰的精准音高追踪。
+- `App.tsx` 与 `i18n.ts` 新增「视频」导出按钮、实时进度百分比与一键取消支持；版本号递增至 `v0.21`（`0.21.0`）。
+
+## [2026-11-27] feat | 实时音高轨迹图与把位/布鲁斯音阶高亮（v0.22）
+- `harmonicaMap.ts`：新增 `calculatePositionFromSongKey()`（五度圈把位计算）、`getScalePitchClasses()` 与 `getHoleScaleMatches()`（支持布鲁斯音阶、大调五声与自然小调）。
+- `HarmonicaVisualizer.tsx`：舞台新增曲目调性与把位自动计算、孔位音阶高亮（含主音标点与压音音阶 `压` 徽标），以及 140 帧实时滚动音高轨迹图（方便练压音与颤音稳定性）。
+- 补充 `core.test.ts` 把位与音阶单元测试，版本号递增至 `v0.22`（`0.22.0`）。

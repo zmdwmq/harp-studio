@@ -1,6 +1,6 @@
 {
   "name": "harp-studio",
-  "version": "0.20.0",
+  "version": "0.22.0",
   "private": true,
   "description": "HarpStudio 口琴录音工坊 — 专为口琴玩家打造的现代练琴、伴奏移调与录音工作站",
   "main": "dist-electron/main.js",
