@@ -20,7 +20,7 @@ import {
   compressProjectJson,
   decompressProjectBytes,
 } from './core/projectSerializer';
-import type { PluginHostContext } from './core/pluginSystem';
+import type { PluginHostContext, PluginMetronomePreset } from './core/pluginSystem';
 import { platformAdapter } from './adapters/platformAdapter';
 import { HeaderBar, ThemePreference, UiMode } from './components/HeaderBar';
 import { WaveformPanel } from './components/WaveformPanel';
@@ -180,6 +180,8 @@ export default function App() {
     pluginThemes,
     pluginTunings,
     pluginTabs,
+    pluginMetronomePresets,
+    metronomePluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,
@@ -187,6 +189,32 @@ export default function App() {
     handleExportJsonPlugin,
     handleUninstallPlugin,
   } = usePluginSystem(setStatusMsg);
+
+  React.useEffect(() => {
+    if (!metronomePluginEnabled && metroEnabled) {
+      setMetroEnabled(false);
+      engine.setMetronomeConfig({ enabled: false });
+    }
+  }, [metronomePluginEnabled, metroEnabled, engine]);
+
+  const handleApplyMetronomePreset = React.useCallback(
+    (preset: PluginMetronomePreset) => {
+      setMetroBpm(preset.bpm);
+      setMetroBeats(preset.beatsPerBar);
+      setMetroSubdivision(preset.subdivision);
+      if (preset.sound) {
+        setMetroSound(preset.sound);
+      }
+      engine.setMetronomeConfig({
+        bpm: preset.bpm,
+        beatsPerBar: preset.beatsPerBar,
+        subdivision: preset.subdivision,
+        ...(preset.sound ? { sound: preset.sound } : {}),
+      });
+      setStatusMsg(`已应用节拍预设：${preset.name} (${preset.bpm} BPM)`);
+    },
+    [engine]
+  );
 
   const [customPresets, setCustomPresets] = React.useState<DspPreset[]>(() => loadCustomPresets());
   const [selectedPluginTuningId, setSelectedPluginTuningId] = React.useState<string | null>(null);
@@ -921,6 +949,9 @@ export default function App() {
           metroSound={metroSound}
           metroVol={metroVol}
           currentBeat={currentBeat}
+          metronomePluginEnabled={metronomePluginEnabled}
+          pluginMetronomePresets={pluginMetronomePresets}
+          onApplyMetronomePreset={handleApplyMetronomePreset}
           onToggleMetro={() => {
             const next = !metroEnabled;
             setMetroEnabled(next);
@@ -1109,7 +1140,7 @@ export default function App() {
           onOpenCircleOfFifths={() => setShowCircleOfFifths(true)}
         />
 
-        {uiMode === 'advanced' && (
+        {uiMode === 'advanced' && metronomePluginEnabled && (
           <MetronomeBar
             t={t}
             enabled={metroEnabled}
@@ -1119,6 +1150,8 @@ export default function App() {
             sound={metroSound}
             volume={metroVol}
             currentBeat={currentBeat}
+            presets={pluginMetronomePresets}
+            onApplyPreset={handleApplyMetronomePreset}
             onToggle={() => {
               const next = !metroEnabled;
               setMetroEnabled(next);

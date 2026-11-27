@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   BUILTIN_FOLLOW_ALONG_PLUGIN,
+  BUILTIN_METRONOME_PLUGIN,
   BUILTIN_THEME_PACK_PLUGIN,
   BUILTIN_TONE_PACK_PLUGIN,
   PluginManager,
@@ -25,6 +26,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     pm.register(BUILTIN_TONE_PACK_PLUGIN, true);
     pm.register(BUILTIN_THEME_PACK_PLUGIN, true);
     pm.register(BUILTIN_FOLLOW_ALONG_PLUGIN, true);
+    pm.register(BUILTIN_METRONOME_PLUGIN, true);
     pm.register(createAccuracyTrackerPlugin().plugin, true);
     for (const cp of loadCommunityPlugins()) {
       pm.register(cp, true);
@@ -92,6 +94,15 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   const pluginTabs = React.useMemo(
     () => pluginManager.getEnabledTabs(),
     [pluginManager, pluginEntries]
+  );
+  const pluginMetronomePresets = React.useMemo(
+    () => pluginManager.getEnabledMetronomePresets(),
+    [pluginManager, pluginEntries]
+  );
+  const metronomePluginEnabled = React.useMemo(
+    () =>
+      pluginEntries.some((e) => e.plugin.id === BUILTIN_METRONOME_PLUGIN.id && e.enabled),
+    [pluginEntries]
   );
   const pluginActions = React.useMemo(
     () => pluginManager.getEnabledActions(),
@@ -180,6 +191,8 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     pluginThemes,
     pluginTunings,
     pluginTabs,
+    pluginMetronomePresets,
+    metronomePluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,

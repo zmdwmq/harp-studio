@@ -33,6 +33,15 @@ export interface PluginTabSong {
   author?: string;
 }
 
+export interface PluginMetronomePreset {
+  id: string;
+  name: string;
+  bpm: number;
+  beatsPerBar: number;
+  subdivision: 'quarter' | 'eighth' | 'triplet' | 'sixteenth' | 'swing';
+  sound?: 'electronic' | 'woodblock' | 'drumkit' | 'cowbell';
+}
+
 export interface PluginAction {
   id: string;
   label: string;
@@ -61,6 +70,8 @@ export interface HarpStudioPlugin {
   themes?: PluginTheme[];
   /** 插件注入的动态跟吹练习曲谱 */
   tabs?: PluginTabSong[];
+  /** 插件注入的节拍器节奏型预设 */
+  metronomePresets?: PluginMetronomePreset[];
   /** 插件注入的快捷动作按钮 */
   actions?: PluginAction[];
   /** 实时音高识别钩子 */
@@ -131,6 +142,10 @@ export class PluginManager {
 
   getEnabledTabs(): PluginTabSong[] {
     return this.getEnabledPlugins().flatMap((p) => p.tabs ?? []);
+  }
+
+  getEnabledMetronomePresets(): PluginMetronomePreset[] {
+    return this.getEnabledPlugins().flatMap((p) => p.metronomePresets ?? []);
   }
 
   getEnabledActions(): { pluginId: string; action: PluginAction }[] {
@@ -361,6 +376,42 @@ export const BUILTIN_FOLLOW_ALONG_PLUGIN: HarpStudioPlugin = {
   ],
 };
 
+/** 内置示例插件 4：可开关节拍器与布鲁斯节奏型扩展包 */
+export const BUILTIN_METRONOME_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.metronome',
+  name: '节拍器与口琴节奏型扩展',
+  version: '1.0.0',
+  author: 'HarpStudio Official',
+  description: '控制主界面与移动端节拍器面板显隐，并内置布鲁斯 Shuffle、民谣 6/8 等节奏型预设',
+  isBuiltin: true,
+  metronomePresets: [
+    {
+      id: 'metro_blues_shuffle_12_8',
+      name: '12/8 布鲁斯 Shuffle',
+      bpm: 76,
+      beatsPerBar: 12,
+      subdivision: 'swing',
+      sound: 'drumkit',
+    },
+    {
+      id: 'metro_chicago_4_4',
+      name: '4/4 芝加哥摇摆',
+      bpm: 92,
+      beatsPerBar: 4,
+      subdivision: 'swing',
+      sound: 'woodblock',
+    },
+    {
+      id: 'metro_folk_6_8',
+      name: '6/8 民谣摇曳',
+      bpm: 104,
+      beatsPerBar: 6,
+      subdivision: 'quarter',
+      sound: 'woodblock',
+    },
+  ],
+};
+
 const REQUIRED_THEME_VARS: (keyof PluginTheme['vars'])[] = [
   'bg',
   'panel',
@@ -423,6 +474,9 @@ export function parseJsonPlugin(jsonText: string): HarpStudioPlugin {
     tunings: Array.isArray(obj.tunings) ? (obj.tunings as PluginTuningExtension[]) : undefined,
     themes: Array.isArray(obj.themes) ? (obj.themes as PluginTheme[]) : undefined,
     tabs: Array.isArray(obj.tabs) ? (obj.tabs as PluginTabSong[]) : undefined,
+    metronomePresets: Array.isArray(obj.metronomePresets)
+      ? (obj.metronomePresets as PluginMetronomePreset[])
+      : undefined,
   };
 }
 
@@ -439,5 +493,6 @@ export function serializePluginToJson(plugin: HarpStudioPlugin): string {
   if (plugin.tunings?.length) payload.tunings = plugin.tunings;
   if (plugin.themes?.length) payload.themes = plugin.themes;
   if (plugin.tabs?.length) payload.tabs = plugin.tabs;
+  if (plugin.metronomePresets?.length) payload.metronomePresets = plugin.metronomePresets;
   return JSON.stringify(payload, null, 2);
 }

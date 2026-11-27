@@ -262,3 +262,11 @@
 - `harmonicaMap.ts` 与 `tabParser.ts`：新增 `jianpuToMidi()`、`mapMidiToHarmonicaTarget()` 与 `parseJianpuTab()`，支持标准简谱（`1–7`、升降 `#/b`、低音 `,` / 高音 `'`、拍数 `(N)`、休止 `0`），按当前口琴类型、调性与调弦实时自动映射到对应孔位与吹/吸/推杆/压音动作。
 - `FollowAlongPanel.tsx` 与 `pluginSystem.ts`：滚动谱面主显示标准简谱排版（带高低音点与升降号），下方显示实时映射孔位；新增「导入简谱（`.txt / .json`）」功能并持久化至本地。
 - 更新 `core.test.ts` 十孔与半音阶简谱映射测试，版本号更新为桌面 `v0.34` / 安卓 `v0.13`。
+
+## [2026-11-27] feat | 将节拍器模块插件化（builtin.metronome v1.0.0）
+- `src/core/pluginSystem.ts` 与 `src/hooks/usePluginSystem.ts`：新增 `PluginMetronomePreset` 扩展点、`PluginManager.getEnabledMetronomePresets()` 及内置可开关插件 `BUILTIN_METRONOME_PLUGIN`（`builtin.metronome` v1.0.0，内置 12/8 布鲁斯 Shuffle、4/4 芝加哥摇摆、6/8 民谣摇曳三组节奏预设，同步支持 `.harp-plugin.json` 导入导出）。
+- `src/components/MetronomeBar.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：桌面端（高级模式）与移动端均受 `metronomePluginEnabled` 控制显隐，关闭插件时自动停止节拍器发声，同时保留底层 `AudioEngine` 预备拍时钟以保障录音/跟吹预备拍正常运作。
+- `src/core/__tests__/core.test.ts`：补充 `builtin.metronome` 开关与 `getEnabledMetronomePresets()` 单元测试；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-27] chore | 递增主程序版本号（桌面 v0.35 / 安卓 v0.14）
+- 同步更新 `src/core/version.ts`、`package.json` 及 `harp-studio-android` 的 `package.json`、`android/app/build.gradle`（`versionCode 14`、`versionName "0.14"`）。

@@ -2,6 +2,7 @@ import React from 'react';
 import { Timer, Volume2, Play, Square } from 'lucide-react';
 import { MetronomeSound, MetronomeSubdivision } from '../audio/AudioEngine';
 import { I18nDict } from '../core/i18n';
+import { PluginMetronomePreset } from '../core/pluginSystem';
 
 interface MetronomeBarProps {
   t: I18nDict;
@@ -12,6 +13,8 @@ interface MetronomeBarProps {
   sound: MetronomeSound;
   volume: number;
   currentBeat: number;
+  presets?: PluginMetronomePreset[];
+  onApplyPreset?: (preset: PluginMetronomePreset) => void;
   onToggle: () => void;
   onChangeBpm: (bpm: number) => void;
   onChangeBeatsPerBar: (beats: number) => void;
@@ -39,6 +42,8 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
   sound,
   volume,
   currentBeat,
+  presets,
+  onApplyPreset,
   onToggle,
   onChangeBpm,
   onChangeBeatsPerBar,
@@ -196,6 +201,27 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
             title="节拍器音量（不混入导出成品）"
           />
         </div>
+
+        {presets && presets.length > 0 && onApplyPreset && (
+          <select
+            value=""
+            onChange={(e) => {
+              const found = presets.find((p) => p.id === e.target.value);
+              if (found) onApplyPreset(found);
+            }}
+            title="节奏型预设（来自插件）"
+            className="rounded border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-amber-300"
+          >
+            <option value="" disabled>
+              节奏预设 ({presets.length})
+            </option>
+            {presets.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name} ({preset.bpm} BPM)
+              </option>
+            ))}
+          </select>
+        )}
       </div>
     </section>
   );

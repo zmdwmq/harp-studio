@@ -351,4 +351,18 @@ describe('pluginSystem', () => {
     expect(report.missCount).toBe(2);
     expect(report.totalScore).toBeGreaterThan(40);
   });
+
+  it('registers builtin.metronome and toggles getEnabledMetronomePresets', async () => {
+    const { PluginManager, BUILTIN_METRONOME_PLUGIN } = await import('../pluginSystem');
+    const pm = new PluginManager();
+    pm.register(BUILTIN_METRONOME_PLUGIN, true);
+    expect(pm.getEnabledPlugins().some((p) => p.id === BUILTIN_METRONOME_PLUGIN.id)).toBe(true);
+    const presets = pm.getEnabledMetronomePresets();
+    expect(presets.length).toBeGreaterThanOrEqual(3);
+    expect(presets[0]).toHaveProperty('bpm');
+
+    pm.setEnabled(BUILTIN_METRONOME_PLUGIN.id, false);
+    expect(pm.getEnabledPlugins().some((p) => p.id === BUILTIN_METRONOME_PLUGIN.id)).toBe(false);
+    expect(pm.getEnabledMetronomePresets()).toHaveLength(0);
+  });
 });

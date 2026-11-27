@@ -36,7 +36,7 @@ import {
   HarmonicaType,
 } from '../core/harmonicaMap';
 import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../core/i18n';
-import { PluginTabSong, PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
+import { PluginMetronomePreset, PluginTabSong, PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 import { ANDROID_APP_VERSION } from '../core/version';
 import { ThemePreference } from './HeaderBar';
 import { HarmonicaVisualizer } from './HarmonicaVisualizer';
@@ -100,6 +100,9 @@ export interface MobileLayoutProps {
   metroSound: MetronomeSound;
   metroVol: number;
   currentBeat: number;
+  metronomePluginEnabled: boolean;
+  pluginMetronomePresets: PluginMetronomePreset[];
+  onApplyMetronomePreset: (preset: PluginMetronomePreset) => void;
   onToggleMetro: () => void;
   onChangeMetroBpm: (bpm: number) => void;
   onChangeMetroBeats: (beats: number) => void;
@@ -223,6 +226,9 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
     metroSound,
     metroVol,
     currentBeat,
+    metronomePluginEnabled,
+    pluginMetronomePresets,
+    onApplyMetronomePreset,
     onToggleMetro,
     onChangeMetroBpm,
     onChangeMetroBeats,
@@ -371,22 +377,26 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
                 onStatusMessage={onStatusMessage}
               />
             )}
-            <MetronomeBar
-              t={t}
-              enabled={metroEnabled}
-              bpm={metroBpm}
-              beatsPerBar={metroBeats}
-              subdivision={metroSubdivision}
-              sound={metroSound}
-              volume={metroVol}
-              currentBeat={currentBeat}
-              onToggle={onToggleMetro}
-              onChangeBpm={onChangeMetroBpm}
-              onChangeBeatsPerBar={onChangeMetroBeats}
-              onChangeSubdivision={onChangeMetroSubdivision}
-              onChangeSound={onChangeMetroSound}
-              onChangeVolume={onChangeMetroVol}
-            />
+            {metronomePluginEnabled && (
+              <MetronomeBar
+                t={t}
+                enabled={metroEnabled}
+                bpm={metroBpm}
+                beatsPerBar={metroBeats}
+                subdivision={metroSubdivision}
+                sound={metroSound}
+                volume={metroVol}
+                currentBeat={currentBeat}
+                presets={pluginMetronomePresets}
+                onApplyPreset={onApplyMetronomePreset}
+                onToggle={onToggleMetro}
+                onChangeBpm={onChangeMetroBpm}
+                onChangeBeatsPerBar={onChangeMetroBeats}
+                onChangeSubdivision={onChangeMetroSubdivision}
+                onChangeSound={onChangeMetroSound}
+                onChangeVolume={onChangeMetroVol}
+              />
+            )}
           </>
         )}
 
