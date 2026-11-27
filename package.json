@@ -1,6 +1,6 @@
 {
   "name": "harp-studio",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": true,
   "description": "HarpStudio 口琴录音工坊 — 专为口琴玩家打造的现代练琴、伴奏移调与录音工作站",
   "main": "dist-electron/main.js",
@@ -9,6 +9,7 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "dist:win": "npm run build && electron-builder --win",
+    "cap:sync": "npm run build && npx cap sync android",
     "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "typecheck": "tsc --noEmit"
   },
@@ -35,11 +36,14 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@types/node": "^22.9.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

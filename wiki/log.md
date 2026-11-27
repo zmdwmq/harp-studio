@@ -237,3 +237,13 @@
 - 新增 `src/core/noiseGate.ts`（`NoiseGateProcessor`）：在录音前端平滑过滤呼吸、风扇与环境底噪，支持开关与 `-60dB ~ -25dB` 阈值调节。
 - `AudioEngine.ts`、`projectSerializer.ts` 与 `TrackListPanel.tsx`：新增单轨 `fadeInMs` / `fadeOutMs` 淡入淡出包络（新录轨默认 `15ms / 30ms` 消除起音/收尾咔哒声，机架支持一键循环切换 `0~300ms`），实时试听、离线 WAV/MP3/视频导出及 `.harpproj` 存档全链路生效。
 - 补充 `core.test.ts` 噪声门阈值衰减与放行单元测试，版本号递增至 `v0.30`（`0.30.0`）。
+
+## [2026-11-27] feat | 安卓移动端 4-Tab 工作台与 Capacitor Android 工程初始化（v0.31）
+- 初始化 Capacitor Android 原生工程（`capacitor.config.ts`、`android/`、`AndroidManifest.xml` 补充 `RECORD_AUDIO` 与 `MODIFY_AUDIO_SETTINGS` 权限），并新增 `.github/workflows/android-apk.yml` 实现云端自动构建 Debug APK。
+- 新增 `src/components/MobileLayout.tsx`：提供顶部精简栏（口琴/调性底部选择器、电平条、开麦、桌面端切换）、底部 4-Tab 导航（舞台 / 录音 / 音色 / 更多）、大号圆形拇指录音键及全屏预备拍大字倒计时浮层。
+- 更新 `HarmonicaVisualizer.tsx`、`HeaderBar.tsx` 与 `App.tsx`：窄屏或原生安卓端自动切换移动布局（支持手动切换桌面/移动视图），超过 10 孔口琴自动启用横向滑动视口并居中跟随高亮当前吹奏孔位。
+- 版本号递增至 `v0.31`（`0.31.0`）。
+
+## [2026-11-27] chore | 确立安卓版独立版本号规范（从 v0.10 起步）
+- `src/core/version.ts` 新增 `ANDROID_APP_VERSION = 'v0.10'`，与桌面/Web 端 `APP_VERSION`（`v0.31`）独立迭代。
+- `android/app/build.gradle` 设置 `versionCode 10`、`versionName "0.10"`；`MobileLayout.tsx` 底部显示 `HarpStudio Android v0.10`。

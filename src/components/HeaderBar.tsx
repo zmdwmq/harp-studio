@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, Headphones, Palette, Globe, HelpCircle, Puzzle, Footprints } from 'lucide-react';
+import { Mic, Headphones, Palette, Globe, HelpCircle, Puzzle, Footprints, Smartphone } from 'lucide-react';
 import { AudioInputDevice, MeterAndPitchFrame } from '../audio/AudioEngine';
 import {
   ChromaticTuning,
@@ -53,6 +53,7 @@ interface HeaderBarProps {
   onOpenPlugins: () => void;
   onOpenPedal: () => void;
   midiDeviceCount?: number;
+  onSwitchToMobile?: () => void;
   onOpenHelp: () => void;
 }
 
@@ -87,6 +88,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenPlugins,
   onOpenPedal,
   midiDeviceCount = 0,
+  onSwitchToMobile,
   onOpenHelp,
 }) => {
   const meterPct = Math.min(100, Math.round(meter.rms * 320));
@@ -336,6 +338,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <Puzzle className="h-3.5 w-3.5" />
           {t.pluginsBtn}
         </button>
+
+        {onSwitchToMobile && (
+          <button
+            onClick={onSwitchToMobile}
+            title="切换至手机 4-Tab 移动布局"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+          >
+            <Smartphone className="h-3.5 w-3.5" />
+            <span>移动版</span>
+          </button>
+        )}
 
         <button
           onClick={onOpenHelp}

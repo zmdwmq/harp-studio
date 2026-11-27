@@ -27,6 +27,7 @@ interface HarmonicaVisualizerProps {
   diatonicTuning?: DiatonicTuning;
   chromaticTuning?: ChromaticTuning;
   customHolesC?: HarmonicaHole[];
+  mobileView?: boolean;
   pitchHz: number | null;
   match: PitchMatchResult | null;
   tuner: ChromaticTunerResult | null;
@@ -85,6 +86,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   diatonicTuning = 'richter',
   chromaticTuning = 'solo',
   customHolesC,
+  mobileView = false,
   pitchHz,
   match,
   tuner,
@@ -143,6 +145,14 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
     () => getHarmonicaLayout(type, harpKey, diatonicTuning, chromaticTuning, customHolesC),
     [type, harpKey, diatonicTuning, chromaticTuning, customHolesC]
   );
+  const holeCardRefs = React.useRef<Record<number, HTMLDivElement | null>>({});
+  const useHorizontalStrip = mobileView && holes.length > 10;
+
+  React.useEffect(() => {
+    if (!useHorizontalStrip || !match?.hole) return;
+    const el = holeCardRefs.current[match.hole];
+    el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [useHorizontalStrip, match?.hole]);
   const positionNum = React.useMemo(
     () => calculatePositionFromSongKey(harpKey, songKeyIndex),
     [harpKey, songKeyIndex]
@@ -390,12 +400,20 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
           </div>
 
           <div
-            className="grid gap-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] p-3"
-            style={{ gridTemplateColumns: `repeat(${holes.length}, minmax(0, 1fr))` }}
+            className={
+              useHorizontalStrip
+                ? 'flex gap-2 overflow-x-auto snap-x rounded-lg border border-[#283042] bg-[#0c0e14] p-3'
+                : 'grid gap-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] p-3'
+            }
+            style={
+              useHorizontalStrip
+                ? undefined
+                : { gridTemplateColumns: `repeat(${holes.length}, minmax(0, 1fr))` }
+            }
           >
             {holes.map((h) => {
               const highlight = getHoleHighlight(h.hole);
-              const isSmall = type === 'tremolo24' || type === 'chromatic16';
+              const isSmall = !useHorizontalStrip && (type === 'tremolo24' || type === 'chromatic16');
               const isChromatic =
                 type === 'chromatic12' || type === 'chromatic14' || type === 'chromatic16';
               const activeHole = match?.hole === h.hole;
@@ -406,7 +424,12 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
               return (
                 <div
                   key={h.hole}
-                  className={`grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md border border-[#242c3d] bg-[#181d28] py-2 transition-all duration-75 ${highlight}`}
+                  ref={(el) => {
+                    holeCardRefs.current[h.hole] = el;
+                  }}
+                  className={`grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md border border-[#242c3d] bg-[#181d28] py-2 transition-all duration-75 ${
+                    useHorizontalStrip ? 'min-w-[54px] shrink-0 snap-center' : ''
+                  } ${mobileView && activeHole ? 'scale-105' : ''} ${highlight}`}
                 >
                   {/* 吹气 + 半音阶推杆吹（底部对齐紧贴孔号） */}
                   <div className="flex flex-col items-center justify-end self-end gap-0.5 leading-tight min-h-[24px]">

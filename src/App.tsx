@@ -1,4 +1,5 @@
 import React from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Circle, Square, Play, Download, Volume2, Save, FolderOpen, Video } from 'lucide-react';
 import {
   AudioEngine,
@@ -31,6 +32,7 @@ import { HelpModal, OnboardingModal, ScrollingTipsTicker } from './components/He
 import { CircleOfFifthsModal } from './components/CircleOfFifthsModal';
 import { PluginManagerModal } from './components/PluginManagerModal';
 import { PedalConfigModal } from './components/PedalConfigModal';
+import { MobileLayout } from './components/MobileLayout';
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
 
@@ -85,6 +87,37 @@ export default function App() {
       return 'simple';
     }
   });
+  const [layoutMode, setLayoutMode] = React.useState<'auto' | 'mobile' | 'desktop'>(() => {
+    try {
+      const saved = localStorage.getItem('harpstudio_layout_mode_v1');
+      return saved === 'mobile' || saved === 'desktop' ? saved : 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+  const [isNarrowScreen, setIsNarrowScreen] = React.useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(max-width: 767px)');
+    const onChange = () => setIsNarrowScreen(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('harpstudio_layout_mode_v1', layoutMode);
+    } catch {
+      // ignore
+    }
+  }, [layoutMode]);
+
+  const useMobileLayout =
+    layoutMode === 'mobile' ||
+    (layoutMode === 'auto' && (isNarrowScreen || Capacitor.isNativePlatform()));
   const [themePref, setThemePref] = React.useState<ThemePreference>(() => loadThemePreference());
   const [locale, setLocale] = React.useState<AppLocale>(() => loadLocalePreference());
   const [showHelp, setShowHelp] = React.useState(false);
@@ -795,7 +828,172 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0c0e14] text-slate-100">
-      <HeaderBar
+      {useMobileLayout ? (
+        <MobileLayout
+          t={t}
+          locale={locale}
+          onChangeLocale={setLocale}
+          themePref={themePref}
+          pluginThemes={pluginThemes}
+          onChangeTheme={setThemePref}
+          harpType={harpType}
+          harpKey={harpKey}
+          diatonicTuning={diatonicTuning}
+          chromaticTuning={chromaticTuning}
+          pluginTunings={pluginTunings}
+          selectedPluginTuningId={selectedPluginTuningId}
+          activeCustomHolesC={activePluginTuning?.holesC}
+          onChangeHarpType={(ht) => {
+            setHarpType(ht);
+            engine.setHarmonicaConfig(ht, harpKey, diatonicTuning, chromaticTuning);
+          }}
+          onChangeHarpKey={(k) => {
+            setHarpKey(k);
+            engine.setHarmonicaConfig(harpType, k, diatonicTuning, chromaticTuning);
+          }}
+          onChangeDiatonicTuning={(tn) => {
+            setDiatonicTuning(tn);
+            engine.setHarmonicaConfig(harpType, harpKey, tn, chromaticTuning);
+          }}
+          onChangeChromaticTuning={(ct) => {
+            setChromaticTuning(ct);
+            engine.setHarmonicaConfig(harpType, harpKey, diatonicTuning, ct);
+          }}
+          onSelectPluginTuning={setSelectedPluginTuningId}
+          devices={devices}
+          selectedDeviceId={selectedDeviceId}
+          onSelectDevice={handleSelectDevice}
+          micActive={micActive}
+          onToggleMic={handleToggleMic}
+          meter={meter}
+          a4Hz={a4Hz}
+          onChangeA4Hz={(hz) => {
+            setA4Hz(hz);
+            engine.setA4Reference(hz);
+          }}
+          track={track}
+          currentTimeSec={currentTimeSec}
+          isPlaying={isPlaying}
+          tempoRate={tempoRate}
+          pitchSemitones={pitchSemitones}
+          loopEnabled={loopEnabled}
+          loopA={loopA}
+          loopB={loopB}
+          onImportTrack={handleImportTrack}
+          onTogglePlay={handleTogglePlay}
+          onStopPlay={handleStopPlay}
+          onSeek={(sec) => {
+            setCurrentTimeSec(sec);
+            if (isPlaying) engine.startPlayback(sec, false);
+          }}
+          onTempoChange={(tp) => {
+            setTempoRate(tp);
+            engine.setTempoAndPitch(tp, pitchSemitones);
+          }}
+          onPitchChange={(p) => {
+            setPitchSemitones(p);
+            engine.setTempoAndPitch(tempoRate, p);
+          }}
+          onSetLoopA={() => {
+            setLoopA(currentTimeSec);
+            engine.setLoop(loopEnabled, currentTimeSec, loopB);
+          }}
+          onSetLoopB={() => {
+            setLoopB(currentTimeSec);
+            engine.setLoop(loopEnabled, loopA, currentTimeSec);
+          }}
+          onToggleLoop={() => {
+            const next = !loopEnabled;
+            setLoopEnabled(next);
+            engine.setLoop(next, loopA, loopB);
+          }}
+          onOpenCircleOfFifths={() => setShowCircleOfFifths(true)}
+          metroEnabled={metroEnabled}
+          metroBpm={metroBpm}
+          metroBeats={metroBeats}
+          metroSubdivision={metroSubdivision}
+          metroSound={metroSound}
+          metroVol={metroVol}
+          currentBeat={currentBeat}
+          onToggleMetro={() => {
+            const next = !metroEnabled;
+            setMetroEnabled(next);
+            engine.setMetronomeConfig({
+              enabled: next,
+              bpm: metroBpm,
+              beatsPerBar: metroBeats,
+              subdivision: metroSubdivision,
+              sound: metroSound,
+              volume: metroVol,
+            });
+          }}
+          onChangeMetroBpm={(b) => {
+            setMetroBpm(b);
+            engine.setMetronomeConfig({ bpm: b });
+          }}
+          onChangeMetroBeats={(beats) => {
+            setMetroBeats(beats);
+            engine.setMetronomeConfig({ beatsPerBar: beats });
+          }}
+          onChangeMetroSubdivision={(sub) => {
+            setMetroSubdivision(sub);
+            engine.setMetronomeConfig({ subdivision: sub });
+          }}
+          onChangeMetroSound={(s) => {
+            setMetroSound(s);
+            engine.setMetronomeConfig({ sound: s });
+          }}
+          onChangeMetroVol={(v) => {
+            setMetroVol(v);
+            engine.setMetronomeConfig({ volume: v });
+          }}
+          allPresets={allPresets}
+          presetId={presetId}
+          editingParams={editingParams}
+          onSelectPreset={handleSelectPreset}
+          onChangeDspParams={handleChangeDspParams}
+          onSaveCustomPreset={handleSaveCustomPreset}
+          onDeleteCustomPreset={handleDeleteCustomPreset}
+          tracks={tracks}
+          onImportTrackToRack={handleImportTrackToRack}
+          onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
+          onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
+          isRecording={isRecording}
+          countInEnabled={countInEnabled}
+          onToggleCountIn={setCountInEnabled}
+          countInBeat={countInBeat}
+          recordWithBacking={recordWithBacking}
+          onToggleRecordWithBacking={setRecordWithBacking}
+          latencyCompensationMs={latencyCompensationMs}
+          onChangeLatencyMs={setLatencyCompensationMs}
+          isCalibrating={isCalibrating}
+          onCalibrateLatency={handleCalibrateLatency}
+          noiseGateEnabled={noiseGateEnabled}
+          onToggleNoiseGate={setNoiseGateEnabled}
+          noiseGateThresholdDb={noiseGateThresholdDb}
+          onChangeNoiseGateDb={setNoiseGateThresholdDb}
+          onToggleRecord={handleToggleRecord}
+          onPreviewMix={handlePreviewMix}
+          onExportAudio={handleExport}
+          onExportVideo={handleExportVideo}
+          videoExportProgress={videoExportProgress}
+          backingVol={backingVol}
+          onChangeBackingVol={(v) => {
+            setBackingVol(v);
+            engine.setBackingVolume(v);
+          }}
+          onSaveProject={handleSaveProject}
+          onOpenProject={handleOpenProject}
+          onOpenPlugins={() => setShowPlugins(true)}
+          onOpenPedal={() => setShowPedal(true)}
+          midiDeviceCount={midiDevices.length}
+          onOpenHelp={() => setShowHelp(true)}
+          onSwitchToDesktop={() => setLayoutMode('desktop')}
+          statusMsg={statusMsg}
+        />
+      ) : (
+        <>
+          <HeaderBar
         t={t}
         uiMode={uiMode}
         onChangeUiMode={setUiMode}
@@ -842,6 +1040,7 @@ export default function App() {
         onOpenPlugins={() => setShowPlugins(true)}
         onOpenPedal={() => setShowPedal(true)}
         midiDeviceCount={midiDevices.length}
+        onSwitchToMobile={() => setLayoutMode('mobile')}
         onOpenHelp={() => setShowHelp(true)}
       />
 
@@ -1210,6 +1409,8 @@ export default function App() {
           <ScrollingTipsTicker locale={locale} />
         </div>
       </footer>
+        </>
+      )}
 
       {showOnboarding && (
         <OnboardingModal
