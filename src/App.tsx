@@ -12,7 +12,7 @@ import {
 } from './audio/AudioEngine';
 import { startVideoExport } from './audio/VideoExporter';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
-import { ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
+import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
 import { AppLocale, TRANSLATIONS } from './core/i18n';
 import { APP_VERSION } from './core/version';
 import {
@@ -33,6 +33,7 @@ import { CircleOfFifthsModal } from './components/CircleOfFifthsModal';
 import { PluginManagerModal } from './components/PluginManagerModal';
 import { PedalConfigModal } from './components/PedalConfigModal';
 import { MobileLayout } from './components/MobileLayout';
+import { FollowAlongPanel } from './components/FollowAlongPanel';
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
 
@@ -178,6 +179,7 @@ export default function App() {
     pluginPresets,
     pluginThemes,
     pluginTunings,
+    pluginTabs,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,
@@ -252,6 +254,10 @@ export default function App() {
   const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const [backingVol, setBackingVol] = React.useState(0.75);
+  const [followAlongTargetCue, setFollowAlongTargetCue] = React.useState<{
+    hole: number;
+    action: BreathAction;
+  } | null>(null);
 
   React.useEffect(() => {
     try {
@@ -989,6 +995,20 @@ export default function App() {
           midiDeviceCount={midiDevices.length}
           onOpenHelp={() => setShowHelp(true)}
           onSwitchToDesktop={() => setLayoutMode('desktop')}
+          pluginTabs={pluginTabs}
+          followAlongTargetCue={followAlongTargetCue}
+          onFollowAlongTargetCueChange={setFollowAlongTargetCue}
+          onStartFollowCountIn={(bpmVal, onDone) =>
+            engine.startCountIn(
+              { bpm: bpmVal, beatsPerBar: metroBeats, sound: metroSound, volume: metroVol },
+              () => {},
+              onDone
+            )
+          }
+          onEnsureMic={async () => {
+            if (!micActive) await handleToggleMic();
+          }}
+          onStatusMessage={setStatusMsg}
           statusMsg={statusMsg}
         />
       ) : (
@@ -1141,6 +1161,7 @@ export default function App() {
           diatonicTuning={diatonicTuning}
           chromaticTuning={chromaticTuning}
           customHolesC={activePluginTuning?.holesC}
+          targetCue={followAlongTargetCue}
           pitchHz={meter.pitchHz}
           match={meter.match}
           tuner={meter.tuner}
@@ -1150,6 +1171,31 @@ export default function App() {
             engine.setA4Reference(hz);
           }}
         />
+
+        {pluginTabs.length > 0 && (
+          <FollowAlongPanel
+            tabs={pluginTabs}
+            harmonicaType={harpType}
+            harpKey={harpKey}
+            diatonicTuning={diatonicTuning}
+            chromaticTuning={chromaticTuning}
+            customHolesC={activePluginTuning?.holesC}
+            match={meter.match}
+            micActive={micActive}
+            onEnsureMic={async () => {
+              if (!micActive) await handleToggleMic();
+            }}
+            onStartCountIn={(bpmVal, onDone) =>
+              engine.startCountIn(
+                { bpm: bpmVal, beatsPerBar: metroBeats, sound: metroSound, volume: metroVol },
+                () => {},
+                onDone
+              )
+            }
+            onTargetCueChange={setFollowAlongTargetCue}
+            onStatusMessage={setStatusMsg}
+          />
+        )}
 
         {uiMode === 'advanced' && (
           <TrackListPanel

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
+  BreathAction,
   ChromaticTunerResult,
   ChromaticTuning,
   DiatonicTuning,
@@ -28,6 +29,7 @@ interface HarmonicaVisualizerProps {
   chromaticTuning?: ChromaticTuning;
   customHolesC?: HarmonicaHole[];
   mobileView?: boolean;
+  targetCue?: { hole: number; action: BreathAction } | null;
   pitchHz: number | null;
   match: PitchMatchResult | null;
   tuner: ChromaticTunerResult | null;
@@ -87,6 +89,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   chromaticTuning = 'solo',
   customHolesC,
   mobileView = false,
+  targetCue = null,
   pitchHz,
   match,
   tuner,
@@ -447,6 +450,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                 type === 'chromatic12' || type === 'chromatic14' || type === 'chromatic16';
               const activeHole = match?.hole === h.hole;
               const activeAction = activeHole ? match?.action : null;
+              const isTargetHole = targetCue?.hole === h.hole;
               const scaleInfo =
                 scaleMode !== 'off' ? getHoleScaleMatches(h, songKeyIndex, scaleMode) : null;
 
@@ -461,9 +465,16 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   } ${
                     highlightStyle
                       ? highlightStyle.card
-                      : 'border border-[#242c3d] bg-[#181d28]'
+                      : isTargetHole
+                        ? 'border-2 border-dashed border-emerald-400 bg-emerald-500/10'
+                        : 'border border-[#242c3d] bg-[#181d28]'
                   }`}
                 >
+                  {isTargetHole && !highlightStyle && (
+                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-emerald-500 px-1.5 py-0.5 text-[8px] font-bold leading-none text-slate-950 shadow">
+                      {targetCue?.action === 'draw' ? '目标↓吸' : targetCue?.action === 'draw_bend' ? '目标⤵压' : '目标↑吹'}
+                    </span>
+                  )}
                   {highlightStyle && (
                     <span
                       className={`absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none shadow ${highlightStyle.tagClass}`}

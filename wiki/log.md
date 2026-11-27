@@ -251,3 +251,14 @@
 ## [2026-11-27] ui | 强化浅色/深色全主题下口琴孔位吹奏高亮提示（桌面 v0.32 / 安卓 v0.11）
 - 修复 `HarmonicaVisualizer.tsx` 在浅色/复古/插件主题下因 `bg-[#181d28]` 与 `bg-[#0c0e14]` 被 `index.css` 的 `!important` 覆盖导致孔位高亮背景失效的问题。
 - 吹奏高亮时为当前孔位添加 2px 醒目边框、外发光、微放大（`scale-[1.04]`）、实心孔号底色、实心吹/吸音符胶囊与顶部方向徽标（`↑ 吹` / `↓ 吸` / `⤵ 压` / `⚡ 超` / `⇄ 推`），同步更新至桌面端（`v0.32`）与安卓端（`v0.11`）。
+
+## [2026-11-27] feat | 插件化动态跟吹曲谱与练琴得分报告（桌面 v0.33 / 安卓 v0.12）
+- 新增 `src/core/tabParser.ts`：孔位简谱解析器（`4 -4 5(2) | -3'(1.5)`）与 `PracticeScorer` 实时命中判定及 S/A/B/C 打分引擎。
+- `pluginSystem.ts` 与 `usePluginSystem.ts`：新增 `tabs?: PluginTabSong[]` 扩展点（同步支持 `.harp-plugin.json` 曲谱包导入导出），并内置可开关插件 `BUILTIN_FOLLOW_ALONG_PLUGIN`（含《欢乐颂》《小星星》《布鲁斯压音练习》）。
+- 新增 `src/components/FollowAlongPanel.tsx` 并接入 `HarmonicaVisualizer.tsx`、`App.tsx` 与 `MobileLayout.tsx`：支持选曲/自定义编谱、BPM 与预备拍、滚动谱面、舞台目标孔位虚线引导、练琴得分报告与一键导出 PNG 打卡图。
+- 补充 `core.test.ts` 曲谱解析与评分单元测试，版本号更新为桌面 `v0.33` / 安卓 `v0.12`。
+
+## [2026-11-27] feat | 升级为标准动态简谱跟吹，支持简谱导入与跨口琴自动孔位映射（桌面 v0.34 / 安卓 v0.13）
+- `harmonicaMap.ts` 与 `tabParser.ts`：新增 `jianpuToMidi()`、`mapMidiToHarmonicaTarget()` 与 `parseJianpuTab()`，支持标准简谱（`1–7`、升降 `#/b`、低音 `,` / 高音 `'`、拍数 `(N)`、休止 `0`），按当前口琴类型、调性与调弦实时自动映射到对应孔位与吹/吸/推杆/压音动作。
+- `FollowAlongPanel.tsx` 与 `pluginSystem.ts`：滚动谱面主显示标准简谱排版（带高低音点与升降号），下方显示实时映射孔位；新增「导入简谱（`.txt / .json`）」功能并持久化至本地。
+- 更新 `core.test.ts` 十孔与半音阶简谱映射测试，版本号更新为桌面 `v0.34` / 安卓 `v0.13`。

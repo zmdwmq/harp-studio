@@ -24,6 +24,15 @@ export interface PluginTheme {
   };
 }
 
+export interface PluginTabSong {
+  id: string;
+  title: string;
+  bpm: number;
+  harmonicaType: HarmonicaType;
+  notation: string;
+  author?: string;
+}
+
 export interface PluginAction {
   id: string;
   label: string;
@@ -50,6 +59,8 @@ export interface HarpStudioPlugin {
   tunings?: PluginTuningExtension[];
   /** 插件注入的界面主题 */
   themes?: PluginTheme[];
+  /** 插件注入的动态跟吹练习曲谱 */
+  tabs?: PluginTabSong[];
   /** 插件注入的快捷动作按钮 */
   actions?: PluginAction[];
   /** 实时音高识别钩子 */
@@ -116,6 +127,10 @@ export class PluginManager {
 
   getEnabledThemes(): PluginTheme[] {
     return this.getEnabledPlugins().flatMap((p) => p.themes ?? []);
+  }
+
+  getEnabledTabs(): PluginTabSong[] {
+    return this.getEnabledPlugins().flatMap((p) => p.tabs ?? []);
   }
 
   getEnabledActions(): { pluginId: string; action: PluginAction }[] {
@@ -307,6 +322,45 @@ export function createAccuracyTrackerPlugin(): {
   };
 }
 
+/** 内置示例插件 3：动态简谱跟吹与练琴打分模块（可开关） */
+export const BUILTIN_FOLLOW_ALONG_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.follow-along-practice',
+  name: '动态简谱跟吹与练琴打分',
+  version: '1.0.0',
+  author: 'HarpStudio Official',
+  description: '启用后支持动态简谱滚动、自动映射当前口琴孔位、舞台引导与练琴得分报告（支持导入简谱）',
+  isBuiltin: true,
+  tabs: [
+    {
+      id: 'tab_ode_to_joy',
+      title: '欢乐颂（标准简谱）',
+      bpm: 88,
+      harmonicaType: 'diatonic10',
+      author: 'HarpStudio',
+      notation:
+        '3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 3(1.5) 2(0.5) 2(2) | 3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 2(1.5) 1(0.5) 1(2)',
+    },
+    {
+      id: 'tab_twinkle_star',
+      title: '小星星（标准简谱）',
+      bpm: 84,
+      harmonicaType: 'diatonic10',
+      author: 'HarpStudio',
+      notation:
+        '1 1 5 5 | 6 6 5(2) | 4 4 3 3 | 2 2 1(2) | 5 5 4 4 | 3 3 2(2)',
+    },
+    {
+      id: 'tab_blues_scale_drill',
+      title: '2把位布鲁斯音阶（含b3/b7）',
+      bpm: 76,
+      harmonicaType: 'diatonic10',
+      author: 'HarpStudio',
+      notation:
+        '5,(2) b7,(1) 1(1) | #1(1) 2(1) b3(1) 2(1) | 1(1) b7,(1) 5,(2)',
+    },
+  ],
+};
+
 const REQUIRED_THEME_VARS: (keyof PluginTheme['vars'])[] = [
   'bg',
   'panel',
@@ -368,6 +422,7 @@ export function parseJsonPlugin(jsonText: string): HarpStudioPlugin {
     presets: Array.isArray(obj.presets) ? (obj.presets as DspPreset[]) : undefined,
     tunings: Array.isArray(obj.tunings) ? (obj.tunings as PluginTuningExtension[]) : undefined,
     themes: Array.isArray(obj.themes) ? (obj.themes as PluginTheme[]) : undefined,
+    tabs: Array.isArray(obj.tabs) ? (obj.tabs as PluginTabSong[]) : undefined,
   };
 }
 
@@ -383,5 +438,6 @@ export function serializePluginToJson(plugin: HarpStudioPlugin): string {
   if (plugin.presets?.length) payload.presets = plugin.presets;
   if (plugin.tunings?.length) payload.tunings = plugin.tunings;
   if (plugin.themes?.length) payload.themes = plugin.themes;
+  if (plugin.tabs?.length) payload.tabs = plugin.tabs;
   return JSON.stringify(payload, null, 2);
 }

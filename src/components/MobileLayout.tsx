@@ -27,6 +27,7 @@ import {
 } from '../audio/AudioEngine';
 import { DspPreset, DspPresetId } from '../core/dspPresets';
 import {
+  BreathAction,
   ChromaticTuning,
   DiatonicTuning,
   HARMONICA_KEYS,
@@ -35,10 +36,11 @@ import {
   HarmonicaType,
 } from '../core/harmonicaMap';
 import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../core/i18n';
-import { PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
+import { PluginTabSong, PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 import { ANDROID_APP_VERSION } from '../core/version';
 import { ThemePreference } from './HeaderBar';
 import { HarmonicaVisualizer } from './HarmonicaVisualizer';
+import { FollowAlongPanel } from './FollowAlongPanel';
 import { MetronomeBar } from './MetronomeBar';
 import { PresetPanel } from './PresetPanel';
 import { TrackListPanel } from './TrackListPanel';
@@ -151,6 +153,12 @@ export interface MobileLayoutProps {
   midiDeviceCount: number;
   onOpenHelp: () => void;
   onSwitchToDesktop: () => void;
+  pluginTabs: PluginTabSong[];
+  followAlongTargetCue: { hole: number; action: BreathAction } | null;
+  onFollowAlongTargetCueChange: (cue: { hole: number; action: BreathAction } | null) => void;
+  onStartFollowCountIn: (bpm: number, onDone: () => void) => () => void;
+  onEnsureMic: () => Promise<void>;
+  onStatusMessage: (msg: string) => void;
   statusMsg: string;
 }
 
@@ -260,6 +268,12 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
     midiDeviceCount,
     onOpenHelp,
     onSwitchToDesktop,
+    pluginTabs,
+    followAlongTargetCue,
+    onFollowAlongTargetCueChange,
+    onStartFollowCountIn,
+    onEnsureMic,
+    onStatusMessage,
     statusMsg,
   } = props;
 
@@ -334,12 +348,29 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
               chromaticTuning={chromaticTuning}
               customHolesC={activeCustomHolesC}
               mobileView={true}
+              targetCue={followAlongTargetCue}
               pitchHz={meter.pitchHz}
               match={meter.match}
               tuner={meter.tuner}
               a4Hz={a4Hz}
               onChangeA4Hz={onChangeA4Hz}
             />
+            {pluginTabs.length > 0 && (
+              <FollowAlongPanel
+                tabs={pluginTabs}
+                harmonicaType={harpType}
+                harpKey={harpKey}
+                diatonicTuning={diatonicTuning}
+                chromaticTuning={chromaticTuning}
+                customHolesC={activeCustomHolesC}
+                match={meter.match}
+                micActive={micActive}
+                onEnsureMic={onEnsureMic}
+                onStartCountIn={onStartFollowCountIn}
+                onTargetCueChange={onFollowAlongTargetCueChange}
+                onStatusMessage={onStatusMessage}
+              />
+            )}
             <MetronomeBar
               t={t}
               enabled={metroEnabled}

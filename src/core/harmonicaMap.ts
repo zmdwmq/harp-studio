@@ -202,6 +202,67 @@ export function midiToJianpuParts(
   };
 }
 
+const MAJOR_SCALE_SEMITONES = [0, 2, 4, 5, 7, 9, 11];
+
+/** 将首调简谱音符（1-7、升降号、八度偏移）转换为目标 MIDI 音高 */
+export function jianpuToMidi(
+  degree: number,
+  accidentalSemitones: number,
+  octaveDiff: number,
+  key: HarmonicaKey,
+  type: HarmonicaType
+): number {
+  const offset = HARMONICA_KEYS.find((k) => k.key === key)?.semitoneOffset ?? 0;
+  const baseC = type === 'diatonic10' ? 72 : 60;
+  const step = MAJOR_SCALE_SEMITONES[Math.max(0, Math.min(6, degree - 1))] ?? 0;
+  return baseC + offset + step + accidentalSemitones + octaveDiff * 12;
+}
+
+export interface MappedHoleTarget {
+  hole: number;
+  holeLabel: string;
+  action: BreathAction;
+  bendDepth: number;
+}
+
+/** 将目标 MIDI 音高映射到当前口琴布局的最佳孔位与吹吸动作（优先自然吹吸，其次推杆/压音/超吹） */
+export function mapMidiToHarmonicaTarget(
+  targetMidi: number,
+  layout: HarmonicaHole[]
+): MappedHoleTarget | null {
+  for (const h of layout) {
+    if (h.blowMidi === targetMidi) return { hole: h.hole, holeLabel: h.holeLabel, action: 'blow', bendDepth: 0 };
+    if (h.drawMidi === targetMidi) return { hole: h.hole, holeLabel: h.holeLabel, action: 'draw', bendDepth: 0 };
+  }
+  for (const h of layout) {
+    if (h.slideBlowMidi === targetMidi) {
+      return { hole: h.hole, holeLabel: h.holeLabel, action: 'slide_blow', bendDepth: 0 };
+    }
+    if (h.slideDrawMidi === targetMidi) {
+      return { hole: h.hole, holeLabel: h.holeLabel, action: 'slide_draw', bendDepth: 0 };
+    }
+  }
+  for (const h of layout) {
+    const dbIdx = h.drawBendMidis?.indexOf(targetMidi) ?? -1;
+    if (dbIdx >= 0) {
+      return { hole: h.hole, holeLabel: h.holeLabel, action: 'draw_bend', bendDepth: dbIdx + 1 };
+    }
+    const bbIdx = h.blowBendMidis?.indexOf(targetMidi) ?? -1;
+    if (bbIdx >= 0) {
+      return { hole: h.hole, holeLabel: h.holeLabel, action: 'blow_bend', bendDepth: bbIdx + 1 };
+    }
+  }
+  for (const h of layout) {
+    if (h.overblowMidi === targetMidi) {
+      return { hole: h.hole, holeLabel: h.holeLabel, action: 'overblow', bendDepth: 0 };
+    }
+    if (h.overdrawMidi === targetMidi) {
+      return { hole: h.hole, holeLabel: h.holeLabel, action: 'overdraw', bendDepth: 0 };
+    }
+  }
+  return null;
+}
+
 /** C 调标准十孔布鲁斯口琴 (Richter Tuning + 常见超吹/超吸音位, C4 = MIDI 60) */
 const DIATONIC_10_C: HarmonicaHole[] = [
   { hole: 1, holeLabel: '1', blowMidi: 60, drawMidi: 62, drawBendMidis: [61], overblowMidi: 63 },

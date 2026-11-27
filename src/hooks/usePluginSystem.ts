@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BUILTIN_FOLLOW_ALONG_PLUGIN,
   BUILTIN_THEME_PACK_PLUGIN,
   BUILTIN_TONE_PACK_PLUGIN,
   PluginManager,
@@ -23,6 +24,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     const pm = new PluginManager();
     pm.register(BUILTIN_TONE_PACK_PLUGIN, true);
     pm.register(BUILTIN_THEME_PACK_PLUGIN, true);
+    pm.register(BUILTIN_FOLLOW_ALONG_PLUGIN, true);
     pm.register(createAccuracyTrackerPlugin().plugin, true);
     for (const cp of loadCommunityPlugins()) {
       pm.register(cp, true);
@@ -85,6 +87,10 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   );
   const pluginTunings = React.useMemo(
     () => pluginManager.getEnabledTunings(),
+    [pluginManager, pluginEntries]
+  );
+  const pluginTabs = React.useMemo(
+    () => pluginManager.getEnabledTabs(),
     [pluginManager, pluginEntries]
   );
   const pluginActions = React.useMemo(
@@ -173,6 +179,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     pluginPresets,
     pluginThemes,
     pluginTunings,
+    pluginTabs,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,

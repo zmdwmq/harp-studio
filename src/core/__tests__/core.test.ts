@@ -26,6 +26,7 @@ import {
   parseMidiMessageToTrigger,
 } from '../pedalController';
 import { NoiseGateProcessor } from '../noiseGate';
+import { PracticeScorer, parseJianpuTab } from '../tabParser';
 
 describe('harmonicaMap', () => {
   it('supports all 12 standard 10-hole keys plus low keys, Paddy Richter & overblow', () => {
@@ -309,5 +310,45 @@ describe('pluginSystem', () => {
     const loud = new Float32Array(4800).fill(0.4);
     const loudOut = gate.process(loud, 48000);
     expect(Math.abs(loudOut[loudOut.length - 1])).toBeGreaterThan(0.35);
+  });
+
+  it('parses Jianpu notation, maps to harmonica holes, and scores practice', () => {
+    // 10-hole C Richter: 1 -> Hole 4 blow (MIDI 72), 2 -> Hole 4 draw (MIDI 74), 3 -> Hole 5 blow (MIDI 76), 5, -> Hole 2 draw (MIDI 67)
+    const notes10 = parseJianpuTab("1 2 3(2) | 5,(1.5) 0(0.5)", 'diatonic10', 'C', 'richter');
+    expect(notes10).toHaveLength(4);
+    expect(notes10[0].mapped).toMatchObject({ hole: 4, action: 'blow' });
+    expect(notes10[1].mapped).toMatchObject({ hole: 4, action: 'draw' });
+    expect(notes10[2].mapped).toMatchObject({ hole: 5, action: 'blow' });
+    expect(notes10[3].mapped).toMatchObject({ hole: 2, action: 'draw' });
+
+    // Chromatic 12-hole C Solo: middle 1 -> Hole 1 blow (MIDI 60), #1 -> Hole 1 slide blow
+    const notesChr = parseJianpuTab('1 #1', 'chromatic12', 'C', 'richter', 'solo');
+    expect(notesChr[0].mapped).toMatchObject({ hole: 1, action: 'blow' });
+    expect(notesChr[1].mapped).toMatchObject({ hole: 1, action: 'slide_blow' });
+
+    const scorer = new PracticeScorer();
+    scorer.reset(notes10);
+    scorer.recordFrame(0.5, {
+      hole: 4,
+      holeLabel: '4',
+      action: 'blow',
+      noteName: 'C5',
+      targetMidi: 72,
+      targetHz: 523.25,
+      centsOffset: 4,
+    });
+    scorer.recordFrame(1.5, {
+      hole: 4,
+      holeLabel: '4',
+      action: 'draw',
+      noteName: 'D5',
+      targetMidi: 74,
+      targetHz: 587.33,
+      centsOffset: -8,
+    });
+    const report = scorer.buildReport('Test Jianpu Song');
+    expect(report.perfectCount).toBe(2);
+    expect(report.missCount).toBe(2);
+    expect(report.totalScore).toBeGreaterThan(40);
   });
 });
