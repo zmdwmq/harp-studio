@@ -133,6 +133,54 @@ export class Metronome {
     this.onBeatCallback?.(-1);
   }
 
+  /** 播放一小节预备拍（Count-in），完成后触发 onComplete，返回取消函数 */
+  scheduleCountIn(
+    getContext: () => AudioContext,
+    opts: {
+      bpm?: number;
+      beatsPerBar?: number;
+      sound?: MetronomeSound;
+      volume?: number;
+    },
+    onBeat: (beatIndex: number, totalBeats: number) => void,
+    onComplete: () => void
+  ): () => void {
+    const ctx = getContext();
+    const bpm = Math.max(40, Math.min(220, opts.bpm ?? this.bpm));
+    const beats = Math.max(1, opts.beatsPerBar ?? this.beatsPerBar);
+    if (opts.sound !== undefined) this.sound = opts.sound;
+    if (opts.volume !== undefined) this.volume = opts.volume;
+
+    const secPerBeat = 60 / bpm;
+    const t0 = ctx.currentTime + 0.04;
+    const timeouts: number[] = [];
+    let cancelled = false;
+
+    for (let i = 0; i < beats; i++) {
+      const beatTime = t0 + i * secPerBeat;
+      const strength = this.getBeatStrength(i, 0);
+      this.scheduleClick(ctx, beatTime, strength);
+      const delayMs = Math.max(0, (beatTime - ctx.currentTime) * 1000);
+      timeouts.push(
+        window.setTimeout(() => {
+          if (!cancelled) onBeat(i, beats);
+        }, delayMs)
+      );
+    }
+
+    const totalDelayMs = Math.max(0, (t0 + beats * secPerBeat - ctx.currentTime) * 1000);
+    timeouts.push(
+      window.setTimeout(() => {
+        if (!cancelled) onComplete();
+      }, totalDelayMs)
+    );
+
+    return () => {
+      cancelled = true;
+      for (const tid of timeouts) window.clearTimeout(tid);
+    };
+  }
+
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (!this.noiseBuffer || this.noiseBuffer.sampleRate !== ctx.sampleRate) {
       const len = Math.floor(ctx.sampleRate * 0.1);

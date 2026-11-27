@@ -200,6 +200,24 @@ export default function App() {
   );
   const [isRecording, setIsRecording] = React.useState(false);
   const [recordWithBacking, setRecordWithBacking] = React.useState(true);
+  const [countInEnabled, setCountInEnabled] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem('harpstudio_countin_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [countInBeat, setCountInBeat] = React.useState<number | null>(null);
+  const cancelCountInRef = React.useRef<(() => void) | null>(null);
+  const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('harpstudio_latency_ms_v1'));
+      return Number.isFinite(saved) ? Math.max(-500, Math.min(500, Math.round(saved))) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [isCalibrating, setIsCalibrating] = React.useState(false);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const [backingVol, setBackingVol] = React.useState(0.75);
   const [statusMsg, setStatusMsg] = React.useState<string>(() => TRANSLATIONS[loadLocalePreference()].statusReady);
@@ -219,6 +237,23 @@ export default function App() {
       // ignore
     }
   }, [uiMode]);
+
+  React.useEffect(() => {
+    engine.setLatencyCompensationMs(latencyCompensationMs);
+    try {
+      localStorage.setItem('harpstudio_latency_ms_v1', String(latencyCompensationMs));
+    } catch {
+      // ignore
+    }
+  }, [engine, latencyCompensationMs]);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('harpstudio_countin_v1', countInEnabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [countInEnabled]);
 
   React.useEffect(() => {
     try {
@@ -294,6 +329,7 @@ export default function App() {
       }
     });
     return () => {
+      cancelCountInRef.current?.();
       engine.setMetronomeConfig({ enabled: false });
       engine.setOnBeatCallback(null);
       engine.setOnPlaybackEndedCallback(null);
@@ -431,6 +467,14 @@ export default function App() {
   };
 
   const handleToggleRecord = async () => {
+    if (countInBeat !== null) {
+      cancelCountInRef.current?.();
+      cancelCountInRef.current = null;
+      setCountInBeat(null);
+      setStatusMsg('已取消预备拍');
+      return;
+    }
+
     if (!micActive) {
       await handleToggleMic();
     }
@@ -448,10 +492,57 @@ export default function App() {
           : t.status.recEmpty
       );
     } else {
-      engine.startRecording(recordWithBacking);
-      setIsRecording(true);
-      if (recordWithBacking && (track || tracks.length > 0)) setIsPlaying(true);
-      setStatusMsg(tracks.length > 0 ? t.status.recOverdubbing : t.status.recFirst);
+      const beginActualRecording = () => {
+        engine.startRecording(recordWithBacking);
+        setIsRecording(true);
+        if (recordWithBacking && (track || tracks.length > 0)) setIsPlaying(true);
+        setStatusMsg(tracks.length > 0 ? t.status.recOverdubbing : t.status.recFirst);
+      };
+
+      if (countInEnabled) {
+        setCountInBeat(1);
+        setStatusMsg(`${t.countInBeatPrefix} 1/${metroBeats}...`);
+        cancelCountInRef.current = engine.startCountIn(
+          {
+            bpm: metroBpm,
+            beatsPerBar: metroBeats,
+            sound: metroSound,
+            volume: metroVol,
+          },
+          (beatIdx, total) => {
+            const num = beatIdx + 1;
+            setCountInBeat(num);
+            setStatusMsg(`${t.countInBeatPrefix} ${num}/${total}...`);
+          },
+          () => {
+            cancelCountInRef.current = null;
+            setCountInBeat(null);
+            beginActualRecording();
+          }
+        );
+      } else {
+        beginActualRecording();
+      }
+    }
+  };
+
+  const handleCalibrateLatency = async () => {
+    if (isCalibrating || isRecording) return;
+    if (!micActive) {
+      await handleToggleMic();
+    }
+    setIsCalibrating(true);
+    setStatusMsg('正在发出校准脉冲，请保持环境安静并打开扬声器...');
+    try {
+      const res = await engine.measureLoopbackLatencyMs();
+      if (res.ok && res.latencyMs !== undefined) {
+        setLatencyCompensationMs(res.latencyMs);
+        setStatusMsg(`校准完成：测得往返延迟 ${res.latencyMs} ms，后续叠录将自动对齐`);
+      } else {
+        setStatusMsg('未检测到扬声器回环脉冲（若戴耳机请使用下方 -5/+5 手动微调延迟）');
+      }
+    } finally {
+      setIsCalibrating(false);
     }
   };
 
@@ -760,19 +851,68 @@ export default function App() {
 
           <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg lg:col-span-5">
             <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {t.recExportTitle}
                 </span>
-                <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={recordWithBacking}
-                    onChange={(e) => setRecordWithBacking(e.target.checked)}
-                    className="rounded"
-                  />
-                  {t.syncBackingLabel}
-                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={countInEnabled}
+                      onChange={(e) => setCountInEnabled(e.target.checked)}
+                      className="rounded"
+                    />
+                    {t.countInLabel}
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={recordWithBacking}
+                      onChange={(e) => setRecordWithBacking(e.target.checked)}
+                      className="rounded"
+                    />
+                    {t.syncBackingLabel}
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+                <span className="text-slate-400">{t.latencyCalibrateLabel}:</span>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 font-mono text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setLatencyCompensationMs((v) => Math.max(-500, v - 5))}
+                      className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                    >
+                      -5
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLatencyCompensationMs(0)}
+                      title="点击归零"
+                      className="min-w-[44px] text-center text-sky-300"
+                    >
+                      {latencyCompensationMs}ms
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLatencyCompensationMs((v) => Math.min(500, v + 5))}
+                      className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                    >
+                      +5
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCalibrateLatency}
+                    disabled={isCalibrating || isRecording || countInBeat !== null}
+                    className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+                  >
+                    {isCalibrating ? t.calibratingBtn : t.calibrateBtn}
+                  </button>
+                </div>
               </div>
 
               <div className="flex items-center gap-3">
@@ -781,15 +921,23 @@ export default function App() {
                   className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition ${
                     isRecording
                       ? 'bg-rose-600 text-white animate-pulse'
-                      : 'bg-rose-500 text-white hover:bg-rose-400'
+                      : countInBeat !== null
+                        ? 'bg-amber-500 text-slate-950 animate-pulse'
+                        : 'bg-rose-500 text-white hover:bg-rose-400'
                   }`}
                 >
-                  {isRecording ? <Square className="h-4 w-4" /> : <Circle className="h-4 w-4 fill-current" />}
-                  {isRecording
-                    ? t.stopRec
-                    : tracks.length > 0
-                      ? `${t.overdubPrefix} ${tracks.length + 1} ${t.overdubSuffix}`
-                      : t.startRec}
+                  {isRecording || countInBeat !== null ? (
+                    <Square className="h-4 w-4" />
+                  ) : (
+                    <Circle className="h-4 w-4 fill-current" />
+                  )}
+                  {countInBeat !== null
+                    ? `${t.countInBeatPrefix} ${countInBeat}/${metroBeats}`
+                    : isRecording
+                      ? t.stopRec
+                      : tracks.length > 0
+                        ? `${t.overdubPrefix} ${tracks.length + 1} ${t.overdubSuffix}`
+                        : t.startRec}
                 </button>
 
                 <button

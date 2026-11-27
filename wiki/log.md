@@ -174,3 +174,8 @@
 ## [2026-11-26] feat | 开放插件主题扩展接口并内置「赛博 / 森林」主题包（v0.18）
 - `pluginSystem.ts`、`index.css`、`HeaderBar.tsx` 与 `App.tsx` 新增 `themes?: PluginTheme[]` 扩展点，支持动态注入 CSS 变量主题并实时切换。
 - 内置 `BUILTIN_THEME_PACK_PLUGIN`（赛博霓虹 & 森林墨绿），补充单元测试，版本号递增至 `v0.18`（`0.18.0`）。
+
+## [2026-11-27] feat | 录音延迟一键校准、预备拍与单轨时间偏移微调（v0.19）
+- `AudioEngine.ts`、`Metronome.ts` 与 `projectSerializer.ts`：新增单轨时间偏移 `offsetMs`（实时播放、离线混音与 `.harpproj` 存档同步支持）、声卡往返延迟脉冲测算 `measureLoopbackLatencyMs()`（叠录自动补偿）及 1 小节预备拍 `scheduleCountIn()`。
+- `TrackListPanel.tsx`、`App.tsx` 与 `i18n.ts`：多轨机架新增 `-5ms / +5ms` 偏移微调与归零按钮；录音面板新增「预备拍 (1小节)」开关与「延迟补偿 + 一键校准」向导。
+- 版本号递增至 `v0.19`（`0.19.0`），并更新 `wiki/overview/roadmap.md`。

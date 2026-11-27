@@ -9,6 +9,7 @@ export interface SerializedTrack {
   volume: number;
   muted: boolean;
   solo: boolean;
+  offsetMs?: number;
   durationSec: number;
   wavBase64: string;
 }

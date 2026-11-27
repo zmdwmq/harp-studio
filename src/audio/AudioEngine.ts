@@ -57,6 +57,7 @@ export interface HarpTrackMeta {
   volume: number;
   muted: boolean;
   solo: boolean;
+  offsetMs: number;
   durationSec: number;
   peaks: number[];
 }
@@ -108,7 +109,11 @@ export class AudioEngine {
   private playOffsetSec = 0;
 
   private isRecording = false;
+  private isCalibrating = false;
+  private recordingWithPlayAlong = false;
+  private latencyCompensationMs = 0;
   private recordedChunks: Float32Array[] = [];
+  private calibratingChunks: Float32Array[] = [];
   private tracks: InternalHarpTrack[] = [];
   private trackSeq = 1;
 
@@ -192,7 +197,11 @@ export class AudioEngine {
 
     const workletRec = workletReady
       ? createRecorderWorkletNode(ctx, (samples) => {
-          if (this.isRecording) this.recordedChunks.push(samples);
+          if (this.isCalibrating) {
+            this.calibratingChunks.push(samples);
+          } else if (this.isRecording) {
+            this.recordedChunks.push(samples);
+          }
         })
       : null;
 
@@ -201,8 +210,11 @@ export class AudioEngine {
     } else {
       const legacyNode = ctx.createScriptProcessor(2048, 1, 1);
       legacyNode.onaudioprocess = (e) => {
-        if (!this.isRecording) return;
-        this.recordedChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        if (this.isCalibrating) {
+          this.calibratingChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        } else if (this.isRecording) {
+          this.recordedChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        }
       };
       this.recorderNode = legacyNode;
     }
@@ -294,6 +306,114 @@ export class AudioEngine {
     volume?: number;
   }): void {
     this.metronome.configure(() => this.ensureContext(), opts);
+  }
+
+  setLatencyCompensationMs(ms: number): void {
+    this.latencyCompensationMs = Math.max(-500, Math.min(500, Math.round(ms)));
+  }
+
+  getLatencyCompensationMs(): number {
+    return this.latencyCompensationMs;
+  }
+
+  startCountIn(
+    opts: {
+      bpm?: number;
+      beatsPerBar?: number;
+      sound?: MetronomeSound;
+      volume?: number;
+    },
+    onBeat: (beatIndex: number, totalBeats: number) => void,
+    onComplete: () => void
+  ): () => void {
+    return this.metronome.scheduleCountIn(() => this.ensureContext(), opts, onBeat, onComplete);
+  }
+
+  /**
+   * 录音往返延迟一键校准：
+   * 通过扬声器发出 3 次短促脉冲，同时麦克风采集回环信号，计算往返延迟中位数（ms）。
+   */
+  async measureLoopbackLatencyMs(): Promise<{
+    ok: boolean;
+    latencyMs?: number;
+    reason?: 'no_mic' | 'no_signal';
+  }> {
+    if (!this.micStream || !this.ctx) {
+      return { ok: false, reason: 'no_mic' };
+    }
+    const ctx = this.ctx;
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+
+    this.calibratingChunks = [];
+    this.isCalibrating = true;
+    const t0 = ctx.currentTime + 0.18;
+    const clickOffsetsSec = [0, 0.42, 0.84];
+
+    try {
+      for (const dt of clickOffsetsSec) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1600, t0 + dt);
+        gain.gain.setValueAtTime(0.001, t0 + dt);
+        gain.gain.linearRampToValueAtTime(0.65, t0 + dt + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dt + 0.018);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0 + dt);
+        osc.stop(t0 + dt + 0.02);
+      }
+
+      await new Promise((resolve) => window.setTimeout(resolve, 1450));
+    } finally {
+      this.isCalibrating = false;
+    }
+
+    const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
+    if (totalLen === 0) return { ok: false, reason: 'no_signal' };
+
+    const merged = new Float32Array(totalLen);
+    let pos = 0;
+    for (const chunk of this.calibratingChunks) {
+      merged.set(chunk, pos);
+      pos += chunk.length;
+    }
+    this.calibratingChunks = [];
+
+    const sr = ctx.sampleRate;
+    const noiseSamples = Math.min(merged.length, Math.floor(sr * 0.12));
+    let noisePeak = 0;
+    for (let i = 0; i < noiseSamples; i++) {
+      const v = Math.abs(merged[i]);
+      if (v > noisePeak) noisePeak = v;
+    }
+    const threshold = Math.max(noisePeak * 3.5, 0.03);
+
+    const measuredList: number[] = [];
+    const searchLen = Math.floor(sr * 0.32);
+    for (const dt of clickOffsetsSec) {
+      const emitIdx = Math.floor((0.18 + dt) * sr);
+      const endIdx = Math.min(merged.length, emitIdx + searchLen);
+      for (let i = emitIdx; i < endIdx; i++) {
+        if (Math.abs(merged[i]) >= threshold) {
+          const delayMs = ((i - emitIdx) / sr) * 1000;
+          if (delayMs >= 4 && delayMs <= 300) {
+            measuredList.push(delayMs);
+          }
+          break;
+        }
+      }
+    }
+
+    if (measuredList.length === 0) {
+      return { ok: false, reason: 'no_signal' };
+    }
+    measuredList.sort((a, b) => a - b);
+    const median = Math.round(measuredList[Math.floor(measuredList.length / 2)]);
+    this.setLatencyCompensationMs(median);
+    return { ok: true, latencyMs: median };
   }
 
   setBackingVolume(vol: number): void {
@@ -401,7 +521,12 @@ export class AudioEngine {
     if (includeTracks) {
       const audible = this.getAudibleTracks();
       for (const track of audible) {
-        if (startOffset >= track.buffer.duration) continue;
+        const trackOffsetSec = (track.offsetMs ?? 0) / 1000;
+        const relStart = trackOffsetSec - startOffset;
+        const whenOffset = relStart >= 0 ? relStart : 0;
+        const bufOffset = relStart < 0 ? -relStart : 0;
+        if (bufOffset >= track.buffer.duration) continue;
+
         const tSrc = ctx.createBufferSource();
         tSrc.buffer = track.buffer;
         const dsp = createDspChain(ctx, this.getPresetById(track.presetId));
@@ -412,7 +537,7 @@ export class AudioEngine {
         tGain.connect(ctx.destination);
         remainingNonLoopSources++;
         tSrc.onended = handleSourceEnded;
-        tSrc.start(0, startOffset);
+        tSrc.start(ctx.currentTime + whenOffset, bufOffset);
         this.activeTrackSources.push(tSrc);
       }
     }
@@ -468,6 +593,7 @@ export class AudioEngine {
   startRecording(withPlayAlong: boolean): void {
     this.ensureContext();
     this.recordedChunks = [];
+    this.recordingWithPlayAlong = withPlayAlong;
     this.isRecording = true;
     if (withPlayAlong && (this.backingBuffer || this.tracks.length > 0)) {
       this.startPlayback(0, true);
@@ -493,6 +619,10 @@ export class AudioEngine {
     buf.copyToChannel(merged, 0);
 
     const trackNum = this.trackSeq++;
+    const autoOffsetMs =
+      this.recordingWithPlayAlong && this.latencyCompensationMs !== 0
+        ? -this.latencyCompensationMs
+        : 0;
     const newTrack: InternalHarpTrack = {
       id: `track-${Date.now()}-${trackNum}`,
       name: `Track ${trackNum}`,
@@ -500,6 +630,7 @@ export class AudioEngine {
       volume: 1.0,
       muted: false,
       solo: false,
+      offsetMs: autoOffsetMs,
       durationSec: buf.duration,
       peaks: computeWaveformPeaks(buf, 80),
       buffer: buf,
@@ -516,6 +647,7 @@ export class AudioEngine {
       volume: t.volume,
       muted: t.muted,
       solo: t.solo,
+      offsetMs: t.offsetMs,
       durationSec: t.durationSec,
       peaks: t.peaks,
     };
@@ -537,6 +669,7 @@ export class AudioEngine {
       volume: 1.0,
       muted: false,
       solo: false,
+      offsetMs: 0,
       durationSec: decoded.duration,
       peaks: computeWaveformPeaks(decoded, 80),
       buffer: decoded,
@@ -547,7 +680,7 @@ export class AudioEngine {
 
   updateTrack(
     id: string,
-    patch: Partial<Pick<HarpTrackMeta, 'name' | 'presetId' | 'volume' | 'muted' | 'solo'>>
+    patch: Partial<Pick<HarpTrackMeta, 'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs'>>
   ): HarpTrackMeta[] {
     const target = this.tracks.find((t) => t.id === id);
     if (target) Object.assign(target, patch);
@@ -631,7 +764,10 @@ export class AudioEngine {
 
     const sampleRate = audible[0]?.buffer.sampleRate ?? this.backingBuffer?.sampleRate ?? 48000;
     const backingDur = this.backingBuffer ? this.backingBuffer.duration / this.tempoRate : 0;
-    const maxTrackDur = audible.reduce((m, t) => Math.max(m, t.buffer.duration), 0);
+    const maxTrackDur = audible.reduce(
+      (m, t) => Math.max(m, Math.max(0, t.buffer.duration + (t.offsetMs ?? 0) / 1000)),
+      0
+    );
     const totalDur = Math.max(backingDur, maxTrackDur, 0.5);
     const totalFrames = Math.ceil(totalDur * sampleRate);
 
@@ -658,6 +794,11 @@ export class AudioEngine {
     }
 
     for (const track of audible) {
+      const trackOffsetSec = (track.offsetMs ?? 0) / 1000;
+      const whenSec = trackOffsetSec >= 0 ? trackOffsetSec : 0;
+      const bufOffset = trackOffsetSec < 0 ? -trackOffsetSec : 0;
+      if (bufOffset >= track.buffer.duration) continue;
+
       const rSrc = offline.createBufferSource();
       rSrc.buffer = track.buffer;
       const dsp = createDspChain(offline, this.getPresetById(track.presetId));
@@ -666,7 +807,7 @@ export class AudioEngine {
       rSrc.connect(dsp.input);
       dsp.output.connect(rGain);
       rGain.connect(offline.destination);
-      rSrc.start(0);
+      rSrc.start(whenSec, bufOffset);
     }
 
     return offline.startRendering();
@@ -719,6 +860,7 @@ export class AudioEngine {
         volume: t.volume,
         muted: t.muted,
         solo: t.solo,
+        offsetMs: t.offsetMs,
         durationSec: t.durationSec,
         wavBase64: audioBufferToWavBase64(t.buffer),
       })),
@@ -770,6 +912,7 @@ export class AudioEngine {
         volume: st.volume,
         muted: st.muted,
         solo: st.solo,
+        offsetMs: st.offsetMs ?? 0,
         durationSec: decoded.duration,
         peaks: computeWaveformPeaks(decoded, 80),
         buffer: decoded,

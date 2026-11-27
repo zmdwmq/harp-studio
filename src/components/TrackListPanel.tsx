@@ -11,7 +11,7 @@ interface TrackListPanelProps {
   onImportTrack: () => void;
   onUpdateTrack: (
     id: string,
-    patch: Partial<Pick<HarpTrackMeta, 'name' | 'presetId' | 'volume' | 'muted' | 'solo'>>
+    patch: Partial<Pick<HarpTrackMeta, 'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs'>>
   ) => void;
   onDeleteTrack: (id: string) => void;
 }
@@ -146,6 +146,36 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                   }`}
                 >
                   S
+                </button>
+              </div>
+
+              {/* 时间偏移微调 (ms) */}
+              <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => onUpdateTrack(t.id, { offsetMs: (t.offsetMs ?? 0) - 5 })}
+                  title="提前 5ms (-5ms)"
+                  className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                >
+                  -5
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateTrack(t.id, { offsetMs: 0 })}
+                  title="时间偏移（点击归零）"
+                  className={`min-w-[46px] text-center font-mono ${
+                    (t.offsetMs ?? 0) === 0 ? 'text-slate-400' : 'text-sky-300 font-semibold'
+                  }`}
+                >
+                  {(t.offsetMs ?? 0) > 0 ? `+${t.offsetMs ?? 0}` : (t.offsetMs ?? 0)}ms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateTrack(t.id, { offsetMs: (t.offsetMs ?? 0) + 5 })}
+                  title="延后 5ms (+5ms)"
+                  className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                >
+                  +5
                 </button>
               </div>
 
