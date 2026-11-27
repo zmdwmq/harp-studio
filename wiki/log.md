@@ -270,3 +270,9 @@
 
 ## [2026-11-27] chore | 递增主程序版本号（桌面 v0.35 / 安卓 v0.14）
 - 同步更新 `src/core/version.ts`、`package.json` 及 `harp-studio-android` 的 `package.json`、`android/app/build.gradle`（`versionCode 14`、`versionName "0.14"`）。
+
+## [2026-11-27] feat | 新增 macOS 桌面版打包配置与 GitHub Actions 自动构建（v0.35）
+- 新增 `build/entitlements.mac.plist`（启用 `com.apple.security.device.audio-input` 麦克风录音权限与 JIT/Hardened Runtime 支持）。
+- `package.json` 新增 `dist:mac` 脚本及 `build.mac` / `build.dmg` 配置（支持 Apple Silicon `arm64` 与 Intel `x64`，输出 `HarpStudio-${version}-${arch}.dmg`，与桌面 Windows 版统一为 `v0.35` / `0.35.0`）。
+- `electron/main.ts` 补充 macOS 首次启动麦克风权限请求（`systemPreferences.askForMediaAccess('microphone')`）。
+- 新增 `.github/workflows/mac-dmg.yml`：支持手动触发或推送 `v*` 标签时在 `macos-latest` 自动构建 `.dmg` / `.zip` 并附带至 GitHub Release。
