@@ -4,7 +4,7 @@
 
 > ハーモニカ奏者のために設計された、練習・伴奏トランスポーズ・マルチトラック録音ワークステーション（Web / Electron デスクトップ対応）。
 
-- **Windows ポータブル版ダウンロード**: 開発環境不要でそのまま実行できる最新の `.exe` は [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) から入手できます。
+- **Windows 版ダウンロード（インストーラー / 解凍即実行 ZIP）**: [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) から `HarpStudio-Setup-*.exe`（標準インストーラー）または `.zip`（解凍してすぐ使えるポータブル版）を入手できます。毎回の一時解凍が不要なため高速に起動します。
 
 ## 主な機能
 

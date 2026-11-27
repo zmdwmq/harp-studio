@@ -27,12 +27,14 @@
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        "portable",
-        "dir"
+        "nsis",
+        "zip"
       ]
     },
-    "portable": {
-      "artifactName": "HarpStudio-Portable-${version}.exe"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "HarpStudio-Setup-${version}.exe"
     },
     "mac": {
       "icon": "build/icon.png",

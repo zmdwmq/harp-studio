@@ -4,7 +4,7 @@
 
 > 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Web / Electron 桌面端）。
 
-- **直接下载（Windows 便携版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `.exe` 双击运行，无需配置环境。
+- **直接下载（Windows 安装包 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `HarpStudio-Setup-*.exe`（标准安装版）或 `.zip`（解压即用绿色版），启动更快、无需每次自解压。
 
 ## 核心功能
 

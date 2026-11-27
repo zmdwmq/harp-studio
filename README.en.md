@@ -4,7 +4,7 @@
 
 > A modern harmonica practice, backing-track transposing, and multi-track recording workstation (Web / Electron desktop).
 
-- **Download (Windows Portable)**: Get the latest `.exe` from [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) — no installation or dev environment required.
+- **Download (Windows Installer / Portable ZIP)**: Get `HarpStudio-Setup-*.exe` (standard NSIS installer) or `.zip` (extract-and-run) from [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) — fast cold startup without per-launch self-extraction.
 
 ## Features
 
