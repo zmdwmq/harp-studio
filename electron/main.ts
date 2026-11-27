@@ -5,6 +5,9 @@ import fs from 'node:fs/promises';
 let mainWindow: BrowserWindow | null = null;
 
 function createWindow() {
+  const iconPath = process.env.VITE_DEV_SERVER_URL
+    ? path.join(__dirname, '../public/icon.png')
+    : path.join(__dirname, '../dist/icon.png');
   mainWindow = new BrowserWindow({
     width: 1320,
     height: 860,
@@ -12,6 +15,7 @@ function createWindow() {
     minHeight: 720,
     backgroundColor: '#0c0e14',
     title: 'HarpStudio · 口琴录音工坊',
+    icon: iconPath,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

@@ -179,3 +179,8 @@
 - `AudioEngine.ts`、`Metronome.ts` 与 `projectSerializer.ts`：新增单轨时间偏移 `offsetMs`（实时播放、离线混音与 `.harpproj` 存档同步支持）、声卡往返延迟脉冲测算 `measureLoopbackLatencyMs()`（叠录自动补偿）及 1 小节预备拍 `scheduleCountIn()`。
 - `TrackListPanel.tsx`、`App.tsx` 与 `i18n.ts`：多轨机架新增 `-5ms / +5ms` 偏移微调与归零按钮；录音面板新增「预备拍 (1小节)」开关与「延迟补偿 + 一键校准」向导。
 - 版本号递增至 `v0.19`（`0.19.0`），并更新 `wiki/overview/roadmap.md`。
+
+## [2026-11-27] ui | 绘制矢量应用图标并配置 Electron / Windows exe 图标（v0.20）
+- 新增矢量图标 `build/icon.svg`、`public/icon.svg` 及多尺寸 Windows 图标 `build/icon.ico` / `build/icon.png`。
+- 配置 `package.json`（`build.win.icon`）、`electron/main.ts`（窗口图标）与 `index.html`（网页 Favicon）。
+- 版本号递增至 `v0.20`（`0.20.0`）。
