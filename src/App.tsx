@@ -19,15 +19,7 @@ import {
   compressProjectJson,
   decompressProjectBytes,
 } from './core/projectSerializer';
-import {
-  BUILTIN_THEME_PACK_PLUGIN,
-  BUILTIN_TONE_PACK_PLUGIN,
-  PluginHostContext,
-  PluginManager,
-  PluginRegistryEntry,
-  createAccuracyTrackerPlugin,
-  evaluatePluginScript,
-} from './core/pluginSystem';
+import type { PluginHostContext } from './core/pluginSystem';
 import { platformAdapter } from './adapters/platformAdapter';
 import { HeaderBar, ThemePreference, UiMode } from './components/HeaderBar';
 import { WaveformPanel } from './components/WaveformPanel';
@@ -38,9 +30,11 @@ import { MetronomeBar } from './components/MetronomeBar';
 import { HelpModal, OnboardingModal, ScrollingTipsTicker } from './components/HelpAndOnboarding';
 import { CircleOfFifthsModal } from './components/CircleOfFifthsModal';
 import { PluginManagerModal } from './components/PluginManagerModal';
+import { PedalConfigModal } from './components/PedalConfigModal';
+import { usePluginSystem } from './hooks/usePluginSystem';
+import { usePedalController } from './hooks/usePedalController';
 
 const CUSTOM_PRESETS_STORAGE_KEY = 'harpstudio_custom_presets_v1';
-const USER_PLUGINS_STORAGE_KEY = 'harpstudio_user_plugins_v1';
 const THEME_STORAGE_KEY = 'harpstudio_theme_v1';
 const UI_MODE_STORAGE_KEY = 'harpstudio_ui_mode_v1';
 const LOCALE_STORAGE_KEY = 'harpstudio_locale_v1';
@@ -96,6 +90,7 @@ export default function App() {
   const [showHelp, setShowHelp] = React.useState(false);
   const [showCircleOfFifths, setShowCircleOfFifths] = React.useState(false);
   const [showPlugins, setShowPlugins] = React.useState(false);
+  const [showPedal, setShowPedal] = React.useState(false);
   const [showOnboarding, setShowOnboarding] = React.useState(() => {
     try {
       return localStorage.getItem(ONBOARDED_STORAGE_KEY) !== '1';
@@ -142,55 +137,41 @@ export default function App() {
   const [metroVol, setMetroVol] = React.useState(0.5);
   const [currentBeat, setCurrentBeat] = React.useState(-1);
 
-  // 插件管理器（内置示例插件 + 用户本地 JS 插件）
-  const pluginManagerRef = React.useRef<PluginManager | null>(null);
-  const userPluginScriptsRef = React.useRef<{ id: string; code: string }[]>([]);
-  if (!pluginManagerRef.current) {
-    const pm = new PluginManager();
-    pm.register(BUILTIN_TONE_PACK_PLUGIN, true);
-    pm.register(BUILTIN_THEME_PACK_PLUGIN, true);
-    pm.register(createAccuracyTrackerPlugin().plugin, true);
-    try {
-      const raw = localStorage.getItem(USER_PLUGINS_STORAGE_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as { id: string; code: string; enabled: boolean }[];
-        if (Array.isArray(saved)) {
-          for (const item of saved) {
-            try {
-              const p = evaluatePluginScript(item.code);
-              pm.register(p, item.enabled);
-              userPluginScriptsRef.current.push({ id: p.id, code: item.code });
-            } catch {
-              // ignore broken user script
-            }
-          }
-        }
-      }
-    } catch {
-      // ignore
-    }
-    pluginManagerRef.current = pm;
-  }
-  const pluginManager = pluginManagerRef.current;
-  const [pluginEntries, setPluginEntries] = React.useState<PluginRegistryEntry[]>(() =>
-    pluginManager.getAll()
+  const [statusMsg, setStatusMsg] = React.useState<string>(() => TRANSLATIONS[loadLocalePreference()].statusReady);
+
+  const {
+    pluginManager,
+    pluginEntries,
+    pluginPresets,
+    pluginThemes,
+    pluginTunings,
+    pluginActions,
+    persistUserPlugins,
+    handleInstallPluginScript,
+    handleImportJsonPlugin,
+    handleExportJsonPlugin,
+    handleUninstallPlugin,
+  } = usePluginSystem(setStatusMsg);
+
+  const [customPresets, setCustomPresets] = React.useState<DspPreset[]>(() => loadCustomPresets());
+  const [selectedPluginTuningId, setSelectedPluginTuningId] = React.useState<string | null>(null);
+  const activePluginTuning = React.useMemo(
+    () =>
+      selectedPluginTuningId
+        ? pluginTunings.find((pt) => pt.id === selectedPluginTuningId && pt.targetType === harpType)
+        : undefined,
+    [pluginTunings, selectedPluginTuningId, harpType]
   );
 
   React.useEffect(() => {
-    return pluginManager.subscribe(() => {
-      setPluginEntries(pluginManager.getAll());
-    });
-  }, [pluginManager]);
-
-  const [customPresets, setCustomPresets] = React.useState<DspPreset[]>(() => loadCustomPresets());
-  const pluginPresets = React.useMemo(
-    () => pluginManager.getEnabledPresets(),
-    [pluginManager, pluginEntries]
-  );
-  const pluginThemes = React.useMemo(
-    () => pluginManager.getEnabledThemes(),
-    [pluginManager, pluginEntries]
-  );
+    engine.setHarmonicaConfig(
+      harpType,
+      harpKey,
+      diatonicTuning,
+      chromaticTuning,
+      activePluginTuning?.holesC
+    );
+  }, [engine, harpType, harpKey, diatonicTuning, chromaticTuning, activePluginTuning]);
   const allPresets = React.useMemo(
     () => [...BUILTIN_PRESET_LIST, ...pluginPresets, ...customPresets],
     [pluginPresets, customPresets]
@@ -223,7 +204,6 @@ export default function App() {
   const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const [backingVol, setBackingVol] = React.useState(0.75);
-  const [statusMsg, setStatusMsg] = React.useState<string>(() => TRANSLATIONS[loadLocalePreference()].statusReady);
 
   React.useEffect(() => {
     try {
@@ -604,6 +584,43 @@ export default function App() {
       const baseName = track
         ? track.name.replace(/\.[^.]+$/, '')
         : tracks[0]?.name || 'HarpStudio_Cover';
+      const activePluginTheme = pluginThemes.find((pt) => pt.id === themePref);
+      const isLight =
+        !activePluginTheme &&
+        (themePref === 'light' ||
+          (themePref === 'system' &&
+            typeof window !== 'undefined' &&
+            !window.matchMedia('(prefers-color-scheme: dark)').matches));
+      const themeColors = activePluginTheme
+        ? activePluginTheme.vars
+        : themePref === 'vintage'
+          ? {
+              bg: '#1c1510',
+              panel: '#261d16',
+              card: '#31251c',
+              border: '#4d3b2c',
+              text: '#f5ebd6',
+              muted: '#b59d82',
+              accent: '#f59e0b',
+            }
+          : isLight
+            ? {
+                bg: '#f1f5f9',
+                panel: '#ffffff',
+                card: '#e2e8f0',
+                border: '#cbd5e1',
+                text: '#0f172a',
+                muted: '#64748b',
+                accent: '#0284c7',
+              }
+            : undefined;
+      const labels =
+        locale === 'en'
+          ? { playingText: '♪ Playing...', holePrefix: 'Hole' }
+          : locale === 'ja'
+            ? { playingText: '♪ 演奏中...', holePrefix: '穴' }
+            : { playingText: '♪ 吹奏中...', holePrefix: '孔' };
+
       const exporter = startVideoExport({
         ctx: engine.getAudioContextForExport(),
         mixBuffer: buffers.mixBuffer,
@@ -612,10 +629,13 @@ export default function App() {
         harmonicaKey: cfg.harmonicaKey,
         diatonicTuning: cfg.diatonicTuning,
         chromaticTuning: cfg.chromaticTuning,
+        customHolesC: cfg.customHolesC,
         a4Hz: cfg.a4Hz,
         title: baseName,
         subtitle: `${cfg.harmonicaKey} · ${t.harpTypes[cfg.harmonicaType]}`,
         versionText: APP_VERSION,
+        themeColors,
+        labels,
         onProgress: (p, elapsed, total) => {
           setVideoExportProgress(p);
           setStatusMsg(
@@ -628,13 +648,17 @@ export default function App() {
       cancelVideoExportRef.current = null;
       setVideoExportProgress(null);
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${baseName}_HarpStudio.webm`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setStatusMsg(`${t.status.exportDone}${baseName}_HarpStudio.webm`);
+      const videoBytes = new Uint8Array(await blob.arrayBuffer());
+      const saveRes = await platformAdapter.saveAudioFile(
+        `${baseName}_HarpStudio.webm`,
+        videoBytes,
+        'webm'
+      );
+      setStatusMsg(
+        saveRes.saved
+          ? `${t.status.exportDone}${saveRes.filePath ?? `${baseName}_HarpStudio.webm`}`
+          : t.status.exportCanceled
+      );
     } catch (err) {
       cancelVideoExportRef.current = null;
       setVideoExportProgress(null);
@@ -698,37 +722,6 @@ export default function App() {
     }
   };
 
-  const persistUserPlugins = () => {
-    try {
-      const entries = pluginManager.getAll();
-      const toSave = userPluginScriptsRef.current.map((item) => ({
-        ...item,
-        enabled: entries.find((e) => e.plugin.id === item.id)?.enabled ?? true,
-      }));
-      localStorage.setItem(USER_PLUGINS_STORAGE_KEY, JSON.stringify(toSave));
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleInstallPluginScript = (code: string) => {
-    const plugin = evaluatePluginScript(code);
-    pluginManager.register(plugin, true);
-    userPluginScriptsRef.current = [
-      ...userPluginScriptsRef.current.filter((u) => u.id !== plugin.id),
-      { id: plugin.id, code },
-    ];
-    persistUserPlugins();
-    setStatusMsg(`已安装并启用插件：${plugin.name}`);
-  };
-
-  const handleUninstallPlugin = (id: string) => {
-    pluginManager.unregister(id);
-    userPluginScriptsRef.current = userPluginScriptsRef.current.filter((u) => u.id !== id);
-    persistUserPlugins();
-    setStatusMsg(`已卸载插件：${id}`);
-  };
-
   const pluginHostContext: PluginHostContext = {
     getHarpType: () => harpType,
     getHarpKey: () => harpKey,
@@ -739,7 +732,41 @@ export default function App() {
     },
   };
 
-  const pluginActions = pluginManager.getEnabledActions();
+  const {
+    pedalBindings,
+    updateBindings: updatePedalBindings,
+    learningPedalAction,
+    setLearningPedalAction,
+    midiSupported,
+    midiDevices,
+  } = usePedalController((action) => {
+    if (action === 'toggleRecord') {
+      void handleToggleRecord();
+    } else if (action === 'togglePlay') {
+      if (track) {
+        if (isPlaying) {
+          engine.stopPlayback(false);
+          setIsPlaying(false);
+        } else {
+          engine.startPlayback(undefined, true);
+          setIsPlaying(true);
+        }
+      } else if (tracks.length > 0) {
+        handlePreviewMix();
+      }
+    } else if (action === 'toggleLoop') {
+      const next = !loopEnabled;
+      setLoopEnabled(next);
+      engine.setLoop(next, loopA, loopB);
+      setStatusMsg(next ? '脚踏已开启 AB 循环' : '脚踏已关闭 AB 循环');
+    } else if (action === 'nextPreset') {
+      if (allPresets.length > 0) {
+        const idx = allPresets.findIndex((p) => p.id === presetId);
+        const nextPreset = allPresets[(idx + 1) % allPresets.length];
+        handleSelectPreset(nextPreset);
+      }
+    }
+  }, setStatusMsg);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0c0e14] text-slate-100">
@@ -767,6 +794,9 @@ export default function App() {
           setChromaticTuning(ct);
           engine.setHarmonicaConfig(harpType, harpKey, diatonicTuning, ct);
         }}
+        pluginTunings={pluginTunings}
+        selectedPluginTuningId={selectedPluginTuningId}
+        onSelectPluginTuning={setSelectedPluginTuningId}
         devices={devices}
         selectedDeviceId={selectedDeviceId}
         onSelectDevice={handleSelectDevice}
@@ -785,6 +815,8 @@ export default function App() {
         locale={locale}
         onChangeLocale={setLocale}
         onOpenPlugins={() => setShowPlugins(true)}
+        onOpenPedal={() => setShowPedal(true)}
+        midiDeviceCount={midiDevices.length}
         onOpenHelp={() => setShowHelp(true)}
       />
 
@@ -884,6 +916,7 @@ export default function App() {
           harpKey={harpKey}
           diatonicTuning={diatonicTuning}
           chromaticTuning={chromaticTuning}
+          customHolesC={activePluginTuning?.holesC}
           pitchHz={meter.pitchHz}
           match={meter.match}
           tuner={meter.tuner}
@@ -987,7 +1020,7 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <button
                   onClick={handleToggleRecord}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition ${
+                  className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition ${
                     isRecording
                       ? 'bg-rose-600 text-white animate-pulse'
                       : countInBeat !== null
@@ -996,9 +1029,9 @@ export default function App() {
                   }`}
                 >
                   {isRecording || countInBeat !== null ? (
-                    <Square className="h-4 w-4" />
+                    <Square className="h-4 w-4 shrink-0" />
                   ) : (
-                    <Circle className="h-4 w-4 fill-current" />
+                    <Circle className="h-4 w-4 shrink-0 fill-current" />
                   )}
                   {countInBeat !== null
                     ? `${t.countInBeatPrefix} ${countInBeat}/${metroBeats}`
@@ -1012,27 +1045,29 @@ export default function App() {
                 <button
                   onClick={handlePreviewMix}
                   disabled={tracks.length === 0 && !track}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#283042] bg-[#1b202c] px-4 py-3 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-40 transition"
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#283042] bg-[#1b202c] px-5 py-3 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-40 transition"
                 >
-                  <Play className="h-4 w-4" />
+                  <Play className="h-4 w-4 shrink-0" />
                   {t.previewMix}
                 </button>
+              </div>
 
+              <div className="grid grid-cols-3 gap-2.5">
                 <button
                   onClick={() => handleExport('wav')}
-                  disabled={tracks.length === 0 && !track}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-500 px-3 py-3 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 transition"
+                  disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 transition"
                 >
-                  <Download className="h-4 w-4" />
+                  <Download className="h-4 w-4 shrink-0" />
                   WAV
                 </button>
 
                 <button
                   onClick={() => handleExport('mp3')}
                   disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-sky-500 px-3 py-3 text-xs font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40 transition"
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40 transition"
                 >
-                  <Download className="h-4 w-4" />
+                  <Download className="h-4 w-4 shrink-0" />
                   MP3
                 </button>
 
@@ -1040,13 +1075,13 @@ export default function App() {
                   onClick={handleExportVideo}
                   disabled={tracks.length === 0 && !track}
                   title="一键导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）"
-                  className={`inline-flex items-center justify-center gap-1 rounded-xl px-3 py-3 text-xs font-bold transition disabled:opacity-40 ${
+                  className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-bold transition disabled:opacity-40 ${
                     videoExportProgress !== null
                       ? 'bg-amber-500 text-slate-950 animate-pulse'
                       : 'bg-violet-500 text-white hover:bg-violet-400'
                   }`}
                 >
-                  <Video className="h-4 w-4" />
+                  <Video className="h-4 w-4 shrink-0" />
                   {videoExportProgress !== null
                     ? `${Math.round(videoExportProgress * 100)}%`
                     : t.exportVideoBtn}
@@ -1163,10 +1198,23 @@ export default function App() {
             persistUserPlugins();
           }}
           onInstallScript={handleInstallPluginScript}
+          onImportJsonPlugin={handleImportJsonPlugin}
+          onExportJsonPlugin={handleExportJsonPlugin}
           onUninstallPlugin={handleUninstallPlugin}
           onClose={() => setShowPlugins(false)}
         />
       )}
+
+      <PedalConfigModal
+        open={showPedal}
+        onClose={() => setShowPedal(false)}
+        bindings={pedalBindings}
+        learningAction={learningPedalAction}
+        onStartLearn={setLearningPedalAction}
+        onChangeBindings={updatePedalBindings}
+        midiSupported={midiSupported}
+        midiDevices={midiDevices}
+      />
     </div>
   );
 }

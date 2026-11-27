@@ -64,15 +64,18 @@ ipcMain.handle(
   'dialog:saveAudioFile',
   async (
     _event,
-    payload: { defaultName: string; data: Uint8Array; format?: 'wav' | 'mp3' }
+    payload: { defaultName: string; data: Uint8Array; format?: 'wav' | 'mp3' | 'webm' }
   ) => {
+    const isWebm = payload.format === 'webm' || payload.defaultName.endsWith('.webm');
     const isMp3 = payload.format === 'mp3' || payload.defaultName.endsWith('.mp3');
     const result = await dialog.showSaveDialog({
-      title: '导出成品音频',
+      title: isWebm ? '导出成品视频' : '导出成品音频',
       defaultPath: payload.defaultName,
-      filters: isMp3
-        ? [{ name: 'MP3 高品质音频 (320kbps)', extensions: ['mp3'] }]
-        : [{ name: 'WAV 无损音频', extensions: ['wav'] }],
+      filters: isWebm
+        ? [{ name: 'WebM 高清视频 (720p)', extensions: ['webm'] }]
+        : isMp3
+          ? [{ name: 'MP3 高品质音频 (320kbps)', extensions: ['mp3'] }]
+          : [{ name: 'WAV 无损音频', extensions: ['wav'] }],
     });
     if (result.canceled || !result.filePath) return { saved: false };
     await fs.writeFile(result.filePath, Buffer.from(payload.data));

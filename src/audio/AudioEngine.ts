@@ -3,6 +3,7 @@ import {
   ChromaticTunerResult,
   ChromaticTuning,
   DiatonicTuning,
+  HarmonicaHole,
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
@@ -135,6 +136,7 @@ export class AudioEngine {
   private harmonicaKey: HarmonicaKey = 'C';
   private diatonicTuning: DiatonicTuning = 'richter';
   private chromaticTuning: ChromaticTuning = 'solo';
+  private customTuningHolesC: HarmonicaHole[] | undefined = undefined;
   private a4Hz = 440;
   private smoothedPitchHz: number | null = null;
 
@@ -276,12 +278,14 @@ export class AudioEngine {
     type: HarmonicaType,
     key: HarmonicaKey,
     tuning: DiatonicTuning = 'richter',
-    chromaticTuning: ChromaticTuning = 'solo'
+    chromaticTuning: ChromaticTuning = 'solo',
+    customHolesC?: HarmonicaHole[]
   ): void {
     this.harmonicaType = type;
     this.harmonicaKey = key;
     this.diatonicTuning = tuning;
     this.chromaticTuning = chromaticTuning;
+    this.customTuningHolesC = customHolesC;
     this.smoothedPitchHz = null;
   }
 
@@ -743,7 +747,8 @@ export class AudioEngine {
       this.harmonicaKey,
       this.a4Hz,
       this.diatonicTuning,
-      this.chromaticTuning
+      this.chromaticTuning,
+      this.customTuningHolesC
     );
     const tuner = detectChromaticNote(this.smoothedPitchHz, this.a4Hz);
 
@@ -853,6 +858,7 @@ export class AudioEngine {
     harmonicaKey: HarmonicaKey;
     diatonicTuning: DiatonicTuning;
     chromaticTuning: ChromaticTuning;
+    customHolesC?: HarmonicaHole[];
     a4Hz: number;
   } {
     return {
@@ -860,6 +866,7 @@ export class AudioEngine {
       harmonicaKey: this.harmonicaKey,
       diatonicTuning: this.diatonicTuning,
       chromaticTuning: this.chromaticTuning,
+      customHolesC: this.customTuningHolesC,
       a4Hz: this.a4Hz,
     };
   }

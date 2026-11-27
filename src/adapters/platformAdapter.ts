@@ -25,7 +25,7 @@ export interface IPlatformAdapter {
   saveAudioFile(
     defaultName: string,
     data: Uint8Array,
-    format?: 'wav' | 'mp3'
+    format?: 'wav' | 'mp3' | 'webm'
   ): Promise<SaveAudioResult>;
   openProjectFile(): Promise<OpenedProjectFile | null>;
   saveProjectFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult>;
@@ -39,7 +39,7 @@ declare global {
       saveAudioFile: (
         defaultName: string,
         data: Uint8Array,
-        format?: 'wav' | 'mp3'
+        format?: 'wav' | 'mp3' | 'webm'
       ) => Promise<SaveAudioResult>;
       openProjectFile: () => Promise<OpenedProjectFile | null>;
       saveProjectFile: (defaultName: string, data: Uint8Array) => Promise<SaveAudioResult>;
@@ -79,12 +79,13 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
   async saveAudioFile(
     defaultName: string,
     data: Uint8Array,
-    format: 'wav' | 'mp3' = 'wav'
+    format: 'wav' | 'mp3' | 'webm' = 'wav'
   ): Promise<SaveAudioResult> {
     if (window.harpDesktop) {
       return window.harpDesktop.saveAudioFile(defaultName, data, format);
     }
-    const mime = format === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+    const mime =
+      format === 'webm' ? 'video/webm' : format === 'mp3' ? 'audio/mpeg' : 'audio/wav';
     const blob = new Blob([data.slice().buffer], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

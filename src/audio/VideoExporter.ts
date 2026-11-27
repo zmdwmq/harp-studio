@@ -1,6 +1,7 @@
 import {
   ChromaticTuning,
   DiatonicTuning,
+  HarmonicaHole,
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
@@ -10,6 +11,16 @@ import {
 } from '../core/harmonicaMap';
 import { detectPitchYin } from '../core/pitchYin';
 
+export interface VideoThemeColors {
+  bg: string;
+  panel: string;
+  card: string;
+  border: string;
+  text: string;
+  muted: string;
+  accent: string;
+}
+
 export interface VideoExportOptions {
   ctx: AudioContext;
   mixBuffer: AudioBuffer;
@@ -18,10 +29,16 @@ export interface VideoExportOptions {
   harmonicaKey: HarmonicaKey;
   diatonicTuning: DiatonicTuning;
   chromaticTuning: ChromaticTuning;
+  customHolesC?: HarmonicaHole[];
   a4Hz: number;
   title: string;
   subtitle: string;
   versionText: string;
+  themeColors?: VideoThemeColors;
+  labels?: {
+    playingText: string;
+    holePrefix: string;
+  };
   onProgress?: (progress: number, elapsedSec: number, totalSec: number) => void;
 }
 
@@ -79,12 +96,27 @@ export function startVideoExport(options: VideoExportOptions): {
     harmonicaKey,
     diatonicTuning,
     chromaticTuning,
+    customHolesC,
     a4Hz,
     title,
     subtitle,
     versionText,
+    themeColors,
+    labels,
     onProgress,
   } = options;
+
+  const palette: VideoThemeColors = themeColors ?? {
+    bg: '#090d16',
+    panel: '#111827',
+    card: '#0c0e14',
+    border: '#334155',
+    text: '#f8fafc',
+    muted: '#94a3b8',
+    accent: '#38bdf8',
+  };
+  const playingText = labels?.playingText ?? '♪ Playing...';
+  const holePrefix = labels?.holePrefix ?? 'Hole';
 
   const width = 1280;
   const height = 720;
@@ -93,7 +125,7 @@ export function startVideoExport(options: VideoExportOptions): {
   canvas.height = height;
   const g = canvas.getContext('2d')!;
 
-  const holes = getHarmonicaLayout(harmonicaType, harmonicaKey, diatonicTuning, chromaticTuning);
+  const holes = getHarmonicaLayout(harmonicaType, harmonicaKey, diatonicTuning, chromaticTuning, customHolesC);
   const analysisBuffer = harpBuffer ?? mixBuffer;
   const analysisSamples = analysisBuffer.getChannelData(0);
   const mixSamples = mixBuffer.getChannelData(0);
@@ -189,7 +221,8 @@ export function startVideoExport(options: VideoExportOptions): {
               harmonicaKey,
               a4Hz,
               diatonicTuning,
-              chromaticTuning
+              chromaticTuning,
+              customHolesC
             );
           } else {
             smoothedPitch = null;
@@ -201,25 +234,25 @@ export function startVideoExport(options: VideoExportOptions): {
 
       // 2. Background
       const bg = g.createLinearGradient(0, 0, width, height);
-      bg.addColorStop(0, '#090d16');
-      bg.addColorStop(0.55, '#111827');
-      bg.addColorStop(1, '#0b1120');
+      bg.addColorStop(0, palette.bg);
+      bg.addColorStop(0.55, palette.panel);
+      bg.addColorStop(1, palette.bg);
       g.fillStyle = bg;
       g.fillRect(0, 0, width, height);
 
       // Subtle decorative studio frame
-      g.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      g.strokeStyle = palette.border;
       g.lineWidth = 2;
       drawRoundedRect(g, 28, 28, width - 56, height - 56, 24);
       g.stroke();
 
       // 3. Header Title & Subtitle
-      g.fillStyle = '#f8fafc';
+      g.fillStyle = palette.text;
       g.font = 'bold 38px "Segoe UI", system-ui, sans-serif';
       g.textAlign = 'left';
       g.fillText(title, 64, 94);
 
-      g.fillStyle = '#38bdf8';
+      g.fillStyle = palette.accent;
       g.font = '600 20px "Segoe UI", system-ui, sans-serif';
       g.fillText(subtitle, 64, 130);
 
@@ -334,33 +367,33 @@ export function startVideoExport(options: VideoExportOptions): {
       g.textAlign = 'left';
       if (match) {
         const centsText = `${match.centsOffset >= 0 ? '+' : ''}${Math.round(match.centsOffset)}¢`;
-        g.fillStyle = '#38bdf8';
+        g.fillStyle = palette.accent;
         g.font = 'bold 26px "Segoe UI", sans-serif';
-        g.fillText(`Hole ${match.holeLabel} · ${match.noteName} (${centsText})`, 64, 590);
+        g.fillText(`${holePrefix} ${match.holeLabel} · ${match.noteName} (${centsText})`, 64, 590);
       } else {
-        g.fillStyle = '#64748b';
+        g.fillStyle = palette.muted;
         g.font = '600 22px "Segoe UI", sans-serif';
-        g.fillText('♪ Playing...', 64, 590);
+        g.fillText(playingText, 64, 590);
       }
 
       // Timecode & Version Watermark
       g.textAlign = 'right';
-      g.fillStyle = '#cbd5e1';
+      g.fillStyle = palette.text;
       g.font = 'bold 20px monospace';
       g.fillText(`${formatClock(elapsed)} / ${formatClock(durationSec)}`, width - 64, 590);
 
       // Progress track
       const barY = 616;
       const barW = width - 128;
-      g.fillStyle = '#1e293b';
+      g.fillStyle = palette.card;
       drawRoundedRect(g, 64, barY, barW, 10, 5);
       g.fill();
-      g.fillStyle = '#38bdf8';
+      g.fillStyle = palette.accent;
       drawRoundedRect(g, 64, barY, Math.max(10, barW * (elapsed / Math.max(0.1, durationSec))), 10, 5);
       g.fill();
 
       g.textAlign = 'center';
-      g.fillStyle = '#64748b';
+      g.fillStyle = palette.muted;
       g.font = '500 14px "Segoe UI", sans-serif';
       g.fillText(`HarpStudio ${versionText} · Harmonica Recording Workstation`, width / 2, 662);
 

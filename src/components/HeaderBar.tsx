@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, Headphones, Palette, Globe, HelpCircle, Puzzle } from 'lucide-react';
+import { Mic, Headphones, Palette, Globe, HelpCircle, Puzzle, Footprints } from 'lucide-react';
 import { AudioInputDevice, MeterAndPitchFrame } from '../audio/AudioEngine';
 import {
   ChromaticTuning,
@@ -9,7 +9,7 @@ import {
   HarmonicaType,
 } from '../core/harmonicaMap';
 import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../core/i18n';
-import { PluginTheme } from '../core/pluginSystem';
+import { PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 
 export type ThemePreference = 'system' | 'dark' | 'light' | 'vintage' | (string & {});
 export type UiMode = 'simple' | 'advanced';
@@ -34,6 +34,9 @@ interface HeaderBarProps {
   onChangeHarpKey: (key: HarmonicaKey) => void;
   onChangeDiatonicTuning: (tuning: DiatonicTuning) => void;
   onChangeChromaticTuning: (tuning: ChromaticTuning) => void;
+  pluginTunings?: PluginTuningExtension[];
+  selectedPluginTuningId?: string | null;
+  onSelectPluginTuning?: (id: string | null) => void;
   devices: AudioInputDevice[];
   selectedDeviceId: string;
   onSelectDevice: (id: string) => void;
@@ -48,6 +51,8 @@ interface HeaderBarProps {
   locale: AppLocale;
   onChangeLocale: (locale: AppLocale) => void;
   onOpenPlugins: () => void;
+  onOpenPedal: () => void;
+  midiDeviceCount?: number;
   onOpenHelp: () => void;
 }
 
@@ -63,6 +68,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onChangeHarpKey,
   onChangeDiatonicTuning,
   onChangeChromaticTuning,
+  pluginTunings = [],
+  selectedPluginTuningId = null,
+  onSelectPluginTuning,
   devices,
   selectedDeviceId,
   onSelectDevice,
@@ -77,6 +85,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   locale,
   onChangeLocale,
   onOpenPlugins,
+  onOpenPedal,
+  midiDeviceCount = 0,
   onOpenHelp,
 }) => {
   const meterPct = Math.min(100, Math.round(meter.rms * 320));
@@ -147,8 +157,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         {harpType === 'diatonic10' && (
           <select
-            value={diatonicTuning}
-            onChange={(e) => onChangeDiatonicTuning(e.target.value as DiatonicTuning)}
+            value={
+              selectedPluginTuningId &&
+              pluginTunings.some((pt) => pt.id === selectedPluginTuningId && pt.targetType === 'diatonic10')
+                ? `plugin:${selectedPluginTuningId}`
+                : diatonicTuning
+            }
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v.startsWith('plugin:')) {
+                onSelectPluginTuning?.(v.slice(7));
+              } else {
+                onSelectPluginTuning?.(null);
+                onChangeDiatonicTuning(v as DiatonicTuning);
+              }
+            }}
             className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1.5 text-xs text-slate-200"
           >
             <option value="richter">Richter (标准)</option>
@@ -156,6 +179,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <option value="country">Country (乡村)</option>
             <option value="melody_maker">Melody Maker (MM)</option>
             <option value="natural_minor">Natural Minor (自然小调)</option>
+            {pluginTunings
+              .filter((pt) => pt.targetType === 'diatonic10')
+              .map((pt) => (
+                <option key={pt.id} value={`plugin:${pt.id}`}>
+                  [插件] {pt.name}
+                </option>
+              ))}
           </select>
         )}
 
@@ -163,12 +193,32 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           harpType === 'chromatic14' ||
           harpType === 'chromatic16') && (
           <select
-            value={chromaticTuning}
-            onChange={(e) => onChangeChromaticTuning(e.target.value as ChromaticTuning)}
+            value={
+              selectedPluginTuningId &&
+              pluginTunings.some((pt) => pt.id === selectedPluginTuningId && pt.targetType === harpType)
+                ? `plugin:${selectedPluginTuningId}`
+                : chromaticTuning
+            }
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v.startsWith('plugin:')) {
+                onSelectPluginTuning?.(v.slice(7));
+              } else {
+                onSelectPluginTuning?.(null);
+                onChangeChromaticTuning(v as ChromaticTuning);
+              }
+            }}
             className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1.5 text-xs text-slate-200"
           >
             <option value="solo">Solo (标准)</option>
             <option value="c6">C6 (爵士六和弦)</option>
+            {pluginTunings
+              .filter((pt) => pt.targetType === harpType)
+              .map((pt) => (
+                <option key={pt.id} value={`plugin:${pt.id}`}>
+                  [插件] {pt.name}
+                </option>
+              ))}
           </select>
         )}
       </div>
@@ -266,6 +316,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             ))}
           </select>
         </div>
+
+        <button
+          onClick={onOpenPedal}
+          title="MIDI / 蓝牙脚踏开关设置"
+          className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+        >
+          <Footprints className="h-3.5 w-3.5" />
+          <span>脚踏</span>
+          {midiDeviceCount > 0 && (
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          )}
+        </button>
 
         <button
           onClick={onOpenPlugins}

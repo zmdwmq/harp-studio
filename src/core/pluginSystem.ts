@@ -130,13 +130,21 @@ export class PluginManager {
 
   emitPitch(match: PitchMatchResult | null, freqHz: number | null): void {
     for (const p of this.getEnabledPlugins()) {
-      p.onPitchDetected?.(match, freqHz);
+      try {
+        p.onPitchDetected?.(match, freqHz);
+      } catch {
+        // 隔离单个插件异常，避免中断实时音频检测循环
+      }
     }
   }
 
   emitRecordingComplete(durationSec: number, trackName: string): void {
     for (const p of this.getEnabledPlugins()) {
-      p.onRecordingComplete?.(durationSec, trackName);
+      try {
+        p.onRecordingComplete?.(durationSec, trackName);
+      } catch {
+        // 隔离单个插件异常，避免影响后续插件与主流程
+      }
     }
   }
 }
@@ -297,4 +305,83 @@ export function createAccuracyTrackerPlugin(): {
       inTuneFrames = 0;
     },
   };
+}
+
+const REQUIRED_THEME_VARS: (keyof PluginTheme['vars'])[] = [
+  'bg',
+  'panel',
+  'card',
+  'border',
+  'text',
+  'textSub',
+  'muted',
+  'accent',
+];
+
+/** 解析并校验零代码 JSON 插件（.harp-plugin.json） */
+export function parseJsonPlugin(jsonText: string): HarpStudioPlugin {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(jsonText);
+  } catch {
+    throw new Error('JSON 格式无效，请检查语法');
+  }
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('插件 JSON 必须是一个对象');
+  }
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || !obj.id.trim()) {
+    throw new Error('插件 JSON 缺少有效的 id 字段');
+  }
+  if (typeof obj.name !== 'string' || !obj.name.trim()) {
+    throw new Error('插件 JSON 缺少有效的 name 字段');
+  }
+
+  if (obj.themes !== undefined) {
+    if (!Array.isArray(obj.themes)) {
+      throw new Error('themes 字段必须为数组');
+    }
+    for (const th of obj.themes) {
+      if (!th || typeof th !== 'object') throw new Error('theme 项格式无效');
+      const tObj = th as Record<string, unknown>;
+      if (typeof tObj.id !== 'string' || typeof tObj.name !== 'string') {
+        throw new Error('theme 必须包含 id 与 name');
+      }
+      const vars = tObj.vars as Record<string, unknown> | undefined;
+      if (!vars || typeof vars !== 'object') {
+        throw new Error(`主题 ${tObj.name} 缺少 vars 对象`);
+      }
+      for (const k of REQUIRED_THEME_VARS) {
+        if (typeof vars[k] !== 'string' || !vars[k]) {
+          throw new Error(`主题 ${tObj.name} 缺少颜色变量 vars.${k}`);
+        }
+      }
+    }
+  }
+
+  return {
+    id: obj.id.trim(),
+    name: obj.name.trim(),
+    version: typeof obj.version === 'string' && obj.version.trim() ? obj.version.trim() : '1.0.0',
+    author: typeof obj.author === 'string' && obj.author.trim() ? obj.author.trim() : 'Community',
+    description: typeof obj.description === 'string' ? obj.description : 'JSON 配置扩展插件',
+    presets: Array.isArray(obj.presets) ? (obj.presets as DspPreset[]) : undefined,
+    tunings: Array.isArray(obj.tunings) ? (obj.tunings as PluginTuningExtension[]) : undefined,
+    themes: Array.isArray(obj.themes) ? (obj.themes as PluginTheme[]) : undefined,
+  };
+}
+
+/** 将插件中的纯配置部分导出为可分享的 .harp-plugin.json 字符串 */
+export function serializePluginToJson(plugin: HarpStudioPlugin): string {
+  const payload: Record<string, unknown> = {
+    id: plugin.id,
+    name: plugin.name,
+    version: plugin.version,
+    author: plugin.author,
+    description: plugin.description,
+  };
+  if (plugin.presets?.length) payload.presets = plugin.presets;
+  if (plugin.tunings?.length) payload.tunings = plugin.tunings;
+  if (plugin.themes?.length) payload.themes = plugin.themes;
+  return JSON.stringify(payload, null, 2);
 }

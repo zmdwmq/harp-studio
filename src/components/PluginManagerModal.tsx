@@ -1,5 +1,5 @@
 import React from 'react';
-import { Puzzle, X, Plus, Trash2, CheckCircle2, Code2 } from 'lucide-react';
+import { Puzzle, X, Plus, Trash2, CheckCircle2, Code2, Upload, Download } from 'lucide-react';
 import { PluginRegistryEntry } from '../core/pluginSystem';
 import { AppLocale } from '../core/i18n';
 
@@ -8,6 +8,8 @@ interface PluginManagerModalProps {
   entries: PluginRegistryEntry[];
   onTogglePlugin: (id: string, enabled: boolean) => void;
   onInstallScript: (code: string) => void;
+  onImportJsonPlugin: (jsonText: string) => void;
+  onExportJsonPlugin: (id: string) => void;
   onUninstallPlugin: (id: string) => void;
   onClose: () => void;
 }
@@ -51,12 +53,28 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
   entries,
   onTogglePlugin,
   onInstallScript,
+  onImportJsonPlugin,
+  onExportJsonPlugin,
   onUninstallPlugin,
   onClose,
 }) => {
   const [showEditor, setShowEditor] = React.useState(false);
   const [scriptText, setScriptText] = React.useState(SAMPLE_PLUGIN_SCRIPT);
   const [errorMsg, setErrorMsg] = React.useState('');
+  const jsonFileRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleJsonFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setErrorMsg('');
+      const text = await file.text();
+      onImportJsonPlugin(text);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const handleInstall = () => {
     try {
@@ -99,17 +117,40 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                   ? 'プラグインはDSP音色・ピッチ検出フック・操作ボタンを追加できます。'
                   : '插件可向软件注入新音色预设、实时音高钩子与快捷工具按钮。'}
             </span>
-            <button
-              onClick={() => setShowEditor((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition"
-            >
-              <Code2 className="h-3.5 w-3.5" />
-              {showEditor ? '收起脚本编辑器' : '加载自定义 JS 插件'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={jsonFileRef}
+                type="file"
+                accept=".json,.harp-plugin.json,application/json"
+                onChange={handleJsonFileChange}
+                className="hidden"
+              />
+              <button
+                onClick={() => jsonFileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                导入 JSON 插件
+              </button>
+              <button
+                onClick={() => setShowEditor((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition"
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                {showEditor ? '收起脚本编辑器' : '加载自定义 JS 插件'}
+              </button>
+            </div>
           </div>
+
+          {!showEditor && errorMsg && (
+            <p className="text-xs text-rose-400">{errorMsg}</p>
+          )}
 
           {showEditor && (
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
+              <div className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                安全提示：JS 脚本将直接在应用上下文中运行，请勿粘贴来源不明的脚本；若只需扩展主题、调弦或音色预设，推荐优先使用零代码「导入 JSON 插件」。
+              </div>
               <textarea
                 value={scriptText}
                 onChange={(e) => setScriptText(e.target.value)}
@@ -153,6 +194,16 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {(plugin.presets?.length || plugin.tunings?.length || plugin.themes?.length) && (
+                    <button
+                      onClick={() => onExportJsonPlugin(plugin.id)}
+                      title="导出为 .harp-plugin.json 分享给他人"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+                    >
+                      <Download className="h-3 w-3" />
+                      JSON
+                    </button>
+                  )}
                   <button
                     onClick={() => onTogglePlugin(plugin.id, !enabled)}
                     className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${

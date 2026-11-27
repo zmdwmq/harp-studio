@@ -13,7 +13,18 @@ import {
 import { detectPitchYin } from '../pitchYin';
 import { encodeWav } from '../wavEncoder';
 import { compressProjectJson, decompressProjectBytes } from '../projectSerializer';
-import { PluginManager, evaluatePluginScript } from '../pluginSystem';
+import {
+  PluginManager,
+  evaluatePluginScript,
+  parseJsonPlugin,
+  serializePluginToJson,
+} from '../pluginSystem';
+import {
+  DEFAULT_PEDAL_BINDINGS,
+  formatPedalTrigger,
+  matchTriggerToAction,
+  parseMidiMessageToTrigger,
+} from '../pedalController';
 
 describe('harmonicaMap', () => {
   it('supports all 12 standard 10-hole keys plus low keys, Paddy Richter & overblow', () => {
@@ -185,5 +196,101 @@ describe('pluginSystem', () => {
     const hole3 = layout[2];
     const m3 = getHoleScaleMatches(hole3, 7, 'blues');
     expect(m3.bendInScale).toBe(true);
+  });
+
+  it('parses MIDI CC/Note/PC messages and matches pedal actions', () => {
+    const ccPress = parseMidiMessageToTrigger([0xb0, 64, 127]);
+    expect(ccPress).toEqual({ kind: 'midi_cc', channel: 0, cc: 64 });
+    expect(parseMidiMessageToTrigger([0xb0, 64, 0])).toBeNull(); // release ignored
+
+    const notePress = parseMidiMessageToTrigger([0x92, 60, 100]);
+    expect(notePress).toEqual({ kind: 'midi_note', channel: 2, note: 60 });
+    expect(parseMidiMessageToTrigger([0x92, 60, 0])).toBeNull();
+
+    const bindings = { ...DEFAULT_PEDAL_BINDINGS, toggleRecord: ccPress };
+    expect(matchTriggerToAction(bindings, { kind: 'midi_cc', channel: 0, cc: 64 })).toBe(
+      'toggleRecord'
+    );
+    expect(formatPedalTrigger(ccPress)).toContain('CC#64');
+  });
+
+  it('parses and serializes zero-code JSON plugins', () => {
+    const json = JSON.stringify({
+      id: 'alice.ocean-theme',
+      name: '海洋蓝',
+      themes: [
+        {
+          id: 'plugin_ocean',
+          name: '[插件] 海洋蓝',
+          vars: {
+            bg: '#050b14',
+            panel: '#0b1526',
+            card: '#112038',
+            border: '#1e3a5f',
+            text: '#f0f9ff',
+            textSub: '#bae6fd',
+            muted: '#7dd3fc',
+            accent: '#38bdf8',
+          },
+        },
+      ],
+    });
+    const parsed = parseJsonPlugin(json);
+    expect(parsed.id).toBe('alice.ocean-theme');
+    expect(parsed.themes).toHaveLength(1);
+
+    const exported = serializePluginToJson(parsed);
+    expect(exported).toContain('"plugin_ocean"');
+    expect(() => parseJsonPlugin('{"id":"bad","name":"Bad","themes":[{}]}')).toThrow();
+  });
+
+  it('supports custom plugin tuning layouts and transposes by harmonica key', () => {
+    const customC = [
+      { hole: 1, holeLabel: '1', blowMidi: 60, drawMidi: 62 },
+      { hole: 2, holeLabel: '2', blowMidi: 64, drawMidi: 65 },
+    ];
+    // Transpose to G (-5 semitones): Hole 1 blow becomes 55 (G3)
+    const layoutG = getHarmonicaLayout('diatonic10', 'G', 'richter', 'solo', customC);
+    expect(layoutG).toHaveLength(2);
+    expect(layoutG[0].blowMidi).toBe(55);
+    const matched = matchFrequencyToHarmonica(midiToHz(55, 440), 'diatonic10', 'G', 440, 'richter', 'solo', customC);
+    expect(matched?.hole).toBe(1);
+    expect(matched?.action).toBe('blow');
+  });
+
+  it('isolates exceptions thrown by plugin hooks so other plugins continue running', () => {
+    const pm = new PluginManager();
+    let secondCalled = false;
+    pm.register({
+      id: 'bad.thrower',
+      name: 'Thrower',
+      version: '1.0.0',
+      author: 'Test',
+      description: 'throws',
+      onPitchDetected() {
+        throw new Error('boom');
+      },
+      onRecordingComplete() {
+        throw new Error('boom rec');
+      },
+    });
+    pm.register({
+      id: 'good.listener',
+      name: 'Listener',
+      version: '1.0.0',
+      author: 'Test',
+      description: 'ok',
+      onPitchDetected() {
+        secondCalled = true;
+      },
+      onRecordingComplete() {
+        secondCalled = true;
+      },
+    });
+    expect(() => pm.emitPitch(null, 440)).not.toThrow();
+    expect(secondCalled).toBe(true);
+    secondCalled = false;
+    expect(() => pm.emitRecordingComplete(1.5, 'Track 1')).not.toThrow();
+    expect(secondCalled).toBe(true);
   });
 });

@@ -194,3 +194,41 @@
 - `harmonicaMap.ts`：新增 `calculatePositionFromSongKey()`（五度圈把位计算）、`getScalePitchClasses()` 与 `getHoleScaleMatches()`（支持布鲁斯音阶、大调五声与自然小调）。
 - `HarmonicaVisualizer.tsx`：舞台新增曲目调性与把位自动计算、孔位音阶高亮（含主音标点与压音音阶 `压` 徽标），以及 140 帧实时滚动音高轨迹图（方便练压音与颤音稳定性）。
 - 补充 `core.test.ts` 把位与音阶单元测试，版本号递增至 `v0.22`（`0.22.0`）。
+
+## [2026-11-27] ui | 优化录音与混音导出面板按钮两行布局（v0.23）
+- 调整 `App.tsx` 中录音与导出按钮组为两行：第一行放置「开始录音」与「试听成品」（`whitespace-nowrap` 防折行），第二行以 `grid-cols-3` 等宽排列 `WAV`、`MP3`、`视频` 三个导出按钮。
+- 版本号递增至 `v0.23`（`0.23.0`）。
+
+## [2026-11-27] feat | MIDI 与蓝牙脚踏开关支持（v0.24）
+- 新增 `src/core/pedalController.ts` 与 `src/components/PedalConfigModal.tsx`：同时支持 Web MIDI 踏板（CC / NoteOn / ProgramChange）与蓝牙/USB 翻谱脚踏板（模拟按键），支持一键学习绑定「开始/停止录音」「播放/暂停」「AB 循环」「切换音色预设」四项高频操作。
+- `HeaderBar.tsx` 与 `App.tsx`：新增「脚踏」入口（连接 MIDI 设备时亮绿点）、全局快捷键与 Web MIDI 监听（带 260ms 防抖与输入框保护）。
+- 补充 `core.test.ts` 脚踏解析与匹配单元测试，版本号递增至 `v0.24`（`0.24.0`）。
+
+## [2026-11-27] feat | 零代码 JSON 插件导入导出、社区插件自动扫描与 CI（v0.25）
+- `pluginSystem.ts`、`PluginManagerModal.tsx` 与 `App.tsx`：新增 `parseJsonPlugin()` 与 `serializePluginToJson()`，插件中心支持直接导入/导出 `.harp-plugin.json`（含主题、调弦、音色预设）并持久化至本地。
+- 新增 `src/plugins/index.ts` 与 `src/plugins/community/`：通过 `import.meta.glob` 自动扫描注册社区插件，无需修改 `App.tsx`。
+- 新增 `.github/workflows/ci.yml`（自动校验 `typecheck` / `test` / `build`）与 `.github/PULL_REQUEST_TEMPLATE.md`。
+- 补充 `core.test.ts` JSON 插件解析/序列化单元测试，版本号递增至 `v0.25`（`0.25.0`）。
+
+## [2026-11-27] fix | 修复 P1 代码审查项：接通插件自定义调弦与补充脚本安全提示（v0.26）
+- `harmonicaMap.ts`、`AudioEngine.ts`、`VideoExporter.ts`、`HeaderBar.tsx`、`HarmonicaVisualizer.tsx` 与 `App.tsx`：全链路接通 `PluginTuningExtension`（`customHolesC`），支持在顶部调弦下拉框直接选用插件提供的自定义调弦，并自动按当前口琴调性移调及参与实时音高匹配与视频导出。
+- `PluginManagerModal.tsx`：在自定义 JS 脚本编辑器上方补充安全风险提示，引导普通用户优先使用零代码 JSON 插件。
+- 补充 `core.test.ts` 自定义调弦移调与匹配测试，版本号递增至 `v0.26`（`0.26.0`）。
+
+## [2026-11-27] refactor | 修复 P2 代码审查项：插件钩子异常隔离与自定义 Hook 拆分（v0.27）
+- `pluginSystem.ts`：`emitPitch()` 与 `emitRecordingComplete()` 为每个插件回调添加 `try/catch` 异常隔离，防止单个插件报错中断实时音频检测循环。
+- 新增 `src/hooks/usePluginSystem.ts` 与 `src/hooks/usePedalController.ts`，将插件注册/持久化与 MIDI/蓝牙脚踏监听逻辑从 `App.tsx` 抽离，显著降低主组件复杂度。
+- 补充 `core.test.ts` 插件钩子异常隔离单元测试，版本号递增至 `v0.27`（`0.27.0`）。
+
+## [2026-11-27] polish | 修复 P3 代码审查项：视频导出跟随主题/多语言并接入原生保存框（v0.28）
+- `VideoExporter.ts` 与 `App.tsx`：导出 720p 视频画面支持跟随当前主题配色（内置深/浅/复古与插件主题）及中/英/日多语言提示。
+- `electron/main.ts`、`electron/preload.ts`、`platformAdapter.ts` 与 `App.tsx`：`saveAudioFile` 扩展支持 `'webm'` 格式，Electron 桌面端导出视频可直接使用系统原生保存对话框选择目录。
+- 版本号递增至 `v0.28`（`0.28.0`）。
+
+## [2026-11-27] docs | 补全 wiki 专题架构与领域文档
+- 新增 `wiki/architecture/plugin-system.md` 与 `wiki/architecture/video-and-pedal.md`，完整归档插件扩展架构（v0.16/v0.18/v0.25–v0.27）、720p 一键出片视频导出（v0.21/v0.28）与 MIDI/蓝牙脚踏控制（v0.24）。
+- 更新 `wiki/domain/pitch-and-bending.md`（补充把位计算、音阶高亮与实时音高轨迹图）及 `wiki/index.md` 全局索引。
+
+## [2026-11-27] docs | 补全程序内置新手引导、帮助弹窗与底部小贴士（v0.29）
+- 更新 `src/components/HelpAndOnboarding.tsx`（中/英/日三语）：补全「标准/口琴高八度切换、把位与布鲁斯音阶高亮、实时音高轨迹图、可折叠舞台/多轨机架、预备拍与延迟校准、单轨 ±5ms 微调、720p 一键出片视频导出、MIDI/蓝牙脚踏控制与零代码 JSON 插件」等全部新功能说明。
+- 版本号递增至 `v0.29`（`0.29.0`）。

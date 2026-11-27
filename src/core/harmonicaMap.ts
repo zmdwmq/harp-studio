@@ -314,11 +314,14 @@ export function getHarmonicaLayout(
   type: HarmonicaType,
   key: HarmonicaKey,
   tuning: DiatonicTuning = 'richter',
-  chromaticTuning: ChromaticTuning = 'solo'
+  chromaticTuning: ChromaticTuning = 'solo',
+  customHolesC?: HarmonicaHole[]
 ): HarmonicaHole[] {
   const offset = HARMONICA_KEYS.find((k) => k.key === key)?.semitoneOffset ?? 0;
   const base =
-    type === 'diatonic10'
+    customHolesC && customHolesC.length > 0
+      ? customHolesC
+      : type === 'diatonic10'
       ? applyDiatonicTuningC(tuning)
       : type === 'chromatic12'
         ? chromaticTuning === 'c6'
@@ -356,12 +359,13 @@ export function matchFrequencyToHarmonica(
   key: HarmonicaKey,
   a4Hz = 440,
   tuning: DiatonicTuning = 'richter',
-  chromaticTuning: ChromaticTuning = 'solo'
+  chromaticTuning: ChromaticTuning = 'solo',
+  customHolesC?: HarmonicaHole[]
 ): PitchMatchResult | null {
   if (freqHz < 65 || freqHz > 4200) return null;
 
   const midiFloat = hzToMidiFloat(freqHz, a4Hz);
-  const layout = getHarmonicaLayout(type, key, tuning, chromaticTuning);
+  const layout = getHarmonicaLayout(type, key, tuning, chromaticTuning, customHolesC);
 
   let best: PitchMatchResult | null = null;
   let minAbsCents = Infinity;

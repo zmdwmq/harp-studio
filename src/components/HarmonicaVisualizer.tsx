@@ -5,6 +5,7 @@ import {
   ChromaticTuning,
   DiatonicTuning,
   HARMONICA_POSITIONS,
+  HarmonicaHole,
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
@@ -25,6 +26,7 @@ interface HarmonicaVisualizerProps {
   harpKey: HarmonicaKey;
   diatonicTuning?: DiatonicTuning;
   chromaticTuning?: ChromaticTuning;
+  customHolesC?: HarmonicaHole[];
   pitchHz: number | null;
   match: PitchMatchResult | null;
   tuner: ChromaticTunerResult | null;
@@ -82,6 +84,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   harpKey,
   diatonicTuning = 'richter',
   chromaticTuning = 'solo',
+  customHolesC,
   pitchHz,
   match,
   tuner,
@@ -137,8 +140,8 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   };
   const octaveShift = pitchDisplay === 'harmonica' ? -12 : 0;
   const holes = React.useMemo(
-    () => getHarmonicaLayout(type, harpKey, diatonicTuning, chromaticTuning),
-    [type, harpKey, diatonicTuning, chromaticTuning]
+    () => getHarmonicaLayout(type, harpKey, diatonicTuning, chromaticTuning, customHolesC),
+    [type, harpKey, diatonicTuning, chromaticTuning, customHolesC]
   );
   const positionNum = React.useMemo(
     () => calculatePositionFromSongKey(harpKey, songKeyIndex),
