@@ -189,17 +189,46 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   const cents = match ? Math.max(-50, Math.min(50, match.centsOffset)) : 0;
   const inTune = match ? Math.abs(match.centsOffset) <= 10 : false;
 
-  const getHoleHighlight = (holeNum: number) => {
-    if (!match || match.hole !== holeNum) return '';
-    if (match.action === 'blow') return 'border-sky-400 bg-sky-500/25 shadow-[0_0_16px_rgba(56,189,248,0.45)]';
-    if (match.action === 'draw') return 'border-orange-400 bg-orange-500/25 shadow-[0_0_16px_rgba(251,146,60,0.45)]';
+  const getHoleHighlightStyle = (holeNum: number) => {
+    if (!match || match.hole !== holeNum) return null;
+    if (match.action === 'blow') {
+      return {
+        card: 'border-2 border-sky-500 bg-sky-500/25 ring-2 ring-sky-400/50 shadow-[0_0_20px_rgba(14,165,233,0.45)] scale-[1.04] z-10',
+        holeBadge: 'bg-sky-500 text-white shadow-md',
+        tag: '↑ 吹',
+        tagClass: 'bg-sky-500 text-white',
+      };
+    }
+    if (match.action === 'draw') {
+      return {
+        card: 'border-2 border-orange-500 bg-orange-500/25 ring-2 ring-orange-400/50 shadow-[0_0_20px_rgba(249,115,22,0.45)] scale-[1.04] z-10',
+        holeBadge: 'bg-orange-500 text-white shadow-md',
+        tag: '↓ 吸',
+        tagClass: 'bg-orange-500 text-white',
+      };
+    }
     if (match.action === 'draw_bend' || match.action === 'blow_bend') {
-      return 'border-purple-400 bg-purple-500/30 shadow-[0_0_16px_rgba(192,132,252,0.5)]';
+      return {
+        card: 'border-2 border-purple-500 bg-purple-500/25 ring-2 ring-purple-400/50 shadow-[0_0_20px_rgba(168,85,247,0.5)] scale-[1.04] z-10',
+        holeBadge: 'bg-purple-500 text-white shadow-md',
+        tag: '⤵ 压',
+        tagClass: 'bg-purple-500 text-white',
+      };
     }
     if (match.action === 'overblow' || match.action === 'overdraw') {
-      return 'border-pink-400 bg-pink-500/30 shadow-[0_0_16px_rgba(244,114,182,0.55)]';
+      return {
+        card: 'border-2 border-pink-500 bg-pink-500/25 ring-2 ring-pink-400/50 shadow-[0_0_20px_rgba(236,72,153,0.55)] scale-[1.04] z-10',
+        holeBadge: 'bg-pink-500 text-white shadow-md',
+        tag: '⚡ 超',
+        tagClass: 'bg-pink-500 text-white',
+      };
     }
-    return 'border-teal-400 bg-teal-500/25 shadow-[0_0_16px_rgba(45,212,191,0.45)]';
+    return {
+      card: 'border-2 border-teal-500 bg-teal-500/25 ring-2 ring-teal-400/50 shadow-[0_0_20px_rgba(20,184,166,0.45)] scale-[1.04] z-10',
+      holeBadge: 'bg-teal-500 text-white shadow-md',
+      tag: '⇄ 推',
+      tagClass: 'bg-teal-500 text-white',
+    };
   };
 
   return (
@@ -412,7 +441,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
             }
           >
             {holes.map((h) => {
-              const highlight = getHoleHighlight(h.hole);
+              const highlightStyle = getHoleHighlightStyle(h.hole);
               const isSmall = !useHorizontalStrip && (type === 'tremolo24' || type === 'chromatic16');
               const isChromatic =
                 type === 'chromatic12' || type === 'chromatic14' || type === 'chromatic16';
@@ -427,19 +456,30 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   ref={(el) => {
                     holeCardRefs.current[h.hole] = el;
                   }}
-                  className={`grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md border border-[#242c3d] bg-[#181d28] py-2 transition-all duration-75 ${
+                  className={`relative grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md py-2 transition-all duration-75 ${
                     useHorizontalStrip ? 'min-w-[54px] shrink-0 snap-center' : ''
-                  } ${mobileView && activeHole ? 'scale-105' : ''} ${highlight}`}
+                  } ${
+                    highlightStyle
+                      ? highlightStyle.card
+                      : 'border border-[#242c3d] bg-[#181d28]'
+                  }`}
                 >
+                  {highlightStyle && (
+                    <span
+                      className={`absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none shadow ${highlightStyle.tagClass}`}
+                    >
+                      {highlightStyle.tag}
+                    </span>
+                  )}
                   {/* 吹气 + 半音阶推杆吹（底部对齐紧贴孔号） */}
                   <div className="flex flex-col items-center justify-end self-end gap-0.5 leading-tight min-h-[24px]">
                     <span
                       className={`inline-flex items-center gap-0.5 font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
-                        activeAction === 'blow' ? 'font-bold text-sky-200' : 'text-sky-300/90'
-                      } ${
-                        scaleInfo?.blowInScale
-                          ? 'rounded bg-sky-500/15 px-1 ring-1 ring-sky-400/50'
-                          : ''
+                        activeAction === 'blow' || activeAction === 'blow_bend' || activeAction === 'overblow'
+                          ? 'rounded bg-sky-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
+                          : scaleInfo?.blowInScale
+                            ? 'rounded bg-sky-500/15 px-1 ring-1 ring-sky-400/50 text-sky-300/90'
+                            : 'text-sky-300/90'
                       }`}
                     >
                       {scaleInfo?.blowIsRoot && (
@@ -479,10 +519,12 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   <div className="relative flex items-center justify-center">
                     <span
                       title={h.isBassExtension ? '倍低音区孔位' : undefined}
-                      className={`flex items-center justify-center rounded font-mono font-bold ${
-                        h.isBassExtension
-                          ? 'bg-indigo-950/70 text-indigo-300 border border-indigo-500/30'
-                          : 'bg-[#0c0e14] text-slate-200'
+                      className={`flex items-center justify-center rounded font-mono font-bold transition-all ${
+                        highlightStyle
+                          ? highlightStyle.holeBadge
+                          : h.isBassExtension
+                            ? 'bg-indigo-950/70 text-indigo-300 border border-indigo-500/30'
+                            : 'bg-[#0c0e14] text-slate-200'
                       } ${isSmall ? 'h-5 w-6 text-[10px]' : 'h-7 w-7 text-xs'}`}
                     >
                       {h.holeLabel}
@@ -501,11 +543,11 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   <div className="flex flex-col items-center justify-start self-start gap-0.5 leading-tight min-h-[24px]">
                     <span
                       className={`inline-flex items-center gap-0.5 font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
-                        activeAction === 'draw' ? 'font-bold text-orange-200' : 'text-orange-300/90'
-                      } ${
-                        scaleInfo?.drawInScale
-                          ? 'rounded bg-orange-500/15 px-1 ring-1 ring-orange-400/50'
-                          : ''
+                        activeAction === 'draw' || activeAction === 'draw_bend' || activeAction === 'overdraw'
+                          ? 'rounded bg-orange-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
+                          : scaleInfo?.drawInScale
+                            ? 'rounded bg-orange-500/15 px-1 ring-1 ring-orange-400/50 text-orange-300/90'
+                            : 'text-orange-300/90'
                       }`}
                     >
                       {scaleInfo?.drawIsRoot && (

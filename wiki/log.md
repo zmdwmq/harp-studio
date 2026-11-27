@@ -247,3 +247,7 @@
 ## [2026-11-27] chore | 确立安卓版独立版本号规范（从 v0.10 起步）
 - `src/core/version.ts` 新增 `ANDROID_APP_VERSION = 'v0.10'`，与桌面/Web 端 `APP_VERSION`（`v0.31`）独立迭代。
 - `android/app/build.gradle` 设置 `versionCode 10`、`versionName "0.10"`；`MobileLayout.tsx` 底部显示 `HarpStudio Android v0.10`。
+
+## [2026-11-27] ui | 强化浅色/深色全主题下口琴孔位吹奏高亮提示（桌面 v0.32 / 安卓 v0.11）
+- 修复 `HarmonicaVisualizer.tsx` 在浅色/复古/插件主题下因 `bg-[#181d28]` 与 `bg-[#0c0e14]` 被 `index.css` 的 `!important` 覆盖导致孔位高亮背景失效的问题。
+- 吹奏高亮时为当前孔位添加 2px 醒目边框、外发光、微放大（`scale-[1.04]`）、实心孔号底色、实心吹/吸音符胶囊与顶部方向徽标（`↑ 吹` / `↓ 吸` / `⤵ 压` / `⚡ 超` / `⇄ 推`），同步更新至桌面端（`v0.32`）与安卓端（`v0.11`）。
