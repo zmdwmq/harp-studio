@@ -3,6 +3,7 @@ import { Circle, Square, Play, Download, Volume2, Save, FolderOpen, Video } from
 import {
   AudioEngine,
   AudioInputDevice,
+  AudioOutputDevice,
   BackingTrackInfo,
   HarpTrackMeta,
   MeterAndPitchFrame,
@@ -63,6 +64,8 @@ export default function App() {
 
   const [devices, setDevices] = React.useState<AudioInputDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = React.useState<string>('');
+  const [outputDevices, setOutputDevices] = React.useState<AudioOutputDevice[]>([]);
+  const [selectedOutputDeviceId, setSelectedOutputDeviceId] = React.useState<string>('');
   const [micActive, setMicActive] = React.useState(false);
   const [monitorEnabled, setMonitorEnabled] = React.useState(false);
   const [harpType, setHarpType] = React.useState<HarmonicaType>('diatonic10');
@@ -300,6 +303,12 @@ export default function App() {
       if (list.length > 0 && !selectedDeviceId) {
         setSelectedDeviceId(list[0].deviceId);
       }
+      void engine.listOutputDevices().then((outs) => {
+        setOutputDevices(outs);
+        if (outs.length > 0 && !selectedOutputDeviceId) {
+          setSelectedOutputDeviceId(outs[0].deviceId);
+        }
+      });
     });
     return () => {
       cancelCountInRef.current?.();
@@ -998,6 +1007,19 @@ export default function App() {
         devices={devices}
         selectedDeviceId={selectedDeviceId}
         onSelectDevice={handleSelectDevice}
+        outputDevices={outputDevices}
+        selectedOutputDeviceId={selectedOutputDeviceId}
+        onSelectOutputDevice={(id) => {
+          setSelectedOutputDeviceId(id);
+          void engine.setOutputDevice(id).then((ok) => {
+            setStatusMsg(ok ? '已切换音频输出设备' : '当前环境不支持切换输出设备，请在系统设置中更改');
+          });
+        }}
+        onTestAudioOutput={() => {
+          void engine.playTestTone().then(() => {
+            setStatusMsg('已发送测试提示音（若仍无声请检查系统音量合成器是否静音/锁在 1）');
+          });
+        }}
         micActive={micActive}
         onToggleMic={handleToggleMic}
         meter={meter}

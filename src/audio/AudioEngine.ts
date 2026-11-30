@@ -50,6 +50,11 @@ export interface AudioInputDevice {
   label: string;
 }
 
+export interface AudioOutputDevice {
+  deviceId: string;
+  label: string;
+}
+
 export interface MeterAndPitchFrame {
   rms: number;
   peak: number;
@@ -212,9 +217,57 @@ export class AudioEngine {
       }));
   }
 
+  async listOutputDevices(): Promise<AudioOutputDevice[]> {
+    if (!navigator.mediaDevices?.enumerateDevices) return [];
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices
+      .filter((d) => d.kind === 'audiooutput')
+      .map((d, i) => ({
+        deviceId: d.deviceId,
+        label: d.label || `Speaker ${i + 1}`,
+      }));
+  }
+
+  async setOutputDevice(deviceId: string): Promise<boolean> {
+    const ctx = this.ensureContext() as AudioContext & {
+      setSinkId?: (sinkId: string) => Promise<void>;
+    };
+    if (typeof ctx.setSinkId !== 'function') return false;
+    try {
+      await ctx.setSinkId(deviceId || '');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 播放一段柔和的测试提示音，用于验证输出设备并唤醒 Windows 音量合成器会话 */
+  async playTestTone(): Promise<void> {
+    const ctx = this.ensureContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, now);
+    osc.frequency.setValueAtTime(659.25, now + 0.14);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.38);
+  }
+
   async startMic(deviceId?: string): Promise<void> {
     this.stopMic();
     const ctx = this.ensureContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
     const workletReady = await ensureRecorderWorklet(ctx);
 
     this.micStream = await navigator.mediaDevices.getUserMedia({

@@ -1,6 +1,6 @@
 import React from 'react';
-import { Mic, Headphones, Palette, Globe, HelpCircle, Puzzle, Footprints, Smartphone } from 'lucide-react';
-import { AudioInputDevice, MeterAndPitchFrame } from '../audio/AudioEngine';
+import { Mic, Headphones, Palette, Globe, HelpCircle, Puzzle, Footprints, Smartphone, Volume2 } from 'lucide-react';
+import { AudioInputDevice, AudioOutputDevice, MeterAndPitchFrame } from '../audio/AudioEngine';
 import {
   ChromaticTuning,
   DiatonicTuning,
@@ -40,6 +40,10 @@ interface HeaderBarProps {
   devices: AudioInputDevice[];
   selectedDeviceId: string;
   onSelectDevice: (id: string) => void;
+  outputDevices?: AudioOutputDevice[];
+  selectedOutputDeviceId?: string;
+  onSelectOutputDevice?: (id: string) => void;
+  onTestAudioOutput?: () => void;
   micActive: boolean;
   onToggleMic: () => void;
   meter: MeterAndPitchFrame;
@@ -75,6 +79,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   devices,
   selectedDeviceId,
   onSelectDevice,
+  outputDevices = [],
+  selectedOutputDeviceId = '',
+  onSelectOutputDevice,
+  onTestAudioOutput,
   micActive,
   onToggleMic,
   meter,
@@ -254,6 +262,33 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <Mic className="h-3.5 w-3.5" />
           {micActive ? t.micOn : t.micOff}
         </button>
+
+        {outputDevices.length > 0 && onSelectOutputDevice && (
+          <select
+            value={selectedOutputDeviceId}
+            onChange={(e) => onSelectOutputDevice(e.target.value)}
+            title="选择音频输出设备（扬声器 / 耳机 / 声卡）"
+            className="max-w-[160px] rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1.5 text-xs text-slate-200"
+          >
+            {outputDevices.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                🔊 {d.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {onTestAudioOutput && (
+          <button
+            type="button"
+            onClick={onTestAudioOutput}
+            title="播放测试音以验证输出声卡并唤醒 Windows 音量滑块"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            试音
+          </button>
+        )}
 
         {/* 电平表 + 削波告警 */}
         <div className="flex items-center gap-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5">

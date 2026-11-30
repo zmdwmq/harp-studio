@@ -459,3 +459,10 @@
 ## [2026-11-30] ci | 补全全端 GitHub Actions 自动打包与 Release 发布流水线
 - 新增 `.github/workflows/win-release.yml`：推送 `v*` 标签后云端自动执行 `typecheck / test / build / electron-builder --win` 并上传 `.exe` 与 `.zip` 至 GitHub Release。
 - 升级 `harp-studio-android/.github/workflows/android-apk.yml`：自动构建并命名 `HarpStudio-Android-<tag>.apk`，推送 `v*` 标签后自动挂载至 GitHub Release；同步优化 `mac-dmg.yml` 自动生成 Release 说明。
+
+## [2026-11-30] fix | 强化桌面端音频输出唤醒与新增输出设备切换 / 试音功能
+- `electron/main.ts`（Win/Mac）：新增 `app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')`，避免 `AudioContext` 挂起导致 Windows 音量合成器会话置灰锁定。
+- `src/audio/AudioEngine.ts`、`src/components/HeaderBar.tsx` 与 `src/App.tsx`：新增 `listOutputDevices()`、`setOutputDevice()`（`setSinkId`）与 `playTestTone()`，顶部栏新增输出设备下拉选择与「试音」按钮，并在 `startMic()` 中显式 `await ctx.resume()`。
+
+## [2026-11-30] chore | 发布全端 v0.42（音频输出唤醒、设备切换与试音功能）
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.42`（`0.42.0`，安卓 `versionCode 42`），推送 `v0.42` 标签触发三端 GitHub Actions 自动打包发布。
