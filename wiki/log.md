@@ -306,3 +306,7 @@
 ## [2026-11-30] chore | 发布三端新版本（桌面 Win/Mac v0.36 / 安卓 v0.15）
 - 汇集 P0/P1/P2 全面审查重构与质量提升：消除 `tabParser.ts` 非空断言、拆分 `useAppPreferences` / `useProjectAndExport` / `mixRenderer` / `MobileMoreTab`、新增 `AudioEngine` 状态机与 `modules.test.ts`（总计 26 项单元测试全部通过）、锁定 `electron@33.4.11` 并优化 Vite 分包消除全部构建警告。
 - 版本号递增至桌面端 `v0.36`（`0.36.0`）与安卓端 `v0.15`（`0.15.0`，`versionCode 15`）。
+
+## [2026-11-30] chore | 统一全端版本号规范（Win / Mac / Android 统一为 v0.36）
+- 不再区分桌面端与移动端独立版本号：`src/core/version.ts` 中 `ANDROID_APP_VERSION` 直接引用 `APP_VERSION`（`v0.36`）。
+- 同步更新 `harp-studio-android/package.json`（`0.36.0`）与 `android/app/build.gradle`（`versionCode 36`、`versionName "0.36"`）。

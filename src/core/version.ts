@@ -1,2 +1,2 @@
 export const APP_VERSION = 'v0.36';
-export const ANDROID_APP_VERSION = 'v0.15';
+export const ANDROID_APP_VERSION = APP_VERSION;

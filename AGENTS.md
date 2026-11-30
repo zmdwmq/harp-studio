@@ -18,6 +18,5 @@
 - **定期 Lint**：阶段性检查 `wiki/index.md` 是否存在断链、过时描述或未归档的新模块。
 - **回复规范**：每次完成功能开发或代码修改后，必须在回复末尾附上可直接复制的启动命令（`cd f:\google\harp-studio` 与 `npm run dev`）。
 - **版本迭代规范**：
-  - 桌面端主程序功能迭代或修复后，将 `src/core/version.ts`（`APP_VERSION`）与 `package.json` 中的版本号递增 `0.01`（如 `v0.33 → v0.34`）。
-  - 安卓端采用独立版本号（从 `v0.10` 起步），更新 `src/core/version.ts`（`ANDROID_APP_VERSION`）、`harp-studio-android/package.json` 与 `android/app/build.gradle`。
+  - 全端（Windows / macOS / Android）统一版本号，主程序功能迭代或修复后，将 `src/core/version.ts`（`APP_VERSION`，`ANDROID_APP_VERSION` 直接引用 `APP_VERSION`）、三端 `package.json` 及 `harp-studio-android/android/app/build.gradle`（`versionCode` / `versionName`）同步递增 `0.01`（如 `v0.35 → v0.36`）。
   - **插件更新例外**：若本次迭代**仅更新内置插件功能**（如 `src/core/pluginSystem.ts` 中的内置插件包或插件自身能力），**只更新对应内置插件的 `version` 字段**，不递增主程序版本号。
