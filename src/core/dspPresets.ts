@@ -4,6 +4,7 @@
 
 export type BuiltInPresetId = 'dry' | 'bright_folk' | 'warm_chromatic' | 'chicago_blues';
 export type DspPresetId = BuiltInPresetId | (string & {});
+export type ReverbType = 'plate' | 'hall' | 'spring';
 
 export interface DspPreset {
   id: DspPresetId;
@@ -21,6 +22,8 @@ export interface DspPreset {
   overdriveAmount: number; // 0 ~ 1
   reverbWet: number; // 0 ~ 1
   reverbDecaySec: number;
+  reverbType?: ReverbType;
+  preDelayMs?: number;
   delayMs: number;
   delayFeedback: number;
 }
@@ -59,6 +62,8 @@ export const BUILTIN_DSP_PRESETS: Record<BuiltInPresetId, DspPreset> = {
     overdriveAmount: 0,
     reverbWet: 0.18,
     reverbDecaySec: 1.4,
+    reverbType: 'plate',
+    preDelayMs: 16,
     delayMs: 0,
     delayFeedback: 0,
   },
@@ -77,6 +82,8 @@ export const BUILTIN_DSP_PRESETS: Record<BuiltInPresetId, DspPreset> = {
     overdriveAmount: 0,
     reverbWet: 0.24,
     reverbDecaySec: 1.8,
+    reverbType: 'hall',
+    preDelayMs: 24,
     delayMs: 0,
     delayFeedback: 0,
   },
@@ -95,6 +102,8 @@ export const BUILTIN_DSP_PRESETS: Record<BuiltInPresetId, DspPreset> = {
     overdriveAmount: 0.65,
     reverbWet: 0.14,
     reverbDecaySec: 1.1,
+    reverbType: 'spring',
+    preDelayMs: 20,
     delayMs: 95,
     delayFeedback: 0.16,
   },

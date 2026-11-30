@@ -125,7 +125,7 @@ export interface MobileLayoutProps {
     patch: Partial<
       Pick<
         HarpTrackMeta,
-        'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
+        'name' | 'presetId' | 'volume' | 'pan' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
       >
     >
   ) => void;

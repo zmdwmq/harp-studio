@@ -1,6 +1,12 @@
 import React from 'react';
-import { Sparkles, Sliders, Save, Trash2 } from 'lucide-react';
-import { BuiltInPresetId, DspPreset, DspPresetId } from '../core/dspPresets';
+import { Sparkles, Sliders, Save, Trash2, Power } from 'lucide-react';
+import {
+  BUILTIN_DSP_PRESETS,
+  BuiltInPresetId,
+  DspPreset,
+  DspPresetId,
+  ReverbType,
+} from '../core/dspPresets';
 import { I18nDict } from '../core/i18n';
 
 interface PresetPanelProps {
@@ -28,8 +34,33 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
 }) => {
   const [showTuner, setShowTuner] = React.useState(false);
   const [customName, setCustomName] = React.useState('');
+  const [bypassed, setBypassed] = React.useState(false);
+  const savedParamsRef = React.useRef<DspPreset | null>(null);
+
+  const toggleBypass = () => {
+    if (!bypassed) {
+      savedParamsRef.current = { ...editingParams };
+      setBypassed(true);
+      onChangeParams({
+        ...BUILTIN_DSP_PRESETS.dry,
+        id: editingParams.id,
+        name: editingParams.name,
+        subtitle: editingParams.subtitle,
+        isCustom: editingParams.isCustom,
+      });
+    } else {
+      const restore = savedParamsRef.current;
+      setBypassed(false);
+      savedParamsRef.current = null;
+      if (restore) onChangeParams(restore);
+    }
+  };
 
   const updateField = <K extends keyof DspPreset>(key: K, val: DspPreset[K]) => {
+    if (bypassed) {
+      setBypassed(false);
+      savedParamsRef.current = null;
+    }
     onChangeParams({ ...editingParams, [key]: val });
   };
 
@@ -50,19 +81,35 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
           </span>
         </div>
 
-        {!compact && (
+        <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowTuner((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-              showTuner
-                ? 'border-sky-400 bg-sky-500/20 text-sky-300'
+            type="button"
+            onClick={toggleBypass}
+            title="一键切换干声 / 效果器处理对比 (A/B Bypass)"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+              bypassed
+                ? 'border-amber-400 bg-amber-500/20 text-amber-300'
                 : 'border-[#283042] bg-[#1b202c] text-slate-300 hover:border-slate-500'
             }`}
           >
-            <Sliders className="h-3.5 w-3.5" />
-            {showTuner ? t.collapseTuner : t.toggleTuner}
+            <Power className="h-3.5 w-3.5" />
+            {bypassed ? '已旁路 (干声)' : 'A/B 对比'}
           </button>
-        )}
+
+          {!compact && (
+            <button
+              onClick={() => setShowTuner((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                showTuner
+                  ? 'border-sky-400 bg-sky-500/20 text-sky-300'
+                  : 'border-[#283042] bg-[#1b202c] text-slate-300 hover:border-slate-500'
+              }`}
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              {showTuner ? t.collapseTuner : t.toggleTuner}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 预设与自定义模版网格 */}
@@ -77,7 +124,11 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
           return (
             <div
               key={p.id}
-              onClick={() => onSelectPreset(p)}
+              onClick={() => {
+                setBypassed(false);
+                savedParamsRef.current = null;
+                onSelectPreset(p);
+              }}
               className={`group relative cursor-pointer rounded-lg border p-3 text-left transition ${
                 active
                   ? 'border-sky-400 bg-sky-500/15 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
@@ -187,6 +238,58 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.reverbWet}
               onChange={(v) => updateField('reverbWet', v)}
             />
+            <SliderRow
+              label="混响预延迟"
+              valueText={`${Math.round(editingParams.preDelayMs ?? 15)}ms`}
+              min={0}
+              max={60}
+              step={2}
+              value={editingParams.preDelayMs ?? 15}
+              onChange={(v) => updateField('preDelayMs', v)}
+            />
+            <SliderRow
+              label="延迟回声"
+              valueText={`${Math.round(editingParams.delayMs ?? 0)}ms`}
+              min={0}
+              max={450}
+              step={5}
+              value={editingParams.delayMs ?? 0}
+              onChange={(v) => updateField('delayMs', v)}
+            />
+            <SliderRow
+              label="延迟反馈"
+              valueText={`${Math.round((editingParams.delayFeedback ?? 0) * 100)}%`}
+              min={0}
+              max={0.65}
+              step={0.05}
+              value={editingParams.delayFeedback ?? 0}
+              onChange={(v) => updateField('delayFeedback', v)}
+            />
+            <div className="flex items-center gap-2 sm:col-span-2">
+              <span className="w-20 text-[11px] text-slate-400">混响空间</span>
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    ['plate', '板式 Plate'],
+                    ['hall', '厅堂 Hall'],
+                    ['spring', '弹簧 Spring'],
+                  ] as [ReverbType, string][]
+                ).map(([type, label]) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => updateField('reverbType', type)}
+                    className={`rounded-md border px-2.5 py-0.5 text-[11px] transition ${
+                      (editingParams.reverbType ?? 'plate') === type
+                        ? 'border-sky-400 bg-sky-500/20 text-sky-300 font-semibold'
+                        : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* 保存为专属模版 */}

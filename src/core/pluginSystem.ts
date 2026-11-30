@@ -194,7 +194,7 @@ export function evaluatePluginScript(code: string): HarpStudioPlugin {
 export const BUILTIN_TONE_PACK_PLUGIN: HarpStudioPlugin = {
   id: 'builtin.jazz-ballad-pack',
   name: '爵士抒情音色扩展包',
-  version: '1.0.0',
+  version: '1.1.0',
   author: 'HarpStudio Official',
   description: '新增「午夜爵士大厅」与「复古唱片机」两套高阶 DSP 音色预设',
   isBuiltin: true,
@@ -525,9 +525,9 @@ export const BUILTIN_METRONOME_PLUGIN: HarpStudioPlugin = {
 export const BUILTIN_MULTITRACK_RACK_PLUGIN: HarpStudioPlugin = {
   id: 'builtin.multitrack-rack',
   name: '多轨叠录机架与分轨混音',
-  version: '1.1.0',
+  version: '1.2.0',
   author: 'HarpStudio Official',
-  description: '控制桌面端与移动端多轨叠录机架显隐（含一键智能母带润色与多段 Take 自动切片）',
+  description: '控制桌面端与移动端多轨叠录机架显隐（含单轨 Pan 声像、一键智能母带与多段 Take 自动切片）',
   isBuiltin: true,
 };
 

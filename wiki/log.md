@@ -427,3 +427,14 @@
 
 ## [2026-11-30] refactor | 完成 P2 组件拆分（抽离练琴得分报告弹窗与自编简谱编辑器）
 - 新增 `src/components/PracticeReportModal.tsx` 与 `src/components/FollowAlongCustomEditor.tsx`：从 `FollowAlongPanel.tsx` 中抽离打卡成绩单 Canvas 渲染、SVG 音高复盘曲线弹窗与自编简谱编辑器，精简主面板约 320 行代码。
+
+## [2026-11-30] docs | 更新三语使用帮助、新手引导与滚动小提示至 v0.38
+- 更新 `src/components/HelpAndOnboarding.tsx`：补充伴奏智能测调、Punch-In A-B 局部补录、720p 视频动态简谱字幕、在线插件仓库、动态简谱跟吹（`.mid` 导入/压音曲线/踏板快捷键）、听音找孔训练及多轨「母带」「切Take」的中/英/日三语说明。
+
+## [2026-11-30] feat | 全面升级后期效果器链与多轨混音（Delay、三模式混响、声像 Pan、A/B 对比）
+- 升级 `src/core/dspPresets.ts` 与 `src/audio/DspChain.ts`：正式接通带低通阻尼的 `DelayNode` 延迟反馈环路（芝加哥布鲁斯默认 95ms Slapback 回声），新增混响 `preDelayMs` 预延迟、高频阻尼滤波与 `plate / hall / spring` 三种脉冲空间模型。
+- 升级 `src/audio/AudioEngine.ts`、`src/audio/mixRenderer.ts` 与 `src/components/TrackListPanel.tsx`：多轨机架新增单轨左右声像 `Pan (L/C/R)` 控制，实时播放与离线 WAV/MP3 混音同步生效。
+- 升级 `src/components/PresetPanel.tsx`：新增「A/B 对比」干湿旁路（Bypass）一键切换，并在调音台开放混响空间、混响预延迟、延迟回声与延迟反馈参数调节。
+
+## [2026-11-30] chore | 发布全端 v0.39（后期效果器链与多轨声像混音升级）
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.39`（`0.39.0`，安卓 `versionCode 39`），同步将 `builtin.multitrack-rack` 升至 `v1.2.0`、`builtin.jazz-ballad-pack` 升至 `v1.1.0`。

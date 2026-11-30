@@ -62,6 +62,7 @@ export interface HarpTrackMeta {
   name: string;
   presetId: DspPresetId;
   volume: number;
+  pan?: number;
   muted: boolean;
   solo: boolean;
   offsetMs: number;
@@ -580,7 +581,14 @@ export class AudioEngine {
         );
         tSrc.connect(dsp.input);
         dsp.output.connect(tGain);
-        tGain.connect(ctx.destination);
+        if (typeof ctx.createStereoPanner === 'function') {
+          const panner = ctx.createStereoPanner();
+          panner.pan.value = Math.max(-1, Math.min(1, track.pan ?? 0));
+          tGain.connect(panner);
+          panner.connect(ctx.destination);
+        } else {
+          tGain.connect(ctx.destination);
+        }
         remainingNonLoopSources++;
         tSrc.onended = handleSourceEnded;
         tSrc.start(startAt, bufOffset);
@@ -694,6 +702,7 @@ export class AudioEngine {
       name: t.name,
       presetId: t.presetId,
       volume: t.volume,
+      pan: t.pan ?? 0,
       muted: t.muted,
       solo: t.solo,
       offsetMs: t.offsetMs,
@@ -736,7 +745,7 @@ export class AudioEngine {
     patch: Partial<
       Pick<
         HarpTrackMeta,
-        'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
+        'name' | 'presetId' | 'volume' | 'pan' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
       >
     >
   ): HarpTrackMeta[] {

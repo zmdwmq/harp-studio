@@ -6,6 +6,7 @@ export interface OfflineMixTrackInput {
   buffer: AudioBuffer;
   presetId: DspPresetId;
   volume: number;
+  pan?: number;
   offsetMs: number;
   fadeInMs: number;
   fadeOutMs: number;
@@ -112,7 +113,14 @@ export async function renderOfflineMix(params: OfflineMixParams): Promise<AudioB
     );
     rSrc.connect(dsp.input);
     dsp.output.connect(rGain);
-    rGain.connect(offline.destination);
+    if (typeof offline.createStereoPanner === 'function') {
+      const panner = offline.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, track.pan ?? 0));
+      rGain.connect(panner);
+      panner.connect(offline.destination);
+    } else {
+      rGain.connect(offline.destination);
+    }
     rSrc.start(whenSec, bufOffset);
   }
 

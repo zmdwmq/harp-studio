@@ -23,6 +23,7 @@ import {
   generateEarTrainingQuestion,
   updateHoleAccuracyStats,
 } from '../earTraining';
+import { BUILTIN_DSP_PRESETS } from '../dspPresets';
 
 describe('NoiseGateProcessor', () => {
   it('passes signal unchanged when disabled', () => {
@@ -308,5 +309,15 @@ describe('earTraining', () => {
     expect(statValues).toHaveLength(1);
     expect(statValues[0].hits).toBe(1);
     expect(statValues[0].avgAbsCents).toBe(12);
+  });
+});
+
+describe('dspPresets v0.38 reverb & delay defaults', () => {
+  it('defines reverbType, preDelayMs, and delay parameters on built-in presets', () => {
+    expect(BUILTIN_DSP_PRESETS.bright_folk.reverbType).toBe('plate');
+    expect(BUILTIN_DSP_PRESETS.warm_chromatic.reverbType).toBe('hall');
+    expect(BUILTIN_DSP_PRESETS.chicago_blues.reverbType).toBe('spring');
+    expect(BUILTIN_DSP_PRESETS.chicago_blues.delayMs).toBe(95);
+    expect(BUILTIN_DSP_PRESETS.chicago_blues.preDelayMs).toBe(20);
   });
 });

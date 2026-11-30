@@ -14,7 +14,7 @@ interface TrackListPanelProps {
     patch: Partial<
       Pick<
         HarpTrackMeta,
-        'name' | 'presetId' | 'volume' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
+        'name' | 'presetId' | 'volume' | 'pan' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
       >
     >
   ) => void;
@@ -226,8 +226,32 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                 </button>
               </div>
 
+              {/* 声像 Pan (L/C/R) */}
+              <div className="flex w-24 items-center gap-1 text-[10px]" title="左右声像 (点击归中)">
+                <button
+                  type="button"
+                  onClick={() => onUpdateTrack(t.id, { pan: 0 })}
+                  className="font-mono text-slate-400 hover:text-sky-300"
+                >
+                  {(t.pan ?? 0) === 0
+                    ? 'C'
+                    : (t.pan ?? 0) < 0
+                      ? `L${Math.round(Math.abs(t.pan ?? 0) * 100)}`
+                      : `R${Math.round((t.pan ?? 0) * 100)}`}
+                </button>
+                <input
+                  type="range"
+                  min={-1}
+                  max={1}
+                  step={0.05}
+                  value={t.pan ?? 0}
+                  onChange={(e) => onUpdateTrack(t.id, { pan: Number(e.target.value) })}
+                  className="w-full"
+                />
+              </div>
+
               {/* 轨道音量 */}
-              <div className="flex w-28 items-center gap-1.5">
+              <div className="flex w-24 items-center gap-1.5">
                 <Volume2 className="h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="range"

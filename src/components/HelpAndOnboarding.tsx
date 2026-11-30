@@ -12,8 +12,11 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 练布鲁斯摇摆律动时，节拍器节奏型可选「摇摆 Shuffle」搭配 12/8 拍或 4/4 拍。',
     '💡 叠录慢半拍？用「一键校准」测算声卡延迟，或在多轨机架用 -5/+5ms 微调对齐，并可开启「预备拍」。',
     '💡 舞台选择「曲目调性」可自动计算把位并高亮布鲁斯音阶，下方实时音高轨迹图助你练稳压音与颤音。',
-    '💡 录完后点「视频」按钮可一键导出 720p 动态口琴孔位动画视频；点顶部「脚踏」可绑定 MIDI/蓝牙翻谱踏板。',
-    '💡 点顶部「插件」可切换扩展主题/调弦/音色，也支持零代码导入导出 .harp-plugin.json 分享配置！',
+    '💡 录完后点「视频」按钮可一键导出 720p 动态口琴孔位动画视频（加载动态简谱时自动叠加滚动简谱与歌词字幕）！',
+    '💡 点顶部「插件」可切换扩展主题/调弦/音色，也支持在线仓库/URL 一键安装或导入导出 .harp-plugin.json！',
+    '💡 导入伴奏后会自动测调并推荐 1/2 把位口琴调性；多轨机架支持一键「母带」润色、「切Take」与「A-B 局部补录」。',
+    '💡 动态简谱支持导入 .mid/.midi 文件、卡点等音、压音复盘曲线，以及 Space 启停 / R 重练 / 蓝牙踏板切歌！',
+    '💡 开启「听音找孔 & 压音肌肉记忆训练」插件，可专项练习压音与推杆并生成弱项孔位准确率热力图。',
   ],
   en: [
     '💡 Using a hardware-monitoring interface (e.g. AG06mk2)? Keep Software Monitor OFF to avoid echo.',
@@ -24,8 +27,11 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 Practicing Blues? Try the "Swing Shuffle" subdivision with 12/8 or 4/4 in the Metronome.',
     '💡 Experiencing overdub latency? Run Auto Calibrate, nudge tracks by ±5ms, or enable 1-bar Count-in.',
     '💡 Pick a Song Key on the stage to auto-compute the Position, highlight Blues scales, and view the live Pitch Curve.',
-    '💡 Click "Video" to export a 720p animated harmonica video, or open "Pedal" to bind MIDI/Bluetooth foot switches.',
-    '💡 Open "Plugins" to enable custom themes, tunings, presets, or import/export zero-code .harp-plugin.json packs.',
+    '💡 Click "Video" to export a 720p animated harmonica video (auto-overlays scrolling Jianpu & lyrics when Follow-Along is active).',
+    '💡 Open "Plugins" to toggle packs, install directly from an online repository/URL, or import/export .harp-plugin.json packs.',
+    '💡 Backing tracks auto-detect song key & recommend 1st/2nd position harps; the rack supports Smart Master, Split Takes & A-B Punch-In.',
+    '💡 Follow-Along supports .mid/.midi import, Wait-for-Note mode, Pitch Replay curves, and Space/R/Bluetooth pedal shortcuts.',
+    '💡 Try the Ear Training & Bend Muscle Memory plugin to drill bends/slides and track your per-hole accuracy heatmap.',
   ],
   ja: [
     '💡 AG06mk2 などハードウェアモニター付き機器を使う場合、「モニター：OFF」にするとエコーを防げます。',
@@ -36,8 +42,11 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 ブルースの練習にはメトロノームの「スウィング Shuffle」＋ 12/8拍子がおすすめです。',
     '💡 重ね録りのズレ対策には「自動補正」やトラックごとの ±5ms 微調整、1小節カウントインが便利です。',
     '💡 曲のキーを選ぶとポジションを自動計算し、ブルーススケール強調やリアルタイム音程軌跡を表示します。',
-    '💡 「動画」ボタンで穴位置アニメ付き720p動画を書き出し、「ペダル」でMIDI/Bluetoothフットスイッチを連携できます。',
-    '💡 「プラグイン」からテーマ・配列・DSPプリセットの追加や .harp-plugin.json の読込/書き出しが可能です。',
+    '💡 「動画」で720p動画を書き出し（動的譜面表示中はカラオケ数字譜・歌詞字幕も自動合成されます）。',
+    '💡 「プラグイン」からテーマ・配列・音色の追加や、オンラインリポジトリ/URLからのワンクリック導入が可能です。',
+    '💡 伴奏読込時にキーを自動判定し推奨ハーモニカを提案；マルチトラックでは「マスタリング」「Take分割」「A-Bパンチイン」に対応。',
+    '💡 動的譜面は .mid/.midi 読込、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応しています。',
+    '💡 「聴音・ベンド記憶トレーニング」プラグインで弱点ホールの命中率ヒートマップを確認できます。',
   ],
 };
 
@@ -79,12 +88,12 @@ const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
       desc: '点击「开启麦克风」即可看到实时输入电平与孔位高亮。使用带硬件监听的声卡请保持「耳返：关」。双手持琴时可点顶部「脚踏」一键绑定 MIDI 踏板或蓝牙翻谱脚踏，用脚控制录音、播放、AB循环与切换音色。',
     },
     {
-      title: '3. 伴奏练琴与精准叠录',
-      desc: '导入 MP3/WAV 伴奏后可开启「预备拍 (1小节)」与「一键校准」声卡延迟。切到「高级模式」可使用伴奏升降调、1~12 把位换算、AB 循环、Swing 节拍器与多轨叠录（支持单轨 -5/+5ms 偏移微调）。',
+      title: '3. 伴奏智能测调与精准叠录 / 局部补录',
+      desc: '导入 MP3/WAV 伴奏后将自动测调并推荐 1/2 把位口琴。切到「高级模式」可使用伴奏升降调、AB 循环、A-B 局部补录（2秒预滚自动切入）、Swing 节拍器与多轨叠录（支持「母带」一键润色与「切Take」自动分段）。',
     },
     {
-      title: '4. 一键出片、插件与工程存档',
-      desc: '录完后可切换口琴预设导出 WAV / 320kbps MP3，或点「视频」一键导出带动态孔位动画的 720p 视频；点顶部「插件」可扩展主题、调弦与音色（支持零代码 JSON 导入导出），或保存为 .harpproj 工程。',
+      title: '4. 动态简谱跟吹、听音训练与出片',
+      desc: '支持动态简谱跟吹（含 .mid 导入、压音复盘曲线、踏板快捷键）与「听音找孔 & 压音训练」热力图。录完可导出 WAV/MP3 或带简谱字幕的 720p 视频，并通过「插件」从本地或在线仓库扩展曲库与音色。',
     },
   ],
   en: [
@@ -97,12 +106,12 @@ const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
       desc: 'Click "Enable Mic" for live VU metering and hole highlighting (keep Software Monitor OFF for hardware-monitoring interfaces). Open "Pedal" at the top to bind MIDI or Bluetooth page-turner pedals for hands-free control.',
     },
     {
-      title: '3. Backing Tracks & Precision Overdubbing',
-      desc: 'Enable 1-bar Count-in and Auto Latency Calibration before recording. Switch to "Advanced" mode for Key Transposition, AB Loop, Swing Metronome, and Multi-Track Overdubbing with ±5ms per-track offset nudging.',
+      title: '3. Auto Key Detection, Overdub & Punch-In',
+      desc: 'Backing tracks auto-detect key and recommend 1st/2nd position harps. Switch to "Advanced" mode for Key Transposition, AB Loop, A-B Punch-In (2s pre-roll), Smart Mastering, Auto Take Splitting, and ±5ms per-track nudging.',
     },
     {
-      title: '4. Video Export, Plugins & Project Save',
-      desc: 'Export WAV, 320kbps MP3, or click "Video" for an animated 720p WebM performance video. Open "Plugins" to load custom themes, tunings, and presets (including zero-code JSON packs), or save .harpproj sessions.',
+      title: '4. Follow-Along, Ear Training & Export',
+      desc: 'Practice with Dynamic Jianpu (.mid import, pitch replay curve, pedal shortcuts) and Ear Training heatmaps. Export WAV/MP3 or 720p videos with karaoke Jianpu subtitles, and install community packs via URL or online catalogs.',
     },
   ],
   ja: [
@@ -115,12 +124,12 @@ const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
       desc: '「マイク接続」でリアルタイム表示（ハードウェアモニター使用時はモニターOFF）。上部の「脚踏 / Pedal」からMIDIペダルやBluetooth譜めくりペダルを学習登録し、ハンズフリー操作が可能です。',
     },
     {
-      title: '3. 伴奏練習と高精度オーバーダブ',
-      desc: '1小節カウントインや自動遅延補正が使えます。「アドバンス」ではキー変更、ABループ、スウィング付きメトロノーム、マルチトラック重ね録り（±5ms単位のタイミング微調整対応）を利用できます。',
+      title: '3. 伴奏キー自動判定とパンチイン・重ね録り',
+      desc: '伴奏読込時にキーを自動判定し推奨ハーモニカを表示。「アドバンス」ではキー変更、ABループ、A-Bパンチイン（2秒プリロール）、スマートマスタリング、Take自動分割、±5ms単位のタイミング微調整に対応します。',
     },
     {
-      title: '4. 動画書き出し・プラグイン・保存',
-      desc: 'WAV/MP3書き出しに加え、「動画」ボタンで穴位置アニメ付き720p動画を生成。「プラグイン」でテーマ・配列・音色（JSON形式対応）を追加でき、.harpproj 形式で途中保存も可能です。',
+      title: '4. 動的譜面・聴音訓練・動画書き出し',
+      desc: '動的譜面（.mid読込・ベンド軌跡比較・ペダル操作）や聴音ヒートマップで練習可能。WAV/MP3や字幕付き720p動画を書き出し、オンラインリポジトリ/URLからプラグインや譜面を追加できます。',
     },
   ],
 };
@@ -295,33 +304,50 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Enable 1-bar Count-in for hands-ready recording. Click "Auto Calibrate" to measure speaker-to-mic loopback latency so overdubs align automatically, or nudge individual tracks by ±5ms in the track rack. Click "Video" to render a 720p WebM video with animated hole highlights matching your current theme and language.'
+                ? 'Enable 1-bar Count-in for hands-ready recording. Click "Auto Calibrate" to measure speaker-to-mic loopback latency so overdubs align automatically, or use A-B Punch-In (2s pre-roll) to fix a single bar. Click "Video" to render a 720p WebM video (automatically overlays scrolling Jianpu & lyrics when Follow-Along is active).'
                 : isJa
-                  ? '「カウントイン (1小節)」で録音前に準備拍を鳴らせます。「自動補正」でスピーカー〜マイク間の遅延を計測し重ね録りを自動整列（トラックごとに ±5ms 微調整も可能）。「動画」ボタンで現在のテーマと言語に合わせた穴位置アニメ付き720p WebM動画を書き出せます。'
-                  : '勾选「预备拍 (1小节)」可在开录前响起 1 小节节拍器倒计时；点击「一键校准」通过扬声器脉冲测算往返延迟，叠录时自动对齐（也可在多轨机架用 -5/+5ms 微调单轨）。录制完成后点击「视频」按钮，可一键导出带动态孔位高亮动画（跟随当前主题与语言）的 720p WebM 视频。'}
+                  ? '「カウントイン (1小節)」や「自動補正」で重ね録りを自動整列でき、「A-Bパンチイン」で失敗した小節だけを再録音できます。「動画」ボタンで720p動画を書き出し、動的譜面表示中はカラオケ字幕も自動合成されます。'
+                  : '勾选「预备拍 (1小节)」与「一键校准」可自动对齐叠录延迟；高级模式支持「A-B 局部补录」（先播 A 点前 2 秒预滚，到点自动切入并在 B 点停止）。点击「视频」可一键导出带动态孔位高亮的 720p WebM 视频（加载动态简谱时自动叠加滚动简谱与歌词字幕）。'}
             </p>
           </section>
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
               {isEn
-                ? '5. Foot Pedals & Plugin Extensions'
+                ? '5. Foot Pedals & Plugin Center (Online Repo)'
                 : isJa
-                  ? '5. フットペダル連携とプラグイン拡張'
-                  : '五、MIDI / 蓝牙脚踏开关与插件中心'}
+                  ? '5. フットペダルとプラグイン（オンライン導入）'
+                  : '五、MIDI / 蓝牙脚踏开关与插件中心（含在线仓库）'}
             </h3>
             <p>
               {isEn
-                ? 'Click "Pedal" in the header to bind USB/Bluetooth MIDI pedals (CC/Note/PC) or keyboard page-turner pedals to Record, Play/Pause, AB Loop, and Next Preset. Open "Plugins" to toggle built-in packs, import/export zero-code .harp-plugin.json themes/tunings/presets, or load custom JS plugins.'
+                ? 'Click "Pedal" to bind USB/Bluetooth MIDI pedals or page-turner pedals. Open "Plugins" to toggle built-in modules, install packs directly from an online repository index.json or .harp-plugin.json URL, or import/export local JSON packs.'
                 : isJa
-                  ? '上部の「ペダル」からMIDIフットペダルやBluetooth譜めくりペダルを録音・再生・ABループ・音色切替に割り当てできます。「プラグイン」ではテーマ・配列・音色の追加や .harp-plugin.json の読込/書き出しが可能です。'
-                  : '点击顶部「脚踏」按钮，可一键学习绑定标准 MIDI 踏板（CC/Note/PC）或蓝牙翻谱脚踏，实现双手持琴脚控录音/播放/AB循环/切换音色。点击顶部「插件」可启用主题、自定义调弦与音色扩展包，支持零代码导入/导出 .harp-plugin.json 配置文件。'}
+                  ? '「ペダル」でMIDI/Bluetoothペダルを学習登録できます。「プラグイン」では内蔵機能のオン/オフ、オンラインリポジトリ（index.json / URL）からのワンクリック導入、.harp-plugin.json の読込/書き出しが可能です。'
+                  : '点击顶部「脚踏」可学习绑定 MIDI 踏板或蓝牙翻谱脚踏。点击顶部「插件」可开关内置插件模块，支持通过「在线仓库 / URL」输入 .harp-plugin.json 直链或 index.json 仓库地址一键安装，也支持本地导入/导出分享配置。'}
             </p>
           </section>
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
-              {isEn ? '6. Why is there an echo? (Hardware Monitoring)' : isJa ? '6. エコーが聞こえる場合' : '六、常见问题：为什么耳机里有回声？'}
+              {isEn
+                ? '6. Dynamic Follow-Along, Ear Training & Smart Mastering'
+                : isJa
+                  ? '6. 動的譜面・聴音訓練・スマートマスタリング'
+                  : '六、动态简谱跟吹、听音训练与智能后期'}
+            </h3>
+            <p>
+              {isEn
+                ? 'Follow-Along supports .txt/.json/.mid/.midi import, Fixed/Movable Do, ±24 transposition, Wait-for-Note mode, A-B BPM ramp, Pitch Replay curve, and Space / R / PageDown / Arrow shortcuts. Ear Training drills bends & intervals with a per-hole accuracy heatmap. In the multi-track rack, click "Master" for auto EQ/compression or "Split Takes" to slice pauses.'
+                : isJa
+                  ? '動的譜面は .mid/.midi 読込、固定ド/移動ド、±24半音移調、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応。聴音訓練は弱点ホールの命中率ヒートマップを生成します。トラック欄では「マスタリング」と「Take分割」が使えます。'
+                  : '「动态简谱跟吹」支持 .txt/.json/.mid/.midi 导入、固定调/首调切换、±24 半音移调与一键适配、卡点等音、和弦/引导音、压音复盘曲线，以及 Space（启停）/ R 或 PageDown（重练）/ ←→（切歌）踏板快捷键。「听音找孔训练」提供压音专项与弱项孔位热力图；多轨机架支持一键「母带」润色与「切Take」自动分段。'}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
+            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+              {isEn ? '7. Why is there an echo? (Hardware Monitoring)' : isJa ? '7. エコーが聞こえる場合' : '七、常见问题：为什么耳机里有回声？'}
             </h3>
             <p>
               {isEn
