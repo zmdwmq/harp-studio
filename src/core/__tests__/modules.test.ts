@@ -10,8 +10,19 @@ import {
 import {
   createAccuracyTrackerPlugin,
   parseJsonPlugin,
+  parsePluginCatalogJson,
   serializePluginToJson,
 } from '../pluginSystem';
+import { midiBytesToJianpu } from '../midiParser';
+import { detectBackingKey } from '../keyDetector';
+import { PracticeScorer, parseJianpuTab } from '../tabParser';
+import { analyzeTrackForMastering, detectAudioTakes } from '../audioAnalysis';
+import {
+  buildEarTrainingPool,
+  evaluateEarTrainingMatch,
+  generateEarTrainingQuestion,
+  updateHoleAccuracyStats,
+} from '../earTraining';
 
 describe('NoiseGateProcessor', () => {
   it('passes signal unchanged when disabled', () => {
@@ -146,5 +157,156 @@ describe('pluginSystem JSON validation', () => {
     tracker.reset();
     expect(tracker.getStats().totalFrames).toBe(0);
     expect(tracker.getStats().weakestHoles).toHaveLength(0);
+  });
+});
+
+describe('midiBytesToJianpu', () => {
+  it('parses SMF MIDI bytes and converts melody notes to Jianpu', () => {
+    // Minimal Format 0 MIDI: 480 PPQN, 120 BPM (500000 us/quarter), C4(60) D4(62) E4(64) quarter notes
+    const smf = new Uint8Array([
+      // MThd
+      0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xe0,
+      // MTrk (32 bytes)
+      0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, 0x20,
+      0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, // Tempo 120 BPM
+      0x00, 0x90, 0x3c, 0x64, // C4 on
+      0x83, 0x60, 0x80, 0x3c, 0x00, // +480 ticks C4 off
+      0x00, 0x90, 0x3e, 0x64, // D4 on
+      0x83, 0x60, 0x80, 0x3e, 0x00, // +480 ticks D4 off
+      0x00, 0x90, 0x40, 0x64, // E4 on
+      0x83, 0x60, 0x80, 0x40, 0x00, // +480 ticks E4 off
+      0x00, 0xff, 0x2f, 0x00, // End of track
+    ]);
+
+    const res = midiBytesToJianpu(smf, 'C');
+    expect(res.bpm).toBe(120);
+    expect(res.noteCount).toBe(3);
+    expect(res.notation).toBe('1 2 3');
+  });
+});
+
+describe('detectBackingKey', () => {
+  it('detects G major triad and recommends G (1st pos) and C (2nd pos) harmonicas', () => {
+    const sr = 22050;
+    const len = sr * 2;
+    const buf = new Float32Array(len);
+    const freqs = [196.0, 246.94, 293.66, 392.0]; // G3, B3, D4, G4
+    for (let i = 0; i < len; i++) {
+      let s = 0;
+      for (const f of freqs) {
+        s += Math.sin((2 * Math.PI * f * i) / sr);
+      }
+      buf[i] = s / freqs.length;
+    }
+
+    const res = detectBackingKey(buf, sr);
+    expect(res).not.toBeNull();
+    expect(res!.key).toBe('G');
+    expect(res!.mode).toBe('major');
+    expect(res!.recommendedPos1Key).toBe('G');
+    expect(res!.recommendedPos2Key).toBe('C');
+  });
+});
+
+describe('PracticeScorer pitchCurve', () => {
+  it('records target and actual MIDI pitch trajectory for replay chart', () => {
+    const notes = parseJianpuTab('1 2', 'diatonic10', 'C', 'richter', 'solo', undefined, 0, 'C');
+    const scorer = new PracticeScorer();
+    scorer.reset(notes);
+    scorer.recordFrame(0.2, {
+      hole: 4,
+      holeLabel: '4',
+      action: 'blow',
+      noteName: 'C5',
+      targetMidi: 72,
+      targetHz: 523.25,
+      centsOffset: -15,
+    });
+    scorer.recordFrame(1.2, null);
+
+    const report = scorer.buildReport('Test');
+    expect(report.pitchCurve).toHaveLength(2);
+    expect(report.pitchCurve[0].targetMidi).toBe(72);
+    expect(report.pitchCurve[0].actualMidi).toBeCloseTo(71.85, 2);
+    expect(report.pitchCurve[1].actualMidi).toBeNull();
+  });
+});
+
+describe('parsePluginCatalogJson', () => {
+  it('parses repository index.json in both array and { plugins } formats', () => {
+    const json = JSON.stringify({
+      plugins: [
+        {
+          id: 'community.blues-pack',
+          name: '布鲁斯压音曲谱包',
+          version: '1.0.0',
+          author: 'HarpClub',
+          downloadUrl: 'https://example.com/blues.harp-plugin.json',
+        },
+      ],
+    });
+    const items = parsePluginCatalogJson(json);
+    expect(items).toHaveLength(1);
+    expect(items[0].id).toBe('community.blues-pack');
+    expect(items[0].downloadUrl).toContain('blues.harp-plugin.json');
+  });
+});
+
+describe('audioAnalysis (smart mastering & take splitting)', () => {
+  it('analyzes harmonica dry signal and generates tailored mastering preset', () => {
+    const sr = 22050;
+    const len = sr;
+    const buf = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      buf[i] = 0.25 * Math.sin((2 * Math.PI * 523.25 * i) / sr);
+    }
+    const res = analyzeTrackForMastering(buf, sr);
+    expect(res.preset.id).toBe('smart_master_auto');
+    expect(res.peakDb).toBeLessThan(0);
+    expect(res.preset.compRatio).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it('splits continuous recording into multiple takes separated by silence', () => {
+    const sr = 16000;
+    // 1.0s audio + 1.0s silence + 1.0s audio
+    const buf = new Float32Array(sr * 3);
+    for (let i = 0; i < sr; i++) {
+      buf[i] = 0.3 * Math.sin((2 * Math.PI * 440 * i) / sr);
+    }
+    for (let i = sr * 2; i < sr * 3; i++) {
+      buf[i] = 0.3 * Math.sin((2 * Math.PI * 523.25 * i) / sr);
+    }
+    const takes = detectAudioTakes(buf, sr);
+    expect(takes).toHaveLength(2);
+    expect(takes[0].endSec).toBeLessThan(takes[1].startSec);
+  });
+});
+
+describe('earTraining', () => {
+  it('builds bend focus pool, evaluates matches, and updates hole accuracy heatmap', () => {
+    const pool = buildEarTrainingPool('diatonic10', 'C', 'richter', 'solo', undefined, 'bend_focus');
+    expect(pool.length).toBeGreaterThan(5);
+    expect(pool.every((t) => t.action === 'draw_bend' || t.action === 'blow_bend')).toBe(true);
+
+    const q = generateEarTrainingQuestion(pool, 'phrase_2', () => 0.1);
+    expect(q.targets).toHaveLength(2);
+
+    const target = pool[0];
+    const evalHit = evaluateEarTrainingMatch(target, {
+      hole: target.hole,
+      holeLabel: target.holeLabel,
+      action: target.action,
+      noteName: target.noteName,
+      targetMidi: target.midi,
+      targetHz: 440,
+      centsOffset: -12,
+    });
+    expect(evalHit).toEqual({ hit: true, absCents: 12 });
+
+    const stats = updateHoleAccuracyStats({}, target, true, 12);
+    const statValues = Object.values(stats);
+    expect(statValues).toHaveLength(1);
+    expect(statValues[0].hits).toBe(1);
+    expect(statValues[0].avgAbsCents).toBe(12);
   });
 });

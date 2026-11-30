@@ -35,6 +35,8 @@ import { PluginMetronomePreset, PluginTabSong, PluginTheme, PluginTuningExtensio
 import { ThemePreference } from './HeaderBar';
 import { HarmonicaVisualizer } from './HarmonicaVisualizer';
 import { FollowAlongPanel } from './FollowAlongPanel';
+import { EarTrainingPanel } from './EarTrainingPanel';
+import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { MetronomeBar } from './MetronomeBar';
 import { PresetPanel } from './PresetPanel';
 import { TrackListPanel } from './TrackListPanel';
@@ -99,6 +101,10 @@ export interface MobileLayoutProps {
   pluginMetronomePresets: PluginMetronomePreset[];
   onApplyMetronomePreset: (preset: PluginMetronomePreset) => void;
   multitrackRackPluginEnabled: boolean;
+  earTrainingPluginEnabled?: boolean;
+  onSubtitleStateChange?: (sub: VideoJianpuSubtitle | undefined) => void;
+  onSmartMasterTrack?: (id: string) => void;
+  onSplitTrackTakes?: (id: string) => void;
   onToggleMetro: () => void;
   onChangeMetroBpm: (bpm: number) => void;
   onChangeMetroBeats: (beats: number) => void;
@@ -226,6 +232,10 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
     pluginMetronomePresets,
     onApplyMetronomePreset,
     multitrackRackPluginEnabled,
+    earTrainingPluginEnabled = true,
+    onSubtitleStateChange,
+    onSmartMasterTrack,
+    onSplitTrackTakes,
     onToggleMetro,
     onChangeMetroBpm,
     onChangeMetroBeats,
@@ -363,6 +373,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
                 tabs={pluginTabs}
                 harmonicaType={harpType}
                 harpKey={harpKey}
+                onChangeHarpKey={onChangeHarpKey}
                 diatonicTuning={diatonicTuning}
                 chromaticTuning={chromaticTuning}
                 customHolesC={activeCustomHolesC}
@@ -371,6 +382,28 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
                 onEnsureMic={onEnsureMic}
                 onStartCountIn={onStartFollowCountIn}
                 onTargetCueChange={onFollowAlongTargetCueChange}
+                onStatusMessage={onStatusMessage}
+                hasBackingTrack={Boolean(track)}
+                backingTimeSec={currentTimeSec}
+                onStartBacking={() => {
+                  if (!isPlaying) onTogglePlay();
+                }}
+                onStopBacking={() => {
+                  if (isPlaying) onStopPlay();
+                }}
+                onSubtitleStateChange={onSubtitleStateChange}
+              />
+            )}
+            {earTrainingPluginEnabled && (
+              <EarTrainingPanel
+                harmonicaType={harpType}
+                harpKey={harpKey}
+                diatonicTuning={diatonicTuning}
+                chromaticTuning={chromaticTuning}
+                customHolesC={activeCustomHolesC}
+                match={meter.match}
+                micActive={micActive}
+                onEnsureMic={onEnsureMic}
                 onStatusMessage={onStatusMessage}
               />
             )}
@@ -421,6 +454,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
               onSetLoopA={onSetLoopA}
               onSetLoopB={onSetLoopB}
               onToggleLoop={onToggleLoop}
+              onSelectHarpKey={onChangeHarpKey}
               onOpenCircleOfFifths={onOpenCircleOfFifths}
             />
 
@@ -599,6 +633,8 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
                 onImportTrack={onImportTrackToRack}
                 onUpdateTrack={onUpdateTrack}
                 onDeleteTrack={onDeleteTrack}
+                onSmartMasterTrack={onSmartMasterTrack}
+                onSplitTrackTakes={onSplitTrackTakes}
               />
             )}
           </>

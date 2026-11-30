@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BUILTIN_EAR_TRAINING_PLUGIN,
   BUILTIN_FOLLOW_ALONG_PLUGIN,
   BUILTIN_METRONOME_PLUGIN,
   BUILTIN_MULTITRACK_RACK_PLUGIN,
@@ -45,6 +46,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     registerWithSavedState(BUILTIN_FOLLOW_ALONG_PLUGIN);
     registerWithSavedState(BUILTIN_METRONOME_PLUGIN);
     registerWithSavedState(BUILTIN_MULTITRACK_RACK_PLUGIN);
+    registerWithSavedState(BUILTIN_EAR_TRAINING_PLUGIN);
     registerWithSavedState(createAccuracyTrackerPlugin().plugin);
     for (const cp of loadCommunityPlugins()) {
       registerWithSavedState(cp);
@@ -125,6 +127,11 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   const multitrackRackPluginEnabled = React.useMemo(
     () =>
       pluginEntries.some((e) => e.plugin.id === BUILTIN_MULTITRACK_RACK_PLUGIN.id && e.enabled),
+    [pluginEntries]
+  );
+  const earTrainingPluginEnabled = React.useMemo(
+    () =>
+      pluginEntries.some((e) => e.plugin.id === BUILTIN_EAR_TRAINING_PLUGIN.id && e.enabled),
     [pluginEntries]
   );
   const pluginActions = React.useMemo(
@@ -229,6 +236,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     pluginMetronomePresets,
     metronomePluginEnabled,
     multitrackRackPluginEnabled,
+    earTrainingPluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,

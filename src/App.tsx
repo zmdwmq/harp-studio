@@ -9,6 +9,7 @@ import {
   MetronomeSound,
   MetronomeSubdivision,
 } from './audio/AudioEngine';
+import type { VideoJianpuSubtitle } from './audio/VideoExporter';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
 import { TRANSLATIONS } from './core/i18n';
@@ -27,6 +28,7 @@ import { PluginManagerModal } from './components/PluginManagerModal';
 import { PedalConfigModal } from './components/PedalConfigModal';
 import { MobileLayout } from './components/MobileLayout';
 import { FollowAlongPanel } from './components/FollowAlongPanel';
+import { EarTrainingPanel } from './components/EarTrainingPanel';
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
 import { loadLocalePreference, useAppPreferences } from './hooks/useAppPreferences';
@@ -107,6 +109,7 @@ export default function App() {
     pluginMetronomePresets,
     metronomePluginEnabled,
     multitrackRackPluginEnabled,
+    earTrainingPluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,
@@ -211,6 +214,8 @@ export default function App() {
     }
   });
   const [countInBeat, setCountInBeat] = React.useState<number | null>(null);
+  const [punchInPhase, setPunchInPhase] = React.useState<'idle' | 'preroll' | 'recording'>('idle');
+  const cancelPunchInRef = React.useRef<(() => void) | null>(null);
   const cancelCountInRef = React.useRef<(() => void) | null>(null);
   const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
     try {
@@ -431,6 +436,10 @@ export default function App() {
   };
 
   const handleToggleRecord = async () => {
+    if (punchInPhase !== 'idle') {
+      setStatusMsg('正在进行 A-B 局部补录，请先完成或取消当前补录');
+      return;
+    }
     if (countInBeat !== null) {
       cancelCountInRef.current?.();
       cancelCountInRef.current = null;
@@ -490,6 +499,82 @@ export default function App() {
     }
   };
 
+  const handleTogglePunchIn = async () => {
+    if (punchInPhase !== 'idle') {
+      cancelPunchInRef.current?.();
+      cancelPunchInRef.current = null;
+      setPunchInPhase('idle');
+      setIsRecording(false);
+      setIsPlaying(false);
+      setStatusMsg('已取消局部补录');
+      return;
+    }
+    if (loopB <= loopA + 0.3) {
+      setStatusMsg('请先在波形区设置 A 点与 B 点（B > A + 0.3s），再使用 A-B 局部补录');
+      return;
+    }
+    if (!micActive) {
+      await handleToggleMic();
+    }
+    cancelPunchInRef.current = engine.startPunchInRecording(
+      2.0,
+      loopA,
+      loopB,
+      (phase) => {
+        if (phase === 'preroll') {
+          setPunchInPhase('preroll');
+          setIsPlaying(true);
+          setIsRecording(false);
+          setStatusMsg(`局部补录预滚中（2s 后在 ${loopA.toFixed(1)}s 自动切入录音）...`);
+        } else if (phase === 'recording') {
+          setPunchInPhase('recording');
+          setIsRecording(true);
+          setStatusMsg(`局部补录中（${loopA.toFixed(1)}s → ${loopB.toFixed(1)}s）...`);
+        } else {
+          setPunchInPhase('idle');
+          setIsRecording(false);
+          setIsPlaying(false);
+          cancelPunchInRef.current = null;
+        }
+      },
+      (created) => {
+        setTracks(engine.getTracks());
+        if (created) {
+          setStatusMsg(`已完成局部补录：${created.name}（已对齐至 ${loopA.toFixed(1)}s）`);
+        } else {
+          setStatusMsg('局部补录未采集到有效音频');
+        }
+      }
+    ).cancel;
+  };
+
+  const handleSmartMasterTrack = (trackId: string) => {
+    const res = engine.smartMasterTrack(trackId);
+    if (!res) return;
+    setCustomPresets((prev) => {
+      const next = [...prev.filter((p) => p.id !== res.preset.id), res.preset];
+      try {
+        localStorage.setItem('harpstudio_custom_presets_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    setTracks(engine.getTracks());
+    setStatusMsg(`✨ 智能母带润色完成：${res.summary}`);
+  };
+
+  const handleSplitTrackTakes = (trackId: string) => {
+    const res = engine.splitTrackIntoTakes(trackId);
+    if (!res) return;
+    if (res.splitCount <= 1) {
+      setStatusMsg('未检测到足够长的静音停顿（>=0.65s），暂无需切分 Take');
+      return;
+    }
+    setTracks(res.tracks);
+    setStatusMsg(`✂️ 已自动切分为 ${res.splitCount} 个 Take 片段（已默认开启 Take 1 试听对比）`);
+  };
+
   const handleCalibrateLatency = async () => {
     if (isCalibrating || isRecording) return;
     if (!micActive) {
@@ -522,6 +607,8 @@ export default function App() {
     }
   };
 
+  const videoJianpuSubtitleRef = React.useRef<VideoJianpuSubtitle | undefined>(undefined);
+
   const {
     videoExportProgress,
     cancelVideoExportRef,
@@ -553,6 +640,7 @@ export default function App() {
     setCurrentTimeSec,
     setIsPlaying,
     setStatusMsg,
+    getVideoJianpuSubtitle: () => videoJianpuSubtitleRef.current,
   });
 
   const pluginHostContext: PluginHostContext = {
@@ -694,6 +782,12 @@ export default function App() {
           pluginMetronomePresets={pluginMetronomePresets}
           onApplyMetronomePreset={handleApplyMetronomePreset}
           multitrackRackPluginEnabled={multitrackRackPluginEnabled}
+          earTrainingPluginEnabled={earTrainingPluginEnabled}
+          onSubtitleStateChange={(sub) => {
+            videoJianpuSubtitleRef.current = sub;
+          }}
+          onSmartMasterTrack={handleSmartMasterTrack}
+          onSplitTrackTakes={handleSplitTrackTakes}
           onToggleMetro={() => {
             const next = !metroEnabled;
             setMetroEnabled(next);
@@ -879,6 +973,16 @@ export default function App() {
             setLoopEnabled(next);
             engine.setLoop(next, loopA, loopB);
           }}
+          onSelectHarpKey={(k) => {
+            setHarpKey(k);
+            engine.setHarmonicaConfig(
+              harpType,
+              k,
+              diatonicTuning,
+              chromaticTuning,
+              activePluginTuning?.holesC
+            );
+          }}
           onOpenCircleOfFifths={() => setShowCircleOfFifths(true)}
         />
 
@@ -952,6 +1056,16 @@ export default function App() {
             tabs={pluginTabs}
             harmonicaType={harpType}
             harpKey={harpKey}
+            onChangeHarpKey={(k) => {
+              setHarpKey(k);
+              engine.setHarmonicaConfig(
+                harpType,
+                k,
+                diatonicTuning,
+                chromaticTuning,
+                activePluginTuning?.holesC
+              );
+            }}
             diatonicTuning={diatonicTuning}
             chromaticTuning={chromaticTuning}
             customHolesC={activePluginTuning?.holesC}
@@ -969,6 +1083,33 @@ export default function App() {
             }
             onTargetCueChange={setFollowAlongTargetCue}
             onStatusMessage={setStatusMsg}
+            hasBackingTrack={Boolean(track)}
+            backingTimeSec={currentTimeSec}
+            onStartBacking={() => {
+              if (!isPlaying) handleTogglePlay();
+            }}
+            onStopBacking={() => {
+              if (isPlaying) handleStopPlay();
+            }}
+            onSubtitleStateChange={(sub) => {
+              videoJianpuSubtitleRef.current = sub;
+            }}
+          />
+        )}
+
+        {uiMode === 'advanced' && earTrainingPluginEnabled && (
+          <EarTrainingPanel
+            harmonicaType={harpType}
+            harpKey={harpKey}
+            diatonicTuning={diatonicTuning}
+            chromaticTuning={chromaticTuning}
+            customHolesC={activePluginTuning?.holesC}
+            match={meter.match}
+            micActive={micActive}
+            onEnsureMic={async () => {
+              if (!micActive) await handleToggleMic();
+            }}
+            onStatusMessage={setStatusMsg}
           />
         )}
 
@@ -980,6 +1121,8 @@ export default function App() {
             onImportTrack={handleImportTrackToRack}
             onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
             onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
+            onSmartMasterTrack={handleSmartMasterTrack}
+            onSplitTrackTakes={handleSplitTrackTakes}
           />
         )}
 
@@ -1092,7 +1235,8 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <button
                   onClick={handleToggleRecord}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition ${
+                  disabled={punchInPhase !== 'idle'}
+                  className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition disabled:opacity-45 ${
                     isRecording
                       ? 'bg-rose-600 text-white animate-pulse'
                       : countInBeat !== null
@@ -1123,6 +1267,28 @@ export default function App() {
                   {t.previewMix}
                 </button>
               </div>
+
+              {uiMode === 'advanced' && (track || tracks.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => void handleTogglePunchIn()}
+                  disabled={isRecording && punchInPhase === 'idle'}
+                  title="先播放 A 点前 2 秒预滚，到达 A 点自动切入录音并在 B 点自动停止"
+                  className={`w-full inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40 ${
+                    punchInPhase === 'recording'
+                      ? 'border-rose-500 bg-rose-500/20 text-rose-200 animate-pulse'
+                      : punchInPhase === 'preroll'
+                        ? 'border-amber-500 bg-amber-500/20 text-amber-200 animate-pulse'
+                        : 'border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+                  }`}
+                >
+                  {punchInPhase === 'preroll'
+                    ? `预滚倒计时 → ${loopA.toFixed(1)}s 自动切入（点击取消）`
+                    : punchInPhase === 'recording'
+                      ? `Punch-In 补录中 → ${loopB.toFixed(1)}s 自动停止（点击取消）`
+                      : `A-B 局部补录 (${loopA.toFixed(1)}s - ${loopB.toFixed(1)}s · 2s 预滚)`}
+                </button>
+              )}
 
               <div className="grid grid-cols-3 gap-2.5">
                 <button

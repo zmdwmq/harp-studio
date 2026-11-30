@@ -33,6 +33,7 @@ interface WaveformPanelProps {
   onSetLoopA: () => void;
   onSetLoopB: () => void;
   onToggleLoop: () => void;
+  onSelectHarpKey?: (key: HarmonicaKey) => void;
   onOpenCircleOfFifths?: () => void;
 }
 
@@ -64,6 +65,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   onSetLoopA,
   onSetLoopB,
   onToggleLoop,
+  onSelectHarpKey,
   onOpenCircleOfFifths,
 }) => {
   const [songKeyIdx, setSongKeyIdx] = React.useState(0);
@@ -111,6 +113,58 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
           <span className="text-slate-400">{track ? formatTime(track.durationSec) : '00:00'}</span>
         </div>
       </div>
+
+      {/* 伴奏自动测调与口琴调性推荐 */}
+      {track?.detectedKey && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-1.5 text-xs">
+          <span className="text-emerald-300">
+            智能测调：检测到伴奏约为{' '}
+            <strong className="text-emerald-200">
+              {track.detectedKey.key}
+              {track.detectedKey.mode === 'major' ? ' 大调' : ' 小调'}
+            </strong>
+            <span className="ml-1.5 text-[11px] text-slate-400">
+              （推荐 {track.detectedKey.recommendedPos1Key} 调 1把位
+              {harpType === 'diatonic10'
+                ? ` / ${track.detectedKey.recommendedPos2Key} 调 2把位`
+                : ''}
+              ）
+            </span>
+          </span>
+          {onSelectHarpKey && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const dk = track.detectedKey!;
+                  onSelectHarpKey(dk.recommendedPos1Key);
+                  setSongKeyIdx(dk.relativeMajorIndex);
+                  setHarpPosition(1);
+                  onPitchChange(0);
+                }}
+                className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25 transition"
+              >
+                同步 {track.detectedKey.recommendedPos1Key} 调 (1把位)
+              </button>
+              {harpType === 'diatonic10' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dk = track.detectedKey!;
+                    onSelectHarpKey(dk.recommendedPos2Key);
+                    setSongKeyIdx(dk.relativeMajorIndex);
+                    setHarpPosition(2);
+                    onPitchChange(0);
+                  }}
+                  className="rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25 transition"
+                >
+                  同步 {track.detectedKey.recommendedPos2Key} 调 (2把位)
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 波形显示区 */}
       <div

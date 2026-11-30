@@ -29,6 +29,7 @@ export interface PluginTabSong {
   title: string;
   bpm: number;
   harmonicaType: HarmonicaType;
+  key?: HarmonicaKey;
   notation: string;
   author?: string;
 }
@@ -397,9 +398,10 @@ export function createAccuracyTrackerPlugin(): {
 export const BUILTIN_FOLLOW_ALONG_PLUGIN: HarpStudioPlugin = {
   id: 'builtin.follow-along-practice',
   name: '动态简谱跟吹与练琴打分',
-  version: '1.0.0',
+  version: '1.13.0',
   author: 'HarpStudio Official',
-  description: '启用后支持动态简谱滚动、自动映射当前口琴孔位、舞台引导与练琴得分报告（支持导入简谱）',
+  description:
+    '支持卡拉OK扫光、简谱减时/增时线、小节线与实时命中标记、全屏沉浸跟吹、倍速/A-B循环、示范引导音与伴奏同步',
   isBuiltin: true,
   tabs: [
     {
@@ -428,6 +430,33 @@ export const BUILTIN_FOLLOW_ALONG_PLUGIN: HarpStudioPlugin = {
       author: 'HarpStudio',
       notation:
         '5,(2) b7,(1) 1(1) | #1(1) 2(1) b3(1) 2(1) | 1(1) b7,(1) 5,(2)',
+    },
+    {
+      id: 'tab_farewell_song',
+      title: '送别（经典复音/民谣）',
+      bpm: 76,
+      harmonicaType: 'tremolo24',
+      author: 'HarpStudio',
+      notation:
+        "5 3(0.5) 5(0.5) 1'(2) | 6 1'(1) 5(2) | 5 1(0.5) 2(0.5) 3 2(0.5) 1(0.5) | 2(4)",
+    },
+    {
+      id: 'tab_jasmine_flower',
+      title: '茉莉花（东方五声）',
+      bpm: 84,
+      harmonicaType: 'tremolo24',
+      author: 'HarpStudio',
+      notation:
+        "3 3(0.5) 5(0.5) 6(0.5) 1'(0.5) 1'(0.5) 6(0.5) | 5 5(0.5) 6(0.5) 5(2) | 3 3(0.5) 5(0.5) 6(0.5) 1'(0.5) 1'(0.5) 6(0.5) | 5 5(0.5) 6(0.5) 5(2)",
+    },
+    {
+      id: 'tab_canon_theme',
+      title: '卡农主题（半音阶/十孔）',
+      bpm: 72,
+      harmonicaType: 'chromatic12',
+      author: 'HarpStudio',
+      notation:
+        "3'(2) 2'(2) | 1'(2) 7(2) | 6(2) 5(2) | 6(2) 7(2) | 1'(1) 7(1) 6(1) 5(1) | 4(1) 3(1) 4(1) 2(1)",
     },
   ],
 };
@@ -496,9 +525,20 @@ export const BUILTIN_METRONOME_PLUGIN: HarpStudioPlugin = {
 export const BUILTIN_MULTITRACK_RACK_PLUGIN: HarpStudioPlugin = {
   id: 'builtin.multitrack-rack',
   name: '多轨叠录机架与分轨混音',
+  version: '1.1.0',
+  author: 'HarpStudio Official',
+  description: '控制桌面端与移动端多轨叠录机架显隐（含一键智能母带润色与多段 Take 自动切片）',
+  isBuiltin: true,
+};
+
+/** 内置示例插件 6：听音找孔与压音肌肉记忆闯关训练 */
+export const BUILTIN_EAR_TRAINING_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.ear-training',
+  name: '听音找孔 & 压音肌肉记忆训练',
   version: '1.0.0',
   author: 'HarpStudio Official',
-  description: '控制桌面端与移动端多轨叠录机架显隐；停用仅隐藏面板，不清空已录制的音轨数据',
+  description:
+    '随机播目标音或二音短句，实时检测吹奏命中与压音准度，并生成各孔位准确率热力图',
   isBuiltin: true,
 };
 
@@ -585,4 +625,62 @@ export function serializePluginToJson(plugin: HarpStudioPlugin): string {
   if (plugin.tabs?.length) payload.tabs = plugin.tabs;
   if (plugin.metronomePresets?.length) payload.metronomePresets = plugin.metronomePresets;
   return JSON.stringify(payload, null, 2);
+}
+
+export interface OnlinePluginCatalogItem {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  tags: string[];
+  downloadUrl?: string;
+  pluginJson?: Record<string, unknown>;
+}
+
+/** 解析在线插件/曲谱仓库 index.json 列表 */
+export function parsePluginCatalogJson(rawText: string): OnlinePluginCatalogItem[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error('仓库索引 JSON 格式无效');
+  }
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>).plugins)
+      ? ((parsed as Record<string, unknown>).plugins as unknown[])
+      : null;
+
+  if (!list) {
+    throw new Error('仓库索引必须为数组或包含 plugins 数组的对象');
+  }
+
+  const items: OnlinePluginCatalogItem[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const obj = raw as Record<string, unknown>;
+    if (typeof obj.id !== 'string' || !obj.id.trim()) continue;
+    if (typeof obj.name !== 'string' || !obj.name.trim()) continue;
+    const downloadUrl =
+      typeof obj.downloadUrl === 'string' && obj.downloadUrl.trim()
+        ? obj.downloadUrl.trim()
+        : undefined;
+    const pluginJson =
+      obj.pluginJson && typeof obj.pluginJson === 'object'
+        ? (obj.pluginJson as Record<string, unknown>)
+        : undefined;
+    if (!downloadUrl && !pluginJson) continue;
+    items.push({
+      id: obj.id.trim(),
+      name: obj.name.trim(),
+      version: typeof obj.version === 'string' && obj.version.trim() ? obj.version.trim() : '1.0.0',
+      author: typeof obj.author === 'string' && obj.author.trim() ? obj.author.trim() : 'Community',
+      description: typeof obj.description === 'string' ? obj.description : '',
+      tags: Array.isArray(obj.tags) ? obj.tags.filter((x): x is string => typeof x === 'string') : [],
+      downloadUrl,
+      pluginJson,
+    });
+  }
+  return items;
 }

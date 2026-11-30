@@ -1,0 +1,415 @@
+import React from 'react';
+import {
+  Ear,
+  Play,
+  Volume2,
+  SkipForward,
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+} from 'lucide-react';
+import {
+  ChromaticTuning,
+  DiatonicTuning,
+  HarmonicaHole,
+  HarmonicaKey,
+  HarmonicaType,
+  PitchMatchResult,
+} from '../core/harmonicaMap';
+import {
+  EarTrainingMode,
+  EarTrainingQuestion,
+  HoleAccuracyStat,
+  buildEarTrainingPool,
+  evaluateEarTrainingMatch,
+  generateEarTrainingQuestion,
+  updateHoleAccuracyStats,
+} from '../core/earTraining';
+import { GuideMelodySynth } from '../audio/guideSynth';
+
+const EAR_STATS_STORAGE_KEY = 'harpstudio_ear_training_stats_v1';
+
+function loadEarStats(): Record<string, HoleAccuracyStat> {
+  try {
+    const raw = localStorage.getItem(EAR_STATS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, HoleAccuracyStat>) : {};
+  } catch {
+    return {};
+  }
+}
+
+interface EarTrainingPanelProps {
+  harmonicaType: HarmonicaType;
+  harpKey: HarmonicaKey;
+  diatonicTuning: DiatonicTuning;
+  chromaticTuning: ChromaticTuning;
+  customHolesC?: HarmonicaHole[];
+  match: PitchMatchResult | null;
+  micActive: boolean;
+  onEnsureMic: () => Promise<void>;
+  onStatusMessage: (msg: string) => void;
+}
+
+export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
+  harmonicaType,
+  harpKey,
+  diatonicTuning,
+  chromaticTuning,
+  customHolesC,
+  match,
+  micActive,
+  onEnsureMic,
+  onStatusMessage,
+}) => {
+  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem('harpstudio_ear_collapsed_v1') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [mode, setMode] = React.useState<EarTrainingMode>('bend_focus');
+  const [showAnswer, setShowAnswer] = React.useState(false);
+  const [isTraining, setIsTraining] = React.useState(false);
+  const [question, setQuestion] = React.useState<EarTrainingQuestion | null>(null);
+  const [stepIdx, setStepIdx] = React.useState(0);
+  const [streak, setStreak] = React.useState(0);
+  const [feedback, setFeedback] = React.useState<string>('');
+  const [statsMap, setStatsMap] = React.useState<Record<string, HoleAccuracyStat>>(() =>
+    loadEarStats()
+  );
+
+  const synthRef = React.useRef<GuideMelodySynth | null>(null);
+  if (!synthRef.current) synthRef.current = new GuideMelodySynth();
+  const holdFramesRef = React.useRef(0);
+  const nextTimerRef = React.useRef<number | null>(null);
+  const phraseTimerRef = React.useRef<number | null>(null);
+
+  const pool = React.useMemo(
+    () =>
+      buildEarTrainingPool(
+        harmonicaType,
+        harpKey,
+        diatonicTuning,
+        chromaticTuning,
+        customHolesC,
+        mode
+      ),
+    [harmonicaType, harpKey, diatonicTuning, chromaticTuning, customHolesC, mode]
+  );
+
+  const playQuestionAudio = React.useCallback((q: EarTrainingQuestion) => {
+    if (phraseTimerRef.current !== null) {
+      window.clearTimeout(phraseTimerRef.current);
+      phraseTimerRef.current = null;
+    }
+    const synth = synthRef.current;
+    if (!synth || q.targets.length === 0) return;
+    synth.playNote(q.targets[0].midi, 0.52);
+    if (q.targets.length > 1) {
+      phraseTimerRef.current = window.setTimeout(() => {
+        phraseTimerRef.current = null;
+        synth.playNote(q.targets[1].midi, 0.55);
+      }, 560);
+    }
+  }, []);
+
+  const issueNextQuestion = React.useCallback(
+    (nextMode: EarTrainingMode = mode) => {
+      if (nextTimerRef.current !== null) {
+        window.clearTimeout(nextTimerRef.current);
+        nextTimerRef.current = null;
+      }
+      const nextPool = buildEarTrainingPool(
+        harmonicaType,
+        harpKey,
+        diatonicTuning,
+        chromaticTuning,
+        customHolesC,
+        nextMode
+      );
+      const q = generateEarTrainingQuestion(nextPool, nextMode);
+      holdFramesRef.current = 0;
+      setQuestion(q);
+      setStepIdx(0);
+      setFeedback('');
+      playQuestionAudio(q);
+    },
+    [harmonicaType, harpKey, diatonicTuning, chromaticTuning, customHolesC, mode, playQuestionAudio]
+  );
+
+  React.useEffect(() => {
+    return () => {
+      if (nextTimerRef.current !== null) window.clearTimeout(nextTimerRef.current);
+      if (phraseTimerRef.current !== null) window.clearTimeout(phraseTimerRef.current);
+    };
+  }, []);
+
+  // 实时音高判分
+  React.useEffect(() => {
+    if (!isTraining || !question || question.targets.length === 0) return;
+    const currentTarget = question.targets[stepIdx];
+    if (!currentTarget) return;
+
+    const { hit, absCents } = evaluateEarTrainingMatch(currentTarget, match, 40);
+    if (!hit) {
+      holdFramesRef.current = 0;
+      return;
+    }
+
+    holdFramesRef.current += 1;
+    if (holdFramesRef.current < 3) return;
+    holdFramesRef.current = 0;
+
+    setStatsMap((prev) => {
+      const next = updateHoleAccuracyStats(prev, currentTarget, true, absCents);
+      try {
+        localStorage.setItem(EAR_STATS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    if (stepIdx + 1 < question.targets.length) {
+      setStepIdx(stepIdx + 1);
+      setFeedback(`第 1 音命中 (${absCents}¢)，请继续第 2 音...`);
+    } else {
+      setStreak((s) => s + 1);
+      setFeedback(
+        `✓ 命中！${currentTarget.holeLabel}孔${currentTarget.actionLabel} (${currentTarget.noteName}, ±${absCents}¢)`
+      );
+      nextTimerRef.current = window.setTimeout(() => {
+        issueNextQuestion();
+      }, 900);
+    }
+  }, [isTraining, question, stepIdx, match, issueNextQuestion]);
+
+  const handleToggleStart = async () => {
+    if (isTraining) {
+      if (nextTimerRef.current !== null) window.clearTimeout(nextTimerRef.current);
+      if (phraseTimerRef.current !== null) window.clearTimeout(phraseTimerRef.current);
+      setIsTraining(false);
+      setFeedback('已暂停闯关训练');
+      return;
+    }
+    if (!micActive) {
+      await onEnsureMic();
+    }
+    setIsTraining(true);
+    issueNextQuestion();
+    onStatusMessage('已开启听音找孔 & 压音肌肉记忆训练');
+  };
+
+  const handleSkipQuestion = () => {
+    if (!question || !question.targets[stepIdx]) return;
+    const target = question.targets[stepIdx];
+    setStreak(0);
+    setStatsMap((prev) => {
+      const next = updateHoleAccuracyStats(prev, target, false, 50);
+      try {
+        localStorage.setItem(EAR_STATS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    issueNextQuestion();
+  };
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('harpstudio_ear_collapsed_v1', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const statList = React.useMemo(
+    () =>
+      Object.values(statsMap).sort((a, b) => {
+        const rateA = a.attempts > 0 ? a.hits / a.attempts : 0;
+        const rateB = b.attempts > 0 ? b.hits / b.attempts : 0;
+        return rateA - rateB;
+      }),
+    [statsMap]
+  );
+
+  return (
+    <section className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
+      <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
+        >
+          {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          <Ear className="h-4 w-4 text-violet-400" />
+          <span>听音找孔 & 压音肌肉记忆训练（插件）</span>
+          {streak > 0 && (
+            <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
+              连胜 {streak}
+            </span>
+          )}
+        </button>
+
+        {!collapsed && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              value={mode}
+              onChange={(e) => {
+                const nextMode = e.target.value as EarTrainingMode;
+                setMode(nextMode);
+                if (isTraining) issueNextQuestion(nextMode);
+              }}
+              className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-slate-200"
+            >
+              <option value="bend_focus">压音 / 推杆专项 ({pool.length} 音)</option>
+              <option value="single">基础单音听辨</option>
+              <option value="phrase_2">二音短句记忆</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setShowAnswer((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1 text-slate-300 hover:text-sky-300"
+            >
+              {showAnswer ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {showAnswer ? '隐藏答案' : '提示孔位'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleToggleStart()}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 font-bold transition ${
+                isTraining
+                  ? 'bg-rose-500 text-white hover:bg-rose-400'
+                  : 'bg-violet-500 text-slate-950 hover:bg-violet-400'
+              }`}
+            >
+              <Play className="h-3.5 w-3.5" />
+              {isTraining ? '暂停训练' : '开始闯关'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {!collapsed && (
+        <div className="space-y-3">
+          {/* 当前题目卡片 */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
+            <div className="space-y-1">
+              <div className="text-xs text-slate-400">
+                {question
+                  ? `当前目标（${question.targets.length === 2 ? `第 ${stepIdx + 1}/2 音` : '单音'}）：听示范音并吹出对应孔位`
+                  : '点击「开始闯关」，系统将播目标音并实时判分'}
+              </div>
+              {question && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {question.targets.map((tg, idx) => (
+                    <span
+                      key={idx}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                        idx < stepIdx
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                          : idx === stepIdx
+                            ? 'border-violet-400 bg-violet-500/15 text-violet-200'
+                            : 'border-[#283042] bg-[#141821] text-slate-400'
+                      }`}
+                    >
+                      {showAnswer || idx < stepIdx
+                        ? `${tg.holeLabel}孔${tg.actionLabel} (${tg.noteName})`
+                        : `目标音 #${idx + 1}（盲听中）`}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {feedback && (
+                <div className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {feedback}
+                </div>
+              )}
+            </div>
+
+            {question && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => playQuestionAudio(question)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/25"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  重播题目
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSkipQuestion}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1.5 text-xs text-slate-300 hover:text-amber-300"
+                >
+                  <SkipForward className="h-3.5 w-3.5" />
+                  跳过
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 孔位准确率热力图 */}
+          {statList.length > 0 && (
+            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-300">
+                  弱项孔位准确率热力图（按命中率升序）
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatsMap({});
+                    try {
+                      localStorage.removeItem(EAR_STATS_STORAGE_KEY);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-rose-300"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  重置统计
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {statList.map((st) => {
+                  const pct = st.attempts > 0 ? Math.round((st.hits / st.attempts) * 100) : 0;
+                  const cls =
+                    pct >= 85
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : pct >= 60
+                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                        : 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+                  return (
+                    <div
+                      key={st.key}
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-mono ${cls}`}
+                      title={`尝试 ${st.attempts} 次 · 命中 ${st.hits} 次 · 平均偏差 ±${st.avgAbsCents}¢`}
+                    >
+                      {st.holeLabel}孔{st.actionLabel} · {pct}% (±{st.avgAbsCents}¢)
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};

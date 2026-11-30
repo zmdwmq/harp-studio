@@ -10,6 +10,16 @@ import {
   midiToNoteName,
 } from '../core/harmonicaMap';
 import { detectPitchYin } from '../core/pitchYin';
+import { TabNoteEvent, formatJianpuText } from '../core/tabParser';
+
+export interface VideoJianpuSubtitle {
+  songTitle: string;
+  bpm: number;
+  songKey: HarmonicaKey;
+  notes: TabNoteEvent[];
+  displayMode: 'fixed' | 'movable';
+  offsetSec?: number;
+}
 
 export interface VideoThemeColors {
   bg: string;
@@ -39,6 +49,7 @@ export interface VideoExportOptions {
     playingText: string;
     holePrefix: string;
   };
+  jianpuSubtitle?: VideoJianpuSubtitle;
   onProgress?: (progress: number, elapsedSec: number, totalSec: number) => void;
 }
 
@@ -103,6 +114,7 @@ export function startVideoExport(options: VideoExportOptions): {
     versionText,
     themeColors,
     labels,
+    jianpuSubtitle,
     onProgress,
   } = options;
 
@@ -299,10 +311,11 @@ export function startVideoExport(options: VideoExportOptions): {
       }
 
       // 5. Harmonica Hole Stage
+      const hasJianpu = Boolean(jianpuSubtitle && jianpuSubtitle.notes.length > 0);
       const stageX = 64;
-      const stageY = 315;
+      const stageY = hasJianpu ? 282 : 315;
       const stageW = width - 128;
-      const stageH = 210;
+      const stageH = hasJianpu ? 184 : 210;
       g.fillStyle = 'rgba(15, 23, 42, 0.8)';
       drawRoundedRect(g, stageX, stageY, stageW, stageH, 20);
       g.fill();
@@ -313,9 +326,9 @@ export function startVideoExport(options: VideoExportOptions): {
       const holeCount = holes.length;
       const gap = holeCount > 16 ? 6 : 10;
       const cardW = (stageW - 48 - gap * (holeCount - 1)) / holeCount;
-      const cardH = 148;
+      const cardH = hasJianpu ? 132 : 148;
       const startX = stageX + 24;
-      const cardY = stageY + 31;
+      const cardY = stageY + (hasJianpu ? 26 : 31);
 
       for (let i = 0; i < holeCount; i++) {
         const h = holes[i];
@@ -360,7 +373,88 @@ export function startVideoExport(options: VideoExportOptions): {
         // Draw note
         g.fillStyle = isActive && isDraw ? '#fcd34d' : '#cbd5e1';
         g.font = `bold ${holeCount > 16 ? 12 : 15}px "Segoe UI", sans-serif`;
-        g.fillText(midiToNoteName(h.drawMidi), cx + cardW / 2, cardY + 124);
+        g.fillText(midiToNoteName(h.drawMidi), cx + cardW / 2, cardY + (hasJianpu ? 114 : 124));
+      }
+
+      // 5b. Karaoke Dynamic Jianpu + Lyrics Subtitle Bar
+      if (jianpuSubtitle && jianpuSubtitle.notes.length > 0) {
+        const subNotes = jianpuSubtitle.notes;
+        const songSec = Math.max(0, elapsed - (jianpuSubtitle.offsetSec ?? 0));
+        const curBeat = songSec * (jianpuSubtitle.bpm / 60);
+        let activeIdx = subNotes.findIndex(
+          (n) => curBeat >= n.startBeat && curBeat < n.startBeat + n.durationBeats
+        );
+        if (activeIdx < 0) {
+          const last = subNotes[subNotes.length - 1];
+          activeIdx = curBeat >= last.startBeat + last.durationBeats ? subNotes.length - 1 : 0;
+        }
+
+        const subBoxY = 478;
+        const subBoxH = 82;
+        g.fillStyle = 'rgba(12, 14, 20, 0.88)';
+        drawRoundedRect(g, 64, subBoxY, width - 128, subBoxH, 16);
+        g.fill();
+        g.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+        g.lineWidth = 1.2;
+        g.stroke();
+
+        // Song tag on left
+        g.textAlign = 'left';
+        g.fillStyle = palette.muted;
+        g.font = '600 12px "Segoe UI", sans-serif';
+        g.fillText(
+          `${jianpuSubtitle.songTitle} (1=${jianpuSubtitle.songKey})`,
+          82,
+          subBoxY + 20
+        );
+
+        const winSize = 9;
+        const half = Math.floor(winSize / 2);
+        const startIdx = Math.max(0, Math.min(subNotes.length - winSize, activeIdx - half));
+        const visible = subNotes.slice(startIdx, startIdx + winSize);
+        const itemW = 108;
+        const itemGap = 10;
+        const totalRowW = visible.length * itemW + Math.max(0, visible.length - 1) * itemGap;
+        const rowStartX = (width - totalRowW) / 2;
+
+        visible.forEach((n, idx) => {
+          const absIdx = startIdx + idx;
+          const isCur = absIdx === activeIdx;
+          const isPast = absIdx < activeIdx;
+          const ix = rowStartX + idx * (itemW + itemGap);
+          const iy = subBoxY + 26;
+          const ih = 46;
+
+          g.fillStyle = isCur ? 'rgba(56, 189, 248, 0.18)' : 'rgba(30, 41, 59, 0.45)';
+          drawRoundedRect(g, ix, iy, itemW, ih, 8);
+          g.fill();
+
+          if (isCur) {
+            const prog = Math.max(
+              0,
+              Math.min(1, (curBeat - n.startBeat) / Math.max(0.05, n.durationBeats))
+            );
+            g.fillStyle = 'rgba(56, 189, 248, 0.28)';
+            drawRoundedRect(g, ix, iy, Math.max(6, itemW * prog), ih, 8);
+            g.fill();
+            g.strokeStyle = palette.accent;
+            g.lineWidth = 1.8;
+            drawRoundedRect(g, ix, iy, itemW, ih, 8);
+            g.stroke();
+          }
+
+          g.textAlign = 'center';
+          const jText = n.isRest ? '0' : formatJianpuText(n, jianpuSubtitle.displayMode);
+          g.fillStyle = isCur ? '#ffffff' : isPast ? '#64748b' : '#e2e8f0';
+          g.font = `bold 20px monospace`;
+          g.fillText(jText, ix + itemW / 2, iy + (n.lyric ? 24 : 30));
+
+          if (n.lyric) {
+            g.fillStyle = isCur ? '#fcd34d' : isPast ? '#64748b' : '#94a3b8';
+            g.font = '600 12px "Segoe UI", sans-serif';
+            g.fillText(n.lyric.slice(0, 6), ix + itemW / 2, iy + 41);
+          }
+        });
       }
 
       // 6. Active Note Readout + Progress Bar + Watermark

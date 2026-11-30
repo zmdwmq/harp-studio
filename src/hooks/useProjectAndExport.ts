@@ -1,6 +1,6 @@
 import React from 'react';
 import { AudioEngine, BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
-import { startVideoExport } from '../audio/VideoExporter';
+import { VideoJianpuSubtitle, startVideoExport } from '../audio/VideoExporter';
 import { platformAdapter } from '../adapters/platformAdapter';
 import { DspPreset } from '../core/dspPresets';
 import { HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
@@ -38,6 +38,7 @@ interface UseProjectAndExportArgs {
   setCurrentTimeSec: React.Dispatch<React.SetStateAction<number>>;
   setIsPlaying: React.Dispatch<React.SetStateAction<boolean>>;
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
+  getVideoJianpuSubtitle?: () => VideoJianpuSubtitle | undefined;
 }
 
 export function useProjectAndExport(args: UseProjectAndExportArgs) {
@@ -65,6 +66,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     setCurrentTimeSec,
     setIsPlaying,
     setStatusMsg,
+    getVideoJianpuSubtitle,
   } = args;
 
   const [videoExportProgress, setVideoExportProgress] = React.useState<number | null>(null);
@@ -152,6 +154,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
             ? { playingText: '♪ 演奏中...', holePrefix: '穴' }
             : { playingText: '♪ 吹奏中...', holePrefix: '孔' };
 
+      const jianpuSubtitle = getVideoJianpuSubtitle?.();
       const exporter = startVideoExport({
         ctx: engine.getAudioContextForExport(),
         mixBuffer: buffers.mixBuffer,
@@ -167,6 +170,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
         versionText: APP_VERSION,
         themeColors,
         labels,
+        jianpuSubtitle,
         onProgress: (p, elapsed, total) => {
           setVideoExportProgress(p);
           setStatusMsg(

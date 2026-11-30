@@ -11,6 +11,8 @@ import {
   matchFrequencyToHarmonica,
 } from '../core/harmonicaMap';
 import { detectPitchYin } from '../core/pitchYin';
+import { DetectedKeyResult, detectBackingKey } from '../core/keyDetector';
+import { SmartMasterResult, analyzeTrackForMastering, detectAudioTakes } from '../core/audioAnalysis';
 import { NoiseGateProcessor } from '../core/noiseGate';
 import { encodeWav } from '../core/wavEncoder';
 import { encodeMp3 } from '../core/mp3Encoder';
@@ -52,6 +54,7 @@ export interface BackingTrackInfo {
   durationSec: number;
   sampleRate: number;
   peaks: number[];
+  detectedKey?: DetectedKeyResult | null;
 }
 
 export interface HarpTrackMeta {
@@ -498,6 +501,7 @@ export class AudioEngine {
       durationSec: decoded.duration,
       sampleRate: decoded.sampleRate,
       peaks: computeWaveformPeaks(decoded, 220),
+      detectedKey: detectBackingKey(decoded.getChannelData(0), decoded.sampleRate, this.a4Hz),
     };
   }
 
@@ -746,6 +750,145 @@ export class AudioEngine {
     return this.getTracks();
   }
 
+  /** 智能母带分析与一键润色：生成专属防刺耳/压缩/混响预设并应用到指定音轨 */
+  smartMasterTrack(trackId: string): SmartMasterResult | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    const ch0 = target.buffer.getChannelData(0);
+    const result = analyzeTrackForMastering(ch0, target.buffer.sampleRate);
+    // 为每轨生成独立 id 避免相互覆盖
+    const customPreset: DspPreset = {
+      ...result.preset,
+      id: `smart_master_${target.id}`,
+      name: `母带·${target.name.slice(0, 8)}`,
+    };
+    this.presetRegistry.set(customPreset.id, customPreset);
+    target.presetId = customPreset.id;
+    target.volume = result.recommendedVolume;
+    return { ...result, preset: customPreset };
+  }
+
+  /** 按静音停顿自动将长干声切分为多个独立 Take 音轨 */
+  splitTrackIntoTakes(trackId: string): { tracks: HarpTrackMeta[]; splitCount: number } | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    const ctx = this.ensureContext();
+    const sr = target.buffer.sampleRate;
+    const ch0 = target.buffer.getChannelData(0);
+    const segments = detectAudioTakes(ch0, sr);
+    if (segments.length <= 1) {
+      return { tracks: this.getTracks(), splitCount: segments.length };
+    }
+
+    target.muted = true;
+    segments.forEach((seg, idx) => {
+      const len = Math.max(1, seg.endSample - seg.startSample);
+      const segBuf = ctx.createBuffer(target.buffer.numberOfChannels, len, sr);
+      for (let c = 0; c < target.buffer.numberOfChannels; c++) {
+        const srcData = target.buffer.getChannelData(c);
+        segBuf.copyToChannel(srcData.slice(seg.startSample, seg.endSample), c);
+      }
+      const trackNum = this.trackSeq++;
+      this.tracks.push({
+        id: `track-${Date.now()}-${trackNum}-${idx}`,
+        name: `${target.name} · Take ${idx + 1}`,
+        presetId: target.presetId,
+        volume: target.volume,
+        muted: idx !== 0, // 默认只开启 Take 1，其余静音方便试听对比
+        solo: false,
+        offsetMs: target.offsetMs + Math.round(seg.startSec * 1000),
+        fadeInMs: 15,
+        fadeOutMs: 30,
+        durationSec: segBuf.duration,
+        peaks: computeWaveformPeaks(segBuf, 80),
+        buffer: segBuf,
+      });
+    });
+
+    return { tracks: this.getTracks(), splitCount: segments.length };
+  }
+
+  /** Punch-In 局部补录：预滚播放 -> 到达 A 点自动切入录音 -> 到达 B 点自动停止并对齐 */
+  startPunchInRecording(
+    preRollSec: number,
+    punchASec: number,
+    punchBSec: number,
+    onPhaseChange: (phase: 'preroll' | 'recording' | 'done') => void,
+    onAutoStop: (track: HarpTrackMeta | null) => void
+  ): { cancel: () => void } {
+    const ctx = this.ensureContext();
+    const safeA = Math.max(0, punchASec);
+    const safeB = Math.max(safeA + 0.3, punchBSec);
+    const startSec = Math.max(0, safeA - Math.max(0, preRollSec));
+    const rate = Math.max(0.25, this.tempoRate);
+    const preRollMs = ((safeA - startSec) / rate) * 1000;
+    const punchDurMs = ((safeB - safeA) / rate) * 1000;
+
+    const prevLoop = this.loopEnabled;
+    if (prevLoop) {
+      this.setLoop(false, this.loopA, this.loopB);
+    }
+
+    let canceled = false;
+    let preTimer: number | null = null;
+    let stopTimer: number | null = null;
+
+    this.recordedChunks = [];
+    this.noiseGate.reset();
+    this.isRecording = false;
+    this.recordingWithPlayAlong = true;
+
+    onPhaseChange('preroll');
+    this.startPlayback(startSec, true);
+
+    const beginPunchRecord = () => {
+      if (canceled) return;
+      this.recordedChunks = [];
+      this.noiseGate.reset();
+      this.isRecording = true;
+      onPhaseChange('recording');
+
+      stopTimer = window.setTimeout(() => {
+        if (canceled) return;
+        const meta = this.stopRecording();
+        if (meta) {
+          const created = this.tracks.find((t) => t.id === meta.id);
+          if (created) {
+            created.name = `补录 ${safeA.toFixed(1)}s-${safeB.toFixed(1)}s`;
+            created.offsetMs = Math.round(safeA * 1000) - this.latencyCompensationMs;
+            created.fadeInMs = 25;
+            created.fadeOutMs = 35;
+          }
+        }
+        if (prevLoop) {
+          this.setLoop(true, this.loopA, this.loopB);
+        }
+        onPhaseChange('done');
+        onAutoStop(meta ? this.getTracks().find((t) => t.id === meta.id) ?? meta : null);
+      }, punchDurMs);
+    };
+
+    if (preRollMs <= 15) {
+      beginPunchRecord();
+    } else {
+      preTimer = window.setTimeout(beginPunchRecord, preRollMs);
+    }
+
+    void ctx;
+    return {
+      cancel: () => {
+        canceled = true;
+        if (preTimer !== null) window.clearTimeout(preTimer);
+        if (stopTimer !== null) window.clearTimeout(stopTimer);
+        this.isRecording = false;
+        this.stopPlayback(true);
+        if (prevLoop) {
+          this.setLoop(true, this.loopA, this.loopB);
+        }
+      },
+    };
+  }
+
   pollMeterAndPitch(): MeterAndPitchFrame {
     if (!this.analyser || !this.ctx) {
       return {
@@ -936,6 +1079,7 @@ export class AudioEngine {
         durationSec: decoded.duration,
         sampleRate: decoded.sampleRate,
         peaks: computeWaveformPeaks(decoded, 220),
+        detectedKey: detectBackingKey(decoded.getChannelData(0), decoded.sampleRate, this.a4Hz),
       };
     } else {
       this.backingTrackName = '';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2, Volume2, Layers, FolderPlus, ChevronDown, ChevronUp } from 'lucide-react';
+import { Trash2, Volume2, Layers, FolderPlus, ChevronDown, ChevronUp, Sparkles, Scissors } from 'lucide-react';
 import { HarpTrackMeta } from '../audio/AudioEngine';
 import { DspPreset, DspPresetId } from '../core/dspPresets';
 import { I18nDict } from '../core/i18n';
@@ -19,6 +19,8 @@ interface TrackListPanelProps {
     >
   ) => void;
   onDeleteTrack: (id: string) => void;
+  onSmartMasterTrack?: (id: string) => void;
+  onSplitTrackTakes?: (id: string) => void;
 }
 
 export const TrackListPanel: React.FC<TrackListPanelProps> = ({
@@ -28,6 +30,8 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   onImportTrack,
   onUpdateTrack,
   onDeleteTrack,
+  onSmartMasterTrack,
+  onSplitTrackTakes,
 }) => {
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -234,6 +238,32 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                   onChange={(e) => onUpdateTrack(t.id, { volume: Number(e.target.value) })}
                   className="w-full"
                 />
+              </div>
+
+              {/* 智能母带 & 自动切 Take */}
+              <div className="flex items-center gap-1">
+                {onSmartMasterTrack && (
+                  <button
+                    type="button"
+                    onClick={() => onSmartMasterTrack(t.id)}
+                    title="一键智能母带润色（分析干声动态/齿音并匹配 EQ 与压缩）"
+                    className="inline-flex items-center gap-1 rounded border border-violet-500/35 bg-violet-500/15 px-1.5 py-1 text-[10px] font-semibold text-violet-300 hover:bg-violet-500/25 transition"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    母带
+                  </button>
+                )}
+                {onSplitTrackTakes && (
+                  <button
+                    type="button"
+                    onClick={() => onSplitTrackTakes(t.id)}
+                    title="按静音停顿自动切分为多个 Take 片段对比挑选"
+                    className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/25 transition"
+                  >
+                    <Scissors className="h-3 w-3" />
+                    切Take
+                  </button>
+                )}
               </div>
 
               <button

@@ -1,6 +1,11 @@
 import React from 'react';
-import { Puzzle, X, Plus, Trash2, CheckCircle2, Code2, Upload, Download } from 'lucide-react';
-import { HarpStudioPlugin, PluginRegistryEntry } from '../core/pluginSystem';
+import { Puzzle, X, Plus, Trash2, CheckCircle2, Code2, Upload, Download, Globe, RefreshCw } from 'lucide-react';
+import {
+  HarpStudioPlugin,
+  OnlinePluginCatalogItem,
+  PluginRegistryEntry,
+  parsePluginCatalogJson,
+} from '../core/pluginSystem';
 
 function getPluginCapabilityTags(plugin: HarpStudioPlugin): string[] {
   const tags: string[] = [];
@@ -73,9 +78,99 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
   onClose,
 }) => {
   const [showEditor, setShowEditor] = React.useState(false);
+  const [showOnlineRepo, setShowOnlineRepo] = React.useState(false);
+  const [directUrl, setDirectUrl] = React.useState('');
+  const [repoUrl, setRepoUrl] = React.useState('');
+  const [repoLoading, setRepoLoading] = React.useState(false);
+  const [installingId, setInstallingId] = React.useState<string | null>(null);
+  const [catalogItems, setCatalogItems] = React.useState<OnlinePluginCatalogItem[]>([]);
   const [scriptText, setScriptText] = React.useState(SAMPLE_PLUGIN_SCRIPT);
   const [errorMsg, setErrorMsg] = React.useState('');
   const jsonFileRef = React.useRef<HTMLInputElement | null>(null);
+
+  const installedIds = React.useMemo(() => new Set(entries.map((e) => e.plugin.id)), [entries]);
+
+  const validateHttpUrl = (raw: string): string => {
+    let parsed: URL;
+    try {
+      parsed = new URL(raw.trim());
+    } catch {
+      throw new Error('URL 格式无效');
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('仅支持 http:// 或 https:// 协议链接');
+    }
+    return parsed.toString();
+  };
+
+  const handleInstallFromUrl = async (url: string) => {
+    const target = url.trim();
+    if (!target) {
+      setErrorMsg('请输入有效的 .harp-plugin.json URL');
+      return;
+    }
+    try {
+      setErrorMsg('');
+      const safeUrl = validateHttpUrl(target);
+      setRepoLoading(true);
+      const res = await fetch(safeUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      onImportJsonPlugin(text);
+      setDirectUrl('');
+    } catch (err) {
+      setErrorMsg(`拉取失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setRepoLoading(false);
+    }
+  };
+
+  const handleFetchCatalog = async () => {
+    const target = repoUrl.trim();
+    if (!target) {
+      setErrorMsg('请输入仓库 index.json URL');
+      return;
+    }
+    try {
+      setErrorMsg('');
+      const safeUrl = validateHttpUrl(target);
+      setRepoLoading(true);
+      const res = await fetch(safeUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const items = parsePluginCatalogJson(text);
+      setCatalogItems(items);
+      if (items.length === 0) {
+        setErrorMsg('仓库索引中暂无可安装的插件条目');
+      }
+    } catch (err) {
+      setErrorMsg(`拉取仓库失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setRepoLoading(false);
+    }
+  };
+
+  const handleInstallCatalogItem = async (item: OnlinePluginCatalogItem) => {
+    try {
+      setErrorMsg('');
+      setInstallingId(item.id);
+      if (item.pluginJson) {
+        onImportJsonPlugin(JSON.stringify(item.pluginJson));
+        return;
+      }
+      if (item.downloadUrl) {
+        const safeUrl = validateHttpUrl(item.downloadUrl);
+        const res = await fetch(safeUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        onImportJsonPlugin(text);
+      }
+    } catch (err) {
+      setErrorMsg(`安装 ${item.name} 失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setInstallingId(null);
+    }
+  };
 
   const handleJsonFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -147,6 +242,13 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                 导入 JSON 插件
               </button>
               <button
+                onClick={() => setShowOnlineRepo((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-300 hover:bg-violet-500/25 transition"
+              >
+                <Globe className="h-3.5 w-3.5" />
+                {showOnlineRepo ? '收起在线仓库' : '在线仓库 / URL'}
+              </button>
+              <button
                 onClick={() => setShowEditor((v) => !v)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition"
               >
@@ -158,6 +260,87 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
 
           {!showEditor && errorMsg && (
             <p className="text-xs text-rose-400">{errorMsg}</p>
+          )}
+
+          {showOnlineRepo && (
+            <div className="rounded-xl border border-violet-500/30 bg-[#0c0e14] p-3.5 space-y-3">
+              <div className="text-xs font-semibold text-violet-300">
+                在线曲谱 / 插件一键安装（支持 .harp-plugin.json 直链或仓库 index.json）
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="url"
+                  value={directUrl}
+                  onChange={(e) => setDirectUrl(e.target.value)}
+                  placeholder="粘贴 .harp-plugin.json 直链 URL..."
+                  className="flex-1 min-w-[220px] rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-violet-400"
+                />
+                <button
+                  type="button"
+                  disabled={repoLoading}
+                  onClick={() => void handleInstallFromUrl(directUrl)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-violet-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-violet-400 disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  拉取并安装
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="url"
+                  value={repoUrl}
+                  onChange={(e) => setRepoUrl(e.target.value)}
+                  placeholder="输入在线仓库 index.json URL（如 GitHub Raw / CDN 索引）..."
+                  className="flex-1 min-w-[220px] rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-400"
+                />
+                <button
+                  type="button"
+                  disabled={repoLoading}
+                  onClick={() => void handleFetchCatalog()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${repoLoading ? 'animate-spin' : ''}`} />
+                  拉取仓库列表
+                </button>
+              </div>
+
+              {catalogItems.length > 0 && (
+                <div className="max-h-48 space-y-2 overflow-y-auto pt-1">
+                  {catalogItems.map((item) => {
+                    const isInstalled = installedIds.has(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#141821] px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-100 truncate">{item.name}</span>
+                            <span className="font-mono text-[10px] text-slate-400">v{item.version}</span>
+                            <span className="text-[10px] text-slate-500">by {item.author}</span>
+                          </div>
+                          {item.description && (
+                            <p className="text-[11px] text-slate-400 truncate">{item.description}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={installingId === item.id}
+                          onClick={() => void handleInstallCatalogItem(item)}
+                          className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                            isInstalled
+                              ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                              : 'bg-sky-500 text-slate-950 hover:bg-sky-400'
+                          }`}
+                        >
+                          {installingId === item.id ? '安装中...' : isInstalled ? '更新/重装' : '一键安装'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
 
           {showEditor && (

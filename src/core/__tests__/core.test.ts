@@ -312,19 +312,65 @@ describe('pluginSystem', () => {
     expect(Math.abs(loudOut[loudOut.length - 1])).toBeGreaterThan(0.35);
   });
 
-  it('parses Jianpu notation, maps to harmonica holes, and scores practice', () => {
+  it('parses Jianpu notation, maps to harmonica holes, and scores practice', async () => {
     // 10-hole C Richter: 1 -> Hole 4 blow (MIDI 72), 2 -> Hole 4 draw (MIDI 74), 3 -> Hole 5 blow (MIDI 76), 5, -> Hole 2 draw (MIDI 67)
     const notes10 = parseJianpuTab("1 2 3(2) | 5,(1.5) 0(0.5)", 'diatonic10', 'C', 'richter');
-    expect(notes10).toHaveLength(4);
+    expect(notes10).toHaveLength(5);
     expect(notes10[0].mapped).toMatchObject({ hole: 4, action: 'blow' });
     expect(notes10[1].mapped).toMatchObject({ hole: 4, action: 'draw' });
     expect(notes10[2].mapped).toMatchObject({ hole: 5, action: 'blow' });
     expect(notes10[3].mapped).toMatchObject({ hole: 2, action: 'draw' });
+    expect(notes10[4].isRest).toBe(true);
 
     // Chromatic 12-hole C Solo: middle 1 -> Hole 1 blow (MIDI 60), #1 -> Hole 1 slide blow
     const notesChr = parseJianpuTab('1 #1', 'chromatic12', 'C', 'richter', 'solo');
     expect(notesChr[0].mapped).toMatchObject({ hole: 1, action: 'blow' });
     expect(notesChr[1].mapped).toMatchObject({ hole: 1, action: 'slide_blow' });
+
+    const notesOctUp = parseJianpuTab('1', 'diatonic10', 'C', 'richter', 'solo', undefined, 12);
+    expect(notesOctUp[0].targetMidi).toBe(84);
+    expect(notesOctUp[0].mapped).toMatchObject({ hole: 7, action: 'blow' });
+    expect(notes10[0].measureIndex).toBe(0);
+    expect(notes10[3].measureIndex).toBe(1);
+
+    const { findBestTransposeForTab } = await import('../tabParser');
+    const best = findBestTransposeForTab("1,, 2,, 3,,", 'diatonic10', 'C', 'richter');
+    expect(best.missingCount).toBe(0);
+    expect(best.semitones).toBeGreaterThanOrEqual(12);
+
+    // 1=G 曲谱的 1 2 3，在固定调 (1=C) 下为 5 6 7（G4-B4），映射到 C 调十孔口琴 2吸
+    const gSongOnCHarp = parseJianpuTab('1 2 3', 'diatonic10', 'C', 'richter', 'solo', undefined, 0, 'G');
+    expect(gSongOnCHarp[0].fixedDo).toMatchObject({ degree: 5, accidental: '' });
+    expect(gSongOnCHarp[1].fixedDo).toMatchObject({ degree: 6, accidental: '' });
+    expect(gSongOnCHarp[2].fixedDo).toMatchObject({ degree: 7, accidental: '' });
+    expect(gSongOnCHarp[0].mapped).toMatchObject({ hole: 2, action: 'draw' });
+
+    // 移调 +1 半音后，固定调简谱同步变为 #5 b7 1
+    const gSongTransposed = parseJianpuTab('1 2 3', 'diatonic10', 'C', 'richter', 'solo', undefined, 1, 'G');
+    expect(gSongTransposed[0].fixedDo).toMatchObject({ degree: 5, accidental: '#' });
+    expect(gSongTransposed[1].fixedDo).toMatchObject({ degree: 7, accidental: 'b' });
+    expect(gSongTransposed[2].fixedDo).toMatchObject({ degree: 1, accidental: '', octaveDiff: 0 });
+
+    const lyricNotes = parseJianpuTab('1[一] 2[二]', 'diatonic10', 'C', 'richter');
+    expect(lyricNotes[0].lyric).toBe('一');
+    expect(lyricNotes[1].lyric).toBe('二');
+
+    const { parseJianpuTextMeta } = await import('../tabParser');
+    const txtMeta = parseJianpuTextMeta('1=G BPM=96\n1 2 3 | 5 5');
+    expect(txtMeta.key).toBe('G');
+    expect(txtMeta.bpm).toBe(96);
+    expect(txtMeta.notation).toBe('1 2 3 | 5 5');
+
+    const { chordNameToMidiNotes } = await import('../tabParser');
+    expect(chordNameToMidiNotes('C')).toEqual([48, 52, 55]);
+    expect(chordNameToMidiNotes('Am7')).toEqual([57, 60, 64, 67]);
+
+    const techNotes = parseJianpuTab('[C] 5~ /6 3+5', 'diatonic10', 'C', 'richter');
+    expect(techNotes[0].chord).toBe('C');
+    expect(techNotes[0].technique).toBe('vibrato');
+    expect(techNotes[1].technique).toBe('gliss');
+    expect(techNotes[2].technique).toBe('double');
+    expect(techNotes[2].secondaryDegree).toBe(5);
 
     const scorer = new PracticeScorer();
     scorer.reset(notes10);
@@ -350,6 +396,8 @@ describe('pluginSystem', () => {
     expect(report.perfectCount).toBe(2);
     expect(report.missCount).toBe(2);
     expect(report.totalScore).toBeGreaterThan(40);
+    expect(scorer.getNoteLiveStatus(0)).toBe('hit');
+    expect(scorer.getNoteLiveStatus(2)).toBe('pending');
   });
 
   it('registers builtin.metronome and toggles getEnabledMetronomePresets', async () => {

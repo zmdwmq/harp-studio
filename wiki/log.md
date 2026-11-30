@@ -338,3 +338,92 @@
 ## [2026-11-30] chore | 发布全端 v0.37（插件能力全面打磨与深色模式修复）
 - 统一递增 Windows / macOS / Android 全端版本号至 `v0.37`（`0.37.0`，安卓 `versionCode 37`）。
 - 汇总发布插件打磨内容（开关状态持久化、停用自动回退、`builtin.metronome` `v1.1.0`、`builtin.pitch-accuracy-tracker` `v1.1.0`、插件中心能力标签与内置模板导出）、深色模式下拉菜单修复及 `wiki/` 架构文档同步。
+
+## [2026-11-30] feat | 借鉴 BBQE 升级动态简谱跟吹插件（builtin.follow-along-practice v1.1.0）
+- `src/components/FollowAlongPanel.tsx` 与 `src/core/tabParser.ts`：
+  - 新增 **卡拉OK式音符内部扫光进度**（按音符时值从左到右实时填充 `0% → 100%`）。
+  - 升级 `JianpuGlyph` **标准简谱节奏排版**：支持八分/十六分单双减时线、附点（`·`）与长音增时线（`-`）。
+  - 新增 **0.5x / 0.75x / 1.0x / 1.25x 倍速跟吹**、**点击音符框选 A-B 片段循环** 与 **一键升降八度（`-8va / 原调 / +8va`）移调映射**。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.1.0`；`core.test.ts` 补充移调映射单元测试；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-30] feat | 完成 BBQE 动态简谱第二阶段升级（builtin.follow-along-practice v1.2.0）
+- 新增 `src/audio/guideSynth.ts`（`GuideMelodySynth`）：基于 Web Audio 三角波+平滑包络合成柔和示范旋律引导音，跟吹时支持实时开关。
+- `src/components/FollowAlongPanel.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：新增「伴奏同步」开关，开启后跟吹开始/结束自动联动已导入伴奏的播放与时间轴进度。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.2.0`；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-30] feat | 扩充内置简谱示范曲库并支持简谱包分享导出（builtin.follow-along-practice v1.3.0）
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.3.0`，新增《送别》《茉莉花》《卡农主题》3 首示范简谱，共计 6 首覆盖十孔、半音阶与 24 孔复音。
+- `src/components/FollowAlongPanel.tsx`：新增「分享」按钮，支持将当前/自编简谱一键导出为 `.harp-plugin.json` 曲谱包；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-30] feat | 完成 BBQE 动态简谱第三阶段升级（builtin.follow-along-practice v1.4.0）
+- `src/core/tabParser.ts`：保留 `|` 小节分割信息（`measureIndex`），新增 `PracticeScorer.getNoteLiveStatus()` 实时返回 `hit | miss | pending`。
+- `src/components/FollowAlongPanel.tsx`：新增竖向小节线与 `M1/M2` 小节号、已吹音符右上角实时 `✓/✗` 命中标记，以及一键全屏「沉浸跟吹」舞台模式（放大简谱 + 底部大字目标孔位与实时吹奏音分看板）。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.4.0`；`core.test.ts` 补充小节索引与实时命中状态测试；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-30] feat | 增强动态简谱移调灵活性（±1 半音、±24 跨度与一键音域适配，builtin.follow-along-practice v1.5.0）
+- `src/core/tabParser.ts`：新增 `findBestTransposeForTab()`，自动评估 `-24 ~ +24` 半音候选移调，优先挑选缺音最少、压音最少且最接近原调的移调方案。
+- `src/components/FollowAlongPanel.tsx`：移调工具栏新增 `-1 / +1` 逐半音微调与一键「适配」按钮（存在缺音时高亮提醒）。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.5.0`；`core.test.ts` 补充 `findBestTransposeForTab` 单元测试。
+
+## [2026-11-30] feat | 动态简谱支持口琴调性、曲谱调性与移调联动的固定调简谱显示（builtin.follow-along-practice v1.6.0）
+- `src/core/tabParser.ts`：新增 `songKey` 参数与 `fixedDo`（`1=C` 固定调简谱）字段，`parseJianpuTab()` 与 `findBestTransposeForTab()` 基于「曲谱原调 `songKey` + 移调半音 `transposeSemitones`」计算真实音高并同步映射到当前口琴调性（`harpKey`）。
+- `src/components/FollowAlongPanel.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：新增「口琴调性选择」「曲谱调性（`谱 1=?`）选择」与「固定调 / 首调」切换（默认固定调），调整移调或曲谱调性时动态谱实时更新为正确的固定调简谱及对应孔位。
+- `src/core/pluginSystem.ts`：`PluginTabSong` 新增可选 `key?: HarmonicaKey`，`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.6.0`；`core.test.ts` 补充固定调转换与移调联动测试。
+
+## [2026-11-30] feat | 新增「卡点等音」新手模式与休止符/换气可视化（builtin.follow-along-practice v1.7.0）
+- `src/core/tabParser.ts`：新增休止符事件（`isRest: true`），抽离共用命中判定 `isPitchMatchForNote()`，并在 `PracticeScorer.buildReport()` 中自动跳过休止符，确保停顿不扣分。
+- `src/components/FollowAlongPanel.tsx`：新增「卡点等音」模式开关（吹对目标音稳定 4 帧后自动推进下一音，遇休止符自动计时跨过），并在动态简谱上渲染虚线休止符卡片与 `换气 V` 提示。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.7.0`；`core.test.ts` 同步覆盖休止符解析与非惩罚评分测试。
+
+## [2026-11-30] feat | 新增多行谱面/歌词、点音试听与单曲历史最佳记录（builtin.follow-along-practice v1.8.0）
+- `src/core/tabParser.ts`：支持简谱音符后缀 `[歌词]` 解析（如 `1[一] 2[二]`）并在谱面卡片下方渲染。
+- `src/components/FollowAlongPanel.tsx`：
+  - 新增「单行滚动 / 多行谱面」视图切换（每 4 小节自动换行）。
+  - 新增「点音试听」开关（默认开启，非练习状态下点击音符即可试听对应实际音高）。
+  - 新增 `harpstudio_practice_pb_v1` 单曲历史最佳成绩（PB）、累计练习次数与近 5 次分数趋势展示。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.8.0`；`core.test.ts` 补充歌词解析测试。
+
+## [2026-11-30] feat | 完善动态简谱导入导出调性、自编曲谱保存/删除与固定调报告（builtin.follow-along-practice v1.9.0）
+- `src/core/tabParser.ts`：新增 `parseJianpuTextMeta()`（导入 `.txt` 简谱时自动识别 `1=G` 调号与 `BPM=96`），并更新 `PracticeScorer.buildReport()` 支持按 `fixed | movable` 模式输出对应「重点练习建议」。
+- `src/components/FollowAlongPanel.tsx`：分享导出 `.harp-plugin.json` 补全 `key: songKey`；编谱区新增「保存到曲库」与自建/导入曲目「删除」按钮，形成完整曲库增删闭环。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.9.0`；`core.test.ts` 补充 `parseJianpuTextMeta` 单元测试。
+
+## [2026-11-30] feat | 新增伴奏前奏偏移对齐与动态谱工具栏分组收纳（builtin.follow-along-practice v1.10.0）
+- `src/components/FollowAlongPanel.tsx`：伴奏同步新增「前奏偏移 (s)」微调与一键「对齐」当前播放位置按钮，解决带前奏伴奏抢拍问题；将辅助参数（BPM/倍速/多行/卡点/试听/示范音/伴奏偏移/预备拍）收纳至可折叠二级工具条，手机与窄屏布局更清爽。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.10.0`；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-30] feat | 新增渐进加速、和弦伴奏合成与口琴技巧记号（builtin.follow-along-practice v1.11.0）
+- `src/core/tabParser.ts` & `src/audio/guideSynth.ts`：支持独立和弦记号（`[C]` / `[Am]` / `[G7]`）与 `chordNameToMidiNotes()` + `playChord()` 自动和弦伴奏合成；支持震音（`5~`）、滑音（`/6` 或 `3/6`）与双音（`3+5`）技巧记号解析与渲染。
+- `src/components/FollowAlongPanel.tsx`：A-B 循环新增「渐进加速」开关（单轮命中率 >= 85% 自动提速 +5 BPM），新增「和弦伴奏」开关与和弦/技巧卡片徽章。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.11.0`；`core.test.ts` 补充和弦与技巧解析单元测试。
+
+## [2026-11-30] feat | 新增 .mid / .midi 文件直接导入转动态简谱（builtin.follow-along-practice v1.12.0）
+- 新增 `src/core/midiParser.ts`（`midiBytesToJianpu`）：纯 TypeScript 零依赖解析 SMF Format 0/1 标准 MIDI 文件，自动提取主旋律音轨、过滤打击乐、提取速度 BPM、量化节拍与休止并转换为标准动态简谱文本。
+- `src/components/FollowAlongPanel.tsx`：「导入简谱」支持直接选择 `.mid` / `.midi` 文件导入。
+- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.12.0`；`src/core/__tests__/modules.test.ts` 补充 SMF MIDI 解析单元测试。
+
+## [2026-11-30] feat | 落地五项差异化核心功能（伴奏测调、压音曲线复盘、720p 简谱字幕、在线仓库、踏板快捷键）
+- 新增 `src/core/keyDetector.ts`（`detectBackingKey`）：基于 Goertzel 色度特征与 Krumhansl-Schmuckler 轮廓的纯前端伴奏自动测调，导入伴奏后在 `WaveformPanel` 推荐 1 把位 / 2 把位口琴调性并支持一键同步。
+- 升级 `src/core/tabParser.ts`（`PracticeScorer.buildReport().pitchCurve`）与 `src/components/FollowAlongPanel.tsx`：跟吹报告新增「目标音高台阶线 vs 实吹音高轨迹」SVG 复盘对比图。
+- 升级 `src/audio/VideoExporter.ts`、`src/hooks/useProjectAndExport.ts` 与 `src/App.tsx`：720p 导出视频支持在底部自动叠加卡拉OK滚动简谱与歌词字幕。
+- 升级 `src/core/pluginSystem.ts`（`parsePluginCatalogJson`、`BUILTIN_FOLLOW_ALONG_PLUGIN` 升至 `v1.13.0`）与 `src/components/PluginManagerModal.tsx`：支持 `.harp-plugin.json` 直链与在线仓库 `index.json` 一键拉取安装。
+- 升级 `src/components/FollowAlongPanel.tsx`：新增双手持琴快捷键（`Space` 启停、`R` 重练）与蓝牙翻页踏板（`PageDown`/`PageUp`/`←`/`→`）联动；`modules.test.ts` 补充相应单元测试。
+
+## [2026-11-30] feat | 新增 Punch-In 局部补录、一键智能母带润色与多段 Take 自动切片
+- 新增 `src/core/audioAnalysis.ts`：`analyzeTrackForMastering()` 自动分析干声峰值、动态范围、低频轰鸣与高频刺耳能量，生成专属母带预设；`detectAudioTakes()` 按静音停顿自动切分多遍吹奏 Take。
+- 升级 `src/audio/AudioEngine.ts`：新增 `smartMasterTrack()`、`splitTrackIntoTakes()` 与 `startPunchInRecording()`（2s 预滚播放 → A 点自动切入录音 → B 点自动停止并按延迟补偿对齐）。
+- 升级 `src/components/TrackListPanel.tsx` 与 `src/App.tsx`：多轨机架新增「母带」「切Take」快捷操作，录音区新增「A-B 局部补录」入口；`modules.test.ts` 补充母带分析与 Take 切分单元测试。
+
+## [2026-11-30] feat | 新增「听音找孔 & 压音肌肉记忆训练」内置插件并发布全端 v0.38
+- 新增 `src/core/earTraining.ts` 与 `src/components/EarTrainingPanel.tsx`：支持压音/推杆专项、基础单音听辨与二音短句记忆三种闯关模式，实时检测吹奏命中与压音准度，并持久化生成各孔位准确率热力图。
+- 升级 `src/core/pluginSystem.ts` 与 `src/hooks/usePluginSystem.ts`：注册可开关内置插件 `BUILTIN_EAR_TRAINING_PLUGIN`（`builtin.ear-training v1.0.0`），并将 `BUILTIN_MULTITRACK_RACK_PLUGIN` 升级至 `v1.1.0`。
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.38`（`0.38.0`，安卓 `versionCode 38`）；`modules.test.ts` 补充听音训练单元测试。
+
+## [2026-11-30] fix | 修复全面审查发现的 4 项 P1 边界与三端一致性问题
+- `src/components/MobileLayout.tsx` & `src/App.tsx`：对齐移动端多轨「母带」「切Take」、`EarTrainingPanel` 听音训练与 `FollowAlongPanel` 视频简谱字幕联动。
+- `src/components/FollowAlongPanel.tsx`：全局快捷键/踏板监听排除打开的模态弹窗（插件中心/帮助/得分报告等），防止弹窗期间误触。
+- `src/App.tsx`：`punchInPhase !== 'idle'` 时禁用主录音按钮并拦截 `handleToggleRecord`，防止局部补录预滚期间冲突。
+- `src/components/PluginManagerModal.tsx` & `src/components/EarTrainingPanel.tsx`：限制在线插件仅允许 `http://` / `https://` 协议；清理听音训练二音短句定时器防止快速切题串音。
+
+## [2026-11-30] refactor | 完成 P2 组件拆分（抽离练琴得分报告弹窗与自编简谱编辑器）
+- 新增 `src/components/PracticeReportModal.tsx` 与 `src/components/FollowAlongCustomEditor.tsx`：从 `FollowAlongPanel.tsx` 中抽离打卡成绩单 Canvas 渲染、SVG 音高复盘曲线弹窗与自编简谱编辑器，精简主面板约 320 行代码。
