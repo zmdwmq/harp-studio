@@ -525,9 +525,9 @@ export const BUILTIN_METRONOME_PLUGIN: HarpStudioPlugin = {
 export const BUILTIN_MULTITRACK_RACK_PLUGIN: HarpStudioPlugin = {
   id: 'builtin.multitrack-rack',
   name: '多轨叠录机架与分轨混音',
-  version: '1.2.0',
+  version: '1.3.0',
   author: 'HarpStudio Official',
-  description: '控制桌面端与移动端多轨叠录机架显隐（含单轨 Pan 声像、一键智能母带与多段 Take 自动切片）',
+  description: '控制桌面端与移动端多轨叠录机架显隐（含单轨 Pan 声像、FFT 降噪、波形修音、母带与 Take 切片）',
   isBuiltin: true,
 };
 

@@ -438,3 +438,13 @@
 
 ## [2026-11-30] chore | 发布全端 v0.39（后期效果器链与多轨声像混音升级）
 - 统一递增 Windows / macOS / Android 全端版本号至 `v0.39`（`0.39.0`，安卓 `versionCode 39`），同步将 `builtin.multitrack-rack` 升至 `v1.2.0`、`builtin.jazz-ballad-pack` 升至 `v1.1.0`。
+
+## [2026-11-30] feat | 借鉴 Audacity 新增采样级 FFT 频谱降噪与导出 -14 LUFS 响度标准化
+- 新增 `src/core/spectralNoiseReduction.ts`：纯前端基-2 FFT 频谱降噪（`estimateNoiseProfile`、`estimateNoiseProfileAuto`、`applySpectralNoiseReduction`），支持 1.2s 环境底噪采样与单轨 STFT 频域平滑扣除。
+- 新增 `src/core/loudnessNormalizer.ts`：`measureIntegratedLufs` 与 `normalizeAudioChannelsToLufs`（-14 LUFS 标准化 + -1dB 软限幅防削波）。
+- 升级 `src/audio/AudioEngine.ts`、`src/components/TrackListPanel.tsx`、`src/components/MobileLayout.tsx` 与 `src/App.tsx`：新增「采样底噪」按钮、多轨「降噪」按钮与「导出响度标准化 (-14 LUFS)」开关；`modules.test.ts` 补充对应单元测试。
+
+## [2026-11-30] feat | 新增单轨波形框选修音、De-Clicker 消咔哒并发布全端 v0.40
+- 新增 `src/core/audioEditing.ts`：`silenceAudioRegion`（选区静音）、`trimAudioRegion`（选区裁剪）与 `removeClicksDeClicker`（瞬态咔哒/口水音消除）。
+- 升级 `src/audio/AudioEngine.ts`、`src/components/TrackListPanel.tsx`、`src/components/MobileLayout.tsx` 与 `src/App.tsx`：多轨机架新增「修音」波形拖拽框选条（支持选区静音、保留选区裁剪与一键「消咔哒」），`builtin.multitrack-rack` 升至 `v1.3.0`。
+- 同步更新 `src/components/HelpAndOnboarding.tsx` 三语帮助与小提示，全端递增至 `v0.40`（`0.40.0`，安卓 `versionCode 40`）；`modules.test.ts` 补充相应单元测试。

@@ -216,6 +216,9 @@ export default function App() {
   const [countInBeat, setCountInBeat] = React.useState<number | null>(null);
   const [punchInPhase, setPunchInPhase] = React.useState<'idle' | 'preroll' | 'recording'>('idle');
   const cancelPunchInRef = React.useRef<(() => void) | null>(null);
+  const [isSamplingNoise, setIsSamplingNoise] = React.useState(false);
+  const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
+  const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
   const cancelCountInRef = React.useRef<(() => void) | null>(null);
   const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
     try {
@@ -575,6 +578,59 @@ export default function App() {
     setStatusMsg(`✂️ 已自动切分为 ${res.splitCount} 个 Take 片段（已默认开启 Take 1 试听对比）`);
   };
 
+  const handleCaptureNoiseProfile = async () => {
+    if (isSamplingNoise || isRecording || punchInPhase !== 'idle') return;
+    if (!micActive) {
+      await handleToggleMic();
+    }
+    setIsSamplingNoise(true);
+    setStatusMsg('请保持安静 1.2 秒，正在采样环境底噪频谱...');
+    const res = await engine.captureNoiseProfile(1200);
+    setIsSamplingNoise(false);
+    if (res.ok) {
+      setHasNoiseProfile(true);
+      setStatusMsg('✓ 环境底噪轮廓采样完成！可在多轨机架对任意音轨点击「降噪」');
+    } else {
+      setStatusMsg('底噪采样失败，请确认麦克风已正常开启');
+    }
+  };
+
+  const handleDenoiseTrack = (trackId: string) => {
+    const res = engine.denoiseTrack(trackId);
+    if (!res) return;
+    setTracks(res.tracks);
+    setStatusMsg(
+      res.usedCapturedProfile
+        ? '✓ 已使用实测环境底噪轮廓完成采样级频谱降噪'
+        : '✓ 已自动提取低能帧轮廓并完成频谱降噪'
+    );
+  };
+
+  const handleDeclickTrack = (trackId: string) => {
+    const res = engine.declickTrack(trackId);
+    if (!res) return;
+    setTracks(res.tracks);
+    setStatusMsg(
+      res.clicksRemoved > 0
+        ? `⚡ De-Clicker 已消除 ${res.clicksRemoved} 处瞬态咔哒/口水音尖峰`
+        : '未检测到明显瞬态咔哒尖峰，干声已保持原样'
+    );
+  };
+
+  const handleSilenceTrackRegion = (trackId: string, startSec: number, endSec: number) => {
+    const next = engine.silenceTrackRegion(trackId, startSec, endSec);
+    if (!next) return;
+    setTracks(next);
+    setStatusMsg(`已将区间 ${startSec.toFixed(2)}s–${endSec.toFixed(2)}s 静音`);
+  };
+
+  const handleTrimTrackRegion = (trackId: string, startSec: number, endSec: number) => {
+    const next = engine.trimTrackRegion(trackId, startSec, endSec);
+    if (!next) return;
+    setTracks(next);
+    setStatusMsg(`已裁剪保留区间 ${startSec.toFixed(2)}s–${endSec.toFixed(2)}s（时间轴已自动对齐）`);
+  };
+
   const handleCalibrateLatency = async () => {
     if (isCalibrating || isRecording) return;
     if (!micActive) {
@@ -788,6 +844,10 @@ export default function App() {
           }}
           onSmartMasterTrack={handleSmartMasterTrack}
           onSplitTrackTakes={handleSplitTrackTakes}
+          onDenoiseTrack={handleDenoiseTrack}
+          onDeclickTrack={handleDeclickTrack}
+          onSilenceTrackRegion={handleSilenceTrackRegion}
+          onTrimTrackRegion={handleTrimTrackRegion}
           onToggleMetro={() => {
             const next = !metroEnabled;
             setMetroEnabled(next);
@@ -1123,6 +1183,10 @@ export default function App() {
             onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
             onSmartMasterTrack={handleSmartMasterTrack}
             onSplitTrackTakes={handleSplitTrackTakes}
+            onDenoiseTrack={handleDenoiseTrack}
+            onDeclickTrack={handleDeclickTrack}
+            onSilenceTrackRegion={handleSilenceTrackRegion}
+            onTrimTrackRegion={handleTrimTrackRegion}
           />
         )}
 
@@ -1229,8 +1293,43 @@ export default function App() {
                   <span className="min-w-[42px] text-right font-mono text-[11px] text-slate-400">
                     {noiseGateThresholdDb}dB
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCaptureNoiseProfile()}
+                    disabled={isSamplingNoise || isRecording || punchInPhase !== 'idle'}
+                    title="采样 1.2 秒纯环境底噪，用于多轨机架「降噪」按钮的频谱降噪"
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-40 ${
+                      hasNoiseProfile
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                        : 'border-sky-500/30 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
+                    }`}
+                  >
+                    {isSamplingNoise ? '采样中...' : hasNoiseProfile ? '底噪已采样 ✓' : '采样底噪'}
+                  </button>
                 </div>
               </div>
+
+              <label
+                className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs text-slate-300 cursor-pointer"
+                title="导出 WAV / MP3 / 视频前自动标准化至 -14 LUFS（-1dB 防削波），适配 B站/抖音/YouTube 响度"
+              >
+                <span className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={loudnessNormalize}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setLoudnessNormalize(next);
+                      engine.setExportLoudnessNormalize(next);
+                    }}
+                    className="rounded"
+                  />
+                  <span>导出响度标准化 (-14 LUFS · 防削波)</span>
+                </span>
+                <span className="font-mono text-[10px] text-emerald-400">
+                  {loudnessNormalize ? 'ON' : 'OFF'}
+                </span>
+              </label>
 
               <div className="flex items-center gap-3">
                 <button

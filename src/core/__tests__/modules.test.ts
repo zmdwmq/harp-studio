@@ -24,6 +24,16 @@ import {
   updateHoleAccuracyStats,
 } from '../earTraining';
 import { BUILTIN_DSP_PRESETS } from '../dspPresets';
+import {
+  applySpectralNoiseReduction,
+  estimateNoiseProfile,
+} from '../spectralNoiseReduction';
+import { normalizeAudioChannelsToLufs } from '../loudnessNormalizer';
+import {
+  removeClicksDeClicker,
+  silenceAudioRegion,
+  trimAudioRegion,
+} from '../audioEditing';
 
 describe('NoiseGateProcessor', () => {
   it('passes signal unchanged when disabled', () => {
@@ -319,5 +329,76 @@ describe('dspPresets v0.38 reverb & delay defaults', () => {
     expect(BUILTIN_DSP_PRESETS.chicago_blues.reverbType).toBe('spring');
     expect(BUILTIN_DSP_PRESETS.chicago_blues.delayMs).toBe(95);
     expect(BUILTIN_DSP_PRESETS.chicago_blues.preDelayMs).toBe(20);
+  });
+});
+
+describe('spectralNoiseReduction & loudnessNormalizer', () => {
+  it('attenuates broadband background noise while preserving target tone', () => {
+    const sr = 16000;
+    const noise = new Float32Array(sr);
+    for (let i = 0; i < sr; i++) {
+      noise[i] = 0.03 * Math.sin(i * 1.73) * Math.cos(i * 0.91);
+    }
+    const profile = estimateNoiseProfile(noise);
+    expect(profile.length).toBe(513);
+
+    const signal = new Float32Array(sr);
+    for (let i = 0; i < sr; i++) {
+      // 前半段仅底噪，后半段加入 440Hz 琴声
+      signal[i] = noise[i] + (i >= sr / 2 ? 0.35 * Math.sin((2 * Math.PI * 440 * i) / sr) : 0);
+    }
+    const denoised = applySpectralNoiseReduction(signal, profile, 16, 1.5);
+    let rmsBefore = 0;
+    let rmsAfter = 0;
+    for (let i = 1024; i < sr / 2 - 1024; i++) {
+      rmsBefore += signal[i] * signal[i];
+      rmsAfter += denoised[i] * denoised[i];
+    }
+    expect(rmsAfter).toBeLessThan(rmsBefore * 0.3);
+  });
+
+  it('normalizes quiet audio channels toward -14 LUFS with -1dB peak ceiling', () => {
+    const sr = 22050;
+    const len = sr;
+    const left = new Float32Array(len);
+    const right = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const s = 0.05 * Math.sin((2 * Math.PI * 523.25 * i) / sr);
+      left[i] = s;
+      right[i] = s;
+    }
+    const res = normalizeAudioChannelsToLufs([left, right], sr, -14, -1.0);
+    expect(res.beforeLufs).toBeLessThan(-18);
+    expect(res.afterLufs).toBeGreaterThan(-16);
+    expect(res.afterLufs).toBeLessThanOrEqual(-13);
+    expect(res.peakDb).toBeLessThanOrEqual(-0.9);
+  });
+});
+
+describe('audioEditing (Silence, Trim, De-Clicker)', () => {
+  it('silences a region smoothly and trims a region accurately', () => {
+    const sr = 1000;
+    const buf = new Float32Array(1000).fill(0.5);
+    const silenced = silenceAudioRegion(buf, sr, 0.2, 0.5, 10);
+    expect(silenced[350]).toBe(0);
+    expect(silenced[50]).toBeCloseTo(0.5, 4);
+
+    const trimmed = trimAudioRegion(buf, sr, 0.2, 0.6, 5);
+    expect(trimmed.length).toBe(400);
+    expect(trimmed[200]).toBeCloseTo(0.5, 4);
+  });
+
+  it('removes short isolated transient clicks while preserving sustained signal', () => {
+    const sr = 16000;
+    const buf = new Float32Array(sr);
+    for (let i = 0; i < sr; i++) {
+      buf[i] = 0.05 * Math.sin((2 * Math.PI * 220 * i) / sr);
+    }
+    // 注入 2 个样本宽的咔哒尖峰
+    buf[4000] = 0.95;
+    buf[4001] = 0.92;
+    const res = removeClicksDeClicker(buf, sr, 5.0, 4);
+    expect(res.clicksRemoved).toBeGreaterThanOrEqual(1);
+    expect(Math.abs(res.output[4000])).toBeLessThan(0.2);
   });
 });

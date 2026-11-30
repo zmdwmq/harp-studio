@@ -1,5 +1,19 @@
 import React from 'react';
-import { Trash2, Volume2, Layers, FolderPlus, ChevronDown, ChevronUp, Sparkles, Scissors } from 'lucide-react';
+import {
+  Trash2,
+  Volume2,
+  VolumeX,
+  Layers,
+  FolderPlus,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  Scissors,
+  Wand2,
+  Crop,
+  Zap,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { HarpTrackMeta } from '../audio/AudioEngine';
 import { DspPreset, DspPresetId } from '../core/dspPresets';
 import { I18nDict } from '../core/i18n';
@@ -21,6 +35,10 @@ interface TrackListPanelProps {
   onDeleteTrack: (id: string) => void;
   onSmartMasterTrack?: (id: string) => void;
   onSplitTrackTakes?: (id: string) => void;
+  onDenoiseTrack?: (id: string) => void;
+  onDeclickTrack?: (id: string) => void;
+  onSilenceTrackRegion?: (id: string, startSec: number, endSec: number) => void;
+  onTrimTrackRegion?: (id: string, startSec: number, endSec: number) => void;
 }
 
 export const TrackListPanel: React.FC<TrackListPanelProps> = ({
@@ -32,6 +50,10 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   onDeleteTrack,
   onSmartMasterTrack,
   onSplitTrackTakes,
+  onDenoiseTrack,
+  onDeclickTrack,
+  onSilenceTrackRegion,
+  onTrimTrackRegion,
 }) => {
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -40,6 +62,10 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
       return false;
     }
   });
+  const [editingTrackId, setEditingTrackId] = React.useState<string | null>(null);
+  const [selStartSec, setSelStartSec] = React.useState(0);
+  const [selEndSec, setSelEndSec] = React.useState(0);
+  const dragAnchorSecRef = React.useRef<number | null>(null);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -264,8 +290,19 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                 />
               </div>
 
-              {/* 智能母带 & 自动切 Take */}
+              {/* 智能母带 & 频谱降噪 & 自动切 Take */}
               <div className="flex items-center gap-1">
+                {onDenoiseTrack && (
+                  <button
+                    type="button"
+                    onClick={() => onDenoiseTrack(t.id)}
+                    title="采样级 FFT 频谱降噪（优先使用已采样的环境底噪，否则自动识别低能帧）"
+                    className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-1 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
+                  >
+                    <Wand2 className="h-3 w-3" />
+                    降噪
+                  </button>
+                )}
                 {onSmartMasterTrack && (
                   <button
                     type="button"
@@ -288,6 +325,29 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                     切Take
                   </button>
                 )}
+                {(onSilenceTrackRegion || onTrimTrackRegion || onDeclickTrack) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editingTrackId === t.id) {
+                        setEditingTrackId(null);
+                      } else {
+                        setEditingTrackId(t.id);
+                        setSelStartSec(0);
+                        setSelEndSec(Number(t.durationSec.toFixed(2)));
+                      }
+                    }}
+                    title="展开波形框选修音（静音换气/裁剪头尾/消咔哒）"
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-1 text-[10px] font-semibold transition ${
+                      editingTrackId === t.id
+                        ? 'border-sky-400 bg-sky-500/20 text-sky-300'
+                        : 'border-[#283042] bg-[#141821] text-slate-300 hover:border-sky-400 hover:text-sky-300'
+                    }`}
+                  >
+                    <SlidersHorizontal className="h-3 w-3" />
+                    修音
+                  </button>
+                )}
               </div>
 
               <button
@@ -297,6 +357,103 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
+
+              {/* Audacity 风格单轨波形框选修音条 */}
+              {editingTrackId === t.id && (
+                <div className="w-full mt-1 rounded-lg border border-sky-500/30 bg-[#0c0e14] p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="text-sky-300 font-medium">
+                      拖拽波形框选区间：{Math.min(selStartSec, selEndSec).toFixed(2)}s –{' '}
+                      {Math.max(selStartSec, selEndSec).toFixed(2)}s（总长 {t.durationSec.toFixed(2)}s）
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {onSilenceTrackRegion && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const s = Math.min(selStartSec, selEndSec);
+                            const e = Math.max(selStartSec, selEndSec);
+                            if (e > s + 0.02) onSilenceTrackRegion(t.id, s, e);
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
+                        >
+                          <VolumeX className="h-3 w-3" />
+                          选区静音
+                        </button>
+                      )}
+                      {onTrimTrackRegion && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const s = Math.min(selStartSec, selEndSec);
+                            const e = Math.max(selStartSec, selEndSec);
+                            if (e > s + 0.05) {
+                              onTrimTrackRegion(t.id, s, e);
+                              setSelStartSec(0);
+                              setSelEndSec(Number((e - s).toFixed(2)));
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25"
+                        >
+                          <Crop className="h-3 w-3" />
+                          保留选区(裁剪)
+                        </button>
+                      )}
+                      {onDeclickTrack && (
+                        <button
+                          type="button"
+                          onClick={() => onDeclickTrack(t.id)}
+                          title="消除半音阶推杆咔哒声与口水音瞬态尖峰"
+                          className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                        >
+                          <Zap className="h-3 w-3" />
+                          消咔哒
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    onMouseDown={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                      const sec = Number((ratio * t.durationSec).toFixed(2));
+                      dragAnchorSecRef.current = sec;
+                      setSelStartSec(sec);
+                      setSelEndSec(sec);
+                    }}
+                    onMouseMove={(e) => {
+                      if (dragAnchorSecRef.current === null) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                      setSelEndSec(Number((ratio * t.durationSec).toFixed(2)));
+                    }}
+                    onMouseUp={() => {
+                      dragAnchorSecRef.current = null;
+                    }}
+                    onMouseLeave={() => {
+                      dragAnchorSecRef.current = null;
+                    }}
+                    className="relative flex h-12 cursor-crosshair select-none items-center gap-[1.5px] overflow-hidden rounded border border-[#283042] bg-[#141821] px-1.5"
+                  >
+                    {t.durationSec > 0 && (
+                      <div
+                        className="pointer-events-none absolute top-0 bottom-0 bg-sky-400/25 border-x border-sky-400"
+                        style={{
+                          left: `${(Math.min(selStartSec, selEndSec) / t.durationSec) * 100}%`,
+                          width: `${Math.max(1, ((Math.abs(selEndSec - selStartSec)) / t.durationSec) * 100)}%`,
+                        }}
+                      />
+                    )}
+                    {t.peaks.map((pk, idx) => (
+                      <div
+                        key={idx}
+                        className="z-10 flex-1 rounded-full bg-sky-400/75"
+                        style={{ height: `${Math.max(8, pk * 90)}%` }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

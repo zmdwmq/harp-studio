@@ -105,6 +105,10 @@ export interface MobileLayoutProps {
   onSubtitleStateChange?: (sub: VideoJianpuSubtitle | undefined) => void;
   onSmartMasterTrack?: (id: string) => void;
   onSplitTrackTakes?: (id: string) => void;
+  onDenoiseTrack?: (id: string) => void;
+  onDeclickTrack?: (id: string) => void;
+  onSilenceTrackRegion?: (id: string, startSec: number, endSec: number) => void;
+  onTrimTrackRegion?: (id: string, startSec: number, endSec: number) => void;
   onToggleMetro: () => void;
   onChangeMetroBpm: (bpm: number) => void;
   onChangeMetroBeats: (beats: number) => void;
@@ -236,6 +240,10 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
     onSubtitleStateChange,
     onSmartMasterTrack,
     onSplitTrackTakes,
+    onDenoiseTrack,
+    onDeclickTrack,
+    onSilenceTrackRegion,
+    onTrimTrackRegion,
     onToggleMetro,
     onChangeMetroBpm,
     onChangeMetroBeats,
@@ -635,6 +643,10 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
                 onDeleteTrack={onDeleteTrack}
                 onSmartMasterTrack={onSmartMasterTrack}
                 onSplitTrackTakes={onSplitTrackTakes}
+                onDenoiseTrack={onDenoiseTrack}
+                onDeclickTrack={onDeclickTrack}
+                onSilenceTrackRegion={onSilenceTrackRegion}
+                onTrimTrackRegion={onTrimTrackRegion}
               />
             )}
           </>

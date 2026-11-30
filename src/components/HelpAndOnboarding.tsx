@@ -17,6 +17,7 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 导入伴奏后会自动测调并推荐 1/2 把位口琴调性；多轨机架支持一键「母带」润色、「切Take」与「A-B 局部补录」。',
     '💡 动态简谱支持导入 .mid/.midi 文件、卡点等音、压音复盘曲线，以及 Space 启停 / R 重练 / 蓝牙踏板切歌！',
     '💡 开启「听音找孔 & 压音肌肉记忆训练」插件，可专项练习压音与推杆并生成弱项孔位准确率热力图。',
+    '💡 录音前可先点「采样底噪」提取环境噪声；多轨机架支持「降噪」「修音(框选静音/裁剪/消咔哒)」「Pan声像」与 -14 LUFS 导出标准化！',
   ],
   en: [
     '💡 Using a hardware-monitoring interface (e.g. AG06mk2)? Keep Software Monitor OFF to avoid echo.',
@@ -32,6 +33,7 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 Backing tracks auto-detect song key & recommend 1st/2nd position harps; the rack supports Smart Master, Split Takes & A-B Punch-In.',
     '💡 Follow-Along supports .mid/.midi import, Wait-for-Note mode, Pitch Replay curves, and Space/R/Bluetooth pedal shortcuts.',
     '💡 Try the Ear Training & Bend Muscle Memory plugin to drill bends/slides and track your per-hole accuracy heatmap.',
+    '💡 Sample room noise before recording; the rack offers FFT Denoise, Waveform Edit (Silence/Trim/De-Click), Pan (L/C/R), and -14 LUFS export normalization!',
   ],
   ja: [
     '💡 AG06mk2 などハードウェアモニター付き機器を使う場合、「モニター：OFF」にするとエコーを防げます。',
@@ -47,6 +49,7 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 伴奏読込時にキーを自動判定し推奨ハーモニカを提案；マルチトラックでは「マスタリング」「Take分割」「A-Bパンチイン」に対応。',
     '💡 動的譜面は .mid/.midi 読込、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応しています。',
     '💡 「聴音・ベンド記憶トレーニング」プラグインで弱点ホールの命中率ヒートマップを確認できます。',
+    '💡 「ノイズ採取」後のFFTノイズ除去、波形範囲のミュート/トリム/クリック除去、L/Rパン、-14 LUFS書き出しに対応！',
   ],
 };
 
@@ -338,10 +341,10 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Follow-Along supports .txt/.json/.mid/.midi import, Fixed/Movable Do, ±24 transposition, Wait-for-Note mode, A-B BPM ramp, Pitch Replay curve, and Space / R / PageDown / Arrow shortcuts. Ear Training drills bends & intervals with a per-hole accuracy heatmap. In the multi-track rack, click "Master" for auto EQ/compression or "Split Takes" to slice pauses.'
+                ? 'Follow-Along supports .txt/.json/.mid/.midi import, Fixed/Movable Do, ±24 transposition, Wait-for-Note mode, A-B BPM ramp, Pitch Replay curve, and Space / R / PageDown / Arrow shortcuts. Ear Training drills bends & intervals with a per-hole accuracy heatmap. In the multi-track rack & tone panel, use Delay/Plate-Hall-Spring Reverb, A/B Bypass, Pan (L/C/R), Smart Master, Split Takes, FFT Denoise, Waveform Silence/Trim/De-Click, and -14 LUFS loudness normalization.'
                 : isJa
-                  ? '動的譜面は .mid/.midi 読込、固定ド/移動ド、±24半音移調、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応。聴音訓練は弱点ホールの命中率ヒートマップを生成します。トラック欄では「マスタリング」と「Take分割」が使えます。'
-                  : '「动态简谱跟吹」支持 .txt/.json/.mid/.midi 导入、固定调/首调切换、±24 半音移调与一键适配、卡点等音、和弦/引导音、压音复盘曲线，以及 Space（启停）/ R 或 PageDown（重练）/ ←→（切歌）踏板快捷键。「听音找孔训练」提供压音专项与弱项孔位热力图；多轨机架支持一键「母带」润色与「切Take」自动分段。'}
+                  ? '動的譜面は .mid/.midi 読込、固定ド/移動ド、±24半音移調、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応。聴音訓練は弱点ホールの命中率ヒートマップを生成します。後期処理ではDelay、3種リバーブ、A/Bバイパス、L/Rパン、マスタリング、Take分割、FFTノイズ除去、波形ミュート/トリム/クリック除去、-14 LUFS正規化が使えます。'
+                  : '「动态简谱跟吹」支持 .txt/.json/.mid/.midi 导入、固定调/首调、±24 半音移调、卡点等音、压音复盘曲线及 Space/R/踏板快捷键；「听音找孔训练」提供压音专项与准确率热力图。后期方面支持 Delay 回声、板式/厅堂/弹簧混响、A/B 旁路对比、单轨 Pan 声像、采样级 FFT 频谱降噪、波形框选静音/裁剪/消咔哒、智能母带与 -14 LUFS 导出响度标准化。'}
             </p>
           </section>
 

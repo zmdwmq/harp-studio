@@ -13,6 +13,17 @@ import {
 import { detectPitchYin } from '../core/pitchYin';
 import { DetectedKeyResult, detectBackingKey } from '../core/keyDetector';
 import { SmartMasterResult, analyzeTrackForMastering, detectAudioTakes } from '../core/audioAnalysis';
+import {
+  applySpectralNoiseReduction,
+  estimateNoiseProfile,
+  estimateNoiseProfileAuto,
+} from '../core/spectralNoiseReduction';
+import { normalizeAudioChannelsToLufs } from '../core/loudnessNormalizer';
+import {
+  removeClicksDeClicker,
+  silenceAudioRegion,
+  trimAudioRegion,
+} from '../core/audioEditing';
 import { NoiseGateProcessor } from '../core/noiseGate';
 import { encodeWav } from '../core/wavEncoder';
 import { encodeMp3 } from '../core/mp3Encoder';
@@ -150,6 +161,8 @@ export class AudioEngine {
   private a4Hz = 440;
   private smoothedPitchHz: number | null = null;
   private lastError: string | null = null;
+  private noiseProfile: Float32Array | null = null;
+  private exportLoudnessNormalize = true;
 
   getState(): AudioEngineState {
     if (this.lastError) return 'error';
@@ -759,6 +772,116 @@ export class AudioEngine {
     return this.getTracks();
   }
 
+  hasNoiseProfile(): boolean {
+    return this.noiseProfile !== null;
+  }
+
+  setExportLoudnessNormalize(enabled: boolean): void {
+    this.exportLoudnessNormalize = enabled;
+  }
+
+  getExportLoudnessNormalize(): boolean {
+    return this.exportLoudnessNormalize;
+  }
+
+  /** 采样 1.2 秒纯环境底噪用于后续频谱降噪 */
+  async captureNoiseProfile(durationMs = 1200): Promise<{ ok: boolean }> {
+    if (!this.micStream || this.isRecording || this.isCalibrating) {
+      return { ok: false };
+    }
+    this.calibratingChunks = [];
+    this.isCalibrating = true;
+    await new Promise((r) => window.setTimeout(r, durationMs));
+    this.isCalibrating = false;
+
+    const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
+    if (totalLen < 1024) return { ok: false };
+
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    for (const c of this.calibratingChunks) {
+      merged.set(c, offset);
+      offset += c.length;
+    }
+    this.noiseProfile = estimateNoiseProfile(merged);
+    return { ok: true };
+  }
+
+  /** 对单轨执行采样级频谱降噪（优先使用已采样的环境底噪，否则自动提取低能帧估算） */
+  denoiseTrack(trackId: string): { tracks: HarpTrackMeta[]; usedCapturedProfile: boolean } | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    const ctx = this.ensureContext();
+    const sr = target.buffer.sampleRate;
+    const usedCapturedProfile = this.noiseProfile !== null;
+    const profile =
+      this.noiseProfile ?? estimateNoiseProfileAuto(target.buffer.getChannelData(0));
+
+    const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
+    for (let c = 0; c < target.buffer.numberOfChannels; c++) {
+      const denoised = applySpectralNoiseReduction(target.buffer.getChannelData(c), profile);
+      outBuf.copyToChannel(new Float32Array(denoised), c);
+    }
+    target.buffer = outBuf;
+    target.peaks = computeWaveformPeaks(outBuf, 80);
+    return { tracks: this.getTracks(), usedCapturedProfile };
+  }
+
+  /** 对单轨指定时间区间执行静音（去除换气/喷麦杂音） */
+  silenceTrackRegion(trackId: string, startSec: number, endSec: number): HarpTrackMeta[] | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    const ctx = this.ensureContext();
+    const sr = target.buffer.sampleRate;
+    const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
+    for (let c = 0; c < target.buffer.numberOfChannels; c++) {
+      const processed = silenceAudioRegion(target.buffer.getChannelData(c), sr, startSec, endSec);
+      outBuf.copyToChannel(new Float32Array(processed), c);
+    }
+    target.buffer = outBuf;
+    target.peaks = computeWaveformPeaks(outBuf, 80);
+    return this.getTracks();
+  }
+
+  /** 将单轨裁剪为指定时间区间（保持时间轴对齐） */
+  trimTrackRegion(trackId: string, startSec: number, endSec: number): HarpTrackMeta[] | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    const ctx = this.ensureContext();
+    const sr = target.buffer.sampleRate;
+    const firstTrimmed = trimAudioRegion(target.buffer.getChannelData(0), sr, startSec, endSec);
+    if (firstTrimmed.length < 64) return this.getTracks();
+    const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, firstTrimmed.length, sr);
+    outBuf.copyToChannel(new Float32Array(firstTrimmed), 0);
+    for (let c = 1; c < target.buffer.numberOfChannels; c++) {
+      const chTrimmed = trimAudioRegion(target.buffer.getChannelData(c), sr, startSec, endSec);
+      outBuf.copyToChannel(new Float32Array(chTrimmed), c);
+    }
+    target.buffer = outBuf;
+    target.durationSec = outBuf.duration;
+    target.offsetMs += Math.round(Math.max(0, startSec) * 1000);
+    target.peaks = computeWaveformPeaks(outBuf, 80);
+    return this.getTracks();
+  }
+
+  /** 对单轨执行瞬态消咔哒（消除半音阶推杆声与口水音尖峰） */
+  declickTrack(trackId: string): { tracks: HarpTrackMeta[]; clicksRemoved: number } | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    const ctx = this.ensureContext();
+    const sr = target.buffer.sampleRate;
+    const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
+    let totalClicks = 0;
+    for (let c = 0; c < target.buffer.numberOfChannels; c++) {
+      const res = removeClicksDeClicker(target.buffer.getChannelData(c), sr);
+      totalClicks += res.clicksRemoved;
+      outBuf.copyToChannel(new Float32Array(res.output), c);
+    }
+    target.buffer = outBuf;
+    target.peaks = computeWaveformPeaks(outBuf, 80);
+    return { tracks: this.getTracks(), clicksRemoved: totalClicks };
+  }
+
   /** 智能母带分析与一键润色：生成专属防刺耳/压缩/混响预设并应用到指定音轨 */
   smartMasterTrack(trackId: string): SmartMasterResult | null {
     const target = this.tracks.find((t) => t.id === trackId);
@@ -966,7 +1089,7 @@ export class AudioEngine {
   }
 
   private async renderMixToAudioBuffer(onlyTracks = false): Promise<AudioBuffer | null> {
-    return renderOfflineMix({
+    const rendered = await renderOfflineMix({
       onlyTracks,
       backingBuffer: this.backingBuffer,
       backingVolume: this.backingVolume,
@@ -975,6 +1098,15 @@ export class AudioEngine {
       audibleTracks: this.getAudibleTracks(),
       resolvePreset: (id) => this.getPresetById(id),
     });
+    if (rendered && !onlyTracks && this.exportLoudnessNormalize) {
+      normalizeAudioChannelsToLufs(
+        [rendered.getChannelData(0), rendered.getChannelData(1)],
+        rendered.sampleRate,
+        -14,
+        -1.0
+      );
+    }
+    return rendered;
   }
 
   async exportMixWav(): Promise<Uint8Array | null> {
