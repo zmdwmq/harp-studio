@@ -455,3 +455,7 @@
 
 ## [2026-11-30] chore | 发布全端 v0.41（伴奏段落标签与一键吸附循环/补录）
 - 统一递增 Windows / macOS / Android 全端版本号至 `v0.41`（`0.41.0`，安卓 `versionCode 41`）。
+
+## [2026-11-30] ci | 补全全端 GitHub Actions 自动打包与 Release 发布流水线
+- 新增 `.github/workflows/win-release.yml`：推送 `v*` 标签后云端自动执行 `typecheck / test / build / electron-builder --win` 并上传 `.exe` 与 `.zip` 至 GitHub Release。
+- 升级 `harp-studio-android/.github/workflows/android-apk.yml`：自动构建并命名 `HarpStudio-Android-<tag>.apk`，推送 `v*` 标签后自动挂载至 GitHub Release；同步优化 `mac-dmg.yml` 自动生成 Release 说明。
