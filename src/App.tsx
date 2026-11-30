@@ -15,6 +15,7 @@ import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaT
 import { TRANSLATIONS } from './core/i18n';
 import { APP_VERSION } from './core/version';
 import type { PluginHostContext, PluginMetronomePreset } from './core/pluginSystem';
+import type { BackingSectionMarker } from './core/projectSerializer';
 import { platformAdapter } from './adapters/platformAdapter';
 import { HeaderBar } from './components/HeaderBar';
 import { WaveformPanel } from './components/WaveformPanel';
@@ -219,6 +220,7 @@ export default function App() {
   const [isSamplingNoise, setIsSamplingNoise] = React.useState(false);
   const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
   const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
+  const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
   const cancelCountInRef = React.useRef<(() => void) | null>(null);
   const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
     try {
@@ -363,6 +365,7 @@ export default function App() {
       setTrack(info);
       setLoopA(0);
       setLoopB(info.durationSec);
+      setSectionMarkers([]);
       setCurrentTimeSec(0);
       setIsPlaying(false);
       setStatusMsg(`${t.status.backingLoaded}${info.name}`);
@@ -697,7 +700,28 @@ export default function App() {
     setIsPlaying,
     setStatusMsg,
     getVideoJianpuSubtitle: () => videoJianpuSubtitleRef.current,
+    sectionMarkers,
+    setSectionMarkers,
   });
+
+  const handleAddSectionMarker = (marker: BackingSectionMarker) => {
+    setSectionMarkers((prev) => [...prev, marker].sort((a, b) => a.startSec - b.startSec));
+    setStatusMsg(`已标记段落「${marker.label}」(${marker.startSec.toFixed(1)}s–${marker.endSec.toFixed(1)}s)`);
+  };
+
+  const handleDeleteSectionMarker = (id: string) => {
+    setSectionMarkers((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const handleApplySectionRange = (startSec: number, endSec: number, label: string) => {
+    setLoopA(startSec);
+    setLoopB(endSec);
+    setLoopEnabled(true);
+    engine.setLoop(true, startSec, endSec);
+    setCurrentTimeSec(startSec);
+    if (isPlaying) engine.startPlayback(startSec, false);
+    setStatusMsg(`已将 A-B 循环吸附到段落「${label}」(${startSec.toFixed(1)}s–${endSec.toFixed(1)}s)`);
+  };
 
   const pluginHostContext: PluginHostContext = {
     getHarpType: () => harpType,
@@ -848,6 +872,10 @@ export default function App() {
           onDeclickTrack={handleDeclickTrack}
           onSilenceTrackRegion={handleSilenceTrackRegion}
           onTrimTrackRegion={handleTrimTrackRegion}
+          sectionMarkers={sectionMarkers}
+          onAddSectionMarker={handleAddSectionMarker}
+          onDeleteSectionMarker={handleDeleteSectionMarker}
+          onApplySectionRange={handleApplySectionRange}
           onToggleMetro={() => {
             const next = !metroEnabled;
             setMetroEnabled(next);
@@ -1044,6 +1072,10 @@ export default function App() {
             );
           }}
           onOpenCircleOfFifths={() => setShowCircleOfFifths(true)}
+          sectionMarkers={sectionMarkers}
+          onAddSectionMarker={handleAddSectionMarker}
+          onDeleteSectionMarker={handleDeleteSectionMarker}
+          onApplySectionRange={handleApplySectionRange}
         />
 
         {uiMode === 'advanced' && metronomePluginEnabled && (

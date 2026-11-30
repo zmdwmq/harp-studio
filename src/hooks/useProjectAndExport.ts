@@ -7,6 +7,7 @@ import { HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import { AppLocale, I18nDict } from '../core/i18n';
 import { PluginTheme } from '../core/pluginSystem';
 import {
+  BackingSectionMarker,
   HarpProjectFile,
   compressProjectJson,
   decompressProjectBytes,
@@ -39,6 +40,8 @@ interface UseProjectAndExportArgs {
   setIsPlaying: React.Dispatch<React.SetStateAction<boolean>>;
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
   getVideoJianpuSubtitle?: () => VideoJianpuSubtitle | undefined;
+  sectionMarkers?: BackingSectionMarker[];
+  setSectionMarkers?: React.Dispatch<React.SetStateAction<BackingSectionMarker[]>>;
 }
 
 export function useProjectAndExport(args: UseProjectAndExportArgs) {
@@ -67,6 +70,8 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     setIsPlaying,
     setStatusMsg,
     getVideoJianpuSubtitle,
+    sectionMarkers,
+    setSectionMarkers,
   } = args;
 
   const [videoExportProgress, setVideoExportProgress] = React.useState<number | null>(null);
@@ -209,6 +214,9 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
   const handleSaveProject = React.useCallback(async () => {
     setStatusMsg(t.status.projSaving);
     const proj = engine.exportProjectData(customPresets);
+    if (sectionMarkers && sectionMarkers.length > 0) {
+      proj.sectionMarkers = sectionMarkers;
+    }
     const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Project';
     const compressed = await compressProjectJson(JSON.stringify(proj));
     const result = await platformAdapter.saveProjectFile(`${baseName}.harpproj`, compressed);
@@ -217,7 +225,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
         ? `${t.status.projSaved}${result.filePath ?? `${baseName}.harpproj`}`
         : t.status.projSaveCanceled
     );
-  }, [engine, customPresets, track, t, setStatusMsg]);
+  }, [engine, customPresets, sectionMarkers, track, t, setStatusMsg]);
 
   const handleOpenProject = React.useCallback(async () => {
     const file = await platformAdapter.openProjectFile();
@@ -249,6 +257,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       setLoopEnabled(parsed.backingParams.loopEnabled);
       setLoopA(parsed.backingParams.loopA);
       setLoopB(parsed.backingParams.loopB);
+      setSectionMarkers?.(Array.isArray(parsed.sectionMarkers) ? parsed.sectionMarkers : []);
       setCurrentTimeSec(0);
       setIsPlaying(false);
       setStatusMsg(`${t.status.projRestored}${file.name} (${restored.tracks.length} ${t.trackUnit})`);

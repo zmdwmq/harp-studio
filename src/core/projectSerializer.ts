@@ -2,6 +2,13 @@ import { DspPreset, DspPresetId } from './dspPresets';
 import { HarmonicaKey, HarmonicaType } from './harmonicaMap';
 import { encodeWav } from './wavEncoder';
 
+export interface BackingSectionMarker {
+  id: string;
+  label: string;
+  startSec: number;
+  endSec: number;
+}
+
 export interface SerializedTrack {
   id: string;
   name: string;
@@ -36,6 +43,7 @@ export interface HarpProjectFile {
   };
   tracks: SerializedTrack[];
   customPresets: DspPreset[];
+  sectionMarkers?: BackingSectionMarker[];
 }
 
 export function uint8ToBase64(bytes: Uint8Array): string {

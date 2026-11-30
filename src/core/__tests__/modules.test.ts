@@ -402,3 +402,35 @@ describe('audioEditing (Silence, Trim, De-Clicker)', () => {
     expect(Math.abs(res.output[4000])).toBeLessThan(0.2);
   });
 });
+
+describe('projectSerializer sectionMarkers', () => {
+  it('preserves backing section markers across gzip compress/decompress round-trip', async () => {
+    const json = JSON.stringify({
+      version: 1,
+      savedAt: '2026-11-30T15:00:00Z',
+      harmonicaType: 'diatonic10',
+      harmonicaKey: 'C',
+      a4Hz: 440,
+      backingTrack: null,
+      backingParams: {
+        volume: 0.8,
+        tempoRate: 1,
+        pitchSemitones: 0,
+        loopEnabled: true,
+        loopA: 12,
+        loopB: 24,
+      },
+      tracks: [],
+      customPresets: [],
+      sectionMarkers: [{ id: 'm1', label: '副歌', startSec: 12, endSec: 24 }],
+    });
+    const compressed = await compressProjectJson(json);
+    const restored = JSON.parse(await decompressProjectBytes(compressed));
+    expect(restored.sectionMarkers).toHaveLength(1);
+    expect(restored.sectionMarkers[0]).toMatchObject({
+      label: '副歌',
+      startSec: 12,
+      endSec: 24,
+    });
+  });
+});

@@ -448,3 +448,10 @@
 - 新增 `src/core/audioEditing.ts`：`silenceAudioRegion`（选区静音）、`trimAudioRegion`（选区裁剪）与 `removeClicksDeClicker`（瞬态咔哒/口水音消除）。
 - 升级 `src/audio/AudioEngine.ts`、`src/components/TrackListPanel.tsx`、`src/components/MobileLayout.tsx` 与 `src/App.tsx`：多轨机架新增「修音」波形拖拽框选条（支持选区静音、保留选区裁剪与一键「消咔哒」），`builtin.multitrack-rack` 升至 `v1.3.0`。
 - 同步更新 `src/components/HelpAndOnboarding.tsx` 三语帮助与小提示，全端递增至 `v0.40`（`0.40.0`，安卓 `versionCode 40`）；`modules.test.ts` 补充相应单元测试。
+
+## [2026-11-30] feat | 借鉴 Audacity Label Track 新增伴奏「段落标签」与一键吸附 AB 循环/补录
+- 升级 `src/core/projectSerializer.ts` 与 `src/hooks/useProjectAndExport.ts`：新增 `BackingSectionMarker` 模型并支持 `.harpproj` 工程往返保存与恢复。
+- 升级 `src/components/WaveformPanel.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：支持在波形上方标记「前奏 / 主歌 / 副歌 / 间奏 / Solo / 自定义」段落标签，点击标签即可一键将 A-B 循环与 Punch-In 补录区间吸附到该段落并跳转播放；`modules.test.ts` 补充工程往返单元测试。
+
+## [2026-11-30] chore | 发布全端 v0.41（伴奏段落标签与一键吸附循环/补录）
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.41`（`0.41.0`，安卓 `versionCode 41`）。

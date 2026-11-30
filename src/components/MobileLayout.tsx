@@ -37,6 +37,7 @@ import { HarmonicaVisualizer } from './HarmonicaVisualizer';
 import { FollowAlongPanel } from './FollowAlongPanel';
 import { EarTrainingPanel } from './EarTrainingPanel';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
+import type { BackingSectionMarker } from '../core/projectSerializer';
 import { MetronomeBar } from './MetronomeBar';
 import { PresetPanel } from './PresetPanel';
 import { TrackListPanel } from './TrackListPanel';
@@ -109,6 +110,10 @@ export interface MobileLayoutProps {
   onDeclickTrack?: (id: string) => void;
   onSilenceTrackRegion?: (id: string, startSec: number, endSec: number) => void;
   onTrimTrackRegion?: (id: string, startSec: number, endSec: number) => void;
+  sectionMarkers?: BackingSectionMarker[];
+  onAddSectionMarker?: (marker: BackingSectionMarker) => void;
+  onDeleteSectionMarker?: (id: string) => void;
+  onApplySectionRange?: (startSec: number, endSec: number, label: string) => void;
   onToggleMetro: () => void;
   onChangeMetroBpm: (bpm: number) => void;
   onChangeMetroBeats: (beats: number) => void;
@@ -244,6 +249,10 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
     onDeclickTrack,
     onSilenceTrackRegion,
     onTrimTrackRegion,
+    sectionMarkers,
+    onAddSectionMarker,
+    onDeleteSectionMarker,
+    onApplySectionRange,
     onToggleMetro,
     onChangeMetroBpm,
     onChangeMetroBeats,
@@ -464,6 +473,10 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
               onToggleLoop={onToggleLoop}
               onSelectHarpKey={onChangeHarpKey}
               onOpenCircleOfFifths={onOpenCircleOfFifths}
+              sectionMarkers={sectionMarkers}
+              onAddSectionMarker={onAddSectionMarker}
+              onDeleteSectionMarker={onDeleteSectionMarker}
+              onApplySectionRange={onApplySectionRange}
             />
 
             {/* 移动录音控制卡（大号圆形录音按钮 + 降噪门 + 延迟校准） */}

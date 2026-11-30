@@ -1,6 +1,7 @@
 import React from 'react';
-import { FolderOpen, Play, Pause, Square, Repeat, Calculator, Compass } from 'lucide-react';
+import { FolderOpen, Play, Pause, Square, Repeat, Calculator, Compass, BookmarkPlus, X } from 'lucide-react';
 import { BackingTrackInfo } from '../audio/AudioEngine';
+import { BackingSectionMarker } from '../core/projectSerializer';
 import {
   HARMONICA_POSITIONS,
   HarmonicaKey,
@@ -35,6 +36,10 @@ interface WaveformPanelProps {
   onToggleLoop: () => void;
   onSelectHarpKey?: (key: HarmonicaKey) => void;
   onOpenCircleOfFifths?: () => void;
+  sectionMarkers?: BackingSectionMarker[];
+  onAddSectionMarker?: (marker: BackingSectionMarker) => void;
+  onDeleteSectionMarker?: (id: string) => void;
+  onApplySectionRange?: (startSec: number, endSec: number, label: string) => void;
 }
 
 function formatTime(sec: number): string {
@@ -67,9 +72,29 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   onToggleLoop,
   onSelectHarpKey,
   onOpenCircleOfFifths,
+  sectionMarkers = [],
+  onAddSectionMarker,
+  onDeleteSectionMarker,
+  onApplySectionRange,
 }) => {
   const [songKeyIdx, setSongKeyIdx] = React.useState(0);
   const [harpPosition, setHarpPosition] = React.useState<number>(1);
+  const [customMarkerLabel, setCustomMarkerLabel] = React.useState('');
+
+  const createMarker = (label: string) => {
+    if (!track || !onAddSectionMarker) return;
+    const hasLoop = loopB > loopA + 0.3;
+    const startSec = hasLoop ? loopA : currentTimeSec;
+    const endSec = hasLoop ? loopB : Math.min(track.durationSec, startSec + 12);
+    if (endSec <= startSec + 0.2) return;
+    onAddSectionMarker({
+      id: `sec-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      label: label.trim() || '段落',
+      startSec: Number(startSec.toFixed(2)),
+      endSec: Number(endSec.toFixed(2)),
+    });
+    setCustomMarkerLabel('');
+  };
 
   const applyKeyConversion = (nextSongIdx: number, nextPos: number) => {
     setSongKeyIdx(nextSongIdx);
@@ -181,6 +206,30 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               />
             )}
 
+            {/* 段落标签区间标识 */}
+            {track.durationSec > 0 &&
+              sectionMarkers.map((mk) => {
+                const leftPct = Math.max(0, Math.min(100, (mk.startSec / track.durationSec) * 100));
+                const widthPct = Math.max(
+                  1,
+                  Math.min(100 - leftPct, ((mk.endSec - mk.startSec) / track.durationSec) * 100)
+                );
+                return (
+                  <div
+                    key={mk.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onApplySectionRange?.(mk.startSec, mk.endSec, mk.label);
+                    }}
+                    title={`点击吸附「${mk.label}」(${formatTime(mk.startSec)}–${formatTime(mk.endSec)})`}
+                    className="absolute top-0 z-10 h-4 truncate rounded-b border-x border-b border-amber-400/50 bg-amber-500/20 px-1 text-[9px] font-semibold text-amber-200 hover:bg-amber-500/35"
+                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                  >
+                    {mk.label}
+                  </div>
+                );
+              })}
+
             {track.peaks.map((peak, i) => {
               const barPct = (i / track.peaks.length) * 100;
               const passed = barPct <= progressPct;
@@ -207,6 +256,74 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
           </div>
         )}
       </div>
+
+      {/* 段落标签轨道（Label Track：标记前奏/主歌/副歌，点击一键吸附 AB 循环与补录） */}
+      {!compact && track && onAddSectionMarker && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              段落标签:
+            </span>
+            {sectionMarkers.length === 0 ? (
+              <span className="text-slate-500">
+                可设 A-B 区间或直接点右侧标签一键标记，点击标签可吸附循环/补录
+              </span>
+            ) : (
+              sectionMarkers.map((mk) => (
+                <span
+                  key={mk.id}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 pl-2 pr-1 py-0.5 text-amber-200"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onApplySectionRange?.(mk.startSec, mk.endSec, mk.label)}
+                    className="hover:text-white font-medium"
+                    title="点击吸附 A-B 循环并跳转到该段落"
+                  >
+                    {mk.label} ({formatTime(mk.startSec)}–{formatTime(mk.endSec)})
+                  </button>
+                  {onDeleteSectionMarker && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteSectionMarker(mk.id)}
+                      className="rounded p-0.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  )}
+                </span>
+              ))
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {['前奏', '主歌', '副歌', '间奏', 'Solo'].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => createMarker(preset)}
+                className="rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-300 hover:border-amber-400 hover:text-amber-200 transition"
+              >
+                +{preset}
+              </button>
+            ))}
+            <input
+              type="text"
+              value={customMarkerLabel}
+              onChange={(e) => setCustomMarkerLabel(e.target.value)}
+              placeholder="自定义..."
+              className="w-16 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-200 outline-none focus:border-amber-400"
+            />
+            <button
+              type="button"
+              onClick={() => createMarker(customMarkerLabel || '段落')}
+              className="rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/30"
+            >
+              标记
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 伴奏控制栏：播放 + AB循环 + 移调 + 变速 */}
       <div className="flex flex-wrap items-center justify-between gap-4">
