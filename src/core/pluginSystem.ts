@@ -277,21 +277,60 @@ export const BUILTIN_THEME_PACK_PLUGIN: HarpStudioPlugin = {
   ],
 };
 
+const ACTION_SHORT_LABELS: Record<string, string> = {
+  blow: '吹',
+  draw: '吸',
+  draw_bend: '吸压',
+  blow_bend: '吹压',
+  overblow: '超吹',
+  overdraw: '超吸',
+  slide_blow: '推吹',
+  slide_draw: '推吸',
+};
+
+export interface WeakHoleStat {
+  label: string;
+  frames: number;
+  avgCents: number;
+  avgAbsCents: number;
+}
+
 /** 内置示例插件 2：练琴准音率实时统计插件 */
 export function createAccuracyTrackerPlugin(): {
   plugin: HarpStudioPlugin;
-  getStats: () => { totalFrames: number; inTuneFrames: number; accuracyPct: number };
+  getStats: () => {
+    totalFrames: number;
+    inTuneFrames: number;
+    accuracyPct: number;
+    weakestHoles: WeakHoleStat[];
+  };
   reset: () => void;
 } {
   let totalFrames = 0;
   let inTuneFrames = 0;
+  const holeMap = new Map<
+    string,
+    { label: string; frames: number; absCentsSum: number; signedCentsSum: number }
+  >();
+
+  const getWeakestHoles = (limit = 3): WeakHoleStat[] =>
+    Array.from(holeMap.values())
+      .filter((h) => h.frames >= 3 && h.absCentsSum / h.frames > 10)
+      .map((h) => ({
+        label: h.label,
+        frames: h.frames,
+        avgCents: Math.round(h.signedCentsSum / h.frames),
+        avgAbsCents: Math.round(h.absCentsSum / h.frames),
+      }))
+      .sort((a, b) => b.avgAbsCents - a.avgAbsCents)
+      .slice(0, limit);
 
   const plugin: HarpStudioPlugin = {
     id: 'builtin.pitch-accuracy-tracker',
     name: '练琴准音率统计器',
-    version: '1.0.0',
+    version: '1.1.0',
     author: 'HarpStudio Official',
-    description: '通过 onPitchDetected 钩子实时统计本次吹奏的准音命中率（±10¢ 以内）',
+    description: '实时统计本次吹奏的准音命中率（±10¢ 内），并定位最易跑偏的 Top3 孔位与平均音分偏差',
     isBuiltin: true,
     onPitchDetected(match) {
       if (!match) return;
@@ -299,6 +338,13 @@ export function createAccuracyTrackerPlugin(): {
       if (Math.abs(match.centsOffset) <= 10) {
         inTuneFrames++;
       }
+      const key = `${match.holeLabel || match.hole}_${match.action}`;
+      const label = `${match.holeLabel || match.hole}孔${ACTION_SHORT_LABELS[match.action] ?? match.action}`;
+      const prev = holeMap.get(key) ?? { label, frames: 0, absCentsSum: 0, signedCentsSum: 0 };
+      prev.frames++;
+      prev.absCentsSum += Math.abs(match.centsOffset);
+      prev.signedCentsSum += match.centsOffset;
+      holeMap.set(key, prev);
     },
     actions: [
       {
@@ -306,8 +352,15 @@ export function createAccuracyTrackerPlugin(): {
         label: '查看本次准音率',
         onTrigger(host) {
           const pct = totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0;
+          const weakest = getWeakestHoles(3);
+          const weakText =
+            weakest.length > 0
+              ? ` ｜ 易跑偏：${weakest
+                  .map((w) => `${w.label}(${w.avgCents >= 0 ? '+' : ''}${w.avgCents}¢)`)
+                  .join(' · ')}`
+              : '';
           host.setStatusMessage(
-            `[准音统计插件] 有效检测 ${totalFrames} 次，准音率：${pct}%（±10¢ 内）`
+            `[准音统计插件] 有效检测 ${totalFrames} 次，准音率：${pct}%（±10¢ 内）${weakText}`
           );
         },
       },
@@ -317,6 +370,7 @@ export function createAccuracyTrackerPlugin(): {
         onTrigger(host) {
           totalFrames = 0;
           inTuneFrames = 0;
+          holeMap.clear();
           host.setStatusMessage('[准音统计插件] 已清零重新统计');
         },
       },
@@ -329,10 +383,12 @@ export function createAccuracyTrackerPlugin(): {
       totalFrames,
       inTuneFrames,
       accuracyPct: totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0,
+      weakestHoles: getWeakestHoles(3),
     }),
     reset: () => {
       totalFrames = 0;
       inTuneFrames = 0;
+      holeMap.clear();
     },
   };
 }
@@ -380,9 +436,9 @@ export const BUILTIN_FOLLOW_ALONG_PLUGIN: HarpStudioPlugin = {
 export const BUILTIN_METRONOME_PLUGIN: HarpStudioPlugin = {
   id: 'builtin.metronome',
   name: '节拍器与口琴节奏型扩展',
-  version: '1.0.0',
+  version: '1.1.0',
   author: 'HarpStudio Official',
-  description: '控制主界面与移动端节拍器面板显隐，并内置布鲁斯 Shuffle、民谣 6/8 等节奏型预设',
+  description: '控制主界面与移动端节拍器面板显隐，并内置布鲁斯 Shuffle、民谣 6/8、华尔兹等 6 组节奏型预设',
   isBuiltin: true,
   metronomePresets: [
     {
@@ -408,6 +464,30 @@ export const BUILTIN_METRONOME_PLUGIN: HarpStudioPlugin = {
       beatsPerBar: 6,
       subdivision: 'quarter',
       sound: 'woodblock',
+    },
+    {
+      id: 'metro_folk_standard_4_4',
+      name: '4/4 民谣标准',
+      bpm: 90,
+      beatsPerBar: 4,
+      subdivision: 'eighth',
+      sound: 'woodblock',
+    },
+    {
+      id: 'metro_waltz_3_4',
+      name: '3/4 华尔兹',
+      bpm: 108,
+      beatsPerBar: 3,
+      subdivision: 'quarter',
+      sound: 'electronic',
+    },
+    {
+      id: 'metro_funk_groove_4_4',
+      name: '4/4 放克切分',
+      bpm: 100,
+      beatsPerBar: 4,
+      subdivision: 'sixteenth',
+      sound: 'cowbell',
     },
   ],
 };

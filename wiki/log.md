@@ -310,3 +310,31 @@
 ## [2026-11-30] chore | 统一全端版本号规范（Win / Mac / Android 统一为 v0.36）
 - 不再区分桌面端与移动端独立版本号：`src/core/version.ts` 中 `ANDROID_APP_VERSION` 直接引用 `APP_VERSION`（`v0.36`）。
 - 同步更新 `harp-studio-android/package.json`（`0.36.0`）与 `android/app/build.gradle`（`versionCode 36`、`versionName "0.36"`）。
+
+## [2026-11-30] feat | 持久化内置插件开关状态并支持停用自动回退
+- `src/hooks/usePluginSystem.ts`：新增 `harpstudio_builtin_plugin_states_v1` 持久化存储，启动时恢复内置与社区插件的启用/停用偏好，不再每次重启重置。
+- `src/hooks/useAppPreferences.ts` 与 `src/App.tsx`：停用或卸载当前正在使用的主题、DSP 音色或调弦插件时，自动平滑回退至系统主题 / 清亮民谣预设 / 标准调弦，防止界面样式或下拉选项失效。
+
+## [2026-11-30] ui | 打磨插件中心卡片能力标签与内置插件 JSON 模板导出
+- `src/components/PluginManagerModal.tsx`：新增 `getPluginCapabilityTags()`，为每个插件展示贡献能力标签（音色 / 主题 / 调弦 / 简谱 / 节拍预设 / 快捷动作 / 音高钩子 / 工作台模块）。
+- 补全 `tabs` 与 `metronomePresets` 的 `.harp-plugin.json` 导出支持，内置插件亦支持一键「导出模板」供二次创作。
+
+## [2026-11-30] feat | 升级节拍器插件预设与激活态高亮（builtin.metronome v1.1.0）
+- `src/core/pluginSystem.ts`：`BUILTIN_METRONOME_PLUGIN` 升级至 `v1.1.0`，新增 `4/4 民谣标准`（90 BPM）、`3/4 华尔兹`（108 BPM）、`4/4 放克切分`（100 BPM），共计 6 组口琴常用节奏预设。
+- `src/components/MetronomeBar.tsx`：支持自动识别并高亮当前激活的节奏预设（手动修改 BPM/拍号/细分/音色后自动恢复未选中状态）；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-30] feat | 升级准音率统计插件支持易跑偏孔位分析（builtin.pitch-accuracy-tracker v1.1.0）
+- `src/core/pluginSystem.ts`：`createAccuracyTrackerPlugin()` 升级至 `v1.1.0`，新增分孔位/吹吸动作音分偏差统计与 `weakestHoles`（Top3 易跑偏孔位及平均音分偏差），并在状态栏报告中直接展示。
+- `src/core/__tests__/modules.test.ts`：补充 `createAccuracyTrackerPlugin` 易跑偏孔位统计与重置单元测试；仅更新插件版本号，不递增主程序版本号。
+
+## [2026-11-30] fix | 修复深色模式下节拍器预设下拉菜单白底浅黄字对比度异常
+- `src/index.css`：为各主题补充 `color-scheme`（暗色/复古/插件主题为 `dark`，亮色为 `light`），并统一 `select option` 使用 `--hs-panel` 背景与 `--hs-text` 前景色。
+- `src/components/MetronomeBar.tsx`：为节拍预设 `<option>` 显式指定高对比度底色与文字颜色，解决 Windows Electron/Chromium 原生下拉弹出白底看不清的问题。
+
+## [2026-11-30] docs | 同步更新 wiki 架构文档以匹配当前代码实现
+- 更新 `wiki/architecture/plugin-system.md`：补全 `tabs`、`metronomePresets` 两类扩展点、6 个内置可开关插件矩阵、开关持久化与停用自动回退机制说明。
+- 更新 `wiki/architecture/tech-stack.md`：将「规划目录」更新为当前实际代码结构（`src/hooks/`、`mixRenderer.ts`、`MobileMoreTab.tsx`、27 项单元测试及 Win/Mac/Android 统一 `v0.36` 三端体系）。
+
+## [2026-11-30] chore | 发布全端 v0.37（插件能力全面打磨与深色模式修复）
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.37`（`0.37.0`，安卓 `versionCode 37`）。
+- 汇总发布插件打磨内容（开关状态持久化、停用自动回退、`builtin.metronome` `v1.1.0`、`builtin.pitch-accuracy-tracker` `v1.1.0`、插件中心能力标签与内置模板导出）、深色模式下拉菜单修复及 `wiki/` 架构文档同步。

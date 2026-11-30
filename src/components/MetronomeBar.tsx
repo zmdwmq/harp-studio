@@ -202,26 +202,40 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
           />
         </div>
 
-        {presets && presets.length > 0 && onApplyPreset && (
-          <select
-            value=""
-            onChange={(e) => {
-              const found = presets.find((p) => p.id === e.target.value);
-              if (found) onApplyPreset(found);
-            }}
-            title="节奏型预设（来自插件）"
-            className="rounded border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-amber-300"
-          >
-            <option value="" disabled>
-              节奏预设 ({presets.length})
-            </option>
-            {presets.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.name} ({preset.bpm} BPM)
+        {presets && presets.length > 0 && onApplyPreset && (() => {
+          const matchedPresetId =
+            presets.find(
+              (p) =>
+                p.bpm === bpm &&
+                p.beatsPerBar === beatsPerBar &&
+                p.subdivision === subdivision &&
+                (!p.sound || p.sound === sound)
+            )?.id ?? '';
+          return (
+            <select
+              value={matchedPresetId}
+              onChange={(e) => {
+                const found = presets.find((p) => p.id === e.target.value);
+                if (found) onApplyPreset(found);
+              }}
+              title="节奏型预设（来自插件）"
+              className={`rounded border px-2 py-1 text-xs transition ${
+                matchedPresetId
+                  ? 'border-amber-500/50 bg-amber-500/10 font-semibold text-amber-300'
+                  : 'border-[#283042] bg-[#0c0e14] text-amber-300'
+              }`}
+            >
+              <option value="" disabled className="bg-[#141821] text-slate-400">
+                节奏预设 ({presets.length})
               </option>
-            ))}
-          </select>
-        )}
+              {presets.map((preset) => (
+                <option key={preset.id} value={preset.id} className="bg-[#141821] text-slate-100">
+                  {preset.name} ({preset.bpm} BPM)
+                </option>
+              ))}
+            </select>
+          );
+        })()}
       </div>
     </section>
   );

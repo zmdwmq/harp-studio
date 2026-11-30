@@ -7,7 +7,11 @@ import {
   decompressProjectBytes,
   uint8ToBase64,
 } from '../projectSerializer';
-import { parseJsonPlugin, serializePluginToJson } from '../pluginSystem';
+import {
+  createAccuracyTrackerPlugin,
+  parseJsonPlugin,
+  serializePluginToJson,
+} from '../pluginSystem';
 
 describe('NoiseGateProcessor', () => {
   it('passes signal unchanged when disabled', () => {
@@ -101,5 +105,46 @@ describe('pluginSystem JSON validation', () => {
         })
       )
     ).toThrow();
+  });
+
+  it('tracks per-hole weakest pitch deviations in accuracy tracker plugin', () => {
+    const tracker = createAccuracyTrackerPlugin();
+    const emit = tracker.plugin.onPitchDetected!;
+    for (let i = 0; i < 4; i++) {
+      emit(
+        {
+          hole: 4,
+          holeLabel: '4',
+          action: 'blow',
+          noteName: 'C5',
+          targetMidi: 72,
+          targetHz: 523.25,
+          centsOffset: 2,
+        },
+        523.5
+      );
+      emit(
+        {
+          hole: 4,
+          holeLabel: '4',
+          action: 'draw',
+          noteName: 'D5',
+          targetMidi: 74,
+          targetHz: 587.33,
+          centsOffset: -20,
+        },
+        580
+      );
+    }
+
+    const stats = tracker.getStats();
+    expect(stats.totalFrames).toBe(8);
+    expect(stats.accuracyPct).toBe(50);
+    expect(stats.weakestHoles).toHaveLength(1);
+    expect(stats.weakestHoles[0]).toMatchObject({ label: '4孔吸', avgCents: -20 });
+
+    tracker.reset();
+    expect(tracker.getStats().totalFrames).toBe(0);
+    expect(tracker.getStats().weakestHoles).toHaveLength(0);
   });
 });

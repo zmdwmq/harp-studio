@@ -119,6 +119,17 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   }, [uiMode]);
 
   React.useEffect(() => {
+    const isBuiltinTheme =
+      themePref === 'system' ||
+      themePref === 'dark' ||
+      themePref === 'light' ||
+      themePref === 'vintage';
+    if (!isBuiltinTheme && !pluginThemes.some((pt) => pt.id === themePref)) {
+      setThemePref('system');
+    }
+  }, [themePref, pluginThemes]);
+
+  React.useEffect(() => {
     try {
       localStorage.setItem(THEME_STORAGE_KEY, themePref);
     } catch {

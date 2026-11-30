@@ -16,6 +16,18 @@ import { loadCommunityPlugins } from '../plugins';
 
 const USER_PLUGINS_STORAGE_KEY = 'harpstudio_user_plugins_v1';
 const USER_JSON_PLUGINS_STORAGE_KEY = 'harpstudio_json_plugins_v1';
+const BUILTIN_PLUGIN_STATES_STORAGE_KEY = 'harpstudio_builtin_plugin_states_v1';
+
+function loadBuiltinPluginStates(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(BUILTIN_PLUGIN_STATES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
 
 export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   const pluginManagerRef = React.useRef<PluginManager | null>(null);
@@ -24,14 +36,18 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
 
   if (!pluginManagerRef.current) {
     const pm = new PluginManager();
-    pm.register(BUILTIN_TONE_PACK_PLUGIN, true);
-    pm.register(BUILTIN_THEME_PACK_PLUGIN, true);
-    pm.register(BUILTIN_FOLLOW_ALONG_PLUGIN, true);
-    pm.register(BUILTIN_METRONOME_PLUGIN, true);
-    pm.register(BUILTIN_MULTITRACK_RACK_PLUGIN, true);
-    pm.register(createAccuracyTrackerPlugin().plugin, true);
+    const builtinStates = loadBuiltinPluginStates();
+    const registerWithSavedState = (plugin: Parameters<PluginManager['register']>[0]) => {
+      pm.register(plugin, builtinStates[plugin.id] ?? true);
+    };
+    registerWithSavedState(BUILTIN_TONE_PACK_PLUGIN);
+    registerWithSavedState(BUILTIN_THEME_PACK_PLUGIN);
+    registerWithSavedState(BUILTIN_FOLLOW_ALONG_PLUGIN);
+    registerWithSavedState(BUILTIN_METRONOME_PLUGIN);
+    registerWithSavedState(BUILTIN_MULTITRACK_RACK_PLUGIN);
+    registerWithSavedState(createAccuracyTrackerPlugin().plugin);
     for (const cp of loadCommunityPlugins()) {
-      pm.register(cp, true);
+      registerWithSavedState(cp);
     }
     try {
       const raw = localStorage.getItem(USER_PLUGINS_STORAGE_KEY);
@@ -130,6 +146,18 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
         enabled: entries.find((e) => e.plugin.id === item.id)?.enabled ?? true,
       }));
       localStorage.setItem(USER_JSON_PLUGINS_STORAGE_KEY, JSON.stringify(toSaveJson));
+
+      const userIds = new Set([
+        ...userPluginScriptsRef.current.map((u) => u.id),
+        ...userJsonPluginsRef.current.map((u) => u.id),
+      ]);
+      const builtinStates: Record<string, boolean> = {};
+      for (const entry of entries) {
+        if (entry.plugin.isBuiltin || !userIds.has(entry.plugin.id)) {
+          builtinStates[entry.plugin.id] = entry.enabled;
+        }
+      }
+      localStorage.setItem(BUILTIN_PLUGIN_STATES_STORAGE_KEY, JSON.stringify(builtinStates));
     } catch {
       // ignore
     }

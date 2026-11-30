@@ -1,6 +1,20 @@
 import React from 'react';
 import { Puzzle, X, Plus, Trash2, CheckCircle2, Code2, Upload, Download } from 'lucide-react';
-import { PluginRegistryEntry } from '../core/pluginSystem';
+import { HarpStudioPlugin, PluginRegistryEntry } from '../core/pluginSystem';
+
+function getPluginCapabilityTags(plugin: HarpStudioPlugin): string[] {
+  const tags: string[] = [];
+  if (plugin.presets?.length) tags.push(`${plugin.presets.length} 音色`);
+  if (plugin.themes?.length) tags.push(`${plugin.themes.length} 主题`);
+  if (plugin.tunings?.length) tags.push(`${plugin.tunings.length} 调弦`);
+  if (plugin.tabs?.length) tags.push(`${plugin.tabs.length} 简谱`);
+  if (plugin.metronomePresets?.length) tags.push(`${plugin.metronomePresets.length} 节拍预设`);
+  if (plugin.actions?.length) tags.push(`${plugin.actions.length} 快捷动作`);
+  if (plugin.onPitchDetected) tags.push('音高钩子');
+  if (plugin.onRecordingComplete) tags.push('录音钩子');
+  if (tags.length === 0) tags.push('工作台模块');
+  return tags;
+}
 import { AppLocale } from '../core/i18n';
 
 interface PluginManagerModalProps {
@@ -191,17 +205,37 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                     )}
                   </div>
                   <p className="text-xs text-slate-400">{plugin.description}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {getPluginCapabilityTags(plugin).map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-md border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-sky-300/90"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  {(plugin.presets?.length || plugin.tunings?.length || plugin.themes?.length) && (
+                  {Boolean(
+                    plugin.presets?.length ||
+                      plugin.tunings?.length ||
+                      plugin.themes?.length ||
+                      plugin.tabs?.length ||
+                      plugin.metronomePresets?.length
+                  ) && (
                     <button
                       onClick={() => onExportJsonPlugin(plugin.id)}
-                      title="导出为 .harp-plugin.json 分享给他人"
+                      title={
+                        plugin.isBuiltin
+                          ? '导出内置插件为 .harp-plugin.json 模板'
+                          : '导出为 .harp-plugin.json 分享给他人'
+                      }
                       className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
                     >
                       <Download className="h-3 w-3" />
-                      JSON
+                      {plugin.isBuiltin ? '导出模板' : 'JSON'}
                     </button>
                   )}
                   <button

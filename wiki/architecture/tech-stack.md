@@ -20,25 +20,34 @@
   - 实时音高识别采用 **YIN 算法**（纯 TS/WASM 实现，零外部依赖）。
 - **音频编解码与导出**：浏览器原生 `AudioContext.decodeAudioData` 解码常见格式（MP3/WAV/OGG/FLAC）；WAV 编码直出（零依赖），MP3 编码使用 `lamejs` 或随包附带轻量编码器。
 
-## 3. 规划中的代码目录结构（跨平台解耦）
+## 3. 实际代码目录结构（全端同步 · 跨平台解耦）
 
-> 遵循 [ADR-002](../decisions/adr-002-cross-platform-decoupling.md)：`src/core/` 与 `src/components/` 严禁直接调用 Node.js 或 Electron API，所有系统能力通过 `src/adapters/` 注入，以便未来平滑迁移至 Android / iOS / HarmonyOS。
+> 遵循 [ADR-002](../decisions/adr-002-cross-platform-decoupling.md)：`src/core/` 与 `src/components/` 严禁直接调用 Node.js 或 Electron API，所有系统能力通过 `src/adapters/` 注入；Windows（`harp-studio`，NSIS 安装包 + 绿色 ZIP）、macOS（`harp-studio-mac`，`arm64`/`x64` DMG/ZIP）与 Android（`harp-studio-android`，Capacitor APK）共享同一套 `src/` 与统一版本号（当前 `v0.36`）。
 
 ```text
 harp-studio/
 ├── AGENTS.md
 ├── raw/
 ├── wiki/
-├── package.json
-├── electron/               # Windows 桌面壳（主进程、preload、本地文件与导出实现）
+├── package.json            # 锁定 electron@33.4.11，含 dist:win / dist:mac
+├── postcss.config.cjs
+├── vite.config.ts          # manualChunks 分包（react / icons）
+├── electron/               # 桌面壳（main.ts含macOS麦克风授权、preload.ts）
 ├── src/
 │   ├── core/               # 【100% 跨平台纯 TS】零平台依赖
-│   │   ├── harmonicaMap.ts # 十孔 / 半音阶 / 复音口琴孔位与频率映射
+│   │   ├── harmonicaMap.ts # 十孔 / 半音阶 / 复音口琴孔位、简谱与频率映射
+│   │   ├── tabParser.ts    # 动态简谱解析与练琴打分引擎
 │   │   ├── pitchYin.ts     # YIN 音高与压音音分计算
 │   │   ├── dspPresets.ts   # 口琴专属预设参数模型
-│   │   └── wavEncoder.ts   # 纯 TS WAV 编码器
-│   ├── adapters/           # 平台抽象接口 + Electron 实现（未来可扩展 Capacitor/ArkWeb 实现）
-│   ├── audio/              # Web Audio / AudioWorklet 运行时引擎
-│   ├── components/         # 纯 React + Canvas UI（波形、VU 表、琴格可视化、预设面板）
-│   └── store/              # 状态管理
+│   │   ├── noiseGate.ts    # 录音前端噪声门
+│   │   ├── pluginSystem.ts # 七类扩展点、内置插件与 JSON 导入导出校验
+│   │   ├── projectSerializer.ts # .harpproj Gzip 工程序列化
+│   │   ├── pedalController.ts   # MIDI / 蓝牙脚踏控制映射
+│   │   ├── wavEncoder.ts / mp3Encoder.ts # 纯 TS WAV / MP3 编码器
+│   │   └── __tests__/      # core.test.ts + modules.test.ts（27 项单测）
+│   ├── adapters/           # 平台抽象接口 + Electron / Web / Capacitor 实现
+│   ├── audio/              # AudioEngine（含状态机）、mixRenderer、DspChain、Metronome、VideoExporter
+│   ├── hooks/              # useAppPreferences、useProjectAndExport、usePluginSystem、usePedalController
+│   ├── plugins/            # community/ 社区插件自动扫描入口
+│   └── components/         # React + Canvas UI（HarmonicaVisualizer、FollowAlongPanel、MobileLayout、MobileMoreTab 等）
 ```

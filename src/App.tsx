@@ -182,6 +182,25 @@ export default function App() {
   const [editingParams, setEditingParams] = React.useState<DspPreset>(
     () => ({ ...BUILTIN_DSP_PRESETS.bright_folk })
   );
+
+  React.useEffect(() => {
+    if (
+      selectedPluginTuningId &&
+      !pluginTunings.some((pt) => pt.id === selectedPluginTuningId)
+    ) {
+      setSelectedPluginTuningId(null);
+    }
+  }, [selectedPluginTuningId, pluginTunings]);
+
+  React.useEffect(() => {
+    if (!allPresets.some((p) => p.id === presetId)) {
+      const fallback = BUILTIN_DSP_PRESETS.bright_folk;
+      setPresetId('bright_folk');
+      setEditingParams({ ...fallback });
+      engine.setPreset('bright_folk');
+      setStatusMsg('当前音色所属插件已停用，已自动切换回清亮民谣预设');
+    }
+  }, [allPresets, presetId, engine]);
   const [isRecording, setIsRecording] = React.useState(false);
   const [recordWithBacking, setRecordWithBacking] = React.useState(true);
   const [countInEnabled, setCountInEnabled] = React.useState<boolean>(() => {

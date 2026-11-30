@@ -4,6 +4,7 @@
 
 :root,
 [data-theme='dark'] {
+  color-scheme: dark;
   --hs-bg: #0c0e14;
   --hs-panel: #141821;
   --hs-card: #1b202c;
@@ -15,6 +16,7 @@
 }
 
 [data-theme='light'] {
+  color-scheme: light;
   --hs-bg: #f1f5f9;
   --hs-panel: #ffffff;
   --hs-card: #f8fafc;
@@ -26,6 +28,7 @@
 }
 
 [data-theme='vintage'] {
+  color-scheme: dark;
   --hs-bg: #120e0a;
   --hs-panel: #1b150f;
   --hs-card: #261d15;
@@ -36,12 +39,21 @@
   --hs-accent: #f59e0b;
 }
 
+[data-theme='plugin'] {
+  color-scheme: dark;
+}
+
 @layer base {
   body {
     font-family: 'Inter', 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
     background-color: var(--hs-bg);
     color: var(--hs-text);
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  select option {
+    background-color: var(--hs-panel);
+    color: var(--hs-text);
   }
 
   ::-webkit-scrollbar {
