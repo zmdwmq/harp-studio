@@ -36,4 +36,14 @@ export default defineConfig({
       '@adapters': path.resolve(__dirname, 'src/adapters'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom'],
+          icons: ['lucide-react'],
+        },
+      },
+    },
+  },
 });

@@ -37,6 +37,59 @@ interface HarmonicaVisualizerProps {
   onChangeA4Hz: (hz: number) => void;
 }
 
+export interface HoleHighlightStyle {
+  card: string;
+  holeBadge: string;
+  tag: string;
+  tagClass: string;
+}
+
+const HIGHLIGHT_STYLES: Record<'blow' | 'draw' | 'bend' | 'over' | 'slide', HoleHighlightStyle> = {
+  blow: {
+    card: 'border-2 border-sky-500 bg-sky-500/25 ring-2 ring-sky-400/50 shadow-[0_0_20px_rgba(14,165,233,0.45)] scale-[1.04] z-10',
+    holeBadge: 'bg-sky-500 text-white shadow-md',
+    tag: '↑ 吹',
+    tagClass: 'bg-sky-500 text-white',
+  },
+  draw: {
+    card: 'border-2 border-orange-500 bg-orange-500/25 ring-2 ring-orange-400/50 shadow-[0_0_20px_rgba(249,115,22,0.45)] scale-[1.04] z-10',
+    holeBadge: 'bg-orange-500 text-white shadow-md',
+    tag: '↓ 吸',
+    tagClass: 'bg-orange-500 text-white',
+  },
+  bend: {
+    card: 'border-2 border-purple-500 bg-purple-500/25 ring-2 ring-purple-400/50 shadow-[0_0_20px_rgba(168,85,247,0.5)] scale-[1.04] z-10',
+    holeBadge: 'bg-purple-500 text-white shadow-md',
+    tag: '⤵ 压',
+    tagClass: 'bg-purple-500 text-white',
+  },
+  over: {
+    card: 'border-2 border-pink-500 bg-pink-500/25 ring-2 ring-pink-400/50 shadow-[0_0_20px_rgba(236,72,153,0.55)] scale-[1.04] z-10',
+    holeBadge: 'bg-pink-500 text-white shadow-md',
+    tag: '⚡ 超',
+    tagClass: 'bg-pink-500 text-white',
+  },
+  slide: {
+    card: 'border-2 border-teal-500 bg-teal-500/25 ring-2 ring-teal-400/50 shadow-[0_0_20px_rgba(20,184,166,0.45)] scale-[1.04] z-10',
+    holeBadge: 'bg-teal-500 text-white shadow-md',
+    tag: '⇄ 推',
+    tagClass: 'bg-teal-500 text-white',
+  },
+};
+
+/** 根据当前音高匹配结果计算孔位高亮样式（纯函数） */
+export function computeHoleHighlightStyle(
+  match: PitchMatchResult | null,
+  holeNum: number
+): HoleHighlightStyle | null {
+  if (!match || match.hole !== holeNum) return null;
+  if (match.action === 'blow') return HIGHLIGHT_STYLES.blow;
+  if (match.action === 'draw') return HIGHLIGHT_STYLES.draw;
+  if (match.action === 'draw_bend' || match.action === 'blow_bend') return HIGHLIGHT_STYLES.bend;
+  if (match.action === 'overblow' || match.action === 'overdraw') return HIGHLIGHT_STYLES.over;
+  return HIGHLIGHT_STYLES.slide;
+}
+
 const NoteOrJianpu: React.FC<{
   midi: number;
   mode: 'note' | 'jianpu';
@@ -192,47 +245,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   const cents = match ? Math.max(-50, Math.min(50, match.centsOffset)) : 0;
   const inTune = match ? Math.abs(match.centsOffset) <= 10 : false;
 
-  const getHoleHighlightStyle = (holeNum: number) => {
-    if (!match || match.hole !== holeNum) return null;
-    if (match.action === 'blow') {
-      return {
-        card: 'border-2 border-sky-500 bg-sky-500/25 ring-2 ring-sky-400/50 shadow-[0_0_20px_rgba(14,165,233,0.45)] scale-[1.04] z-10',
-        holeBadge: 'bg-sky-500 text-white shadow-md',
-        tag: '↑ 吹',
-        tagClass: 'bg-sky-500 text-white',
-      };
-    }
-    if (match.action === 'draw') {
-      return {
-        card: 'border-2 border-orange-500 bg-orange-500/25 ring-2 ring-orange-400/50 shadow-[0_0_20px_rgba(249,115,22,0.45)] scale-[1.04] z-10',
-        holeBadge: 'bg-orange-500 text-white shadow-md',
-        tag: '↓ 吸',
-        tagClass: 'bg-orange-500 text-white',
-      };
-    }
-    if (match.action === 'draw_bend' || match.action === 'blow_bend') {
-      return {
-        card: 'border-2 border-purple-500 bg-purple-500/25 ring-2 ring-purple-400/50 shadow-[0_0_20px_rgba(168,85,247,0.5)] scale-[1.04] z-10',
-        holeBadge: 'bg-purple-500 text-white shadow-md',
-        tag: '⤵ 压',
-        tagClass: 'bg-purple-500 text-white',
-      };
-    }
-    if (match.action === 'overblow' || match.action === 'overdraw') {
-      return {
-        card: 'border-2 border-pink-500 bg-pink-500/25 ring-2 ring-pink-400/50 shadow-[0_0_20px_rgba(236,72,153,0.55)] scale-[1.04] z-10',
-        holeBadge: 'bg-pink-500 text-white shadow-md',
-        tag: '⚡ 超',
-        tagClass: 'bg-pink-500 text-white',
-      };
-    }
-    return {
-      card: 'border-2 border-teal-500 bg-teal-500/25 ring-2 ring-teal-400/50 shadow-[0_0_20px_rgba(20,184,166,0.45)] scale-[1.04] z-10',
-      holeBadge: 'bg-teal-500 text-white shadow-md',
-      tag: '⇄ 推',
-      tagClass: 'bg-teal-500 text-white',
-    };
-  };
+  const getHoleHighlightStyle = (holeNum: number) => computeHoleHighlightStyle(match, holeNum);
 
   return (
     <section className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">

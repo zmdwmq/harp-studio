@@ -214,10 +214,10 @@ export class PracticeScorer {
       match.hole === note.mapped.hole &&
       match.action === note.mapped.action;
 
-    if ((hitByMidi || hitByHole) && Math.abs(match!.centsOffset) <= 45) {
+    if (match && (hitByMidi || hitByHole) && Math.abs(match.centsOffset) <= 45) {
       st.hitFrames++;
-      st.absCentsSum += Math.abs(match!.centsOffset);
-      st.signedCentsSum += match!.centsOffset;
+      st.absCentsSum += Math.abs(match.centsOffset);
+      st.signedCentsSum += match.centsOffset;
     }
 
     return activeIdx;

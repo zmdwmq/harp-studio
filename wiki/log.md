@@ -285,3 +285,24 @@
 ## [2026-11-27] build | 优化 Windows 打包形式为 NSIS 安装包 + 绿色解压 ZIP（v0.35）
 - `package.json`：`build.win.target` 由 `["portable", "dir"]` 调整为 `["nsis", "zip"]`，新增 `nsis` 配置（支持自定义安装路径，产出 `HarpStudio-Setup-${version}.exe` 与绿色解压即用 `.zip`），消除单文件自解压带来的冷启动延迟与杀软重复扫描问题。
 - 同步更新三语 `README.md` / `README.en.md` / `README.ja.md` 下载说明。
+
+## [2026-11-30] refactor | 修复 P0 审查问题（非空断言、App.tsx Hook 拆分与 AudioEngine 解耦）
+- `src/core/tabParser.ts`：消除 `PracticeScorer.recordFrame()` 中的 `match!` 非空断言，改为显式空值保护。
+- 新增 `src/hooks/useAppPreferences.ts` 与 `src/hooks/useProjectAndExport.ts`：从 `src/App.tsx` 抽离界面偏好/主题/多语言持久化逻辑与工程读写/音视频导出逻辑，大幅精简 `App.tsx` 体积并稳定回调引用。
+- 新增 `src/audio/mixRenderer.ts` 并更新 `src/audio/AudioEngine.ts`：抽离离线混音渲染器 `renderOfflineMix()` 与淡入淡出包络工具函数，同时为 `AudioEngine` 增加 `AudioEngineState`（`idle | ready | recording | error`）状态机、`getState()`、`getLastError()` 及 `ensureContext()` 异常捕获。
+
+## [2026-11-30] refactor | 修复 P1 审查问题（清理旧包、扩充单元测试与 UI 组件拆分）
+- 清理 `release/` 目录下 10 个已废弃的旧版 `HarpStudio-Portable-*.exe` 构建产物（释放约 820MB 空间）。
+- 新增 `src/core/__tests__/modules.test.ts`：补充 `NoiseGateProcessor`、`encodeWav`、`projectSerializer` 与 `pluginSystem` JSON 边界校验单元测试。
+- 新增 `src/components/MobileMoreTab.tsx` 精简 `MobileLayout.tsx`，并将 `HarmonicaVisualizer.tsx` 中的孔位高亮逻辑抽离为纯函数 `computeHoleHighlightStyle()`。
+
+## [2026-11-30] chore | 修复 P2 审查问题（安全审计、依赖锁版、分包优化与模块警告消除）
+- 通过官方源执行 `npm audit --registry https://registry.npmjs.org --omit=dev`，确认运行时依赖 0 漏洞。
+- 三端 `package.json` 补充 `author` 元数据，并将桌面端（Win/Mac）`electron` 版本锁定为 `33.4.11`。
+- 三端将 `postcss.config.js` 重命名为 CommonJS 格式 `postcss.config.cjs`，消除构建与测试时的 `MODULE_TYPELESS_PACKAGE_JSON` 警告。
+- 三端 `vite.config.ts` 配置 `manualChunks`（独立拆分 `react` 与 `icons`），消除 Vite 500kB chunk 体积告警。
+- 核查确认 `capacitor.config.ts` 仍被主仓 `.github/workflows/android-apk.yml` 引用，故予以保留以保障工作流兼容。
+
+## [2026-11-30] chore | 发布三端新版本（桌面 Win/Mac v0.36 / 安卓 v0.15）
+- 汇集 P0/P1/P2 全面审查重构与质量提升：消除 `tabParser.ts` 非空断言、拆分 `useAppPreferences` / `useProjectAndExport` / `mixRenderer` / `MobileMoreTab`、新增 `AudioEngine` 状态机与 `modules.test.ts`（总计 26 项单元测试全部通过）、锁定 `electron@33.4.11` 并优化 Vite 分包消除全部构建警告。
+- 版本号递增至桌面端 `v0.36`（`0.36.0`）与安卓端 `v0.15`（`0.15.0`，`versionCode 15`）。

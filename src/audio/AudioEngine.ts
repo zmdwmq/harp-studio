@@ -21,6 +21,7 @@ import {
 } from '../core/projectSerializer';
 import { DspChainHandle, createDspChain } from './DspChain';
 import { Metronome, MetronomeSound, MetronomeSubdivision } from './Metronome';
+import { applyTrackFadeEnvelope, renderOfflineMix } from './mixRenderer';
 import { createRecorderWorkletNode, ensureRecorderWorklet } from './recorderWorklet';
 import {
   createPitchShifterNode,
@@ -29,6 +30,7 @@ import {
 } from './pitchShifterWorklet';
 
 export type { MetronomeSound, MetronomeSubdivision };
+export type AudioEngineState = 'idle' | 'ready' | 'recording' | 'error';
 
 export interface AudioInputDevice {
   deviceId: string;
@@ -88,32 +90,6 @@ function computeWaveformPeaks(buffer: AudioBuffer, bars = 220): number[] {
   return peaks;
 }
 
-/** 为单轨 GainNode 应用首尾淡入淡出包络（消除起音/收尾咔哒声） */
-function applyTrackFadeEnvelope(
-  gainParam: AudioParam,
-  baseTime: number,
-  volume: number,
-  playDurationSec: number,
-  fadeInMs: number,
-  fadeOutMs: number
-): void {
-  const fadeInSec = Math.min(playDurationSec * 0.45, Math.max(0, fadeInMs / 1000));
-  const fadeOutSec = Math.min(playDurationSec * 0.45, Math.max(0, fadeOutMs / 1000));
-
-  if (fadeInSec > 0.001) {
-    gainParam.setValueAtTime(0.0001, baseTime);
-    gainParam.linearRampToValueAtTime(volume, baseTime + fadeInSec);
-  } else {
-    gainParam.setValueAtTime(volume, baseTime);
-  }
-
-  if (fadeOutSec > 0.001 && playDurationSec > fadeOutSec) {
-    const fadeOutStart = baseTime + playDurationSec - fadeOutSec;
-    gainParam.setValueAtTime(volume, fadeOutStart);
-    gainParam.linearRampToValueAtTime(0.0001, baseTime + playDurationSec);
-  }
-}
-
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private micStream: MediaStream | null = null;
@@ -169,15 +145,33 @@ export class AudioEngine {
   private customTuningHolesC: HarmonicaHole[] | undefined = undefined;
   private a4Hz = 440;
   private smoothedPitchHz: number | null = null;
+  private lastError: string | null = null;
+
+  getState(): AudioEngineState {
+    if (this.lastError) return 'error';
+    if (this.isRecording) return 'recording';
+    if (this.ctx) return 'ready';
+    return 'idle';
+  }
+
+  getLastError(): string | null {
+    return this.lastError;
+  }
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
-      this.backingGain = this.ctx.createGain();
-      this.backingGain.gain.value = this.backingVolume;
-      this.backingGain.connect(this.ctx.destination);
-      void ensurePitchShifterWorklet(this.ctx);
-      void ensureRecorderWorklet(this.ctx);
+      try {
+        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        this.backingGain = this.ctx.createGain();
+        this.backingGain.gain.value = this.backingVolume;
+        this.backingGain.connect(this.ctx.destination);
+        void ensurePitchShifterWorklet(this.ctx);
+        void ensureRecorderWorklet(this.ctx);
+        this.lastError = null;
+      } catch (err) {
+        this.lastError = err instanceof Error ? err.message : String(err);
+        throw err;
+      }
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -820,68 +814,15 @@ export class AudioEngine {
   }
 
   private async renderMixToAudioBuffer(onlyTracks = false): Promise<AudioBuffer | null> {
-    const audible = this.getAudibleTracks();
-    if (onlyTracks && audible.length === 0) return null;
-    if (!onlyTracks && audible.length === 0 && !this.backingBuffer) return null;
-
-    const sampleRate = audible[0]?.buffer.sampleRate ?? this.backingBuffer?.sampleRate ?? 48000;
-    const backingDur =
-      !onlyTracks && this.backingBuffer ? this.backingBuffer.duration / this.tempoRate : 0;
-    const maxTrackDur = audible.reduce(
-      (m, t) => Math.max(m, Math.max(0, t.buffer.duration + (t.offsetMs ?? 0) / 1000)),
-      0
-    );
-    const totalDur = Math.max(backingDur, maxTrackDur, 0.5);
-    const totalFrames = Math.ceil(totalDur * sampleRate);
-
-    const offline = new OfflineAudioContext(2, totalFrames, sampleRate);
-    await ensurePitchShifterWorklet(offline);
-
-    if (!onlyTracks && this.backingBuffer) {
-      const bSrc = offline.createBufferSource();
-      bSrc.buffer = this.backingBuffer;
-      bSrc.playbackRate.value = this.tempoRate;
-      const bGain = offline.createGain();
-      bGain.gain.value = this.backingVolume;
-      const pitchNode = createPitchShifterNode(offline, this.tempoRate, this.pitchSemitones);
-      if (pitchNode) {
-        bSrc.detune.value = 0;
-        bSrc.connect(pitchNode);
-        pitchNode.connect(bGain);
-      } else {
-        bSrc.detune.value = this.pitchSemitones * 100;
-        bSrc.connect(bGain);
-      }
-      bGain.connect(offline.destination);
-      bSrc.start(0);
-    }
-
-    for (const track of audible) {
-      const trackOffsetSec = (track.offsetMs ?? 0) / 1000;
-      const whenSec = trackOffsetSec >= 0 ? trackOffsetSec : 0;
-      const bufOffset = trackOffsetSec < 0 ? -trackOffsetSec : 0;
-      if (bufOffset >= track.buffer.duration) continue;
-
-      const rSrc = offline.createBufferSource();
-      rSrc.buffer = track.buffer;
-      const dsp = createDspChain(offline, this.getPresetById(track.presetId));
-      const rGain = offline.createGain();
-      const playDur = track.buffer.duration - bufOffset;
-      applyTrackFadeEnvelope(
-        rGain.gain,
-        whenSec,
-        track.volume,
-        playDur,
-        track.fadeInMs ?? 0,
-        track.fadeOutMs ?? 0
-      );
-      rSrc.connect(dsp.input);
-      dsp.output.connect(rGain);
-      rGain.connect(offline.destination);
-      rSrc.start(whenSec, bufOffset);
-    }
-
-    return offline.startRendering();
+    return renderOfflineMix({
+      onlyTracks,
+      backingBuffer: this.backingBuffer,
+      backingVolume: this.backingVolume,
+      tempoRate: this.tempoRate,
+      pitchSemitones: this.pitchSemitones,
+      audibleTracks: this.getAudibleTracks(),
+      resolvePreset: (id) => this.getPresetById(id),
+    });
   }
 
   async exportMixWav(): Promise<Uint8Array | null> {

@@ -1,5 +1,4 @@
 import React from 'react';
-import { Capacitor } from '@capacitor/core';
 import { Circle, Square, Play, Download, Volume2, Save, FolderOpen, Video } from 'lucide-react';
 import {
   AudioEngine,
@@ -10,19 +9,13 @@ import {
   MetronomeSound,
   MetronomeSubdivision,
 } from './audio/AudioEngine';
-import { startVideoExport } from './audio/VideoExporter';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
-import { AppLocale, TRANSLATIONS } from './core/i18n';
+import { TRANSLATIONS } from './core/i18n';
 import { APP_VERSION } from './core/version';
-import {
-  HarpProjectFile,
-  compressProjectJson,
-  decompressProjectBytes,
-} from './core/projectSerializer';
 import type { PluginHostContext, PluginMetronomePreset } from './core/pluginSystem';
 import { platformAdapter } from './adapters/platformAdapter';
-import { HeaderBar, ThemePreference, UiMode } from './components/HeaderBar';
+import { HeaderBar } from './components/HeaderBar';
 import { WaveformPanel } from './components/WaveformPanel';
 import { HarmonicaVisualizer } from './components/HarmonicaVisualizer';
 import { TrackListPanel } from './components/TrackListPanel';
@@ -36,32 +29,11 @@ import { MobileLayout } from './components/MobileLayout';
 import { FollowAlongPanel } from './components/FollowAlongPanel';
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
+import { loadLocalePreference, useAppPreferences } from './hooks/useAppPreferences';
+import { useProjectAndExport } from './hooks/useProjectAndExport';
 
 const CUSTOM_PRESETS_STORAGE_KEY = 'harpstudio_custom_presets_v1';
-const THEME_STORAGE_KEY = 'harpstudio_theme_v1';
-const UI_MODE_STORAGE_KEY = 'harpstudio_ui_mode_v1';
-const LOCALE_STORAGE_KEY = 'harpstudio_locale_v1';
 const ONBOARDED_STORAGE_KEY = 'harpstudio_onboarded_v1';
-
-function loadThemePreference(): ThemePreference {
-  try {
-    const val = localStorage.getItem(THEME_STORAGE_KEY);
-    if (val) return val;
-  } catch {
-    // ignore
-  }
-  return 'system';
-}
-
-function loadLocalePreference(): AppLocale {
-  try {
-    const val = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (val === 'zh' || val === 'en' || val === 'ja') return val;
-  } catch {
-    // ignore
-  }
-  return 'zh';
-}
 
 function loadCustomPresets(): DspPreset[] {
   try {
@@ -81,58 +53,10 @@ export default function App() {
   }
   const engine = engineRef.current;
 
-  const [uiMode, setUiMode] = React.useState<UiMode>(() => {
-    try {
-      return localStorage.getItem(UI_MODE_STORAGE_KEY) === 'advanced' ? 'advanced' : 'simple';
-    } catch {
-      return 'simple';
-    }
-  });
-  const [layoutMode, setLayoutMode] = React.useState<'auto' | 'mobile' | 'desktop'>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_layout_mode_v1');
-      return saved === 'mobile' || saved === 'desktop' ? saved : 'auto';
-    } catch {
-      return 'auto';
-    }
-  });
-  const [isNarrowScreen, setIsNarrowScreen] = React.useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
-  );
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mql = window.matchMedia('(max-width: 767px)');
-    const onChange = () => setIsNarrowScreen(mql.matches);
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem('harpstudio_layout_mode_v1', layoutMode);
-    } catch {
-      // ignore
-    }
-  }, [layoutMode]);
-
-  const useMobileLayout =
-    layoutMode === 'mobile' ||
-    (layoutMode === 'auto' && (isNarrowScreen || Capacitor.isNativePlatform()));
-  const [themePref, setThemePref] = React.useState<ThemePreference>(() => loadThemePreference());
-  const [locale, setLocale] = React.useState<AppLocale>(() => loadLocalePreference());
   const [showHelp, setShowHelp] = React.useState(false);
   const [showCircleOfFifths, setShowCircleOfFifths] = React.useState(false);
   const [showPlugins, setShowPlugins] = React.useState(false);
   const [showPedal, setShowPedal] = React.useState(false);
-  const [showOnboarding, setShowOnboarding] = React.useState(() => {
-    try {
-      return localStorage.getItem(ONBOARDED_STORAGE_KEY) !== '1';
-    } catch {
-      return false;
-    }
-  });
-  const t = TRANSLATIONS[locale];
 
   const [devices, setDevices] = React.useState<AudioInputDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = React.useState<string>('');
@@ -190,6 +114,20 @@ export default function App() {
     handleExportJsonPlugin,
     handleUninstallPlugin,
   } = usePluginSystem(setStatusMsg);
+
+  const {
+    uiMode,
+    setUiMode,
+    setLayoutMode,
+    useMobileLayout,
+    themePref,
+    setThemePref,
+    locale,
+    setLocale,
+    t,
+    showOnboarding,
+    setShowOnboarding,
+  } = useAppPreferences(pluginThemes);
 
   React.useEffect(() => {
     if (!metronomePluginEnabled && metroEnabled) {
@@ -279,30 +217,12 @@ export default function App() {
       return -45;
     }
   });
-  const [videoExportProgress, setVideoExportProgress] = React.useState<number | null>(null);
-  const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const [backingVol, setBackingVol] = React.useState(0.75);
   const [followAlongTargetCue, setFollowAlongTargetCue] = React.useState<{
     hole: number;
     action: BreathAction;
   } | null>(null);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    } catch {
-      // ignore
-    }
-  }, [locale]);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(UI_MODE_STORAGE_KEY, uiMode);
-    } catch {
-      // ignore
-    }
-  }, [uiMode]);
 
   React.useEffect(() => {
     engine.setLatencyCompensationMs(latencyCompensationMs);
@@ -330,58 +250,6 @@ export default function App() {
       // ignore
     }
   }, [countInEnabled]);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, themePref);
-    } catch {
-      // ignore
-    }
-    const root = document.documentElement;
-    const varKeys = [
-      '--hs-bg',
-      '--hs-panel',
-      '--hs-card',
-      '--hs-border',
-      '--hs-text',
-      '--hs-text-sub',
-      '--hs-muted',
-      '--hs-accent',
-    ];
-    const matchedPluginTheme = pluginThemes.find((pt) => pt.id === themePref);
-    if (matchedPluginTheme) {
-      root.setAttribute('data-theme', 'plugin');
-      const v = matchedPluginTheme.vars;
-      root.style.setProperty('--hs-bg', v.bg);
-      root.style.setProperty('--hs-panel', v.panel);
-      root.style.setProperty('--hs-card', v.card);
-      root.style.setProperty('--hs-border', v.border);
-      root.style.setProperty('--hs-text', v.text);
-      root.style.setProperty('--hs-text-sub', v.textSub);
-      root.style.setProperty('--hs-muted', v.muted);
-      root.style.setProperty('--hs-accent', v.accent);
-      return;
-    }
-
-    for (const k of varKeys) root.style.removeProperty(k);
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const applyTheme = () => {
-      const resolved =
-        themePref === 'system'
-          ? mq.matches
-            ? 'dark'
-            : 'light'
-          : themePref === 'light' || themePref === 'vintage' || themePref === 'dark'
-            ? themePref
-            : 'dark';
-      root.setAttribute('data-theme', resolved);
-    };
-    applyTheme();
-    if (themePref === 'system') {
-      mq.addEventListener('change', applyTheme);
-      return () => mq.removeEventListener('change', applyTheme);
-    }
-  }, [themePref, pluginThemes]);
 
   React.useEffect(() => {
     engine.registerCustomPresets([...pluginPresets, ...customPresets]);
@@ -635,185 +503,38 @@ export default function App() {
     }
   };
 
-  const handleExport = async (format: 'wav' | 'mp3') => {
-    setStatusMsg(t.status.exporting);
-    const bytes = format === 'mp3' ? await engine.exportMixMp3(320) : await engine.exportMixWav();
-    if (!bytes) {
-      setStatusMsg(t.status.exportEmpty);
-      return;
-    }
-    const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Mix';
-    const result = await platformAdapter.saveAudioFile(
-      `${baseName}_HarpStudio.${format}`,
-      bytes,
-      format
-    );
-    setStatusMsg(
-      result.saved
-        ? `${t.status.exportDone}${result.filePath ?? `${baseName}.${format}`}`
-        : t.status.exportCanceled
-    );
-  };
-
-  const handleExportVideo = async () => {
-    if (videoExportProgress !== null) {
-      cancelVideoExportRef.current?.();
-      cancelVideoExportRef.current = null;
-      setVideoExportProgress(null);
-      setStatusMsg(t.status.exportCanceled);
-      return;
-    }
-
-    setStatusMsg('正在渲染混音与口琴孔位动画视频...');
-    setVideoExportProgress(0);
-    try {
-      const buffers = await engine.renderMixAndHarpBuffers();
-      if (!buffers) {
-        setVideoExportProgress(null);
-        setStatusMsg(t.status.exportEmpty);
-        return;
-      }
-      const cfg = engine.getHarmonicaConfig();
-      const baseName = track
-        ? track.name.replace(/\.[^.]+$/, '')
-        : tracks[0]?.name || 'HarpStudio_Cover';
-      const activePluginTheme = pluginThemes.find((pt) => pt.id === themePref);
-      const isLight =
-        !activePluginTheme &&
-        (themePref === 'light' ||
-          (themePref === 'system' &&
-            typeof window !== 'undefined' &&
-            !window.matchMedia('(prefers-color-scheme: dark)').matches));
-      const themeColors = activePluginTheme
-        ? activePluginTheme.vars
-        : themePref === 'vintage'
-          ? {
-              bg: '#1c1510',
-              panel: '#261d16',
-              card: '#31251c',
-              border: '#4d3b2c',
-              text: '#f5ebd6',
-              muted: '#b59d82',
-              accent: '#f59e0b',
-            }
-          : isLight
-            ? {
-                bg: '#f1f5f9',
-                panel: '#ffffff',
-                card: '#e2e8f0',
-                border: '#cbd5e1',
-                text: '#0f172a',
-                muted: '#64748b',
-                accent: '#0284c7',
-              }
-            : undefined;
-      const labels =
-        locale === 'en'
-          ? { playingText: '♪ Playing...', holePrefix: 'Hole' }
-          : locale === 'ja'
-            ? { playingText: '♪ 演奏中...', holePrefix: '穴' }
-            : { playingText: '♪ 吹奏中...', holePrefix: '孔' };
-
-      const exporter = startVideoExport({
-        ctx: engine.getAudioContextForExport(),
-        mixBuffer: buffers.mixBuffer,
-        harpBuffer: buffers.harpBuffer,
-        harmonicaType: cfg.harmonicaType,
-        harmonicaKey: cfg.harmonicaKey,
-        diatonicTuning: cfg.diatonicTuning,
-        chromaticTuning: cfg.chromaticTuning,
-        customHolesC: cfg.customHolesC,
-        a4Hz: cfg.a4Hz,
-        title: baseName,
-        subtitle: `${cfg.harmonicaKey} · ${t.harpTypes[cfg.harmonicaType]}`,
-        versionText: APP_VERSION,
-        themeColors,
-        labels,
-        onProgress: (p, elapsed, total) => {
-          setVideoExportProgress(p);
-          setStatusMsg(
-            `正在生成视频 ${Math.round(p * 100)}% (${elapsed.toFixed(1)}s / ${total.toFixed(1)}s)...`
-          );
-        },
-      });
-      cancelVideoExportRef.current = exporter.cancel;
-      const blob = await exporter.promise;
-      cancelVideoExportRef.current = null;
-      setVideoExportProgress(null);
-
-      const videoBytes = new Uint8Array(await blob.arrayBuffer());
-      const saveRes = await platformAdapter.saveAudioFile(
-        `${baseName}_HarpStudio.webm`,
-        videoBytes,
-        'webm'
-      );
-      setStatusMsg(
-        saveRes.saved
-          ? `${t.status.exportDone}${saveRes.filePath ?? `${baseName}_HarpStudio.webm`}`
-          : t.status.exportCanceled
-      );
-    } catch (err) {
-      cancelVideoExportRef.current = null;
-      setVideoExportProgress(null);
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg === 'EXPORT_CANCELLED') {
-        setStatusMsg(t.status.exportCanceled);
-      } else {
-        setStatusMsg(`视频导出失败: ${msg}`);
-      }
-    }
-  };
-
-  const handleSaveProject = async () => {
-    setStatusMsg(t.status.projSaving);
-    const proj = engine.exportProjectData(customPresets);
-    const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Project';
-    const compressed = await compressProjectJson(JSON.stringify(proj));
-    const result = await platformAdapter.saveProjectFile(`${baseName}.harpproj`, compressed);
-    setStatusMsg(
-      result.saved
-        ? `${t.status.projSaved}${result.filePath ?? `${baseName}.harpproj`}`
-        : t.status.projSaveCanceled
-    );
-  };
-
-  const handleOpenProject = async () => {
-    const file = await platformAdapter.openProjectFile();
-    if (!file) return;
-    try {
-      const jsonText = await decompressProjectBytes(file.data);
-      const parsed = JSON.parse(jsonText) as HarpProjectFile;
-      if (!parsed || parsed.version !== 1) {
-        setStatusMsg(t.status.projBadFormat);
-        return;
-      }
-      if (Array.isArray(parsed.customPresets) && parsed.customPresets.length > 0) {
-        const merged = [...customPresets];
-        for (const cp of parsed.customPresets) {
-          if (!merged.some((m) => m.id === cp.id)) merged.push(cp);
-        }
-        setCustomPresets(merged);
-        engine.registerCustomPresets(merged);
-      }
-      const restored = await engine.loadProjectData(parsed);
-      setHarpType(parsed.harmonicaType);
-      setHarpKey(parsed.harmonicaKey);
-      setA4Hz(parsed.a4Hz || 440);
-      setTrack(restored.backingInfo);
-      setTracks(restored.tracks);
-      setBackingVol(parsed.backingParams.volume);
-      setTempoRate(parsed.backingParams.tempoRate);
-      setPitchSemitones(parsed.backingParams.pitchSemitones);
-      setLoopEnabled(parsed.backingParams.loopEnabled);
-      setLoopA(parsed.backingParams.loopA);
-      setLoopB(parsed.backingParams.loopB);
-      setCurrentTimeSec(0);
-      setIsPlaying(false);
-      setStatusMsg(`${t.status.projRestored}${file.name} (${restored.tracks.length} ${t.trackUnit})`);
-    } catch (err) {
-      setStatusMsg(`${t.status.projOpenError}${String(err)}`);
-    }
-  };
+  const {
+    videoExportProgress,
+    cancelVideoExportRef,
+    handleExport,
+    handleExportVideo,
+    handleSaveProject,
+    handleOpenProject,
+  } = useProjectAndExport({
+    engine,
+    t,
+    locale,
+    themePref,
+    pluginThemes,
+    track,
+    tracks,
+    customPresets,
+    setCustomPresets,
+    setHarpType,
+    setHarpKey,
+    setA4Hz,
+    setTrack,
+    setTracks,
+    setBackingVol,
+    setTempoRate,
+    setPitchSemitones,
+    setLoopEnabled,
+    setLoopA,
+    setLoopB,
+    setCurrentTimeSec,
+    setIsPlaying,
+    setStatusMsg,
+  });
 
   const pluginHostContext: PluginHostContext = {
     getHarpType: () => harpType,
