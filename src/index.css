@@ -71,14 +71,29 @@
 
 /* 主题适配映射（保留暗色默认的同时完整支持亮色、复古与插件自定义主题） */
 [data-theme='light'] .bg-\[\#0c0e14\],
+[data-theme='light'] .bg-\[\#0c0e14\]\/80,
+[data-theme='light'] .bg-\[\#0c0e14\]\/98,
+[data-theme='light'] .bg-\[\#080a0f\],
+[data-theme='light'] .bg-\[\#0f1219\],
 [data-theme='vintage'] .bg-\[\#0c0e14\],
-[data-theme='plugin'] .bg-\[\#0c0e14\] {
+[data-theme='vintage'] .bg-\[\#0c0e14\]\/80,
+[data-theme='vintage'] .bg-\[\#0c0e14\]\/98,
+[data-theme='vintage'] .bg-\[\#080a0f\],
+[data-theme='vintage'] .bg-\[\#0f1219\],
+[data-theme='plugin'] .bg-\[\#0c0e14\],
+[data-theme='plugin'] .bg-\[\#0c0e14\]\/80,
+[data-theme='plugin'] .bg-\[\#0c0e14\]\/98,
+[data-theme='plugin'] .bg-\[\#080a0f\],
+[data-theme='plugin'] .bg-\[\#0f1219\] {
   background-color: var(--hs-bg) !important;
 }
 
 [data-theme='light'] .bg-\[\#141821\],
+[data-theme='light'] .bg-\[\#141821\]\/95,
 [data-theme='vintage'] .bg-\[\#141821\],
-[data-theme='plugin'] .bg-\[\#141821\] {
+[data-theme='vintage'] .bg-\[\#141821\]\/95,
+[data-theme='plugin'] .bg-\[\#141821\],
+[data-theme='plugin'] .bg-\[\#141821\]\/95 {
   background-color: var(--hs-panel) !important;
 }
 
@@ -145,6 +160,16 @@
 [data-theme='light'] .text-teal-400\/70,
 [data-theme='light'] .text-teal-200 {
   color: #0d9488 !important;
+}
+
+[data-theme='light'] .text-amber-300,
+[data-theme='light'] .text-amber-400 {
+  color: #b45309 !important;
+}
+
+[data-theme='light'] .text-violet-300,
+[data-theme='light'] .text-violet-400 {
+  color: #6d28d9 !important;
 }
 
 [data-theme='light'] .bg-slate-800 {
@@ -214,4 +239,108 @@ input[type='range']:disabled {
 [data-theme='dark'] .border-\[\#283042\],
 :root:not([data-theme]) .border-\[\#283042\] {
   border-color: var(--hs-border);
+}
+
+/* Electron 自定义沉浸式标题栏拖拽与交互区 */
+.hs-titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.hs-titlebar-drag button,
+.hs-titlebar-drag input,
+.hs-titlebar-drag select,
+.hs-titlebar-drag a,
+.hs-titlebar-drag [role="button"],
+.hs-titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* 孔位舞台激活呼吸光效 */
+@keyframes hs-hole-breathe {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+}
+
+@keyframes hs-hole-breathe-draw {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+}
+
+.hs-hole-active-blow {
+  animation: hs-hole-breathe 1.6s ease-in-out infinite;
+}
+
+.hs-hole-active-draw {
+  animation: hs-hole-breathe-draw 1.6s ease-in-out infinite;
+}
+
+/* 亮色与复古主题深层硬件面板适配（含通道条、机架舱、琴孔卡片） */
+[data-theme='light'] .bg-\[\#090c12\],
+[data-theme='light'] .bg-\[\#0b0e15\],
+[data-theme='light'] .bg-\[\#0b0e15\]\/90,
+[data-theme='light'] .bg-\[\#0f1219\]\/80 {
+  background-color: #e2e8f0 !important;
+}
+
+[data-theme='light'] .from-\[\#1a2132\]\/95,
+[data-theme='light'] .from-\[\#162324\]\/95 {
+  --tw-gradient-from: #ffffff !important;
+  --tw-gradient-to: #f8fafc !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
+}
+
+[data-theme='light'] .border-white\/\[0\.08\],
+[data-theme='light'] .border-white\/\[0\.05\],
+[data-theme='light'] .border-white\/\[0\.04\] {
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme='light'] .hover\:bg-\[\#1c2333\]:hover {
+  background-color: #e2e8f0 !important;
+}
+
+[data-theme='vintage'] .bg-\[\#090c12\],
+[data-theme='vintage'] .bg-\[\#0b0e15\],
+[data-theme='vintage'] .bg-\[\#0b0e15\]\/90,
+[data-theme='vintage'] .bg-\[\#0f1219\]\/80 {
+  background-color: #140f0a !important;
+}
+
+[data-theme='vintage'] .from-\[\#1a2132\]\/95,
+[data-theme='vintage'] .from-\[\#162324\]\/95 {
+  background: linear-gradient(180deg, #2b2117 0%, #1d1610 100%) !important;
+}
+
+[data-theme='vintage'] .border-white\/\[0\.08\],
+[data-theme='vintage'] .border-white\/\[0\.05\],
+[data-theme='vintage'] .border-white\/\[0\.04\] {
+  border-color: rgba(245, 158, 11, 0.2) !important;
+}
+
+[data-theme='vintage'] .hover\:bg-\[\#1c2333\]:hover {
+  background-color: #33261b !important;
+}
+
+/* 面板展开与弹出菜单平滑过渡 */
+@keyframes hs-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hs-fade-in {
+  animation: hs-fade-in 0.16s ease-out both;
 }

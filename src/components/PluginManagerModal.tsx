@@ -195,9 +195,22 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
     }
   };
 
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-2xl border border-[#283042] bg-[#141821] shadow-2xl">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 pt-10 backdrop-blur-md"
+    >
+      <div className="hs-fade-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-white/[0.08] bg-[#141821] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.85)]">
         <div className="flex items-center justify-between border-b border-[#283042] px-6 py-4">
           <div className="flex items-center gap-2">
             <Puzzle className="h-5 w-5 text-sky-400" />

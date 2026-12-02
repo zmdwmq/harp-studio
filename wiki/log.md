@@ -485,3 +485,45 @@
 
 ## [2026-12-02] chore | 发布全端 v0.43（桌面端 UI 视觉重塑与专业工作台升级）
 - 统一递增 Windows / macOS / Android 全端版本号至 `v0.43`（`0.43.0`，安卓 `versionCode 43`），同步推送三端仓库并触发 GitHub Release 自动打包。
+
+## [2026-12-02] ui | 深度打磨桌面端 DAW 通道条、沉浸式标题栏与孔位试音交互
+- 升级 `electron/main.ts`（Win/Mac）与 `src/components/HeaderBar.tsx`：启用沉浸式暗色标题栏（Windows `titleBarOverlay` / macOS `hiddenInset`）并配置拖拽区，使顶部工具栏与系统窗口按钮无缝融合。
+- 重构 `src/components/TrackListPanel.tsx`：将多轨列表升级为两段式 DAW 通道条卡片，加入通道序号徽标、硬件发光感 `M / S` 按键、渐变波形轨与紧凑推子机架组。
+- 升级 `src/components/HarmonicaVisualizer.tsx` 与 `src/index.css`：为激活琴孔增加吹/吸气双色呼吸光晕动画，并支持点击琴孔音符直接合成试听该孔音高。
+
+## [2026-12-02] ui | 完善亮色/复古主题深层适配与导出坞/展开动效细节
+- 升级 `src/index.css`：补全亮色（Light）与复古（Vintage）主题对新版 DAW 通道条、机架舱、琴孔卡片及悬停态的深层变量映射，并新增 `.hs-fade-in` 面板展开过渡动画。
+- 优化 `src/App.tsx` 与 `src/components/TrackListPanel.tsx`：为录音/试听/WAV/MP3/视频导出按键补充按压触感反馈、阴影层次与禁用态提示，为修音展开条启用平滑过渡动画。
+
+## [2026-12-02] fix | 前端全面体检并修复标题栏主题同步、弹窗拖拽区与亮色对比度
+- 修复 `electron/main.ts`、`electron/preload.ts`、`src/adapters/platformAdapter.ts` 与 `src/components/HeaderBar.tsx`：切换亮色/复古/暗色主题时同步更新 Electron 窗口 `titleBarOverlay` 配色，并为顶部弹窗面板补充 `.hs-titlebar-no-drag` 与 `.hs-fade-in`，防止点击弹窗空白处误触发窗口拖拽。
+- 修复 `src/index.css`：加深亮色（Light）模式下 `text-amber-300/400` 与 `text-violet-300/400` 的文字对比度，确保通道条与调性徽标清晰可读。
+
+## [2026-12-02] fix | 后端（Electron 主进程与音频核心）全面检查与健壮性加固
+- 审计 `src/audio/` 与 `src/core/` 核心算法模块：混音离线渲染、-14 LUFS 响度标准化、DSP 链路与 40 项单元测试全部通过，边界条件健壮。
+- 加固 `electron/main.ts`（同步至 `harp-studio-mac`）：
+  - 新增 `mainWindow.on('closed', ...)` 与 `getActiveWindow()`（`!isDestroyed()` 校验），防止 macOS 关窗重开后 IPC 触发 `Object has been destroyed` 异常。
+  - 新增 `setWindowOpenHandler`，将外部 `http(s)://` 链接安全交由系统默认浏览器打开并拦截未受控弹窗。
+  - 为 `dialog:openAudioFile` / `dialog:saveAudioFile` / `dialog:openProjectFile` / `dialog:saveProjectFile` 绑定父窗口模态引用并补充 `try/catch` 与参数判空保护。
+
+## [2026-12-02] ui | 节拍器硬件 LED 化与五大弹窗玻璃态统一升级
+- 升级 `src/components/MetronomeBar.tsx`：将拍点指示灯升级为带凹槽阴影与双色光环的硬件 LED 灯珠，BPM 控制区收纳入机架控制舱，并为 `Tap` 测速按钮增加点击瞬时脉冲反馈。
+- 统一 `PluginManagerModal.tsx`、`PracticeReportModal.tsx`、`CircleOfFifthsModal.tsx`、`PedalConfigModal.tsx` 与 `HelpAndOnboarding.tsx`：全面启用 `backdrop-blur-md` 磨砂遮罩、`.hs-fade-in` 弹出过渡动画与 `border-white/[0.08]` 玻璃态微描边。
+
+## [2026-12-02] fix | 修复亮色/复古主题下简谱设置条半透明深色背景对比度异常
+- 修复 `src/index.css`：将 `bg-[#0c0e14]/80`、`bg-[#0c0e14]/98`、`bg-[#141821]/95`、`bg-[#080a0f]`、`bg-[#0f1219]` 纳入亮色/复古/插件主题变量映射，解决跟吹设置条在亮色模式下黑底深字看不清的问题。
+
+## [2026-12-02] ui | 简谱跟吹台降噪瘦身与听音训练仪表盘升级
+- 升级 `src/components/FollowAlongPanel.tsx`：精简顶栏，将低频的导入简谱、编谱、分享、八度/半音移调与重复 BPM 框统一收纳入带 `.hs-fade-in` 动画的「设置与曲谱」折叠抽屉，主操作区聚焦曲目、调性与「开始跟吹」。
+- 升级 `src/components/EarTrainingPanel.tsx`：新增「总命中率 %」与发光「连胜」徽标仪表盘，为闯关、重播、跳过按钮与目标音卡片增加发光层次及按压回弹反馈。
+
+## [2026-12-02] fix | 修复非最大化窗口下插件中心等弹窗关闭按钮无法点击的问题
+- 修复 `PluginManagerModal.tsx`、`PracticeReportModal.tsx`、`CircleOfFifthsModal.tsx`、`PedalConfigModal.tsx` 与 `HelpAndOnboarding.tsx`：为全屏弹窗遮罩补充 `hs-titlebar-no-drag` 与 `pt-10` 顶部安全区（避开 Electron 36px 沉浸式标题栏热区），并为插件中心补充点击遮罩及按 `Esc` 关闭支持。
+
+## [2026-12-02] ui | 浮动 Toast、全局拖拽伴奏、跟吹音准徽标与同屏视野压缩
+- 升级 `src/App.tsx`：新增右下角浮动玻璃胶囊 Toast 通知（2.8s 自动淡出）、全局音频文件拖入半透明高光遮罩（支持直接拖入 MP3/WAV/FLAC 等加载伴奏），并收紧主工作台容器（`max-w-7xl gap-3.5 px-5 py-4`）以提升 1080p/900p 同屏视野。
+- 升级 `src/components/WaveformPanel.tsx` 与 `src/components/TrackListPanel.tsx`：适度压缩波形区高度（`h-20`），并在空轨道状态卡片补充快捷键微提示（`Space`、`R`、拖拽加载）。
+- 升级 `src/components/FollowAlongPanel.tsx`：为当前激活音符卡片增加脉冲外框与实时音准偏差微指示（`✓` / `▲` / `▼`）。
+
+## [2026-12-02] chore | 发布全端 v0.44（DAW 通道条、沉浸式标题栏、主进程加固与全量 UI 打磨）
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.44`（`0.44.0`，安卓 `versionCode 44`），同步推送三端仓库并触发 GitHub Release 自动打包。

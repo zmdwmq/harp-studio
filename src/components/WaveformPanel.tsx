@@ -264,7 +264,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       {/* 波形显示区 */}
       <div
         onClick={handleWaveClick}
-        className="relative mb-4 flex h-24 cursor-pointer items-center gap-[2px] overflow-hidden rounded-lg border border-[#283042] bg-[#0c0e14] px-2"
+        className="relative mb-3 flex h-20 cursor-pointer items-center gap-[2px] overflow-hidden rounded-lg border border-[#283042] bg-[#0c0e14] px-2"
       >
         {track ? (
           <>

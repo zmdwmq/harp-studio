@@ -102,6 +102,20 @@ export default function App() {
   const [currentBeat, setCurrentBeat] = React.useState(-1);
 
   const [statusMsg, setStatusMsg] = React.useState<string>(() => TRANSLATIONS[loadLocalePreference()].statusReady);
+  const [toastVisible, setToastVisible] = React.useState(false);
+  const toastInitRef = React.useRef(false);
+  const [isDraggingAudio, setIsDraggingAudio] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!toastInitRef.current) {
+      toastInitRef.current = true;
+      return;
+    }
+    if (!statusMsg) return;
+    setToastVisible(true);
+    const timer = window.setTimeout(() => setToastVisible(false), 2800);
+    return () => window.clearTimeout(timer);
+  }, [statusMsg]);
 
   const {
     pluginManager,
@@ -799,8 +813,44 @@ export default function App() {
     }
   }, setStatusMsg);
 
+  const handleDropAudioFile = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingAudio(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    if (!/\.(mp3|wav|flac|ogg|m4a|aac)$/i.test(file.name)) {
+      setStatusMsg('请拖入音频文件（mp3 / wav / flac / ogg / m4a / aac）');
+      return;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      const info = await engine.loadBackingTrack(file.name, buf);
+      setTrack(info);
+      setLoopA(0);
+      setLoopB(info.durationSec);
+      setSectionMarkers([]);
+      setCurrentTimeSec(0);
+      setIsPlaying(false);
+      setStatusMsg(`${t.status.backingLoaded}${info.name}`);
+    } catch (err) {
+      setStatusMsg(`${t.status.backingError}${String(err)}`);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#0c0e14] text-slate-100">
+    <div
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          if (!isDraggingAudio) setIsDraggingAudio(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDraggingAudio(false);
+      }}
+      onDrop={(e) => void handleDropAudioFile(e)}
+      className="relative flex min-h-screen flex-col bg-[#0c0e14] text-slate-100"
+    >
       {useMobileLayout ? (
         <MobileLayout
           t={t}
@@ -1062,7 +1112,7 @@ export default function App() {
         onOpenHelp={() => setShowHelp(true)}
       />
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 p-6">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-3.5 px-5 py-4">
         <WaveformPanel
           t={t}
           compact={uiMode !== 'advanced'}
@@ -1509,7 +1559,7 @@ export default function App() {
                 <button
                   onClick={handleToggleRecord}
                   disabled={punchInPhase !== 'idle'}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition disabled:opacity-45 ${
+                  className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-45 ${
                     isRecording
                       ? 'bg-rose-600 text-white animate-pulse'
                       : countInBeat !== null
@@ -1534,7 +1584,8 @@ export default function App() {
                 <button
                   onClick={handlePreviewMix}
                   disabled={tracks.length === 0 && !track}
-                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#283042] bg-[#1b202c] px-5 py-3 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-40 transition"
+                  title={tracks.length === 0 && !track ? '请先录音或导入音频后再试听混音' : '试听当前多轨混音效果'}
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#283042] bg-[#1b202c] px-5 py-3 text-xs font-semibold text-slate-100 hover:bg-slate-700 active:scale-[0.98] disabled:opacity-40 transition"
                 >
                   <Play className="h-4 w-4 shrink-0" />
                   {t.previewMix}
@@ -1547,7 +1598,7 @@ export default function App() {
                   onClick={() => void handleTogglePunchIn()}
                   disabled={isRecording && punchInPhase === 'idle'}
                   title="先播放 A 点前 2 秒预滚，到达 A 点自动切入录音并在 B 点自动停止"
-                  className={`w-full inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40 ${
+                  className={`w-full inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
                     punchInPhase === 'recording'
                       ? 'border-rose-500 bg-rose-500/20 text-rose-200 animate-pulse'
                       : punchInPhase === 'preroll'
@@ -1567,7 +1618,8 @@ export default function App() {
                 <button
                   onClick={() => handleExport('wav')}
                   disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 transition"
+                  title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出无损 WAV 混音成品'}
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(16,185,129,0.45)] hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
                 >
                   <Download className="h-4 w-4 shrink-0" />
                   WAV
@@ -1576,7 +1628,8 @@ export default function App() {
                 <button
                   onClick={() => handleExport('mp3')}
                   disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40 transition"
+                  title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出 320kbps 高品质 MP3'}
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(56,189,248,0.45)] hover:bg-sky-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
                 >
                   <Download className="h-4 w-4 shrink-0" />
                   MP3
@@ -1585,11 +1638,15 @@ export default function App() {
                 <button
                   onClick={handleExportVideo}
                   disabled={tracks.length === 0 && !track}
-                  title="一键导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）"
-                  className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-bold transition disabled:opacity-40 ${
+                  title={
+                    tracks.length === 0 && !track
+                      ? '请先录音或导入音频后再导出视频'
+                      : '一键导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）'
+                  }
+                  className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
                     videoExportProgress !== null
                       ? 'bg-amber-500 text-slate-950 animate-pulse'
-                      : 'bg-violet-500 text-white hover:bg-violet-400'
+                      : 'bg-violet-500 text-white shadow-[0_4px_14px_-4px_rgba(139,92,246,0.45)] hover:bg-violet-400'
                   }`}
                 >
                   <Video className="h-4 w-4 shrink-0" />
@@ -1728,6 +1785,30 @@ export default function App() {
         midiSupported={midiSupported}
         midiDevices={midiDevices}
       />
+
+      {toastVisible && !useMobileLayout && (
+        <div className="hs-fade-in fixed bottom-11 right-5 z-40 flex max-w-sm items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#141821]/95 px-4 py-2 text-xs text-slate-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.75)] backdrop-blur-md">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+          <span className="truncate">{statusMsg}</span>
+        </div>
+      )}
+
+      {isDraggingAudio && (
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDragLeave={() => setIsDraggingAudio(false)}
+          onDrop={(e) => void handleDropAudioFile(e)}
+          className="hs-fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-6 backdrop-blur-md"
+        >
+          <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-sky-400 bg-[#141821]/95 px-8 py-12 text-center shadow-[0_0_40px_rgba(56,189,248,0.25)]">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/40">
+              <Download className="h-6 w-6 rotate-180" />
+            </span>
+            <p className="text-base font-bold text-slate-100">松开鼠标以加载伴奏音频</p>
+            <p className="text-xs text-slate-400">支持 MP3 / WAV / FLAC / OGG / M4A / AAC</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

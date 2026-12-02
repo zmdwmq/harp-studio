@@ -43,6 +43,7 @@ declare global {
       ) => Promise<SaveAudioResult>;
       openProjectFile: () => Promise<OpenedProjectFile | null>;
       saveProjectFile: (defaultName: string, data: Uint8Array) => Promise<SaveAudioResult>;
+      setTitleBarTheme?: (theme: 'dark' | 'light' | 'vintage') => void;
     };
   }
 }

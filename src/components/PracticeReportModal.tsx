@@ -116,8 +116,8 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
   onClose,
 }) => {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#283042] bg-[#141821] p-5 shadow-2xl space-y-4">
+    <div className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 pt-10 backdrop-blur-md">
+      <div className="hs-fade-in w-full max-w-lg max-h-[84vh] overflow-y-auto rounded-2xl border border-white/[0.08] bg-[#141821] p-5 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.85)] space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Award className="h-5 w-5 text-amber-400" />

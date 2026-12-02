@@ -126,6 +126,22 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     return () => window.removeEventListener('mousedown', onDocClick);
   }, [openMenu]);
 
+  React.useEffect(() => {
+    if (!window.harpDesktop?.setTitleBarTheme) return;
+    const resolved: 'dark' | 'light' | 'vintage' =
+      themePref === 'light'
+        ? 'light'
+        : themePref === 'vintage'
+          ? 'vintage'
+          : themePref === 'dark'
+            ? 'dark'
+            : typeof window !== 'undefined' &&
+                window.matchMedia?.('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+    window.harpDesktop.setTitleBarTheme(resolved);
+  }, [themePref]);
+
   const activePluginTuning = selectedPluginTuningId
     ? pluginTunings.find((pt) => pt.id === selectedPluginTuningId)
     : undefined;
@@ -137,10 +153,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         ? '24孔标准'
         : chromaticTuning.toUpperCase();
 
+  const isElectron =
+    typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron');
+  const isMacElectron =
+    isElectron && typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
+
   return (
     <header
       ref={headerRef}
-      className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#283042] bg-[#141821] px-5 py-2.5 backdrop-blur-md"
+      className={`hs-titlebar-drag relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#283042] bg-[#141821] py-2.5 backdrop-blur-md ${
+        isMacElectron ? 'pl-20 pr-5' : isElectron ? 'pl-5 pr-36' : 'px-5'
+      }`}
     >
       {/* 左侧：品牌标识 + 简洁/高级切换 */}
       <div className="flex items-center gap-3">
@@ -197,7 +220,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
 
           {openMenu === 'harp' && (
-            <div className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-[#283042] bg-[#141821] p-3.5 shadow-2xl space-y-2.5 z-50">
+            <div className="hs-titlebar-no-drag hs-fade-in absolute left-0 top-full mt-2 w-72 rounded-2xl border border-[#283042] bg-[#141821] p-3.5 shadow-2xl space-y-2.5 z-50">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 口琴型号与调性配置
               </div>
@@ -403,7 +426,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
 
           {openMenu === 'prefs' && (
-            <div className="absolute right-0 top-full mt-2 w-80 rounded-2xl border border-[#283042] bg-[#141821] p-4 shadow-2xl space-y-3 z-50 text-xs">
+            <div className="hs-titlebar-no-drag hs-fade-in absolute right-0 top-full mt-2 w-80 rounded-2xl border border-[#283042] bg-[#141821] p-4 shadow-2xl space-y-3 z-50 text-xs">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 音频设备与系统偏好
               </div>

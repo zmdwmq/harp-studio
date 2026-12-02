@@ -44,6 +44,60 @@ export interface HoleHighlightStyle {
   tagClass: string;
 }
 
+let auditionAudioCtx: AudioContext | null = null;
+
+function auditionMidiNote(midi: number, a4Hz: number): void {
+  if (midi < 0 || typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!auditionAudioCtx || auditionAudioCtx.state === 'closed') {
+      auditionAudioCtx = new AudioCtx();
+    }
+    if (auditionAudioCtx.state === 'suspended') {
+      void auditionAudioCtx.resume();
+    }
+    const ctx = auditionAudioCtx;
+    const now = ctx.currentTime;
+    const freq = a4Hz * Math.pow(2, (midi - 69) / 12);
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(4800, freq * 4.5), now);
+
+    const osc2Gain = ctx.createGain();
+    osc2Gain.gain.setValueAtTime(0.18, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+    osc1.connect(filter);
+    osc2.connect(osc2Gain);
+    osc2Gain.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.38);
+    osc2.stop(now + 0.38);
+  } catch {
+    // ignore audio playback errors in restricted environments
+  }
+}
+
 const HIGHLIGHT_STYLES: Record<'blow' | 'draw' | 'bend' | 'over' | 'slide', HoleHighlightStyle> = {
   blow: {
     card: 'border-2 border-sky-500 bg-sky-500/25 ring-2 ring-sky-400/50 shadow-[0_0_20px_rgba(14,165,233,0.45)] scale-[1.04] z-10',
@@ -467,20 +521,30 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
               const scaleInfo =
                 scaleMode !== 'off' ? getHoleScaleMatches(h, songKeyIndex, scaleMode) : null;
 
+              const isDrawAction =
+                activeAction === 'draw' ||
+                activeAction === 'draw_bend' ||
+                activeAction === 'slide_draw' ||
+                activeAction === 'overdraw';
+
               return (
                 <div
                   key={h.hole}
                   ref={(el) => {
                     holeCardRefs.current[h.hole] = el;
                   }}
-                  className={`relative grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md py-2 transition-all duration-75 ${
+                  className={`relative grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md py-2 transition-all duration-100 ${
                     useHorizontalStrip ? 'min-w-[54px] shrink-0 snap-center' : ''
+                  } ${
+                    activeHole
+                      ? `scale-[1.03] ${isDrawAction ? 'hs-hole-active-draw' : 'hs-hole-active-blow'}`
+                      : ''
                   } ${
                     highlightStyle
                       ? highlightStyle.card
                       : isTargetHole
                         ? 'border-2 border-dashed border-emerald-400 bg-emerald-500/10'
-                        : 'border border-[#242c3d] bg-[#181d28]'
+                        : 'border border-[#242c3d] bg-[#181d28] hover:border-sky-500/35 hover:bg-[#1c2333]'
                   }`}
                 >
                   {isTargetHole && !highlightStyle && (
@@ -495,10 +559,16 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       {highlightStyle.tag}
                     </span>
                   )}
-                  {/* 吹气 + 半音阶推杆吹（底部对齐紧贴孔号） */}
+                  {/* 吹气 + 半音阶推杆吹（点击可试听该孔音高） */}
                   <div className="flex flex-col items-center justify-end self-end gap-0.5 leading-tight min-h-[24px]">
-                    <span
-                      className={`inline-flex items-center gap-0.5 font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
+                    <button
+                      type="button"
+                      disabled={h.blowMidi < 0}
+                      onClick={() => auditionMidiNote(h.blowMidi, a4Hz)}
+                      title={h.blowMidi >= 0 ? '点击试听吹气音高' : undefined}
+                      className={`inline-flex items-center gap-0.5 font-mono transition active:scale-95 ${
+                        h.blowMidi >= 0 ? 'cursor-pointer hover:brightness-125' : 'cursor-default'
+                      } ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
                         activeAction === 'blow' || activeAction === 'blow_bend' || activeAction === 'overblow'
                           ? 'rounded bg-sky-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
                           : scaleInfo?.blowInScale
@@ -520,10 +590,13 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       ) : (
                         '·'
                       )}
-                    </span>
+                    </button>
                     {isChromatic && h.slideBlowMidi !== undefined && (
-                      <span
-                        className={`font-mono ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
+                      <button
+                        type="button"
+                        onClick={() => auditionMidiNote(h.slideBlowMidi!, a4Hz)}
+                        title="点击试听推杆吹气音高"
+                        className={`cursor-pointer font-mono transition hover:brightness-125 active:scale-95 ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
                           activeAction === 'slide_blow'
                             ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
                             : 'text-teal-400/70'
@@ -536,7 +609,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                           type={type}
                           octaveShift={octaveShift}
                         />
-                      </span>
+                      </button>
                     )}
                   </div>
 
@@ -563,10 +636,16 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     )}
                   </div>
 
-                  {/* 吸气 + 半音阶推杆吸（顶部对齐紧贴孔号） */}
+                  {/* 吸气 + 半音阶推杆吸（点击可试听该孔音高） */}
                   <div className="flex flex-col items-center justify-start self-start gap-0.5 leading-tight min-h-[24px]">
-                    <span
-                      className={`inline-flex items-center gap-0.5 font-mono ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
+                    <button
+                      type="button"
+                      disabled={h.drawMidi < 0}
+                      onClick={() => auditionMidiNote(h.drawMidi, a4Hz)}
+                      title={h.drawMidi >= 0 ? '点击试听吸气音高' : undefined}
+                      className={`inline-flex items-center gap-0.5 font-mono transition active:scale-95 ${
+                        h.drawMidi >= 0 ? 'cursor-pointer hover:brightness-125' : 'cursor-default'
+                      } ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
                         activeAction === 'draw' || activeAction === 'draw_bend' || activeAction === 'overdraw'
                           ? 'rounded bg-orange-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
                           : scaleInfo?.drawInScale
@@ -588,10 +667,13 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       ) : (
                         '·'
                       )}
-                    </span>
+                    </button>
                     {isChromatic && h.slideDrawMidi !== undefined && (
-                      <span
-                        className={`font-mono ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
+                      <button
+                        type="button"
+                        onClick={() => auditionMidiNote(h.slideDrawMidi!, a4Hz)}
+                        title="点击试听推杆吸气音高"
+                        className={`cursor-pointer font-mono transition hover:brightness-125 active:scale-95 ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
                           activeAction === 'slide_draw'
                             ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
                             : 'text-teal-400/70'
@@ -604,7 +686,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                           type={type}
                           octaveShift={octaveShift}
                         />
-                      </span>
+                      </button>
                     )}
                   </div>
                 </div>

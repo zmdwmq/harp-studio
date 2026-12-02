@@ -760,82 +760,6 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             onChange={handleImportJianpuFile}
             className="hidden"
           />
-          <button
-            type="button"
-            disabled={isPracticing || isCountingIn}
-            onClick={() => fileInputRef.current?.click()}
-            title="导入本地简谱 (.txt / .json / .mid)"
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 transition"
-          >
-            <Upload className="h-3 w-3" />
-            <span>导入简谱</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isPracticing || isCountingIn}
-            onClick={() => setShowCustomEditor((v) => !v)}
-            title="编辑自定义简谱"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition disabled:opacity-50 ${
-              showCustomEditor
-                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Edit3 className="h-3 w-3" />
-            <span>编谱</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={parsedNotes.length === 0}
-            onClick={() => {
-              const json = serializePluginToJson({
-                id: `community.jianpu-${Date.now()}`,
-                name: `${songTitle}（简谱曲谱包）`,
-                version: '1.0.0',
-                author: 'HarpStudio User',
-                description: `导出的动态简谱练习曲：${songTitle}`,
-                tabs: [
-                  {
-                    id: `tab_${Date.now()}`,
-                    title: songTitle,
-                    bpm,
-                    harmonicaType,
-                    key: songKey,
-                    notation: notationText,
-                  },
-                ],
-              });
-              const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `${songTitle.replace(/[^\w\u4e00-\u9fa5-]+/g, '_')}.harp-plugin.json`;
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(url), 5000);
-              onStatusMessage(`已导出简谱插件包：${songTitle}.harp-plugin.json`);
-            }}
-            title="将当前简谱导出为 .harp-plugin.json 曲谱包分享"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 disabled:opacity-40 transition"
-          >
-            <Download className="h-3 w-3" />
-            <span>分享</span>
-          </button>
-
-          <div className="flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 font-mono text-[11px]">
-            <span className="text-slate-400">BPM</span>
-            <input
-              type="number"
-              min={40}
-              max={180}
-              disabled={isPracticing || isCountingIn}
-              value={bpm}
-              onChange={(e) => setBpm(Math.max(40, Math.min(180, Number(e.target.value) || 80)))}
-              className="w-11 bg-transparent text-center text-sky-300 outline-none"
-            />
-          </div>
-
           {onChangeHarpKey && (
             <select
               value={harpKey}
@@ -894,108 +818,27 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center gap-0.5 rounded-lg border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[11px]">
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => setTransposeSemis((s) => Math.max(-24, s - 12))}
-              title="整体降八度 (-12 半音)"
-              className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-            >
-              -8va
-            </button>
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => setTransposeSemis((s) => Math.max(-24, s - 1))}
-              title="降 1 个半音"
-              className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-            >
-              -1
-            </button>
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => setTransposeSemis(0)}
-              title="恢复原调 (0 半音)"
-              className={`rounded px-1.5 py-0.5 font-mono ${
-                transposeSemis === 0 ? 'text-slate-300' : 'font-bold text-amber-300'
-              }`}
-            >
-              {transposeSemis === 0
-                ? '原调'
-                : `${transposeSemis > 0 ? '+' : ''}${transposeSemis}`}
-            </button>
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => setTransposeSemis((s) => Math.min(24, s + 1))}
-              title="升 1 个半音"
-              className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-            >
-              +1
-            </button>
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => setTransposeSemis((s) => Math.min(24, s + 12))}
-              title="整体升八度 (+12 半音)"
-              className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-            >
-              +8va
-            </button>
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn || parsedNotes.length === 0}
-              onClick={() => {
-                const best = findBestTransposeForTab(
-                  notationText,
-                  harmonicaType,
-                  harpKey,
-                  diatonicTuning,
-                  chromaticTuning,
-                  customHolesC,
-                  songKey
-                );
-                setTransposeSemis(best.semitones);
-                onStatusMessage(
-                  best.missingCount === 0
-                    ? `已自动适配至 ${best.semitones >= 0 ? '+' : ''}${best.semitones} 半音（全曲可吹，无缺音）`
-                    : `已适配至 ${best.semitones >= 0 ? '+' : ''}${best.semitones} 半音（仍缺 ${best.missingCount} 音）`
-                );
-              }}
-              title="自动寻找当前口琴缺音最少的最佳调高/八度"
-              className={`ml-0.5 rounded px-1.5 py-0.5 font-medium transition disabled:opacity-40 ${
-                parsedNotes.some((n) => !n.mapped)
-                  ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-                  : 'text-emerald-300/90 hover:bg-emerald-500/15'
-              }`}
-            >
-              适配
-            </button>
-          </div>
-
           <button
             type="button"
             onClick={() => setShowPracticeSettings((v) => !v)}
-            title="展开/收起跟吹辅助设置（BPM、倍速、卡点、试听、伴奏前奏偏移等）"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition ${
+            title="展开/收起跟吹辅助设置（BPM、移调、导入/编谱/分享、卡点等）"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 ${
               showPracticeSettings
                 ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
                 : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400'
             }`}
           >
             <SlidersHorizontal className="h-3 w-3" />
-            <span>设置</span>
+            <span>设置与曲谱</span>
           </button>
 
           <button
             type="button"
             onClick={handleTogglePractice}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1 text-xs font-bold transition active:scale-95 ${
               isPracticing || isCountingIn
-                ? 'bg-rose-500 text-white hover:bg-rose-400'
-                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                ? 'bg-rose-500 text-white shadow-[0_4px_14px_-4px_rgba(244,63,94,0.5)] hover:bg-rose-400'
+                : 'bg-emerald-500 text-slate-950 shadow-[0_4px_14px_-4px_rgba(16,185,129,0.5)] hover:bg-emerald-400'
             }`}
           >
             {isPracticing || isCountingIn ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -1009,7 +852,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
               setTheaterMode((v) => !v);
             }}
             title={theaterMode ? '退出全屏沉浸模式' : '进入全屏沉浸跟吹模式'}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 active:scale-95 transition"
           >
             {theaterMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             <span>{theaterMode ? '退出沉浸' : '沉浸'}</span>
@@ -1018,8 +861,155 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       </div>
 
       {!collapsed && showPracticeSettings && (
-        <div className="mb-2.5 flex flex-wrap items-center gap-2.5 rounded-lg border border-[#283042] bg-[#0c0e14]/80 px-3 py-1.5 text-[11px]">
-          <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-2 py-0.5 font-mono">
+        <div className="hs-fade-in mb-2.5 space-y-2 rounded-xl border border-[#283042] bg-[#0c0e14]/80 px-3 py-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.05] pb-2">
+            <button
+              type="button"
+              disabled={isPracticing || isCountingIn}
+              onClick={() => fileInputRef.current?.click()}
+              title="导入本地简谱 (.txt / .json / .mid)"
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 transition"
+            >
+              <Upload className="h-3 w-3" />
+              <span>导入简谱</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isPracticing || isCountingIn}
+              onClick={() => setShowCustomEditor((v) => !v)}
+              title="编辑自定义简谱"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition disabled:opacity-50 ${
+                showCustomEditor
+                  ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                  : 'border-[#283042] bg-[#141821] text-slate-300 hover:text-sky-300'
+              }`}
+            >
+              <Edit3 className="h-3 w-3" />
+              <span>编谱</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={parsedNotes.length === 0}
+              onClick={() => {
+                const json = serializePluginToJson({
+                  id: `community.jianpu-${Date.now()}`,
+                  name: `${songTitle}（简谱曲谱包）`,
+                  version: '1.0.0',
+                  author: 'HarpStudio User',
+                  description: `导出的动态简谱练习曲：${songTitle}`,
+                  tabs: [
+                    {
+                      id: `tab_${Date.now()}`,
+                      title: songTitle,
+                      bpm,
+                      harmonicaType,
+                      key: songKey,
+                      notation: notationText,
+                    },
+                  ],
+                });
+                const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${songTitle.replace(/[^\w\u4e00-\u9fa5-]+/g, '_')}.harp-plugin.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                onStatusMessage(`已导出简谱插件包：${songTitle}.harp-plugin.json`);
+              }}
+              title="将当前简谱导出为 .harp-plugin.json 曲谱包分享"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 disabled:opacity-40 transition"
+            >
+              <Download className="h-3 w-3" />
+              <span>分享</span>
+            </button>
+
+            <div className="flex items-center gap-0.5 rounded-lg border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[11px]">
+              <button
+                type="button"
+                disabled={isPracticing || isCountingIn}
+                onClick={() => setTransposeSemis((s) => Math.max(-24, s - 12))}
+                title="整体降八度 (-12 半音)"
+                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+              >
+                -8va
+              </button>
+              <button
+                type="button"
+                disabled={isPracticing || isCountingIn}
+                onClick={() => setTransposeSemis((s) => Math.max(-24, s - 1))}
+                title="降 1 个半音"
+                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+              >
+                -1
+              </button>
+              <button
+                type="button"
+                disabled={isPracticing || isCountingIn}
+                onClick={() => setTransposeSemis(0)}
+                title="恢复原调 (0 半音)"
+                className={`rounded px-1.5 py-0.5 font-mono ${
+                  transposeSemis === 0 ? 'text-slate-300' : 'font-bold text-amber-300'
+                }`}
+              >
+                {transposeSemis === 0
+                  ? '原调'
+                  : `${transposeSemis > 0 ? '+' : ''}${transposeSemis}`}
+              </button>
+              <button
+                type="button"
+                disabled={isPracticing || isCountingIn}
+                onClick={() => setTransposeSemis((s) => Math.min(24, s + 1))}
+                title="升 1 个半音"
+                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+              >
+                +1
+              </button>
+              <button
+                type="button"
+                disabled={isPracticing || isCountingIn}
+                onClick={() => setTransposeSemis((s) => Math.min(24, s + 12))}
+                title="整体升八度 (+12 半音)"
+                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+              >
+                +8va
+              </button>
+              <button
+                type="button"
+                disabled={isPracticing || isCountingIn || parsedNotes.length === 0}
+                onClick={() => {
+                  const best = findBestTransposeForTab(
+                    notationText,
+                    harmonicaType,
+                    harpKey,
+                    diatonicTuning,
+                    chromaticTuning,
+                    customHolesC,
+                    songKey
+                  );
+                  setTransposeSemis(best.semitones);
+                  onStatusMessage(
+                    best.missingCount === 0
+                      ? `已自动适配至 ${best.semitones >= 0 ? '+' : ''}${best.semitones} 半音（全曲可吹，无缺音）`
+                      : `已适配至 ${best.semitones >= 0 ? '+' : ''}${best.semitones} 半音（仍缺 ${best.missingCount} 音）`
+                  );
+                }}
+                title="自动寻找当前口琴缺音最少的最佳调高/八度"
+                className={`ml-0.5 rounded px-1.5 py-0.5 font-medium transition disabled:opacity-40 ${
+                  parsedNotes.some((n) => !n.mapped)
+                    ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+                    : 'text-emerald-300/90 hover:bg-emerald-500/15'
+                }`}
+              >
+                适配
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-2 py-0.5 font-mono">
             <span className="text-slate-400">BPM</span>
             <input
               type="number"
@@ -1221,6 +1211,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             />
             预备拍
           </label>
+          </div>
         </div>
       )}
 
@@ -1343,6 +1334,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                       className={`relative overflow-hidden flex shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border ${
                         theaterMode ? 'px-3 py-3' : 'px-2 py-1.5'
                       } transition-all ${colorClass} ${
+                        isActive ? 'ring-2 ring-white/40' : ''
+                      } ${
                         inLoopRange ? 'ring-2 ring-amber-400/70' : ''
                       } ${isPassed ? 'opacity-50' : ''}`}
                     >
@@ -1351,6 +1344,24 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                           className="pointer-events-none absolute inset-y-0 left-0 bg-white/25"
                           style={{ width: `${fillPct}%` }}
                         />
+                      )}
+                      {isActive && isPracticing && !note.isRest && match && (
+                        <span
+                          className={`absolute left-1 top-0.5 z-10 rounded px-1 text-[8px] font-bold leading-tight ${
+                            Math.abs(match.centsOffset) <= 20 &&
+                            match.hole === note.mapped?.hole
+                              ? 'bg-emerald-400/90 text-slate-950'
+                              : match.centsOffset > 0
+                                ? 'bg-amber-400/90 text-slate-950'
+                                : 'bg-sky-400/90 text-slate-950'
+                          }`}
+                        >
+                          {Math.abs(match.centsOffset) <= 20 && match.hole === note.mapped?.hole
+                            ? '✓'
+                            : match.centsOffset > 0
+                              ? '▲'
+                              : '▼'}
+                        </span>
                       )}
                       {liveStatus !== 'pending' && (
                         <span

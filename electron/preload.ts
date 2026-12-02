@@ -8,4 +8,6 @@ contextBridge.exposeInMainWorld('harpDesktop', {
   openProjectFile: () => ipcRenderer.invoke('dialog:openProjectFile'),
   saveProjectFile: (defaultName: string, data: Uint8Array) =>
     ipcRenderer.invoke('dialog:saveProjectFile', { defaultName, data }),
+  setTitleBarTheme: (theme: 'dark' | 'light' | 'vintage') =>
+    ipcRenderer.send('ui:setTitleBarTheme', theme),
 });
