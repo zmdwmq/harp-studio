@@ -678,10 +678,10 @@ const PitchTrajectoryPanel: React.FC<{
     }
     ctx.restore();
 
-    // 绘制实时音高轨迹折线
+    // 绘制实时音高轨迹折线（带柔和发光与渐变填充）
     const stepX = w / (maxPoints - 1);
     const offsetStart = maxPoints - arr.length;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -697,11 +697,47 @@ const PitchTrajectoryPanel: React.FC<{
       const y2 = h / 2 - (curr.cents / 50) * (h * 0.44);
 
       const inTune = Math.abs(curr.cents) <= 10;
-      ctx.strokeStyle = inTune ? '#34d399' : curr.cents < 0 ? '#38bdf8' : '#fbbf24';
+      const strokeCol = inTune ? '#34d399' : curr.cents < 0 ? '#38bdf8' : '#fbbf24';
+
+      // 渐变阴影填充至中心基准线
+      ctx.fillStyle = inTune
+        ? 'rgba(52, 211, 153, 0.14)'
+        : curr.cents < 0
+          ? 'rgba(56, 189, 248, 0.14)'
+          : 'rgba(251, 191, 36, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(x1, h / 2);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x2, h / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = strokeCol;
+      ctx.shadowColor = strokeCol;
+      ctx.shadowBlur = 7;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // 最新音高发光光点
+    const last = arr[arr.length - 1];
+    if (last) {
+      const lx = (offsetStart + arr.length - 1) * stepX;
+      const ly = h / 2 - (last.cents / 50) * (h * 0.44);
+      const dotCol = Math.abs(last.cents) <= 10 ? '#34d399' : last.cents < 0 ? '#38bdf8' : '#fbbf24';
+      ctx.save();
+      ctx.fillStyle = dotCol;
+      ctx.shadowColor = dotCol;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
   }, [match, pitchHz]);
 
@@ -816,6 +852,7 @@ const ReedTunerPanel: React.FC<{
               />
             )}
           </div>
+
 
           <div
             className={`text-xs ${

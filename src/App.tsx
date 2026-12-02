@@ -223,7 +223,28 @@ export default function App() {
   const [isSamplingNoise, setIsSamplingNoise] = React.useState(false);
   const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
   const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
+  const [showRecSettings, setShowRecSettings] = React.useState(false);
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
+  const [studioDockTab, setStudioDockTab] = React.useState<'follow' | 'ear' | 'tracks' | 'all' | 'none'>(() => {
+    try {
+      const saved = localStorage.getItem('harpstudio_dock_tab_v1');
+      if (saved === 'follow' || saved === 'ear' || saved === 'tracks' || saved === 'all' || saved === 'none') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'follow';
+  });
+
+  const selectStudioDockTab = (tab: 'follow' | 'ear' | 'tracks' | 'all' | 'none') => {
+    setStudioDockTab(tab);
+    try {
+      localStorage.setItem('harpstudio_dock_tab_v1', tab);
+    } catch {
+      // ignore
+    }
+  };
   const cancelCountInRef = React.useRef<(() => void) | null>(null);
   const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
     try {
@@ -1165,7 +1186,79 @@ export default function App() {
           }}
         />
 
-        {pluginTabs.length > 0 && (
+        {/* 工作台扩展模块选项卡（一屏专注 / 按需切换） */}
+        {(pluginTabs.length > 0 ||
+          (uiMode === 'advanced' && (earTrainingPluginEnabled || multitrackRackPluginEnabled))) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#283042] bg-[#141821] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {pluginTabs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => selectStudioDockTab(studioDockTab === 'follow' ? 'none' : 'follow')}
+                  className={`rounded-full px-3 py-1 font-medium transition ${
+                    studioDockTab === 'follow' || studioDockTab === 'all'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
+                  }`}
+                >
+                  动态简谱跟吹
+                </button>
+              )}
+              {uiMode === 'advanced' && earTrainingPluginEnabled && (
+                <button
+                  type="button"
+                  onClick={() => selectStudioDockTab(studioDockTab === 'ear' ? 'none' : 'ear')}
+                  className={`rounded-full px-3 py-1 font-medium transition ${
+                    studioDockTab === 'ear' || studioDockTab === 'all'
+                      ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40'
+                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
+                  }`}
+                >
+                  听音找孔训练
+                </button>
+              )}
+              {uiMode === 'advanced' && multitrackRackPluginEnabled && (
+                <button
+                  type="button"
+                  onClick={() => selectStudioDockTab(studioDockTab === 'tracks' ? 'none' : 'tracks')}
+                  className={`rounded-full px-3 py-1 font-medium transition ${
+                    studioDockTab === 'tracks' || studioDockTab === 'all'
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
+                  }`}
+                >
+                  多轨叠录机架 ({tracks.length})
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => selectStudioDockTab(studioDockTab === 'all' ? 'follow' : 'all')}
+                className={`rounded-full px-2.5 py-0.5 border transition ${
+                  studioDockTab === 'all'
+                    ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
+                    : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {studioDockTab === 'all' ? '单栏聚焦' : '全部平铺'}
+              </button>
+              <button
+                type="button"
+                onClick={() => selectStudioDockTab('none')}
+                className={`rounded-full px-2.5 py-0.5 border transition ${
+                  studioDockTab === 'none'
+                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
+                    : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                收起专注一屏
+              </button>
+            </div>
+          </div>
+        )}
+
+        {pluginTabs.length > 0 && (studioDockTab === 'follow' || studioDockTab === 'all') && (
           <FollowAlongPanel
             tabs={pluginTabs}
             harmonicaType={harpType}
@@ -1211,7 +1304,9 @@ export default function App() {
           />
         )}
 
-        {uiMode === 'advanced' && earTrainingPluginEnabled && (
+        {uiMode === 'advanced' &&
+          earTrainingPluginEnabled &&
+          (studioDockTab === 'ear' || studioDockTab === 'all') && (
           <EarTrainingPanel
             harmonicaType={harpType}
             harpKey={harpKey}
@@ -1227,7 +1322,9 @@ export default function App() {
           />
         )}
 
-        {uiMode === 'advanced' && multitrackRackPluginEnabled && (
+        {uiMode === 'advanced' &&
+          multitrackRackPluginEnabled &&
+          (studioDockTab === 'tracks' || studioDockTab === 'all') && (
           <TrackListPanel
             t={t}
             tracks={tracks}
@@ -1285,74 +1382,21 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
-                <span className="text-slate-400">{t.latencyCalibrateLabel}:</span>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 font-mono text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => setLatencyCompensationMs((v) => Math.max(-500, v - 5))}
-                      className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
-                    >
-                      -5
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLatencyCompensationMs(0)}
-                      title="点击归零"
-                      className="min-w-[44px] text-center text-sky-300"
-                    >
-                      {latencyCompensationMs}ms
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLatencyCompensationMs((v) => Math.min(500, v + 5))}
-                      className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
-                    >
-                      +5
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCalibrateLatency}
-                    disabled={isCalibrating || isRecording || countInBeat !== null}
-                    className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
-                  >
-                    {isCalibrating ? t.calibratingBtn : t.calibrateBtn}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
-                <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={noiseGateEnabled}
-                    onChange={(e) => setNoiseGateEnabled(e.target.checked)}
-                    className="rounded"
-                  />
-                  <span>前端降噪门</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min={-60}
-                    max={-25}
-                    step={1}
-                    value={noiseGateThresholdDb}
-                    disabled={!noiseGateEnabled}
-                    onChange={(e) => setNoiseGateThresholdDb(Number(e.target.value))}
-                    className="w-24 disabled:opacity-40"
-                  />
-                  <span className="min-w-[42px] text-right font-mono text-[11px] text-slate-400">
-                    {noiseGateThresholdDb}dB
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-[11px]">
+                <span className="font-mono text-slate-400">
+                  校准 {latencyCompensationMs}ms · 降噪门{' '}
+                  {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
+                  <span className={loudnessNormalize ? 'text-emerald-400' : 'text-slate-500'}>
+                    {loudnessNormalize ? '-14 LUFS' : '原响度'}
                   </span>
+                </span>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => void handleCaptureNoiseProfile()}
                     disabled={isSamplingNoise || isRecording || punchInPhase !== 'idle'}
                     title="采样 1.2 秒纯环境底噪，用于多轨机架「降噪」按钮的频谱降噪"
-                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-40 ${
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition disabled:opacity-40 ${
                       hasNoiseProfile
                         ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                         : 'border-sky-500/30 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
@@ -1360,30 +1404,106 @@ export default function App() {
                   >
                     {isSamplingNoise ? '采样中...' : hasNoiseProfile ? '底噪已采样 ✓' : '采样底噪'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRecSettings((v) => !v)}
+                    className="rounded-full border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400 hover:text-sky-300"
+                  >
+                    {showRecSettings ? '收起参数' : '校准/降噪参数'}
+                  </button>
                 </div>
               </div>
 
-              <label
-                className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs text-slate-300 cursor-pointer"
-                title="导出 WAV / MP3 / 视频前自动标准化至 -14 LUFS（-1dB 防削波），适配 B站/抖音/YouTube 响度"
-              >
-                <span className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={loudnessNormalize}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      setLoudnessNormalize(next);
-                      engine.setExportLoudnessNormalize(next);
-                    }}
-                    className="rounded"
-                  />
-                  <span>导出响度标准化 (-14 LUFS · 防削波)</span>
-                </span>
-                <span className="font-mono text-[10px] text-emerald-400">
-                  {loudnessNormalize ? 'ON' : 'OFF'}
-                </span>
-              </label>
+              {showRecSettings && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+                    <span className="text-slate-400">{t.latencyCalibrateLabel}:</span>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 font-mono text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setLatencyCompensationMs((v) => Math.max(-500, v - 5))}
+                          className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                        >
+                          -5
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLatencyCompensationMs(0)}
+                          title="点击归零"
+                          className="min-w-[44px] text-center text-sky-300"
+                        >
+                          {latencyCompensationMs}ms
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLatencyCompensationMs((v) => Math.min(500, v + 5))}
+                          className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                        >
+                          +5
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCalibrateLatency}
+                        disabled={isCalibrating || isRecording || countInBeat !== null}
+                        className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+                      >
+                        {isCalibrating ? t.calibratingBtn : t.calibrateBtn}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+                    <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={noiseGateEnabled}
+                        onChange={(e) => setNoiseGateEnabled(e.target.checked)}
+                        className="rounded"
+                      />
+                      <span>前端降噪门</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={-60}
+                        max={-25}
+                        step={1}
+                        value={noiseGateThresholdDb}
+                        disabled={!noiseGateEnabled}
+                        onChange={(e) => setNoiseGateThresholdDb(Number(e.target.value))}
+                        className="w-24 disabled:opacity-40"
+                      />
+                      <span className="min-w-[42px] text-right font-mono text-[11px] text-slate-400">
+                        {noiseGateThresholdDb}dB
+                      </span>
+                    </div>
+                  </div>
+
+                  <label
+                    className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs text-slate-300 cursor-pointer"
+                    title="导出 WAV / MP3 / 视频前自动标准化至 -14 LUFS（-1dB 防削波），适配 B站/抖音/YouTube 响度"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={loudnessNormalize}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setLoudnessNormalize(next);
+                          engine.setExportLoudnessNormalize(next);
+                        }}
+                        className="rounded"
+                      />
+                      <span>导出响度标准化 (-14 LUFS · 防削波)</span>
+                    </span>
+                    <span className="font-mono text-[10px] text-emerald-400">
+                      {loudnessNormalize ? 'ON' : 'OFF'}
+                    </span>
+                  </label>
+                </div>
+              )}
 
               <div className="flex items-center gap-3">
                 <button
@@ -1394,7 +1514,7 @@ export default function App() {
                       ? 'bg-rose-600 text-white animate-pulse'
                       : countInBeat !== null
                         ? 'bg-amber-500 text-slate-950 animate-pulse'
-                        : 'bg-rose-500 text-white hover:bg-rose-400'
+                        : 'bg-rose-500 text-white hover:bg-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.35)]'
                   }`}
                 >
                   {isRecording || countInBeat !== null ? (

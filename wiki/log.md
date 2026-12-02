@@ -465,4 +465,23 @@
 - `src/audio/AudioEngine.ts`、`src/components/HeaderBar.tsx` 与 `src/App.tsx`：新增 `listOutputDevices()`、`setOutputDevice()`（`setSinkId`）与 `playTestTone()`，顶部栏新增输出设备下拉选择与「试音」按钮，并在 `startMic()` 中显式 `await ctx.resume()`。
 
 ## [2026-11-30] chore | 发布全端 v0.42（音频输出唤醒、设备切换与试音功能）
-- 统一递增 Windows / macOS / Android 全端版本号至 `v0.42`（`0.42.0`，安卓 `versionCode 42`），推送 `v0.42` 标签触发三端 GitHub Actions 自动打包发布。
+## [2026-12-02] ui | 完成桌面端 UI 美化改版（Phase 1 + Phase 2）
+- 升级 `src/index.css`：引入细微玻璃高光描边（`rgba(255,255,255,0.08)`）、渐变暗色工作台卡片层次与全局自定义发光滑块样式。
+- 重构 `src/components/HeaderBar.tsx`：将多组原生下拉框收纳为居中的「口琴配置胶囊」与右侧「设备/偏好」弹出面板，顶部瘦身为单行专业音频工作站工具栏。
+- 升级 `src/components/WaveformPanel.tsx`：将离散柱状波形升级为高精度对称 Canvas 连续包络波形（含已播放青色渐变与段落标签轨道）。
+- 升级 `src/components/HarmonicaVisualizer.tsx`：在桌面端孔位舞台上方新增拟真拉丝金属口琴 SVG 模型（支持吹气青色 / 吸气琥珀金实时光效及半音阶推杆指示）。
+- 升级 `src/App.tsx`：新增「动态简谱跟吹 / 听音找孔训练 / 多轨叠录机架 / 全部平铺 / 收起专注一屏」工作台选项卡，避免纵向无限堆叠。
+
+## [2026-12-02] ui | 深度打磨桌面端视觉细节（DSP 分组机架、音高发光曲线、紧凑录音导出坞）
+- 升级 `src/components/PresetPanel.tsx`：为预设卡片新增激活态光点与混响/延迟徽章，并将展开后的调音台分为「滤波与均衡」「动态与过载」「空间混响与延迟」三组硬件机架风格。
+- 升级 `src/components/HarmonicaVisualizer.tsx`：实时音高轨迹曲线增加柔和发光投影、渐变阴影填充与当前音高光点。
+- 升级 `src/App.tsx` 与 `src/index.css`：将录音校准/降噪门/LUFS 参数收纳为可展开摘要条，同步适配亮色与复古主题滑块样式。
+
+## [2026-12-02] ui | 重绘 3D 拉丝金属口琴 SVG 模型并统一孔位音符排版
+- 升级 `src/components/HarmonicaVisualizer.tsx`：重写 3D 弧形拉丝金属盖板、黄铜侧耳沉头螺丝、深邃琴格音孔与径向光晕滤镜（`feGaussianBlur`），并去除桌面端多余孔位方框边框，使音符与琴孔精确对齐。
+
+## [2026-12-02] ui | 移除孔位舞台上方 3D SVG 口琴模型并恢复清晰孔位网格卡片
+- 调整 `src/components/HarmonicaVisualizer.tsx`：移除桌面端孔位舞台上方的 3D 拉丝金属口琴 SVG 渲染图，恢复带边框的紧凑孔位卡片网格样式，聚焦实时吹吸与压音指示。
+
+## [2026-12-02] chore | 发布全端 v0.43（桌面端 UI 视觉重塑与专业工作台升级）
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.43`（`0.43.0`，安卓 `versionCode 43`），同步推送三端仓库并触发 GitHub Release 自动打包。

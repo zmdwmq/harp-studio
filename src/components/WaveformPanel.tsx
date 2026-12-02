@@ -116,6 +116,76 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   const loopAPct = track && track.durationSec > 0 ? (loopA / track.durationSec) * 100 : 0;
   const loopBPct = track && track.durationSec > 0 ? (loopB / track.durationSec) * 100 : 100;
 
+  const waveCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+
+  React.useEffect(() => {
+    const canvas = waveCanvasRef.current;
+    if (!canvas || !track || track.peaks.length === 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width));
+    const h = Math.max(48, Math.floor(rect.height));
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    g.scale(dpr, dpr);
+    g.clearRect(0, 0, w, h);
+
+    const midY = h / 2;
+    const maxAmp = h * 0.42;
+    const peaks = track.peaks;
+    const stepX = w / Math.max(1, peaks.length - 1);
+
+    // 中心基准线
+    g.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, midY);
+    g.lineTo(w, midY);
+    g.stroke();
+
+    const drawEnvelope = (clipWidth: number, fill: string | CanvasGradient, stroke: string) => {
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, clipWidth, h);
+      g.clip();
+
+      g.beginPath();
+      g.moveTo(0, midY);
+      for (let i = 0; i < peaks.length; i++) {
+        const x = i * stepX;
+        const amp = Math.max(2, peaks[i] * maxAmp);
+        g.lineTo(x, midY - amp);
+      }
+      for (let i = peaks.length - 1; i >= 0; i--) {
+        const x = i * stepX;
+        const amp = Math.max(2, peaks[i] * maxAmp);
+        g.lineTo(x, midY + amp);
+      }
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+      g.strokeStyle = stroke;
+      g.lineWidth = 1;
+      g.stroke();
+      g.restore();
+    };
+
+    // 未播放背景包络
+    drawEnvelope(w, 'rgba(100, 116, 139, 0.28)', 'rgba(148, 163, 184, 0.35)');
+
+    // 已播放渐变包络
+    const progW = (progressPct / 100) * w;
+    if (progW > 0) {
+      const grad = g.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
+      grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.42)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0.72)');
+      drawEnvelope(progW, grad, 'rgba(125, 211, 252, 0.9)');
+    }
+  }, [track, progressPct]);
+
   return (
     <section className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -230,19 +300,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
                 );
               })}
 
-            {track.peaks.map((peak, i) => {
-              const barPct = (i / track.peaks.length) * 100;
-              const passed = barPct <= progressPct;
-              return (
-                <div
-                  key={i}
-                  className={`flex-1 rounded-full transition-colors ${
-                    passed ? 'bg-sky-400' : 'bg-slate-600/60'
-                  }`}
-                  style={{ height: `${Math.max(8, peak * 86)}%` }}
-                />
-              );
-            })}
+            <canvas ref={waveCanvasRef} className="h-full w-full block" />
 
             {/* 播放指针 */}
             <div

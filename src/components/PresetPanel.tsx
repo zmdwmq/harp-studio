@@ -137,35 +137,59 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
+                  <span
+                    className={`h-2 w-2 rounded-full transition ${
+                      active
+                        ? p.id === 'chicago_blues'
+                          ? 'bg-amber-400 shadow-[0_0_8px_#f59e0b]'
+                          : 'bg-sky-400 shadow-[0_0_8px_#38bdf8]'
+                        : 'bg-slate-700'
+                    }`}
+                  />
                   <span className="text-sm font-semibold text-slate-100">{displayName}</span>
                   {p.isCustom && (
-                    <span className="rounded bg-indigo-500/25 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300">
+                    <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300">
                       {t.customBadge}
                     </span>
                   )}
                 </div>
-                {p.isCustom && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteCustomPreset(p.id);
-                    }}
-                    className="rounded p-1 text-slate-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-400 transition"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
+                <div className="flex items-center gap-1">
+                  {p.reverbWet > 0 && (
+                    <span className="rounded-full border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[9px] font-mono text-slate-400">
+                      {(p.reverbType ?? 'plate').toUpperCase()}
+                    </span>
+                  )}
+                  {(p.delayMs ?? 0) > 0 && (
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-mono text-amber-300">
+                      DLY {p.delayMs}ms
+                    </span>
+                  )}
+                  {p.isCustom && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteCustomPreset(p.id);
+                      }}
+                      className="rounded p-1 text-slate-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-400 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="mt-1 text-[11px] text-slate-400">{displaySub}</div>
+              <div className="mt-1.5 text-[11px] text-slate-400">{displaySub}</div>
             </div>
           );
         })}
       </div>
 
-      {/* 可展开的自定义调音台（高级模式） */}
+      {/* 可展开的自定义调音台（高级模式 · 分组效果机架） */}
       {!compact && showTuner && (
-        <div className="mt-3 rounded-lg border border-[#283042] bg-[#0c0e14] p-3">
-          <div className="mb-3 grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
+        <div className="mt-3 rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-3">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-400/80">
+            1. 滤波与均衡 (Filter &amp; EQ)
+          </div>
+          <div className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
             <SliderRow
               label={t.sliderLabels.highPass}
               valueText={`${editingParams.highPassHz} Hz`}
@@ -211,6 +235,11 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.eqHighDb}
               onChange={(v) => updateField('eqHighDb', v)}
             />
+          </div>
+          <div className="border-t border-[#283042] pt-2.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400/80">
+            2. 动态压缩与电子管过载 (Dynamics &amp; Drive)
+          </div>
+          <div className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
             <SliderRow
               label={t.sliderLabels.compRatio}
               valueText={`${editingParams.compRatio.toFixed(1)}:1`}
@@ -229,6 +258,11 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.overdriveAmount}
               onChange={(v) => updateField('overdriveAmount', v)}
             />
+          </div>
+          <div className="border-t border-[#283042] pt-2.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400/80">
+            3. 空间混响与延迟 (Reverb &amp; Delay)
+          </div>
+          <div className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
             <SliderRow
               label={t.sliderLabels.reverb}
               valueText={`${Math.round(editingParams.reverbWet * 100)}%`}

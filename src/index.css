@@ -5,10 +5,10 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --hs-bg: #0c0e14;
-  --hs-panel: #141821;
-  --hs-card: #1b202c;
-  --hs-border: #283042;
+  --hs-bg: #080b11;
+  --hs-panel: #101520;
+  --hs-card: #161c2b;
+  --hs-border: rgba(255, 255, 255, 0.08);
   --hs-text: #f1f5f9;
   --hs-text-sub: #cbd5e1;
   --hs-muted: #94a3b8;
@@ -151,14 +151,67 @@
   background-color: #e2e8f0 !important;
 }
 
-[data-theme='vintage'] input[type='range'] {
-  accent-color: #f59e0b;
+[data-theme='vintage'] input[type='range']::-webkit-slider-thumb {
+  background: #f59e0b;
+  border-color: #1b150f;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
 }
 
 [data-theme='light'] input[type='range'] {
-  accent-color: #0284c7;
+  background: rgba(100, 116, 139, 0.25);
+}
+
+[data-theme='light'] input[type='range']::-webkit-slider-thumb {
+  background: #0284c7;
+  border-color: #ffffff;
+  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.35);
 }
 
 input[type='range'] {
-  accent-color: var(--hs-accent);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.22);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: var(--hs-accent);
+  border: 2px solid #0b101b;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+}
+
+input[type='range']:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 暗色默认工作台质感升级（细高光描边 + 玻璃层次） */
+[data-theme='dark'] .bg-\[\#0c0e14\],
+:root:not([data-theme]) .bg-\[\#0c0e14\] {
+  background-color: var(--hs-bg);
+}
+
+[data-theme='dark'] .bg-\[\#141821\],
+:root:not([data-theme]) .bg-\[\#141821\] {
+  background: linear-gradient(180deg, rgba(20, 26, 40, 0.92) 0%, rgba(15, 19, 30, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 12px 32px -14px rgba(0, 0, 0, 0.65);
+}
+
+[data-theme='dark'] .border-\[\#283042\],
+:root:not([data-theme]) .border-\[\#283042\] {
+  border-color: var(--hs-border);
 }
