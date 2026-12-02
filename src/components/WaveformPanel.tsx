@@ -384,62 +384,66 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       )}
 
       {/* 伴奏控制栏：播放 + AB循环 + 移调 + 变速 */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onTogglePlay}
-            disabled={!track}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-40 transition"
-          >
-            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {isPlaying ? t.pause : t.playBacking}
-          </button>
-          <button
-            onClick={onStop}
-            disabled={!track}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-700 disabled:opacity-40 transition"
-          >
-            <Square className="h-3.5 w-3.5" />
-            {t.stop}
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 p-1">
+            <button
+              onClick={onTogglePlay}
+              disabled={!track}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold active:scale-95 disabled:opacity-40 transition ${
+                isPlaying
+                  ? 'bg-sky-500 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.45)]'
+                  : 'bg-[#1b202c] text-slate-100 hover:bg-slate-700'
+              }`}
+            >
+              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {isPlaying ? t.pause : t.playBacking}
+            </button>
+            <button
+              onClick={onStop}
+              disabled={!track}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#1b202c] px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition"
+            >
+              <Square className="h-3.5 w-3.5" />
+              {t.stop}
+            </button>
+          </div>
 
           {!compact && (
-            <>
-              <div className="mx-1 h-4 w-px bg-[#283042]" />
-
+            <div className="flex items-center gap-1 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 p-1">
               <button
                 onClick={onSetLoopA}
                 disabled={!track}
-                className="rounded bg-[#1b202c] px-2 py-1 text-xs text-slate-300 hover:bg-slate-700 disabled:opacity-40"
+                className="rounded-md bg-[#1b202c] px-2 py-1 text-xs text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition"
               >
                 {t.setA} ({formatTime(loopA)})
               </button>
               <button
                 onClick={onSetLoopB}
                 disabled={!track}
-                className="rounded bg-[#1b202c] px-2 py-1 text-xs text-slate-300 hover:bg-slate-700 disabled:opacity-40"
+                className="rounded-md bg-[#1b202c] px-2 py-1 text-xs text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition"
               >
                 {t.setB} ({formatTime(loopB)})
               </button>
               <button
                 onClick={onToggleLoop}
                 disabled={!track}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition disabled:opacity-40 ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold active:scale-95 transition disabled:opacity-40 ${
                   loopEnabled
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/45 shadow-[0_0_10px_rgba(16,185,129,0.28)]'
                     : 'bg-[#1b202c] text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Repeat className="h-3 w-3" />
                 {t.abLoop}
               </button>
-            </>
+            </div>
           )}
         </div>
 
         {/* 移调与变速（高级模式显示） */}
         {!compact && (
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-wrap items-center gap-4 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 px-3 py-1.5">
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400">{t.pitchShift}</span>
               <input
@@ -449,12 +453,21 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
                 step={1}
                 value={pitchSemitones}
                 onChange={(e) => onPitchChange(Number(e.target.value))}
-                className="w-28"
+                className="w-24"
               />
-              <span className="w-14 font-mono text-xs text-sky-300">
+              <button
+                type="button"
+                onClick={() => onPitchChange(0)}
+                title="点击复位为 0 半音"
+                className={`w-14 text-left font-mono text-xs transition ${
+                  pitchSemitones === 0 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
+                }`}
+              >
                 {pitchSemitones > 0 ? `+${pitchSemitones}` : pitchSemitones} {t.semitoneUnit}
-              </span>
+              </button>
             </div>
+
+            <div className="h-3.5 w-px bg-white/[0.08]" />
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400">{t.tempoRate}</span>
@@ -465,9 +478,18 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
                 step={0.05}
                 value={tempoRate}
                 onChange={(e) => onTempoChange(Number(e.target.value))}
-                className="w-28"
+                className="w-24"
               />
-              <span className="w-12 font-mono text-xs text-sky-300">{tempoRate.toFixed(2)}x</span>
+              <button
+                type="button"
+                onClick={() => onTempoChange(1)}
+                title="点击复位为 1.00x 原速"
+                className={`w-12 text-left font-mono text-xs transition ${
+                  tempoRate === 1 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
+                }`}
+              >
+                {tempoRate.toFixed(2)}x
+              </button>
             </div>
           </div>
         )}

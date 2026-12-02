@@ -434,3 +434,138 @@ describe('projectSerializer sectionMarkers', () => {
     });
   });
 });
+
+import { buildChromaticScaleExercise, CHROMATIC_12_KEYS } from '../chromaticScales';
+
+describe('chromaticScales (12-Key Chromatic Mastery)', () => {
+  it('generates 12-key C major scale with zero slide notes and Db major with slide notes', () => {
+    expect(CHROMATIC_12_KEYS).toHaveLength(12);
+    const cMaj = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'major',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(cMaj.totalNotes).toBe(15); // 8 up + 7 down
+    expect(cMaj.slideCount).toBe(0);
+    expect(cMaj.missingCount).toBe(0);
+
+    const dbMaj = buildChromaticScaleExercise({
+      keyId: 'Db',
+      patternId: 'major',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(dbMaj.totalNotes).toBe(15);
+    expect(dbMaj.slideCount).toBeGreaterThan(0);
+    expect(dbMaj.missingCount).toBe(0);
+  });
+
+  it('generates melodic minor with distinct ascending and descending intervals', () => {
+    const cMel = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'melodic_minor',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(cMel.totalNotes).toBe(15);
+    expect(cMel.missingCount).toBe(0);
+    // Ascending 6th/7th (A, B) vs descending b7/b6 (Bb, Ab)
+    const names = cMel.notes.map((n) => n.noteName);
+    expect(names.some((n) => n.startsWith('A4') || n.startsWith('A5'))).toBe(true);
+    expect(names.some((n) => n.startsWith('G#') || n.startsWith('Ab') || n.startsWith('A#') || n.startsWith('Bb'))).toBe(true);
+  });
+});
+
+import { diagnoseChromaticPitch } from '../chromaticScales';
+
+describe('chromaticScales advanced patterns & slide diagnostics', () => {
+  it('generates thirds_seq, jazz_1235, and ii_v_i progressions cleanly', () => {
+    const thirds = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'thirds_seq',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(thirds.totalNotes).toBeGreaterThan(15);
+    expect(thirds.missingCount).toBe(0);
+
+    const jazz = buildChromaticScaleExercise({
+      keyId: 'Eb',
+      patternId: 'ii_v_i',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(jazz.totalNotes).toBe(13); // ii7(4) + V7(4) + Imaj7(5)
+    expect(jazz.slideCount).toBeGreaterThan(0);
+    expect(jazz.missingCount).toBe(0);
+  });
+
+  it('diagnoses missing_slide and extra_slide accurately', () => {
+    const ebExercise = buildChromaticScaleExercise({
+      keyId: 'Eb',
+      patternId: 'major',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    const ebRoot = ebExercise.notes[0]; // Eb4 (midi 63, usesSlide=true)
+    const fNote = ebExercise.notes[1]; // F4 (midi 65, usesSlide=false)
+
+    expect(
+      diagnoseChromaticPitch(
+        {
+          hole: 1,
+          holeLabel: '1',
+          action: 'draw',
+          noteName: 'D4',
+          targetMidi: ebRoot.midi - 1,
+          targetHz: 293.66,
+          centsOffset: 0,
+        },
+        ebRoot
+      )
+    ).toBe('missing_slide');
+
+    expect(
+      diagnoseChromaticPitch(
+        {
+          hole: 2,
+          holeLabel: '2',
+          action: 'slide_draw',
+          noteName: 'F#4',
+          targetMidi: fNote.midi + 1,
+          targetHz: 369.99,
+          centsOffset: 0,
+        },
+        fNote
+      )
+    ).toBe('extra_slide');
+  });
+});
+
+import { exportExerciseToJianpuText, pickChallengeKeys } from '../chromaticScales';
+
+describe('chromaticScales export & random challenge', () => {
+  it('picks 3 unique challenge keys and exports valid Jianpu bars', () => {
+    const picked = pickChallengeKeys({}, 'major', 3);
+    expect(picked).toHaveLength(3);
+    expect(new Set(picked).size).toBe(3);
+
+    const ex = buildChromaticScaleExercise({
+      keyId: 'D',
+      patternId: 'major',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    const jianpu = exportExerciseToJianpuText(ex.notes, 'D');
+    expect(jianpu).toContain('|');
+    expect(jianpu.startsWith('1 2 3 4')).toBe(true);
+  });
+});

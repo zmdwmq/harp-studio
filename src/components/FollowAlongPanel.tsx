@@ -81,6 +81,7 @@ interface FollowAlongPanelProps {
   onStartBacking?: () => void;
   onStopBacking?: () => void;
   onSubtitleStateChange?: (subtitle: VideoJianpuSubtitle | undefined) => void;
+  externalTabId?: string | null;
 }
 
 const JianpuGlyph: React.FC<{ note: TabNoteEvent; mode: 'fixed' | 'movable' }> = ({
@@ -151,6 +152,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   onStartBacking,
   onStopBacking,
   onSubtitleStateChange,
+  externalTabId,
 }) => {
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -179,6 +181,18 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [bpm, setBpm] = React.useState<number>(() => allSongs[0]?.bpm ?? 84);
   const [speedRate, setSpeedRate] = React.useState<0.5 | 0.75 | 1 | 1.25>(1);
   const [songKey, setSongKey] = React.useState<HarmonicaKey>(() => allSongs[0]?.key ?? 'C');
+
+  React.useEffect(() => {
+    if (!externalTabId) return;
+    const found = allSongs.find((s) => s.id === externalTabId);
+    if (found) {
+      setCollapsed(false);
+      setShowCustomEditor(false);
+      setSelectedTabId(found.id);
+      setBpm(found.bpm ?? 80);
+      setSongKey(found.key ?? 'C');
+    }
+  }, [externalTabId, allSongs]);
   const [notationMode, setNotationMode] = React.useState<'fixed' | 'movable'>('fixed');
   const [transposeSemis, setTransposeSemis] = React.useState<number>(0);
   const [loopRange, setLoopRange] = React.useState<{ startIdx: number; endIdx: number } | null>(null);
@@ -688,12 +702,21 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     });
   };
 
+  React.useEffect(() => {
+    if (!theaterMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTheaterMode(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [theaterMode]);
+
   return (
     <section
       data-follow-theater={theaterMode ? '1' : undefined}
       className={
         theaterMode
-          ? 'fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-[#0c0e14]/98 p-6 backdrop-blur-md'
+          ? 'hs-titlebar-no-drag fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-[#0c0e14]/98 px-6 pb-6 pt-12 backdrop-blur-md'
           : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
       }
     >

@@ -18,6 +18,8 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 动态简谱支持导入 .mid/.midi 文件、卡点等音、压音复盘曲线，以及 Space 启停 / R 重练 / 蓝牙踏板切歌！',
     '💡 开启「听音找孔 & 压音肌肉记忆训练」插件，可专项练习压音与推杆并生成弱项孔位准确率热力图。',
     '💡 录音前可先点「采样底噪」提取环境噪声；多轨机架支持「降噪」「修音(框选静音/裁剪/消咔哒)」「Pan声像」与 -14 LUFS 导出标准化！',
+    '💡 「半音阶 12 调」插件支持 12 调大/小调、三度模进、爵士 ii-V-I、漏按推杆实时诊断、3 调抽考与一键「去跟吹」！',
+    '💡 桌面端可直接将 MP3/WAV/FLAC 伴奏文件拖入窗口加载，点击口琴孔位或音阶卡片均可直接试听音高！',
   ],
   en: [
     '💡 Using a hardware-monitoring interface (e.g. AG06mk2)? Keep Software Monitor OFF to avoid echo.',
@@ -34,6 +36,8 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 Follow-Along supports .mid/.midi import, Wait-for-Note mode, Pitch Replay curves, and Space/R/Bluetooth pedal shortcuts.',
     '💡 Try the Ear Training & Bend Muscle Memory plugin to drill bends/slides and track your per-hole accuracy heatmap.',
     '💡 Sample room noise before recording; the rack offers FFT Denoise, Waveform Edit (Silence/Trim/De-Click), Pan (L/C/R), and -14 LUFS export normalization!',
+    '💡 The Chromatic 12-Key Mastery plugin covers Major/Minor, 3rds, Jazz ii-V-I, live missing-slide hints, 3-key challenges, and Send to Follow-Along!',
+    '💡 Drag and drop MP3/WAV/FLAC files anywhere onto the desktop window to load a backing track, or click any hole/note card to audition its pitch!',
   ],
   ja: [
     '💡 AG06mk2 などハードウェアモニター付き機器を使う場合、「モニター：OFF」にするとエコーを防げます。',
@@ -50,6 +54,8 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 動的譜面は .mid/.midi 読込、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応しています。',
     '💡 「聴音・ベンド記憶トレーニング」プラグインで弱点ホールの命中率ヒートマップを確認できます。',
     '💡 「ノイズ採取」後のFFTノイズ除去、波形範囲のミュート/トリム/クリック除去、L/Rパン、-14 LUFS書き出しに対応！',
+    '💡 「クロマチック12キー基礎」プラグインでは長短音階・3度・ジャズii-V-I、スライド押し忘れ診断、3キー抜き打ち試験、動的譜面への送信が可能です！',
+    '💡 デスクトップ版はMP3/WAV/FLACをウィンドウへドラッグ＆ドロップで伴奏読込でき、ホールや音符カードをクリックして試聴できます！',
   ],
 };
 
@@ -350,7 +356,24 @@ export const HelpModal: React.FC<{
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
-              {isEn ? '7. Why is there an echo? (Hardware Monitoring)' : isJa ? '7. エコーが聞こえる場合' : '七、常见问题：为什么耳机里有回声？'}
+              {isEn
+                ? '7. Chromatic 12-Key Mastery & Quick Shortcuts'
+                : isJa
+                  ? '7. クロマチック12キー基礎と便利操作'
+                  : '七、半音阶 12 调基本功与快捷交互'}
+            </h3>
+            <p>
+              {isEn
+                ? 'Open the "Chromatic 12-Key" tab to practice Major, Natural/Harmonic/Melodic Minor, Chromatic Run, 3rds, Jazz 1-2-3-5 & ii-V-I across all 12 keys with Movable/Fixed Do, real-time missing-slide hints, 3-Key Random Challenge, Auto-Ramp (+5 BPM), and one-click "Send to Follow-Along". On desktop, drag & drop audio files anywhere to load backing tracks, and click any harmonica hole to audition its pitch.'
+                : isJa
+                  ? '「クロマチック12キー」タブでは全12キーの長短音階・半音階・3度・ジャズii-V-Iを移動ド/固定ドで練習でき、スライド押し忘れ診断、3キー抜き打ち試験、自動加速(+5 BPM)、動的譜面への送信に対応しています。デスクトップ版では音声のドラッグ＆ドロップ読込やホールクリック試聴も可能です。'
+                  : '在工作台「半音阶 12 调」选项卡中，可练习全部 12 个调的自然大/小调、和声/旋律小调、半音阶、三度模进、爵士 1-2-3-5 与 ii-V-I 串联；支持「首调 / 固定调 / 音名」胶囊切换、漏按/未松推杆实时诊断、随机「抽考3调」、节拍「渐进加速 (+5 BPM)」以及一键「去跟吹」联动。桌面端支持直接拖入音频文件加载伴奏，点击琴孔或音阶卡片即可试听音高。'}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
+            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+              {isEn ? '8. Why is there an echo? (Hardware Monitoring)' : isJa ? '8. エコーが聞こえる場合' : '八、常见问题：为什么耳机里有回声？'}
             </h3>
             <p>
               {isEn

@@ -527,3 +527,47 @@
 
 ## [2026-12-02] chore | 发布全端 v0.44（DAW 通道条、沉浸式标题栏、主进程加固与全量 UI 打磨）
 - 统一递增 Windows / macOS / Android 全端版本号至 `v0.44`（`0.44.0`，安卓 `versionCode 44`），同步推送三端仓库并触发 GitHub Release 自动打包。
+
+## [2026-12-02] ui | 移动端 20:9 全面屏第一步优化（安全区、拇指热区、Bottom Sheet 与浮动 Toast）
+- 升级 `index.html`：新增 `viewport-fit=cover` 全面屏视口支持。
+- 升级 `src/components/MobileLayout.tsx` 与 `src/components/MobileMoreTab.tsx`：
+  - 为顶部吸顶栏与底部抽屉补充 `env(safe-area-inset-top/bottom)` 安全区留白，并将「切换桌面布局」收纳至「更多」页以精简窄屏顶栏。
+  - 在「舞台」与「录音」页底部导航上方新增 20:9 单手拇指热区悬浮快捷控制条（播放伴奏 / 一键录音 / 节拍器）。
+  - 升级底部 4-Tab 导航栏（激活态顶部发光指示条）与口琴选择器 Bottom Sheet（圆角抽屉、拖拽把手、点击遮罩关闭），并新增移动端浮动玻璃胶囊 Toast 通知。
+
+## [2026-12-02] fix | 修复简谱跟吹沉浸模式下「退出沉浸」按钮被系统标题栏遮挡的问题
+- 修复 `src/components/FollowAlongPanel.tsx`：沉浸模式（`theaterMode`）容器补充 `hs-titlebar-no-drag` 与 `pt-12` 顶部安全区（避开 Electron 36px 沉浸式标题栏按钮热区），并支持按 `Esc` 键快捷退出沉浸模式。
+
+## [2026-12-02] ui | 升级波形走带机架舱、一键归零与工作台标签栏发光质感
+- 升级 `src/components/WaveformPanel.tsx`：将「播放/停止」「设 A/设 B/AB 循环」「移调/倍速」收纳入硬件机架控制舱，支持点击移调/倍速数值一键复位为 `0 半音 / 1.00x`，播放与循环激活态增加青绿发光投影与按压回弹。
+- 升级 `src/App.tsx`：工作台扩展模块选项卡（跟吹/听音/多轨）新增玻璃态边框、激活发光投影与音轨数量胶囊徽标。
+
+## [2026-12-02] feat | 新增「半音阶 12 调音阶与推杆基本功」内置插件（`builtin.chromatic-mastery`）
+- 新增 `src/core/chromaticScales.ts`：覆盖 12 调自然大调、自然小调、和声小调、旋律小调（上行/下行异音程）、半音阶全音阶与大三/小三/属七琶音，支持 1 八度 / 2 八度 / 全音域映射及智能推杆/低跳转孔位选择；`modules.test.ts` 补充单元测试。
+- 注册 `BUILTIN_CHROMATIC_MASTERY_PLUGIN` 至 `src/core/pluginSystem.ts` 与 `src/hooks/usePluginSystem.ts`。
+- 新增 `src/components/ChromaticMasteryPanel.tsx` 并接入 `src/App.tsx` 与 `src/components/MobileLayout.tsx`：提供 12 调打卡矩阵、推杆音密度统计、「推杆」徽标音符卡片（支持点音试听）、卡点等音与节拍自动推进两种练习模式。
+
+## [2026-12-02] fix | 修复半音阶 12 调卡片亮色可读性并新增简谱（首调/固定调）切换
+- 修复 `src/index.css`：在亮色（Light）模式下加深 `text-sky-200`、`text-orange-200`、`text-teal-200/300`、`text-emerald-200`、`text-amber-200`、`text-purple-200/300` 与 `text-violet-200` 文字对比度，消除浅底浅字看不清的问题。
+- 升级 `src/components/ChromaticMasteryPanel.tsx`：新增「首调简谱 / 固定调简谱 / 音名」三态切换（默认首调简谱，含高低音点、孔位吹吸、推杆徽标与音名副标），全面提升暗/亮双主题下的清晰度。
+
+## [2026-12-02] ui | 半音阶 12 调顶栏新增固定调/首调胶囊开关
+- 调整 `src/components/ChromaticMasteryPanel.tsx`：将「首调 / 固定调 / 音名」切换升级为顶部栏 `rounded-full` 胶囊开关，便于随时一键切换识谱模式。
+
+## [2026-12-02] ui | 统一半音阶 12 调音符卡片固定宽高与基线对齐
+- 调整 `src/components/ChromaticMasteryPanel.tsx`：将所有音符卡片统一为固定尺寸 `h-[96px] w-[74px]`，并为顶部「推杆」徽标预留等高占位槽，消除有/无推杆音符卡片忽大忽小、不对齐的问题。
+
+## [2026-12-02] feat | 扩展半音阶 12 调进阶练习型（三度模进 / 1-2-3-5 / ii-V-I）与推杆诊断
+- 升级 `src/core/chromaticScales.ts` 与 `modules.test.ts`：新增「三度音程模进」「爵士 1-2-3-5 动机」「爵士 ii-V-I 串联」三种核心练习型，并新增 `diagnoseChromaticPitch` 实时识别漏按推杆（`missing_slide`）与未松推杆（`extra_slide`）。
+- 升级 `src/components/ChromaticMasteryPanel.tsx`：练琴中实时弹出「漏按推杆 / 推杆未松」警示胶囊，并在通关后分别报告普通音与推杆音命中率。
+
+## [2026-12-02] feat | 完成半音阶插件渐进加速、3调冷门抽考与一键发送至跟吹舞台
+- 升级 `src/core/chromaticScales.ts` 与 `modules.test.ts`：新增 `pickChallengeKeys`（优先抽取未通关调性）与 `exportExerciseToJianpuText`（按 4 拍小节生成简谱文本）及对应单元测试。
+- 升级 `src/components/ChromaticMasteryPanel.tsx`、`FollowAlongPanel.tsx`、`MobileLayout.tsx` 与 `App.tsx`：
+  - 新增「渐进加速」开关（节拍模式每过一遍自动 `+5 BPM`，上限 `160`）。
+  - 新增「抽考3调」连续闯关模式（自动推进至下一抽考调性并提示通关进度）。
+  - 新增「去跟吹」按钮：一键将当前半音阶练习转成简谱推送至「动态简谱跟吹」舞台（支持 A-B 循环与慢速）。
+
+## [2026-12-02] docs | 更新三语帮助文档并发布全端 v0.45
+- 更新 `src/components/HelpAndOnboarding.tsx`：补充「半音阶 12 调基本功与快捷交互」专题章节及中/英/日三语滚动小贴士。
+- 统一递增 Windows / macOS / Android 全端版本号至 `v0.45`（`0.45.0`，安卓 `versionCode 45`），同步推送三端仓库并触发 GitHub Release 自动打包。

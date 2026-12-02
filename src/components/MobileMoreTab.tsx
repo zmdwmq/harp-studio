@@ -1,5 +1,5 @@
 import React from 'react';
-import { Footprints, Puzzle, FolderOpen, Save, HelpCircle } from 'lucide-react';
+import { Footprints, Puzzle, FolderOpen, Save, HelpCircle, Monitor } from 'lucide-react';
 import { AudioInputDevice } from '../audio/AudioEngine';
 import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../core/i18n';
 import { PluginTheme } from '../core/pluginSystem';
@@ -22,6 +22,7 @@ interface MobileMoreTabProps {
   onOpenProject: () => void;
   onSaveProject: () => void;
   onOpenHelp: () => void;
+  onSwitchToDesktop?: () => void;
   statusMsg: string;
 }
 
@@ -41,6 +42,7 @@ export const MobileMoreTab: React.FC<MobileMoreTabProps> = ({
   onOpenProject,
   onSaveProject,
   onOpenHelp,
+  onSwitchToDesktop,
   statusMsg,
 }) => {
   return (
@@ -130,11 +132,21 @@ export const MobileMoreTab: React.FC<MobileMoreTabProps> = ({
         <button
           type="button"
           onClick={onOpenHelp}
-          className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] py-3 text-slate-200"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] py-3 text-slate-200 active:scale-95 transition"
         >
           <HelpCircle className="h-4 w-4 text-sky-400" />
           <span>{t.helpBtn}</span>
         </button>
+        {onSwitchToDesktop && (
+          <button
+            type="button"
+            onClick={onSwitchToDesktop}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] py-3 text-slate-200 active:scale-95 transition"
+          >
+            <Monitor className="h-4 w-4 text-amber-400" />
+            <span>切换桌面布局</span>
+          </button>
+        )}
       </div>
 
       <div className="pt-2 text-center font-mono text-[11px] text-slate-500">

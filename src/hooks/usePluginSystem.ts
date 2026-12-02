@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BUILTIN_CHROMATIC_MASTERY_PLUGIN,
   BUILTIN_EAR_TRAINING_PLUGIN,
   BUILTIN_FOLLOW_ALONG_PLUGIN,
   BUILTIN_METRONOME_PLUGIN,
@@ -47,6 +48,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     registerWithSavedState(BUILTIN_METRONOME_PLUGIN);
     registerWithSavedState(BUILTIN_MULTITRACK_RACK_PLUGIN);
     registerWithSavedState(BUILTIN_EAR_TRAINING_PLUGIN);
+    registerWithSavedState(BUILTIN_CHROMATIC_MASTERY_PLUGIN);
     registerWithSavedState(createAccuracyTrackerPlugin().plugin);
     for (const cp of loadCommunityPlugins()) {
       registerWithSavedState(cp);
@@ -132,6 +134,11 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   const earTrainingPluginEnabled = React.useMemo(
     () =>
       pluginEntries.some((e) => e.plugin.id === BUILTIN_EAR_TRAINING_PLUGIN.id && e.enabled),
+    [pluginEntries]
+  );
+  const chromaticMasteryPluginEnabled = React.useMemo(
+    () =>
+      pluginEntries.some((e) => e.plugin.id === BUILTIN_CHROMATIC_MASTERY_PLUGIN.id && e.enabled),
     [pluginEntries]
   );
   const pluginActions = React.useMemo(
@@ -237,6 +244,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     metronomePluginEnabled,
     multitrackRackPluginEnabled,
     earTrainingPluginEnabled,
+    chromaticMasteryPluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,

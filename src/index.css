@@ -140,35 +140,43 @@
 }
 
 /* 亮色模式下加深浅色荧光字对比度 */
+[data-theme='light'] .text-sky-200,
 [data-theme='light'] .text-sky-300,
 [data-theme='light'] .text-sky-300\/90,
 [data-theme='light'] .text-sky-400 {
-  color: #0284c7 !important;
+  color: #0369a1 !important;
 }
 
+[data-theme='light'] .text-orange-200,
 [data-theme='light'] .text-orange-300,
 [data-theme='light'] .text-orange-300\/90,
 [data-theme='light'] .text-orange-400 {
-  color: #ea580c !important;
+  color: #c2410c !important;
 }
 
+[data-theme='light'] .text-emerald-200,
 [data-theme='light'] .text-emerald-300,
 [data-theme='light'] .text-emerald-400 {
-  color: #059669 !important;
+  color: #047857 !important;
 }
 
 [data-theme='light'] .text-teal-400\/70,
+[data-theme='light'] .text-teal-300,
 [data-theme='light'] .text-teal-200 {
-  color: #0d9488 !important;
+  color: #0f766e !important;
 }
 
+[data-theme='light'] .text-amber-200,
 [data-theme='light'] .text-amber-300,
 [data-theme='light'] .text-amber-400 {
   color: #b45309 !important;
 }
 
+[data-theme='light'] .text-violet-200,
 [data-theme='light'] .text-violet-300,
-[data-theme='light'] .text-violet-400 {
+[data-theme='light'] .text-violet-400,
+[data-theme='light'] .text-purple-200,
+[data-theme='light'] .text-purple-300 {
   color: #6d28d9 !important;
 }
 

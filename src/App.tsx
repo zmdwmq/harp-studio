@@ -31,6 +31,8 @@ import { PedalConfigModal } from './components/PedalConfigModal';
 import { MobileLayout } from './components/MobileLayout';
 import { FollowAlongPanel } from './components/FollowAlongPanel';
 import { EarTrainingPanel } from './components/EarTrainingPanel';
+import { ChromaticMasteryPanel } from './components/ChromaticMasteryPanel';
+import type { PluginTabSong } from './core/pluginSystem';
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
 import { loadLocalePreference, useAppPreferences } from './hooks/useAppPreferences';
@@ -128,6 +130,7 @@ export default function App() {
     metronomePluginEnabled,
     multitrackRackPluginEnabled,
     earTrainingPluginEnabled,
+    chromaticMasteryPluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,
@@ -239,10 +242,13 @@ export default function App() {
   const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
   const [showRecSettings, setShowRecSettings] = React.useState(false);
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
-  const [studioDockTab, setStudioDockTab] = React.useState<'follow' | 'ear' | 'tracks' | 'all' | 'none'>(() => {
+  const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
+  const [externalFollowTabId, setExternalFollowTabId] = React.useState<string | null>(null);
+
+  const [studioDockTab, setStudioDockTab] = React.useState<'follow' | 'chromatic' | 'ear' | 'tracks' | 'all' | 'none'>(() => {
     try {
       const saved = localStorage.getItem('harpstudio_dock_tab_v1');
-      if (saved === 'follow' || saved === 'ear' || saved === 'tracks' || saved === 'all' || saved === 'none') {
+      if (saved === 'follow' || saved === 'chromatic' || saved === 'ear' || saved === 'tracks' || saved === 'all' || saved === 'none') {
         return saved;
       }
     } catch {
@@ -251,7 +257,7 @@ export default function App() {
     return 'follow';
   });
 
-  const selectStudioDockTab = (tab: 'follow' | 'ear' | 'tracks' | 'all' | 'none') => {
+  const selectStudioDockTab = (tab: 'follow' | 'chromatic' | 'ear' | 'tracks' | 'all' | 'none') => {
     setStudioDockTab(tab);
     try {
       localStorage.setItem('harpstudio_dock_tab_v1', tab);
@@ -943,6 +949,7 @@ export default function App() {
           onApplyMetronomePreset={handleApplyMetronomePreset}
           multitrackRackPluginEnabled={multitrackRackPluginEnabled}
           earTrainingPluginEnabled={earTrainingPluginEnabled}
+          chromaticMasteryPluginEnabled={chromaticMasteryPluginEnabled}
           onSubtitleStateChange={(sub) => {
             videoJianpuSubtitleRef.current = sub;
           }}
@@ -1238,29 +1245,43 @@ export default function App() {
 
         {/* 工作台扩展模块选项卡（一屏专注 / 按需切换） */}
         {(pluginTabs.length > 0 ||
+          chromaticMasteryPluginEnabled ||
           (uiMode === 'advanced' && (earTrainingPluginEnabled || multitrackRackPluginEnabled))) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#283042] bg-[#141821] px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#141821] px-3.5 py-2 shadow-lg">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {pluginTabs.length > 0 && (
                 <button
                   type="button"
                   onClick={() => selectStudioDockTab(studioDockTab === 'follow' ? 'none' : 'follow')}
-                  className={`rounded-full px-3 py-1 font-medium transition ${
+                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
                     studioDockTab === 'follow' || studioDockTab === 'all'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/45 shadow-[0_0_12px_rgba(16,185,129,0.22)]'
                       : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
                   }`}
                 >
                   动态简谱跟吹
                 </button>
               )}
+              {chromaticMasteryPluginEnabled && (
+                <button
+                  type="button"
+                  onClick={() => selectStudioDockTab(studioDockTab === 'chromatic' ? 'none' : 'chromatic')}
+                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
+                    studioDockTab === 'chromatic' || studioDockTab === 'all'
+                      ? 'bg-teal-500/20 text-teal-300 border border-teal-500/45 shadow-[0_0_12px_rgba(20,184,166,0.22)]'
+                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
+                  }`}
+                >
+                  半音阶 12 调
+                </button>
+              )}
               {uiMode === 'advanced' && earTrainingPluginEnabled && (
                 <button
                   type="button"
                   onClick={() => selectStudioDockTab(studioDockTab === 'ear' ? 'none' : 'ear')}
-                  className={`rounded-full px-3 py-1 font-medium transition ${
+                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
                     studioDockTab === 'ear' || studioDockTab === 'all'
-                      ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40'
+                      ? 'bg-violet-500/20 text-violet-300 border border-violet-500/45 shadow-[0_0_12px_rgba(139,92,246,0.22)]'
                       : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
                   }`}
                 >
@@ -1271,13 +1292,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => selectStudioDockTab(studioDockTab === 'tracks' ? 'none' : 'tracks')}
-                  className={`rounded-full px-3 py-1 font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
                     studioDockTab === 'tracks' || studioDockTab === 'all'
-                      ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-500/45 shadow-[0_0_12px_rgba(56,189,248,0.22)]'
                       : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
                   }`}
                 >
-                  多轨叠录机架 ({tracks.length})
+                  <span>多轨叠录机架</span>
+                  {tracks.length > 0 && (
+                    <span className="rounded-full bg-sky-500/25 px-1.5 py-0.2 font-mono text-[10px] font-bold">
+                      {tracks.length}
+                    </span>
+                  )}
                 </button>
               )}
             </div>
@@ -1285,7 +1311,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => selectStudioDockTab(studioDockTab === 'all' ? 'follow' : 'all')}
-                className={`rounded-full px-2.5 py-0.5 border transition ${
+                className={`rounded-full px-2.5 py-0.5 border active:scale-95 transition ${
                   studioDockTab === 'all'
                     ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
                     : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
@@ -1296,7 +1322,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => selectStudioDockTab('none')}
-                className={`rounded-full px-2.5 py-0.5 border transition ${
+                className={`rounded-full px-2.5 py-0.5 border active:scale-95 transition ${
                   studioDockTab === 'none'
                     ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
                     : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
@@ -1308,9 +1334,11 @@ export default function App() {
           </div>
         )}
 
-        {pluginTabs.length > 0 && (studioDockTab === 'follow' || studioDockTab === 'all') && (
+        {(pluginTabs.length > 0 || injectedChromaticTabs.length > 0) &&
+          (studioDockTab === 'follow' || studioDockTab === 'all') && (
           <FollowAlongPanel
-            tabs={pluginTabs}
+            tabs={[...injectedChromaticTabs, ...pluginTabs]}
+            externalTabId={externalFollowTabId}
             harmonicaType={harpType}
             harpKey={harpKey}
             onChangeHarpKey={(k) => {
@@ -1351,6 +1379,34 @@ export default function App() {
             onSubtitleStateChange={(sub) => {
               videoJianpuSubtitleRef.current = sub;
             }}
+          />
+        )}
+
+        {chromaticMasteryPluginEnabled &&
+          (studioDockTab === 'chromatic' || studioDockTab === 'all') && (
+          <ChromaticMasteryPanel
+            harmonicaType={harpType}
+            harpKey={harpKey}
+            chromaticTuning={chromaticTuning}
+            customHolesC={activePluginTuning?.holesC}
+            match={meter.match}
+            micActive={micActive}
+            onEnsureMic={async () => {
+              if (!micActive) await handleToggleMic();
+            }}
+            onSwitchToChromatic={() => {
+              setHarpType('chromatic12');
+              engine.setHarmonicaConfig('chromatic12', harpKey, diatonicTuning, chromaticTuning, activePluginTuning?.holesC);
+              setStatusMsg('已切换为 12孔半音阶口琴');
+            }}
+            onSendToFollowAlong={(tab) => {
+              setInjectedChromaticTabs([tab]);
+              setExternalFollowTabId(tab.id);
+              selectStudioDockTab('follow');
+              setStatusMsg(`已将「${tab.title}」发送至动态简谱跟吹舞台`);
+            }}
+            onTargetCueChange={setFollowAlongTargetCue}
+            onStatusMessage={setStatusMsg}
           />
         )}
 

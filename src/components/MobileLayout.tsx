@@ -9,7 +9,6 @@ import {
   Play,
   Download,
   Video,
-  Monitor,
   X,
 } from 'lucide-react';
 import {
@@ -36,6 +35,7 @@ import { ThemePreference } from './HeaderBar';
 import { HarmonicaVisualizer } from './HarmonicaVisualizer';
 import { FollowAlongPanel } from './FollowAlongPanel';
 import { EarTrainingPanel } from './EarTrainingPanel';
+import { ChromaticMasteryPanel } from './ChromaticMasteryPanel';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import type { BackingSectionMarker } from '../core/projectSerializer';
 import { MetronomeBar } from './MetronomeBar';
@@ -103,6 +103,7 @@ export interface MobileLayoutProps {
   onApplyMetronomePreset: (preset: PluginMetronomePreset) => void;
   multitrackRackPluginEnabled: boolean;
   earTrainingPluginEnabled?: boolean;
+  chromaticMasteryPluginEnabled?: boolean;
   onSubtitleStateChange?: (sub: VideoJianpuSubtitle | undefined) => void;
   onSmartMasterTrack?: (id: string) => void;
   onSplitTrackTakes?: (id: string) => void;
@@ -242,6 +243,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
     onApplyMetronomePreset,
     multitrackRackPluginEnabled,
     earTrainingPluginEnabled = true,
+    chromaticMasteryPluginEnabled = true,
     onSubtitleStateChange,
     onSmartMasterTrack,
     onSplitTrackTakes,
@@ -309,27 +311,47 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
 
   const [activeTab, setActiveTab] = React.useState<MobileTab>('stage');
   const [showHarpPicker, setShowHarpPicker] = React.useState(false);
+  const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
+  const [externalTabId, setExternalTabId] = React.useState<string | null>(null);
+  const [toastVisible, setToastVisible] = React.useState(false);
+  const toastInitRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!toastInitRef.current) {
+      toastInitRef.current = true;
+      return;
+    }
+    if (!statusMsg) return;
+    setToastVisible(true);
+    const timer = window.setTimeout(() => setToastVisible(false), 2800);
+    return () => window.clearTimeout(timer);
+  }, [statusMsg]);
 
   const meterPct = Math.min(100, Math.round(meter.peak * 135));
+  const showThumbBar = activeTab === 'stage' || activeTab === 'studio';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0c0e14] text-slate-100 pb-20">
-      {/* 顶部精简栏 */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[#283042] bg-[#141821]/95 px-3 py-2 backdrop-blur-md">
+    <div
+      className={`flex min-h-screen flex-col bg-[#0c0e14] text-slate-100 ${
+        showThumbBar ? 'pb-32' : 'pb-20'
+      }`}
+    >
+      {/* 顶部精简栏（适配 20:9 挖孔屏安全区） */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2.5 border-b border-white/[0.08] bg-[#141821]/95 px-3.5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md">
         <button
           type="button"
           onClick={() => setShowHarpPicker(true)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-sky-500/35 bg-sky-500/15 px-3.5 py-1.5 text-xs font-semibold text-sky-300 active:scale-95 transition"
         >
-          <Music2 className="h-3.5 w-3.5" />
-          <span className="truncate max-w-[130px]">
+          <Music2 className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate max-w-[145px]">
             {t.harpTypes[harpType]} · {harpKey}
           </span>
         </button>
 
         {/* 迷你电平条 */}
-        <div className="flex flex-1 max-w-[90px] items-center gap-1.5">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#0c0e14] border border-[#283042]">
+        <div className="flex flex-1 max-w-[100px] items-center gap-1.5">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#090c12] border border-white/[0.06]">
             <div
               className={`h-full transition-all duration-75 ${
                 meter.clipping ? 'bg-rose-500' : meterPct > 75 ? 'bg-amber-400' : 'bg-emerald-400'
@@ -338,32 +360,22 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
             />
           </div>
           <span
-            className={`h-2 w-2 rounded-full ${meter.clipping ? 'bg-rose-500 animate-ping' : 'bg-slate-700'}`}
+            className={`h-2 w-2 shrink-0 rounded-full ${meter.clipping ? 'bg-rose-500 animate-ping' : 'bg-slate-700'}`}
           />
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleMic}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-              micActive
-                ? 'bg-emerald-500 text-slate-950'
-                : 'bg-sky-500 text-slate-950'
-            }`}
-          >
-            <Mic className="h-3.5 w-3.5" />
-            {micActive ? '已开' : '开麦'}
-          </button>
-          <button
-            type="button"
-            onClick={onSwitchToDesktop}
-            title="切换回桌面端布局"
-            className="rounded-full border border-[#283042] bg-[#0c0e14] p-1.5 text-slate-400 hover:text-sky-300"
-          >
-            <Monitor className="h-4 w-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onToggleMic}
+          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold active:scale-95 transition ${
+            micActive
+              ? 'bg-emerald-500 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.4)]'
+              : 'bg-sky-500 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.35)]'
+          }`}
+        >
+          <Mic className="h-3.5 w-3.5" />
+          {micActive ? '已开麦' : '开麦'}
+        </button>
       </header>
 
       {/* 主内容区 */}
@@ -385,9 +397,10 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
               a4Hz={a4Hz}
               onChangeA4Hz={onChangeA4Hz}
             />
-            {pluginTabs.length > 0 && (
+            {(pluginTabs.length > 0 || injectedChromaticTabs.length > 0) && (
               <FollowAlongPanel
-                tabs={pluginTabs}
+                tabs={[...injectedChromaticTabs, ...pluginTabs]}
+                externalTabId={externalTabId}
                 harmonicaType={harpType}
                 harpKey={harpKey}
                 onChangeHarpKey={onChangeHarpKey}
@@ -421,6 +434,25 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
                 match={meter.match}
                 micActive={micActive}
                 onEnsureMic={onEnsureMic}
+                onStatusMessage={onStatusMessage}
+              />
+            )}
+            {chromaticMasteryPluginEnabled && (
+              <ChromaticMasteryPanel
+                harmonicaType={harpType}
+                harpKey={harpKey}
+                chromaticTuning={chromaticTuning}
+                customHolesC={activeCustomHolesC}
+                match={meter.match}
+                micActive={micActive}
+                onEnsureMic={onEnsureMic}
+                onSwitchToChromatic={() => onChangeHarpType('chromatic12')}
+                onSendToFollowAlong={(tab) => {
+                  setInjectedChromaticTabs([tab]);
+                  setExternalTabId(tab.id);
+                  onStatusMessage(`已将「${tab.title}」发送至上方动态简谱跟吹舞台`);
+                }}
+                onTargetCueChange={onFollowAlongTargetCueChange}
                 onStatusMessage={onStatusMessage}
               />
             )}
@@ -696,13 +728,84 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
             onOpenProject={onOpenProject}
             onSaveProject={onSaveProject}
             onOpenHelp={onOpenHelp}
+            onSwitchToDesktop={onSwitchToDesktop}
             statusMsg={statusMsg}
           />
         )}
       </main>
 
+      {/* 20:9 拇指热区悬浮快捷控制条（舞台与录音页可见） */}
+      {showThumbBar && (
+        <div
+          className="fixed left-3 right-3 z-30 flex items-center gap-2 rounded-2xl border border-white/[0.1] bg-[#141821]/92 px-3 py-2 shadow-[0_8px_28px_-6px_rgba(0,0,0,0.8)] backdrop-blur-md"
+          style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom))' }}
+        >
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            disabled={!track}
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] text-xs font-semibold text-slate-200 active:scale-95 disabled:opacity-40 transition"
+          >
+            {isPlaying ? <Square className="h-3.5 w-3.5 text-sky-400" /> : <Play className="h-3.5 w-3.5 text-sky-400" />}
+            <span>{isPlaying ? '暂停' : '播放伴奏'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleRecord}
+            className={`inline-flex h-10 flex-[1.2] items-center justify-center gap-1.5 rounded-xl text-xs font-bold active:scale-95 transition ${
+              isRecording || countInBeat !== null
+                ? 'bg-rose-600 text-white animate-pulse'
+                : 'bg-rose-500 text-white shadow-[0_4px_14px_-4px_rgba(244,63,94,0.5)]'
+            }`}
+          >
+            {isRecording || countInBeat !== null ? (
+              <Square className="h-3.5 w-3.5" />
+            ) : (
+              <Circle className="h-3.5 w-3.5 fill-current" />
+            )}
+            <span>
+              {countInBeat !== null
+                ? `预备拍 ${countInBeat}`
+                : isRecording
+                  ? '停止录音'
+                  : '一键录音'}
+            </span>
+          </button>
+
+          {metronomePluginEnabled && (
+            <button
+              type="button"
+              onClick={onToggleMetro}
+              className={`inline-flex h-10 items-center justify-center rounded-xl border px-3 text-xs font-semibold active:scale-95 transition ${
+                metroEnabled
+                  ? 'border-emerald-500/45 bg-emerald-500/20 text-emerald-300'
+                  : 'border-[#283042] bg-[#0c0e14] text-slate-300'
+              }`}
+            >
+              {metroBpm}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 移动端浮动玻璃胶囊 Toast */}
+      {toastVisible && (
+        <div
+          className="hs-fade-in fixed left-1/2 z-40 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-white/[0.12] bg-[#141821]/95 px-4 py-2 text-xs text-slate-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.85)] backdrop-blur-md"
+          style={{
+            bottom: showThumbBar
+              ? 'calc(7.75rem + env(safe-area-inset-bottom))'
+              : 'calc(4.5rem + env(safe-area-inset-bottom))',
+          }}
+        >
+          <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+          <span className="truncate">{statusMsg}</span>
+        </div>
+      )}
+
       {/* 底部 4-Tab 导航栏 */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-4 border-t border-[#283042] bg-[#141821]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-4 border-t border-white/[0.08] bg-[#141821]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
         {(
           [
             { id: 'stage', label: '舞台', icon: Music2 },
@@ -718,10 +821,13 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium transition ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium active:scale-95 transition ${
                 active ? 'text-sky-400' : 'text-slate-400'
               }`}
             >
+              {active && (
+                <span className="absolute top-0 h-0.5 w-8 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+              )}
               <Icon className="h-4 w-4" />
               <span>{tab.label}</span>
             </button>
@@ -733,7 +839,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
       {countInBeat !== null && (
         <div
           onClick={onToggleRecord}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-md"
         >
           <span className="text-xs uppercase tracking-widest text-amber-300">预备拍 Count-in</span>
           <span className="my-2 font-mono text-8xl font-black text-amber-400 animate-pulse">
@@ -743,10 +849,16 @@ export const MobileLayout: React.FC<MobileLayoutProps> = (props) => {
         </div>
       )}
 
-      {/* 口琴型号与调性底部选择器 */}
+      {/* 口琴型号与调性底部 Bottom Sheet 抽屉 */}
       {showHarpPicker && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/65 backdrop-blur-sm">
-          <div className="w-full rounded-t-2xl border-t border-[#283042] bg-[#141821] p-5 space-y-4">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowHarpPicker(false);
+          }}
+          className="fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-md"
+        >
+          <div className="hs-fade-in w-full rounded-t-3xl border-t border-white/[0.1] bg-[#141821] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-16px_48px_rgba(0,0,0,0.75)] space-y-4">
+            <div className="mx-auto h-1 w-10 rounded-full bg-slate-600/80" />
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-slate-100">选择口琴与调性</span>
               <button

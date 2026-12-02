@@ -542,6 +542,17 @@ export const BUILTIN_EAR_TRAINING_PLUGIN: HarpStudioPlugin = {
   isBuiltin: true,
 };
 
+/** 内置示例插件 7：半音阶 12 调基本功与推杆专项训练营 */
+export const BUILTIN_CHROMATIC_MASTERY_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.chromatic-mastery',
+  name: '半音阶 12 调音阶与推杆基本功',
+  version: '1.0.0',
+  author: 'HarpStudio Official',
+  description:
+    '覆盖 12 调大/小调、和声/旋律小调、半音阶与三/属七琶音，实时标注推杆动作并支持卡点过关与打卡记录',
+  isBuiltin: true,
+};
+
 const REQUIRED_THEME_VARS: (keyof PluginTheme['vars'])[] = [
   'bg',
   'panel',
