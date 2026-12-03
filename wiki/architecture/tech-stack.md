@@ -1,26 +1,25 @@
 # 技术栈选型与环境评估
 
-## 1. 本机开发环境现状（2026-11-26 实测）
+## 1. 本机开发环境现状（2026-12-03 更新）
 
 | 工具 | 状态 | 说明 |
 | :--- | :--- | :--- |
-| `node` / `npm` | ✅ 已安装 | `D:\Program Files\nodejs\`，可直接用于桌面端与前端构建 |
+| `node` / `npm` | ✅ 已安装 | `D:\Program Files\nodejs\`，用于前端构建与 Tauri CLI |
 | `git` | ✅ 已安装 | `d:\Program Files\Git\cmd\git.exe` |
-| `python` | ⚠️ 仅系统路径占位 | 需确认或按需安装 |
-| `rustc` / `cargo` / `cl` / `cmake` | ❌ 未安装 | 暂无本地原生 C++/Rust 编译工具链 |
+| `rustc` / `cargo` / `MSVC` | ✅ 已安装 | `rustc 1.100.1` + VS 2022 BuildTools (`MSVC 14.44.35207`)，用于 Tauri 2 与 Rust DSP/WASAPI 编译 |
 | `ffmpeg` | ❌ 未安装 | 后续视频合成或格式扩展可按需引入静态二进制 |
 
-## 2. 核心技术栈
+## 2. 核心技术栈（Route B：Tauri 2 + Rust + React，2026-12-03 起聚焦 Windows）
 
-- **桌面容器**：**Electron**（稳定、Windows 打包成熟，原生支持 Web Audio API 与本地文件系统读写）
-- **前端界面**：**React + TypeScript + Vite + Tailwind CSS**（快速构建波形图、电平表、动态口琴琴格 UI）
-- **音频处理核心**：**Web Audio API + `AudioWorklet` + WebAssembly**
-  - 实时低延迟 DSP（滤波、压缩、限幅、过载、混响）运行在独立音频线程（`AudioWorkletProcessor`）。
-  - 伴奏移调/变速采用开源 **SoundTouchJS** 或 **Rubberband WASM**。
-  - 实时音高识别采用 **YIN 算法**（纯 TS/WASM 实现，零外部依赖）。
-- **音频编解码与导出**：浏览器原生 `AudioContext.decodeAudioData` 解码常见格式（MP3/WAV/OGG/FLAC）；WAV 编码直出（零依赖），MP3 编码使用 `lamejs` 或随包附带轻量编码器。
+- **桌面容器**：**Tauri 2**（Windows WebView2 + NSIS，替代 Electron 作为主桌面容器；详见 [ADR-003](../decisions/adr-003-windows-tauri-rust.md)）
+- **前端界面**：**React + TypeScript + Vite + Tailwind CSS**（保留现有 UI 工作台、`src/core/` 与插件生态）
+- **原生音频与 DSP 后端 (`src-tauri/`)**：**Rust + `cpal` (WASAPI)**
+  - `src-tauri/src/dsp/`：YIN 音高检测（`pitch_yin.rs`）、Cooley-Tukey STFT 频谱降噪（`denoise.rs`）、EBU R128 `-14 LUFS` 响度标准化（`loudness.rs`）。
+  - `src-tauri/src/audio/engine.rs`：基于 `cpal 0.15` 的 Windows WASAPI 原生输入/输出设备枚举、独立采集线程、实时电平/音高帧轮询与测试音输出。
+- **Web Audio 兼容层**：`AudioContext` + `AudioWorklet` + 纯 TS DSP 作为浏览器独立调试回退及多轨混音管线。
+- **音频编解码与导出**：`AudioContext.decodeAudioData` 解码常见格式（MP3/WAV/OGG/FLAC）；WAV 编码直出（零依赖），MP3 编码使用 `lamejs`（320kbps）。
 
-## 3. 实际代码目录结构（全端同步 · 跨平台解耦）
+## 3. 实际代码目录结构（Windows Tauri 2 单端主力，Mac/Android 冻结于 v0.45）
 
 > 遵循 [ADR-002](../decisions/adr-002-cross-platform-decoupling.md)：`src/core/` 与 `src/components/` 严禁直接调用 Node.js 或 Electron API，所有系统能力通过 `src/adapters/` 注入；Windows（`harp-studio`，NSIS 安装包 + 绿色 ZIP）、macOS（`harp-studio-mac`，`arm64`/`x64` DMG/ZIP）与 Android（`harp-studio-android`，Capacitor APK）共享同一套 `src/` 与统一版本号（当前 `v0.36`）。
 

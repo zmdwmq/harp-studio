@@ -553,6 +553,17 @@ export const BUILTIN_CHROMATIC_MASTERY_PLUGIN: HarpStudioPlugin = {
   isBuiltin: true,
 };
 
+/** 内置示例插件 8：边录边记 · 复盘简谱轨 */
+export const BUILTIN_LIVE_TAB_TRANSCRIBER_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.live-tab-transcriber',
+  name: '边录边记 · 复盘简谱轨',
+  version: '1.0.0',
+  author: 'HarpStudio Official',
+  description:
+    '录音或吹奏时实时采集 YIN 音高与孔位，自动生成带音分准度统计的口琴复盘简谱，支持一键发送至动态跟吹舞台',
+  isBuiltin: true,
+};
+
 const REQUIRED_THEME_VARS: (keyof PluginTheme['vars'])[] = [
   'bg',
   'panel',

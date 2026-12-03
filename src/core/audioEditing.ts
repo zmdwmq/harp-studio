@@ -125,3 +125,197 @@ export function removeClicksDeClicker(
 
   return { output, clicksRemoved };
 }
+
+/**
+ * 智能压呼吸声（De-Breath）：识别非乐音的换气声段（中低 RMS + 高过零率无调性气声），
+ * 平滑衰减指定分贝（默认 -12dB），保留自然空气感而不产生死静音断层。
+ */
+export function attenuateBreathSegments(
+  samples: Float32Array,
+  sampleRate: number,
+  attenuationDb = 12
+): { output: Float32Array; breathRegions: number } {
+  const n = samples.length;
+  const output = new Float32Array(samples);
+  if (n < 256 || sampleRate <= 0) {
+    return { output, breathRegions: 0 };
+  }
+
+  const frameLen = Math.max(64, Math.floor(sampleRate * 0.02)); // 20ms
+  const hop = Math.max(32, Math.floor(sampleRate * 0.01)); // 10ms
+  const numFrames = Math.floor((n - frameLen) / hop) + 1;
+  if (numFrames <= 0) return { output, breathRegions: 0 };
+
+  const isBreathFrame = new Uint8Array(numFrames);
+  const minRms = 0.003; // ~ -50 dBFS
+  const maxRms = 0.14; // ~ -17 dBFS (强吹乐音通常高于此或过零率较低)
+
+  for (let f = 0; f < numFrames; f++) {
+    const start = f * hop;
+    let sumSq = 0;
+    let zc = 0;
+    let prev = samples[start];
+    for (let i = 0; i < frameLen; i++) {
+      const cur = samples[start + i];
+      sumSq += cur * cur;
+      if (i > 0 && ((cur >= 0 && prev < 0) || (cur < 0 && prev >= 0))) {
+        zc++;
+      }
+      prev = cur;
+    }
+    const rms = Math.sqrt(sumSq / frameLen);
+    const zcr = zc / frameLen;
+    if (rms >= minRms && rms <= maxRms && zcr >= 0.14) {
+      isBreathFrame[f] = 1;
+    }
+  }
+
+  // 合并短间隔并过滤过短孤立帧（至少连续 4 帧 ≈ 50ms）
+  const targetGain = Math.pow(10, -Math.max(3, attenuationDb) / 20);
+  const gainCurve = new Float32Array(n).fill(1.0);
+  let breathRegions = 0;
+  let f = 0;
+  while (f < numFrames) {
+    if (isBreathFrame[f] === 1) {
+      let endF = f + 1;
+      while (endF < numFrames && isBreathFrame[endF] === 1) {
+        endF++;
+      }
+      if (endF - f >= 4) {
+        breathRegions++;
+        const sIdx = f * hop;
+        const eIdx = Math.min(n, endF * hop + frameLen);
+        for (let i = sIdx; i < eIdx; i++) {
+          gainCurve[i] = Math.min(gainCurve[i], targetGain);
+        }
+      }
+      f = endF;
+    } else {
+      f++;
+    }
+  }
+
+  if (breathRegions === 0) return { output, breathRegions: 0 };
+
+  // 25ms 平滑包络防止增益突变咔哒
+  const smoothAlpha = Math.exp(-1 / Math.max(1, sampleRate * 0.015));
+  let smoothed = 1.0;
+  for (let i = 0; i < n; i++) {
+    smoothed = smoothAlpha * smoothed + (1 - smoothAlpha) * gainCurve[i];
+    output[i] *= smoothed;
+  }
+  return { output, breathRegions };
+}
+
+/**
+ * 动态防喷麦（Dynamic De-Pop）：检测 120Hz 以下极低频气流冲击短脉冲，仅在喷麦瞬间动态衰减低频。
+ */
+export function suppressAirPops(
+  samples: Float32Array,
+  sampleRate: number,
+  attenuationDb = 10
+): { output: Float32Array; popsSuppressed: number } {
+  const n = samples.length;
+  const output = new Float32Array(samples);
+  if (n < 256 || sampleRate <= 0) {
+    return { output, popsSuppressed: 0 };
+  }
+
+  // 分离 <120Hz 低频气流与 >120Hz 高通乐音
+  const lpAlpha = 1 - Math.exp((-2 * Math.PI * 120) / sampleRate);
+  const lowBand = new Float32Array(n);
+  const highBand = new Float32Array(n);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    lp += lpAlpha * (samples[i] - lp);
+    lowBand[i] = lp;
+    highBand[i] = samples[i] - lp;
+  }
+
+  const frameLen = Math.max(64, Math.floor(sampleRate * 0.02));
+  const hop = Math.max(32, Math.floor(sampleRate * 0.01));
+  const numFrames = Math.floor((n - frameLen) / hop) + 1;
+  const targetLowGain = Math.pow(10, -Math.max(3, attenuationDb) / 20);
+  const lowGainCurve = new Float32Array(n).fill(1.0);
+  let popsSuppressed = 0;
+
+  for (let f = 0; f < numFrames; f++) {
+    const start = f * hop;
+    let lowSq = 0;
+    let highSq = 0;
+    for (let i = 0; i < frameLen; i++) {
+      const l = lowBand[start + i];
+      const h = highBand[start + i];
+      lowSq += l * l;
+      highSq += h * h;
+    }
+    const lowRms = Math.sqrt(lowSq / frameLen);
+    const highRms = Math.sqrt(highSq / frameLen);
+    if (lowRms > 0.08 && lowRms > highRms * 1.8) {
+      popsSuppressed++;
+      const end = Math.min(n, start + frameLen);
+      for (let i = start; i < end; i++) {
+        lowGainCurve[i] = Math.min(lowGainCurve[i], targetLowGain);
+      }
+    }
+  }
+
+  if (popsSuppressed === 0) return { output, popsSuppressed: 0 };
+
+  const smoothAlpha = Math.exp(-1 / Math.max(1, sampleRate * 0.01));
+  let smoothed = 1.0;
+  for (let i = 0; i < n; i++) {
+    smoothed = smoothAlpha * smoothed + (1 - smoothAlpha) * lowGainCurve[i];
+    output[i] = highBand[i] + lowBand[i] * smoothed;
+  }
+  return { output, popsSuppressed };
+}
+
+/**
+ * 多轨试唱精选拼合（Comping）：将多段切片按顺序以平滑交叉淡入淡出（Crossfade）无缝拼接。
+ */
+export function compAudioSegments(
+  segments: { samples: Float32Array; startSec: number; endSec: number }[],
+  sampleRate: number,
+  crossfadeMs = 15
+): Float32Array {
+  if (segments.length === 0 || sampleRate <= 0) return new Float32Array(0);
+
+  const slices: Float32Array[] = [];
+  for (const seg of segments) {
+    const len = seg.samples.length;
+    if (len === 0) continue;
+    const sIdx = Math.max(0, Math.min(len - 1, Math.floor(seg.startSec * sampleRate)));
+    const eIdx = Math.max(sIdx + 1, Math.min(len, Math.floor(seg.endSec * sampleRate)));
+    slices.push(seg.samples.slice(sIdx, eIdx));
+  }
+  if (slices.length === 0) return new Float32Array(0);
+
+  const fadeSamples = Math.max(1, Math.floor((crossfadeMs / 1000) * sampleRate));
+  let totalLen = slices[0].length;
+  for (let i = 1; i < slices.length; i++) {
+    const overlap = Math.min(fadeSamples, Math.floor(slices[i - 1].length / 2), Math.floor(slices[i].length / 2));
+    totalLen += slices[i].length - overlap;
+  }
+
+  const out = new Float32Array(totalLen);
+  out.set(slices[0], 0);
+  let writePos = slices[0].length;
+
+  for (let i = 1; i < slices.length; i++) {
+    const prev = slices[i - 1];
+    const cur = slices[i];
+    const overlap = Math.min(fadeSamples, Math.floor(prev.length / 2), Math.floor(cur.length / 2));
+    const spliceStart = writePos - overlap;
+
+    for (let k = 0; k < overlap; k++) {
+      const t = (k + 1) / (overlap + 1);
+      const fadeOut = Math.cos(t * Math.PI * 0.5);
+      const fadeIn = Math.sin(t * Math.PI * 0.5);
+      out[spliceStart + k] = out[spliceStart + k] * fadeOut + cur[k] * fadeIn;
+    }
+    out.set(cur.subarray(overlap), writePos);
+    writePos += cur.length - overlap;
+  }
+  return out;
+}

@@ -2,38 +2,47 @@
 
 # HarpStudio · 口琴录音工坊
 
-> 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Web / Electron 桌面端）。
+> 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Windows 原生 **Tauri 2 + Rust + WASAPI** / Web 版）。
 
-- **直接下载（Windows 安装包 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `HarpStudio-Setup-*.exe`（标准安装版）或 `.zip`（解压即用绿色版），启动更快、无需每次自解压。
+- **直接下载（Windows 安装包 · 仅 ~2.3 MiB）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（基于 Tauri 2 + WebView2 + Rust 后端，安装轻快）。
 
 ## 核心功能
 
-- **防爆音与口琴专属音色**：内置压缩/限幅、混响及清亮民谣、半音阶、布鲁斯电子管过载等一键 DSP 预设。
-- **实时音准与孔位舞台（可折叠）**：支持十孔布鲁斯与半音阶口琴孔位映射、标准音高 / 口琴高八度切换、简谱显示与压音可视化。
-- **伴奏练琴工具**：伴奏导入、升降调移调、变速不变调与 AB 段循环练习。
-- **多轨叠录机架（可折叠）**：支持多轨录制、音量/声像调节与 WAV/MP3 导出。
-- **插件扩展体系**：支持通过 `HarpStudioPlugin`（[src/core/pluginSystem.ts](src/core/pluginSystem.ts)）扩展 DSP 音色预设、自定义调弦、界面主题（`PluginTheme`）、快捷动作及音高/录音钩子。
+- **Tauri 2 + Rust 原生后端与 WASAPI 引擎**：
+  - 将 YIN 实时音高检测、STFT 频谱降噪、`-14 LUFS` 响度标准化及 **FLAC 无损压缩导出**迁入 Rust 后端计算。
+  - 支持在「设备/偏好」中切换 **WebAudio 实时效果链** 或 **原生 WASAPI (`cpal`) 低延迟采集**。
+- **16:9 宽屏双栏工作台**：固定顶部栏与底部状态栏，左右两栏等高独立滚动（左主舞台：伴奏波形、口琴孔位/音准、节拍器与练琴插件；右控制台：DSP 音色预设、录音导出与多轨机架）。
+- **专业口琴录音与精修工具链**：
+  - 支持 Count-In 预备拍、A-B Punch-In 局部补录、多轨叠录与 **15 步音轨编辑撤销/重做栈（`Ctrl+Z` / `Ctrl+Y`）**。
+  - 支持波形拖拽框选、**选区试听**、**多轨精选拼合（Comping · 15ms Crossfade）**、**De-Clicker 消咔哒**、**智能压呼吸声（De-Breath）** 与 **动态防喷麦（De-Pop）**。
+  - 支持无损 **WAV**、**FLAC**、320kbps **MP3** 与 **720p 动态简谱视频**导出，以及 `.harpproj` 工程保存/恢复。
+- **口琴实时舞台与内置插件生态**：
+  - 支持十孔布鲁斯、12/16 孔半音阶与 24 孔复音口琴映射、12 把位伴奏移调换算与调琴频率监测。
+  - 内置「动态简谱跟吹」「半音阶 12 调基本功」「听音找孔」「**边录边记 · 复盘简谱轨**」等可开关插件。
 
 ## 快速开始
 
-```bash
-# 安装依赖
+```powershell
+# 安装前端依赖
 npm install
 
-# 启动 Web 开发服务器
+# 启动 Web 开发调试
 npm run dev
 
-# 启动 Electron 桌面端开发环境
-npm run electron:dev
+# 启动 Windows Tauri 2 + Rust 开发窗口（需已安装 Rustup 与 MSVC BuildTools）
+npm run tauri:dev
 
-# 运行单元测试
+# 运行前端单元测试 & 类型检查
+npm run typecheck
 npm test
 
-# 构建生产包
-npm run build
+# 运行 Rust 后端测试与 Clippy 检查
+cd src-tauri
+cargo test
+cargo clippy --all-targets -- -D warnings
 
-# 打包 Windows 便携版 (.exe)
-npm run dist:win
+# 打包 Windows NSIS 安装包 (输出至 src-tauri/target/release/bundle/nsis/)
+npm run tauri:build
 ```
 
 ## 参与插件开发
@@ -42,6 +51,8 @@ npm run dist:win
 - `presets`：自定义 DSP 音色预设
 - `tunings`：自定义口琴调弦排列
 - `themes`：自定义界面配色主题（`--hs-*` 变量）
+- `tabs`：动态简谱曲谱
+- `metronomePresets`：节拍器节奏型预设
 - `actions`：快捷工具动作
 - `onPitchDetected` / `onRecordingComplete`：实时音高与录音完成钩子
 
@@ -50,6 +61,7 @@ npm run dist:win
 ## 项目管理与文档（LLM-Wiki）
 
 - 知识库入口：[wiki/index.md](wiki/index.md)
+- 架构决策（含 Route B Windows 单端 Rust 重构）：[wiki/decisions/adr-003-windows-tauri-rust.md](wiki/decisions/adr-003-windows-tauri-rust.md)
 - 变更日志：[wiki/log.md](wiki/log.md)
 - 协同与维护规范：[AGENTS.md](AGENTS.md)
 - 原始资料归档：[raw/](raw/)

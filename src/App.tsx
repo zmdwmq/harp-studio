@@ -17,7 +17,7 @@ import { TRANSLATIONS } from './core/i18n';
 import { APP_VERSION } from './core/version';
 import type { PluginHostContext, PluginMetronomePreset } from './core/pluginSystem';
 import type { BackingSectionMarker } from './core/projectSerializer';
-import { platformAdapter } from './adapters/platformAdapter';
+import { platformAdapter, isTauriRuntime } from './adapters/platformAdapter';
 import { HeaderBar } from './components/HeaderBar';
 import { WaveformPanel } from './components/WaveformPanel';
 import { HarmonicaVisualizer } from './components/HarmonicaVisualizer';
@@ -28,10 +28,10 @@ import { HelpModal, OnboardingModal, ScrollingTipsTicker } from './components/He
 import { CircleOfFifthsModal } from './components/CircleOfFifthsModal';
 import { PluginManagerModal } from './components/PluginManagerModal';
 import { PedalConfigModal } from './components/PedalConfigModal';
-import { MobileLayout } from './components/MobileLayout';
 import { FollowAlongPanel } from './components/FollowAlongPanel';
 import { EarTrainingPanel } from './components/EarTrainingPanel';
 import { ChromaticMasteryPanel } from './components/ChromaticMasteryPanel';
+import { LiveTabTranscriberPanel } from './components/LiveTabTranscriberPanel';
 import type { PluginTabSong } from './core/pluginSystem';
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
@@ -131,6 +131,7 @@ export default function App() {
     multitrackRackPluginEnabled,
     earTrainingPluginEnabled,
     chromaticMasteryPluginEnabled,
+    liveTabTranscriberPluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,
@@ -142,8 +143,6 @@ export default function App() {
   const {
     uiMode,
     setUiMode,
-    setLayoutMode,
-    useMobileLayout,
     themePref,
     setThemePref,
     locale,
@@ -240,15 +239,26 @@ export default function App() {
   const [isSamplingNoise, setIsSamplingNoise] = React.useState(false);
   const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
   const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
+  const [audioBackend, setAudioBackend] = React.useState<'webaudio' | 'wasapi'>('webaudio');
   const [showRecSettings, setShowRecSettings] = React.useState(false);
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
   const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
   const [externalFollowTabId, setExternalFollowTabId] = React.useState<string | null>(null);
 
-  const [studioDockTab, setStudioDockTab] = React.useState<'follow' | 'chromatic' | 'ear' | 'tracks' | 'all' | 'none'>(() => {
+  const [studioDockTab, setStudioDockTab] = React.useState<
+    'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none'
+  >(() => {
     try {
       const saved = localStorage.getItem('harpstudio_dock_tab_v1');
-      if (saved === 'follow' || saved === 'chromatic' || saved === 'ear' || saved === 'tracks' || saved === 'all' || saved === 'none') {
+      if (
+        saved === 'follow' ||
+        saved === 'chromatic' ||
+        saved === 'ear' ||
+        saved === 'transcriber' ||
+        saved === 'tracks' ||
+        saved === 'all' ||
+        saved === 'none'
+      ) {
         return saved;
       }
     } catch {
@@ -257,7 +267,9 @@ export default function App() {
     return 'follow';
   });
 
-  const selectStudioDockTab = (tab: 'follow' | 'chromatic' | 'ear' | 'tracks' | 'all' | 'none') => {
+  const selectStudioDockTab = (
+    tab: 'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none'
+  ) => {
     setStudioDockTab(tab);
     try {
       localStorage.setItem('harpstudio_dock_tab_v1', tab);
@@ -508,7 +520,7 @@ export default function App() {
       await handleToggleMic();
     }
     if (isRecording) {
-      const created = engine.stopRecording();
+      const created = await engine.stopRecordingAuto();
       setIsRecording(false);
       setIsPlaying(false);
       setTracks(engine.getTracks());
@@ -648,8 +660,8 @@ export default function App() {
     }
   };
 
-  const handleDenoiseTrack = (trackId: string) => {
-    const res = engine.denoiseTrack(trackId);
+  const handleDenoiseTrack = async (trackId: string) => {
+    const res = await engine.denoiseTrack(trackId);
     if (!res) return;
     setTracks(res.tracks);
     setStatusMsg(
@@ -683,6 +695,76 @@ export default function App() {
     setTracks(next);
     setStatusMsg(`已裁剪保留区间 ${startSec.toFixed(2)}s–${endSec.toFixed(2)}s（时间轴已自动对齐）`);
   };
+
+  const handleDebreathTrack = (trackId: string) => {
+    const res = engine.debreathTrack(trackId);
+    if (!res) return;
+    setTracks(res.tracks);
+    setStatusMsg(
+      res.breathRegions > 0
+        ? `🌬️ 已智能压低 ${res.breathRegions} 处换气呼吸声 (-12dB)`
+        : '未检测到明显独立换气声段，干声保持原样'
+    );
+  };
+
+  const handleDepopTrack = (trackId: string) => {
+    const res = engine.depopTrack(trackId);
+    if (!res) return;
+    setTracks(res.tracks);
+    setStatusMsg(
+      res.popsSuppressed > 0
+        ? `🛡️ 已动态抑制 ${res.popsSuppressed} 处低频气流喷麦冲击`
+        : '未检测到明显低频喷麦冲击，干声保持原样'
+    );
+  };
+
+  const handleCompTracks = (
+    selections: { trackId: string; startSec: number; endSec: number }[]
+  ) => {
+    const next = engine.compTracks(selections);
+    if (!next) {
+      setStatusMsg('精选拼合失败：请确认至少包含一个有效时间片段');
+      return;
+    }
+    setTracks(next);
+    setStatusMsg(`✓ 已将 ${selections.length} 段精选片段交叉淡入淡出拼合为新主轨`);
+  };
+
+  const handleUndoTrackEdit = React.useCallback(() => {
+    const prev = engine.undoTrackEdit();
+    if (!prev) return;
+    setTracks(prev);
+    setStatusMsg('↩ 已撤销上一步音轨编辑');
+  }, [engine]);
+
+  const handleRedoTrackEdit = React.useCallback(() => {
+    const next = engine.redoTrackEdit();
+    if (!next) return;
+    setTracks(next);
+    setStatusMsg('↪ 已重做音轨编辑');
+  }, [engine]);
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          if (engine.canUndo()) {
+            e.preventDefault();
+            handleUndoTrackEdit();
+          }
+        } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+          if (engine.canRedo()) {
+            e.preventDefault();
+            handleRedoTrackEdit();
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [engine, handleUndoTrackEdit, handleRedoTrackEdit]);
 
   const handleCalibrateLatency = async () => {
     if (isCalibrating || isRecording) return;
@@ -855,207 +937,9 @@ export default function App() {
         if (e.currentTarget === e.target) setIsDraggingAudio(false);
       }}
       onDrop={(e) => void handleDropAudioFile(e)}
-      className="relative flex min-h-screen flex-col bg-[#0c0e14] text-slate-100"
+      className="relative flex h-screen flex-col overflow-hidden bg-[#0c0e14] text-slate-100"
     >
-      {useMobileLayout ? (
-        <MobileLayout
-          t={t}
-          locale={locale}
-          onChangeLocale={setLocale}
-          themePref={themePref}
-          pluginThemes={pluginThemes}
-          onChangeTheme={setThemePref}
-          harpType={harpType}
-          harpKey={harpKey}
-          diatonicTuning={diatonicTuning}
-          chromaticTuning={chromaticTuning}
-          pluginTunings={pluginTunings}
-          selectedPluginTuningId={selectedPluginTuningId}
-          activeCustomHolesC={activePluginTuning?.holesC}
-          onChangeHarpType={(ht) => {
-            setHarpType(ht);
-            engine.setHarmonicaConfig(ht, harpKey, diatonicTuning, chromaticTuning);
-          }}
-          onChangeHarpKey={(k) => {
-            setHarpKey(k);
-            engine.setHarmonicaConfig(harpType, k, diatonicTuning, chromaticTuning);
-          }}
-          onChangeDiatonicTuning={(tn) => {
-            setDiatonicTuning(tn);
-            engine.setHarmonicaConfig(harpType, harpKey, tn, chromaticTuning);
-          }}
-          onChangeChromaticTuning={(ct) => {
-            setChromaticTuning(ct);
-            engine.setHarmonicaConfig(harpType, harpKey, diatonicTuning, ct);
-          }}
-          onSelectPluginTuning={setSelectedPluginTuningId}
-          devices={devices}
-          selectedDeviceId={selectedDeviceId}
-          onSelectDevice={handleSelectDevice}
-          micActive={micActive}
-          onToggleMic={handleToggleMic}
-          meter={meter}
-          a4Hz={a4Hz}
-          onChangeA4Hz={(hz) => {
-            setA4Hz(hz);
-            engine.setA4Reference(hz);
-          }}
-          track={track}
-          currentTimeSec={currentTimeSec}
-          isPlaying={isPlaying}
-          tempoRate={tempoRate}
-          pitchSemitones={pitchSemitones}
-          loopEnabled={loopEnabled}
-          loopA={loopA}
-          loopB={loopB}
-          onImportTrack={handleImportTrack}
-          onTogglePlay={handleTogglePlay}
-          onStopPlay={handleStopPlay}
-          onSeek={(sec) => {
-            setCurrentTimeSec(sec);
-            if (isPlaying) engine.startPlayback(sec, false);
-          }}
-          onTempoChange={(tp) => {
-            setTempoRate(tp);
-            engine.setTempoAndPitch(tp, pitchSemitones);
-          }}
-          onPitchChange={(p) => {
-            setPitchSemitones(p);
-            engine.setTempoAndPitch(tempoRate, p);
-          }}
-          onSetLoopA={() => {
-            setLoopA(currentTimeSec);
-            engine.setLoop(loopEnabled, currentTimeSec, loopB);
-          }}
-          onSetLoopB={() => {
-            setLoopB(currentTimeSec);
-            engine.setLoop(loopEnabled, loopA, currentTimeSec);
-          }}
-          onToggleLoop={() => {
-            const next = !loopEnabled;
-            setLoopEnabled(next);
-            engine.setLoop(next, loopA, loopB);
-          }}
-          onOpenCircleOfFifths={() => setShowCircleOfFifths(true)}
-          metroEnabled={metroEnabled}
-          metroBpm={metroBpm}
-          metroBeats={metroBeats}
-          metroSubdivision={metroSubdivision}
-          metroSound={metroSound}
-          metroVol={metroVol}
-          currentBeat={currentBeat}
-          metronomePluginEnabled={metronomePluginEnabled}
-          pluginMetronomePresets={pluginMetronomePresets}
-          onApplyMetronomePreset={handleApplyMetronomePreset}
-          multitrackRackPluginEnabled={multitrackRackPluginEnabled}
-          earTrainingPluginEnabled={earTrainingPluginEnabled}
-          chromaticMasteryPluginEnabled={chromaticMasteryPluginEnabled}
-          onSubtitleStateChange={(sub) => {
-            videoJianpuSubtitleRef.current = sub;
-          }}
-          onSmartMasterTrack={handleSmartMasterTrack}
-          onSplitTrackTakes={handleSplitTrackTakes}
-          onDenoiseTrack={handleDenoiseTrack}
-          onDeclickTrack={handleDeclickTrack}
-          onSilenceTrackRegion={handleSilenceTrackRegion}
-          onTrimTrackRegion={handleTrimTrackRegion}
-          sectionMarkers={sectionMarkers}
-          onAddSectionMarker={handleAddSectionMarker}
-          onDeleteSectionMarker={handleDeleteSectionMarker}
-          onApplySectionRange={handleApplySectionRange}
-          onToggleMetro={() => {
-            const next = !metroEnabled;
-            setMetroEnabled(next);
-            engine.setMetronomeConfig({
-              enabled: next,
-              bpm: metroBpm,
-              beatsPerBar: metroBeats,
-              subdivision: metroSubdivision,
-              sound: metroSound,
-              volume: metroVol,
-            });
-          }}
-          onChangeMetroBpm={(b) => {
-            setMetroBpm(b);
-            engine.setMetronomeConfig({ bpm: b });
-          }}
-          onChangeMetroBeats={(beats) => {
-            setMetroBeats(beats);
-            engine.setMetronomeConfig({ beatsPerBar: beats });
-          }}
-          onChangeMetroSubdivision={(sub) => {
-            setMetroSubdivision(sub);
-            engine.setMetronomeConfig({ subdivision: sub });
-          }}
-          onChangeMetroSound={(s) => {
-            setMetroSound(s);
-            engine.setMetronomeConfig({ sound: s });
-          }}
-          onChangeMetroVol={(v) => {
-            setMetroVol(v);
-            engine.setMetronomeConfig({ volume: v });
-          }}
-          allPresets={allPresets}
-          presetId={presetId}
-          editingParams={editingParams}
-          onSelectPreset={handleSelectPreset}
-          onChangeDspParams={handleChangeDspParams}
-          onSaveCustomPreset={handleSaveCustomPreset}
-          onDeleteCustomPreset={handleDeleteCustomPreset}
-          tracks={tracks}
-          onImportTrackToRack={handleImportTrackToRack}
-          onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
-          onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
-          isRecording={isRecording}
-          countInEnabled={countInEnabled}
-          onToggleCountIn={setCountInEnabled}
-          countInBeat={countInBeat}
-          recordWithBacking={recordWithBacking}
-          onToggleRecordWithBacking={setRecordWithBacking}
-          latencyCompensationMs={latencyCompensationMs}
-          onChangeLatencyMs={setLatencyCompensationMs}
-          isCalibrating={isCalibrating}
-          onCalibrateLatency={handleCalibrateLatency}
-          noiseGateEnabled={noiseGateEnabled}
-          onToggleNoiseGate={setNoiseGateEnabled}
-          noiseGateThresholdDb={noiseGateThresholdDb}
-          onChangeNoiseGateDb={setNoiseGateThresholdDb}
-          onToggleRecord={handleToggleRecord}
-          onPreviewMix={handlePreviewMix}
-          onExportAudio={handleExport}
-          onExportVideo={handleExportVideo}
-          videoExportProgress={videoExportProgress}
-          backingVol={backingVol}
-          onChangeBackingVol={(v) => {
-            setBackingVol(v);
-            engine.setBackingVolume(v);
-          }}
-          onSaveProject={handleSaveProject}
-          onOpenProject={handleOpenProject}
-          onOpenPlugins={() => setShowPlugins(true)}
-          onOpenPedal={() => setShowPedal(true)}
-          midiDeviceCount={midiDevices.length}
-          onOpenHelp={() => setShowHelp(true)}
-          onSwitchToDesktop={() => setLayoutMode('desktop')}
-          pluginTabs={pluginTabs}
-          followAlongTargetCue={followAlongTargetCue}
-          onFollowAlongTargetCueChange={setFollowAlongTargetCue}
-          onStartFollowCountIn={(bpmVal, onDone) =>
-            engine.startCountIn(
-              { bpm: bpmVal, beatsPerBar: metroBeats, sound: metroSound, volume: metroVol },
-              () => {},
-              onDone
-            )
-          }
-          onEnsureMic={async () => {
-            if (!micActive) await handleToggleMic();
-          }}
-          onStatusMessage={setStatusMsg}
-          statusMsg={statusMsg}
-        />
-      ) : (
-        <>
-          <HeaderBar
+      <HeaderBar
         t={t}
         uiMode={uiMode}
         onChangeUiMode={setUiMode}
@@ -1115,11 +999,26 @@ export default function App() {
         onOpenPlugins={() => setShowPlugins(true)}
         onOpenPedal={() => setShowPedal(true)}
         midiDeviceCount={midiDevices.length}
-        onSwitchToMobile={() => setLayoutMode('mobile')}
+        audioBackend={audioBackend}
+        onChangeAudioBackend={(backend) => {
+          setAudioBackend(backend);
+          engine.setAudioBackend(backend);
+          if (micActive) {
+            void engine.startMic(selectedDeviceId || undefined);
+          }
+          setStatusMsg(
+            backend === 'wasapi'
+              ? '✓ 已切换为原生 WASAPI (cpal) 低延迟采集引擎'
+              : '已切换回 WebAudio 实时效果链引擎'
+          );
+        }}
         onOpenHelp={() => setShowHelp(true)}
       />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-3.5 px-5 py-4">
+      <main className="mx-auto min-h-0 w-full max-w-[1920px] flex-1 overflow-y-auto px-5 py-3.5 xl:overflow-hidden">
+        <div className="grid grid-cols-1 gap-4 xl:h-full xl:grid-cols-[minmax(0,1.65fr)_minmax(390px,1fr)] xl:items-stretch">
+          {/* 左主舞台：伴奏波形 + 口琴实时孔位/音准 + 节拍器 + 练琴扩展面板 */}
+          <div className="flex min-w-0 flex-col gap-3.5 xl:h-full xl:overflow-y-auto xl:pr-1">
         <WaveformPanel
           t={t}
           compact={uiMode !== 'advanced'}
@@ -1246,6 +1145,7 @@ export default function App() {
         {/* 工作台扩展模块选项卡（一屏专注 / 按需切换） */}
         {(pluginTabs.length > 0 ||
           chromaticMasteryPluginEnabled ||
+          liveTabTranscriberPluginEnabled ||
           (uiMode === 'advanced' && (earTrainingPluginEnabled || multitrackRackPluginEnabled))) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#141821] px-3.5 py-2 shadow-lg">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1288,22 +1188,19 @@ export default function App() {
                   听音找孔训练
                 </button>
               )}
-              {uiMode === 'advanced' && multitrackRackPluginEnabled && (
+              {liveTabTranscriberPluginEnabled && (
                 <button
                   type="button"
-                  onClick={() => selectStudioDockTab(studioDockTab === 'tracks' ? 'none' : 'tracks')}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
-                    studioDockTab === 'tracks' || studioDockTab === 'all'
-                      ? 'bg-sky-500/20 text-sky-300 border border-sky-500/45 shadow-[0_0_12px_rgba(56,189,248,0.22)]'
+                  onClick={() =>
+                    selectStudioDockTab(studioDockTab === 'transcriber' ? 'none' : 'transcriber')
+                  }
+                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
+                    studioDockTab === 'transcriber' || studioDockTab === 'all'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/45 shadow-[0_0_12px_rgba(245,158,11,0.22)]'
                       : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
                   }`}
                 >
-                  <span>多轨叠录机架</span>
-                  {tracks.length > 0 && (
-                    <span className="rounded-full bg-sky-500/25 px-1.5 py-0.2 font-mono text-[10px] font-bold">
-                      {tracks.length}
-                    </span>
-                  )}
+                  复盘简谱轨
                 </button>
               )}
             </div>
@@ -1428,26 +1325,47 @@ export default function App() {
           />
         )}
 
-        {uiMode === 'advanced' &&
-          multitrackRackPluginEnabled &&
-          (studioDockTab === 'tracks' || studioDockTab === 'all') && (
-          <TrackListPanel
-            t={t}
-            tracks={tracks}
-            presets={allPresets}
-            onImportTrack={handleImportTrackToRack}
-            onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
-            onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
-            onSmartMasterTrack={handleSmartMasterTrack}
-            onSplitTrackTakes={handleSplitTrackTakes}
-            onDenoiseTrack={handleDenoiseTrack}
-            onDeclickTrack={handleDeclickTrack}
-            onSilenceTrackRegion={handleSilenceTrackRegion}
-            onTrimTrackRegion={handleTrimTrackRegion}
+        {liveTabTranscriberPluginEnabled && (
+          <LiveTabTranscriberPanel
+            visible={studioDockTab === 'transcriber' || studioDockTab === 'all'}
+            harmonicaType={harpType}
+            harmonicaKey={harpKey}
+            bpm={metroBpm}
+            isRecording={isRecording}
+            micActive={micActive}
+            match={meter.match}
+            onEnsureMic={async () => {
+              if (!micActive) await handleToggleMic();
+            }}
+            onSendToFollowAlong={(tab) => {
+              setInjectedChromaticTabs([tab]);
+              setExternalFollowTabId(tab.id);
+              selectStudioDockTab('follow');
+              setStatusMsg(`已将「${tab.title}」发送至动态简谱跟吹舞台`);
+            }}
+            onStatusMessage={setStatusMsg}
           />
         )}
 
-        <section className="grid gap-5 lg:grid-cols-12">
+        {/* 插件快捷工具条（当已启用插件提供动作按钮时显示） */}
+        {pluginActions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#283042] bg-[#141821] px-4 py-2 text-xs">
+            <span className="font-semibold text-slate-400">{t.pluginsBtn}:</span>
+            {pluginActions.map(({ pluginId, action }) => (
+              <button
+                key={`${pluginId}-${action.id}`}
+                onClick={() => action.onTrigger(pluginHostContext)}
+                className="rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1 text-xs text-sky-300 hover:border-sky-400 transition"
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
+        )}
+          </div>
+
+          {/* 右侧停靠控制台：DSP 音色预设 + 录音导出 + 多轨叠录机架 */}
+          <aside className="flex min-w-0 flex-col gap-3.5 xl:h-full xl:overflow-y-auto xl:pr-1">
           <PresetPanel
             t={t}
             compact={uiMode !== 'advanced'}
@@ -1460,7 +1378,7 @@ export default function App() {
             onDeleteCustomPreset={handleDeleteCustomPreset}
           />
 
-          <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg lg:col-span-5">
+          <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -1670,26 +1588,40 @@ export default function App() {
                 </button>
               )}
 
-              <div className="grid grid-cols-3 gap-2.5">
-                <button
-                  onClick={() => handleExport('wav')}
-                  disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                  title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出无损 WAV 混音成品'}
-                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(16,185,129,0.45)] hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
-                >
-                  <Download className="h-4 w-4 shrink-0" />
-                  WAV
-                </button>
+              <div className="space-y-2">
+                <div className={`grid gap-2 ${isTauriRuntime() ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  <button
+                    onClick={() => handleExport('wav')}
+                    disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
+                    title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出无损 WAV 混音成品'}
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(16,185,129,0.45)] hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    WAV
+                  </button>
 
-                <button
-                  onClick={() => handleExport('mp3')}
-                  disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                  title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出 320kbps 高品质 MP3'}
-                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(56,189,248,0.45)] hover:bg-sky-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
-                >
-                  <Download className="h-4 w-4 shrink-0" />
-                  MP3
-                </button>
+                  {isTauriRuntime() && (
+                    <button
+                      onClick={() => handleExport('flac')}
+                      disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
+                      title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : 'Rust 原生导出 FLAC 无损压缩音频（体积约省 50%）'}
+                      className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-400 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(45,212,191,0.45)] hover:bg-teal-300 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
+                    >
+                      <Download className="h-4 w-4 shrink-0" />
+                      FLAC
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => handleExport('mp3')}
+                    disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
+                    title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出 320kbps 高品质 MP3'}
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(56,189,248,0.45)] hover:bg-sky-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    MP3
+                  </button>
+                </div>
 
                 <button
                   onClick={handleExportVideo}
@@ -1699,7 +1631,7 @@ export default function App() {
                       ? '请先录音或导入音频后再导出视频'
                       : '一键导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）'
                   }
-                  className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
+                  className={`w-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
                     videoExportProgress !== null
                       ? 'bg-amber-500 text-slate-950 animate-pulse'
                       : 'bg-violet-500 text-white shadow-[0_4px_14px_-4px_rgba(139,92,246,0.45)] hover:bg-violet-400'
@@ -1754,26 +1686,36 @@ export default function App() {
               </div>
             </div>
           </div>
-        </section>
-        {/* 插件快捷工具条（当已启用插件提供动作按钮时显示） */}
-        {pluginActions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#283042] bg-[#141821] px-4 py-2 text-xs">
-            <span className="font-semibold text-slate-400">{t.pluginsBtn}:</span>
-            {pluginActions.map(({ pluginId, action }) => (
-              <button
-                key={`${pluginId}-${action.id}`}
-                onClick={() => action.onTrigger(pluginHostContext)}
-                className="rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1 text-xs text-sky-300 hover:border-sky-400 transition"
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
-        )}
 
+          {uiMode === 'advanced' && multitrackRackPluginEnabled && (
+            <TrackListPanel
+              t={t}
+              tracks={tracks}
+              presets={allPresets}
+              onImportTrack={handleImportTrackToRack}
+              onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
+              onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
+              onSmartMasterTrack={handleSmartMasterTrack}
+              onSplitTrackTakes={handleSplitTrackTakes}
+              onDenoiseTrack={handleDenoiseTrack}
+              onDeclickTrack={handleDeclickTrack}
+              onSilenceTrackRegion={handleSilenceTrackRegion}
+              onTrimTrackRegion={handleTrimTrackRegion}
+              onPreviewTrackRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
+              onDebreathTrack={handleDebreathTrack}
+              onDepopTrack={handleDepopTrack}
+              onCompTracks={handleCompTracks}
+              canUndo={engine.canUndo()}
+              canRedo={engine.canRedo()}
+              onUndo={handleUndoTrackEdit}
+              onRedo={handleRedoTrackEdit}
+            />
+          )}
+          </aside>
+        </div>
       </main>
 
-      <footer className="grid grid-cols-1 items-center gap-2 border-t border-[#283042] bg-[#141821] px-5 py-2 text-xs text-slate-400 md:grid-cols-3">
+      <footer className="grid shrink-0 grid-cols-1 items-center gap-2 border-t border-[#283042] bg-[#141821] px-5 py-2 text-xs text-slate-400 md:grid-cols-3">
         <span className="truncate">{statusMsg}</span>
         <span className="text-center font-mono text-[11px] font-semibold text-slate-400">
           HarpStudio {APP_VERSION}
@@ -1782,9 +1724,6 @@ export default function App() {
           <ScrollingTipsTicker locale={locale} />
         </div>
       </footer>
-        </>
-      )}
-
       {showOnboarding && (
         <OnboardingModal
           locale={locale}
@@ -1842,7 +1781,7 @@ export default function App() {
         midiDevices={midiDevices}
       />
 
-      {toastVisible && !useMobileLayout && (
+      {toastVisible && (
         <div className="hs-fade-in fixed bottom-11 right-5 z-40 flex max-w-sm items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#141821]/95 px-4 py-2 text-xs text-slate-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.75)] backdrop-blur-md">
           <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
           <span className="truncate">{statusMsg}</span>

@@ -7,11 +7,15 @@ import {
   HelpCircle,
   Puzzle,
   Footprints,
-  Smartphone,
   Volume2,
   ChevronDown,
   Settings2,
+  Minus,
+  Square,
+  Copy,
+  X,
 } from 'lucide-react';
+import { invokeTauriCommand, isTauriRuntime } from '../adapters/platformAdapter';
 import { AudioInputDevice, AudioOutputDevice, MeterAndPitchFrame } from '../audio/AudioEngine';
 import {
   ChromaticTuning,
@@ -69,7 +73,8 @@ interface HeaderBarProps {
   onOpenPlugins: () => void;
   onOpenPedal: () => void;
   midiDeviceCount?: number;
-  onSwitchToMobile?: () => void;
+  audioBackend?: 'webaudio' | 'wasapi';
+  onChangeAudioBackend?: (backend: 'webaudio' | 'wasapi') => void;
   onOpenHelp: () => void;
 }
 
@@ -108,11 +113,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenPlugins,
   onOpenPedal,
   midiDeviceCount = 0,
-  onSwitchToMobile,
+  audioBackend = 'webaudio',
+  onChangeAudioBackend,
   onOpenHelp,
 }) => {
   const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | null>(null);
+  const [prefsAlign, setPrefsAlign] = React.useState<'left' | 'right'>('right');
   const headerRef = React.useRef<HTMLElement | null>(null);
+  const prefsBtnRef = React.useRef<HTMLButtonElement | null>(null);
   const meterPct = Math.min(100, Math.round(meter.rms * 320));
 
   React.useEffect(() => {
@@ -153,18 +161,34 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         ? '24孔标准'
         : chromaticTuning.toUpperCase();
 
+  const isTauri = isTauriRuntime();
+  const [isMaximized, setIsMaximized] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isTauri) return;
+    const syncMaximized = () => {
+      void invokeTauriCommand<boolean>('window_is_maximized').then((val) => {
+        setIsMaximized(Boolean(val));
+      });
+    };
+    syncMaximized();
+    window.addEventListener('resize', syncMaximized);
+    return () => window.removeEventListener('resize', syncMaximized);
+  }, [isTauri]);
   const isElectron =
-    typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron');
+    !isTauri && typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron');
   const isMacElectron =
     isElectron && typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
 
   return (
     <header
       ref={headerRef}
-      className={`hs-titlebar-drag relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#283042] bg-[#141821] py-2.5 backdrop-blur-md ${
+      data-tauri-drag-region={isTauri ? true : undefined}
+      className={`hs-titlebar-drag relative z-30 flex flex-nowrap items-start justify-between gap-3 border-b border-[#283042] bg-[#141821] py-2.5 backdrop-blur-md ${
         isMacElectron ? 'pl-20 pr-5' : isElectron ? 'pl-5 pr-36' : 'px-5'
       }`}
     >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
       {/* 左侧：品牌标识 + 简洁/高级切换 */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2.5">
@@ -395,7 +419,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           className="inline-flex items-center gap-1 rounded-full border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
         >
           <Footprints className="h-3.5 w-3.5" />
-          <span>脚踏</span>
+          <span className="hidden 2xl:inline">脚踏</span>
           {midiDeviceCount > 0 && (
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
           )}
@@ -403,17 +427,25 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenPlugins}
+          title={t.pluginsBtn}
           className="inline-flex items-center gap-1 rounded-full border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
         >
           <Puzzle className="h-3.5 w-3.5" />
-          {t.pluginsBtn}
+          <span className="hidden 2xl:inline">{t.pluginsBtn}</span>
         </button>
 
         {/* 音频设备 & 外观偏好弹出面板 */}
         <div className="relative">
           <button
+            ref={prefsBtnRef}
             type="button"
-            onClick={() => setOpenMenu((m) => (m === 'prefs' ? null : 'prefs'))}
+            onClick={() => {
+              if (openMenu !== 'prefs' && prefsBtnRef.current) {
+                const rect = prefsBtnRef.current.getBoundingClientRect();
+                setPrefsAlign(rect.right < 340 ? 'left' : 'right');
+              }
+              setOpenMenu((m) => (m === 'prefs' ? null : 'prefs'));
+            }}
             title="音频设备、试音、主题与语言设置"
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs transition ${
               openMenu === 'prefs'
@@ -426,7 +458,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
 
           {openMenu === 'prefs' && (
-            <div className="hs-titlebar-no-drag hs-fade-in absolute right-0 top-full mt-2 w-80 rounded-2xl border border-[#283042] bg-[#141821] p-4 shadow-2xl space-y-3 z-50 text-xs">
+            <div
+              className={`hs-titlebar-no-drag hs-fade-in absolute ${
+                prefsAlign === 'left' ? 'left-0' : 'right-0'
+              } top-full mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#283042] bg-[#141821] p-4 shadow-2xl space-y-3 z-50 text-xs`}
+            >
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 音频设备与系统偏好
               </div>
@@ -482,6 +518,22 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 </div>
               </div>
 
+              {isTauri && onChangeAudioBackend && (
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-400">音频采集引擎 (Windows)</span>
+                  <select
+                    value={audioBackend}
+                    onChange={(e) =>
+                      onChangeAudioBackend(e.target.value as 'webaudio' | 'wasapi')
+                    }
+                    className="w-full rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-200"
+                  >
+                    <option value="webaudio">WebAudio (默认实时效果链)</option>
+                    <option value="wasapi">原生 WASAPI (cpal 低延迟采集)</option>
+                  </select>
+                </label>
+              )}
+
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <label className="block space-y-1">
                   <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
@@ -521,32 +573,53 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   </select>
                 </label>
               </div>
-
-              {onSwitchToMobile && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenu(null);
-                    onSwitchToMobile();
-                  }}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
-                >
-                  <Smartphone className="h-3.5 w-3.5" />
-                  <span>切换至手机 4-Tab 移动布局</span>
-                </button>
-              )}
             </div>
           )}
         </div>
 
         <button
           onClick={onOpenHelp}
+          title={t.helpBtn}
           className="inline-flex items-center gap-1 rounded-full border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
         >
           <HelpCircle className="h-3.5 w-3.5" />
-          {t.helpBtn}
+          <span className="hidden 2xl:inline">{t.helpBtn}</span>
         </button>
       </div>
+      </div>
+
+      {isTauri && (
+        <div className="hs-titlebar-no-drag ml-1 flex shrink-0 items-center gap-1 self-start border-l border-[#283042] pl-2.5 pt-0.5">
+          <button
+            type="button"
+            onClick={() => void invokeTauriCommand('window_minimize')}
+            title="最小化"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.08] hover:text-slate-100 transition"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void invokeTauriCommand<boolean>('window_toggle_maximize').then((val) => {
+                setIsMaximized(Boolean(val));
+              })
+            }
+            title={isMaximized ? '向下还原' : '最大化'}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.08] hover:text-slate-100 transition"
+          >
+            {isMaximized ? <Copy className="h-3 w-3 -scale-x-100" /> : <Square className="h-3 w-3" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void invokeTauriCommand('window_close')}
+            title="关闭窗口"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/80 hover:text-white transition"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </header>
   );
 };

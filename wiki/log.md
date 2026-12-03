@@ -571,3 +571,95 @@
 ## [2026-12-02] docs | 更新三语帮助文档并发布全端 v0.45
 - 更新 `src/components/HelpAndOnboarding.tsx`：补充「半音阶 12 调基本功与快捷交互」专题章节及中/英/日三语滚动小贴士。
 - 统一递增 Windows / macOS / Android 全端版本号至 `v0.45`（`0.45.0`，安卓 `versionCode 45`），同步推送三端仓库并触发 GitHub Release 自动打包。
+
+## [2026-12-02] docs | 全面核对并更新 Wiki 知识库文档
+- 更新 `wiki/architecture/plugin-system.md`：补全 `builtin.ear-training`、`builtin.chromatic-mastery` 内置插件矩阵与在线仓库安装说明。
+- 更新 `wiki/overview/ui-spec.md`：同步记录 `v0.43–v0.45` 玻璃态 DAW 桌面工作台、Electron 沉浸式标题栏、多主题适配与 20:9 移动端全面屏规范。
+
+## [2026-12-02] feat | 扩充半音阶插件爵士调式、四度模进与八度大跳练习型
+- 升级 `src/core/chromaticScales.ts` 与 `modules.test.ts`：新增 `Dorian 多利亚调式`、`Mixolydian 混合利底亚`、`全音阶 (Whole Tone)`、`半全减音阶 (Diminished)`、`四度音程模进` 与 `八度大跳训练` 共 6 种高阶练习型并补充单元测试。
+
+## [2026-12-03] feat | 半音阶插件新增「标准指法 / 顺滑换气」策略与同音异孔替代提示
+- 升级 `src/core/chromaticScales.ts` 与 `modules.test.ts`：新增 `ChromaticFingeringStrategy`（`standard` 少推杆 / `smooth_breath` 优先保持同向吹吸减少换气反转）与 `enharmonicAlt` 同音异孔替代提示；补充单元测试。
+- 升级 `src/components/ChromaticMasteryPanel.tsx`：新增「标准指法 | 顺滑换气」胶囊开关，并在存在同音异孔的音符卡片右上角显示琥珀色角标与悬停替代指法提示。
+
+## [2026-12-03] feat | 半音阶插件新增「五度圈/半音上行 12 调马拉松」与通关成绩单
+- 升级 `src/core/chromaticScales.ts` 与 `modules.test.ts`：新增 `CIRCLE_OF_FIFTHS_12_KEYS`、`CHROMATIC_ASC_12_KEYS` 与 `MarathonKeyResult` 数据模型及单元测试。
+- 升级 `src/components/ChromaticMasteryPanel.tsx`：新增「12调马拉松」一键连续闯关模式（按五度圈或半音上行顺次推进），通关全部 12 调后自动生成包含总耗时、均分、推杆命中率及 12 调分项色彩网格的「12 调马拉松通关成绩单」。
+
+## [2026-12-03] feat | 半音阶插件新增「实时和弦底音 / ii-V-I 动态和弦伴奏」
+- 新增 `src/audio/chordDroneSynth.ts`（`ChordDroneSynth`）：纯 Web Audio 柔和低通和弦 Pad 合成器，支持平滑淡入淡出，不干扰麦克风音高检测。
+- 升级 `src/core/chromaticScales.ts`、`modules.test.ts` 与 `src/components/ChromaticMasteryPanel.tsx`：新增 `getChromaticChordForStep` 与「和弦底音」胶囊开关，练大/小调音阶时铺底主和弦，练 `ii-V-I` 时随音符进度实时切换 `ii7 → V7 → Imaj7` 和弦。
+
+## [2026-12-03] fix | 修复半音阶插件节拍模式定时器重置与重复计分 Bug
+- 修复 `src/components/ChromaticMasteryPanel.tsx`：
+  - 将 `finishExercise` 移出 `setStepIdx` 状态更新器，改用 `stepIdxRef` / `hitCountRef` / `slideHitCountRef` 管理节拍推进，消除命中音符时 `setInterval` 被重置卡拍的问题。
+  - 引入 `hitStepsRef`（每步最多计分一次），避免在节拍模式下长按音符导致命中率虚高超过 100%。
+  - 修复「12调马拉松」按钮在五度圈与半音上行模式间的切换逻辑。
+
+## [2026-12-03] feat | 启动 Windows 版 Tauri 2 + Rust 路线 B 重构（Phase 1 底座搭建完成）
+- 战略调整：暂停 Android 与 macOS 端同步，集中精力基于 Tauri 2 + Rust 重构 Windows 版本。
+- 新增 `src-tauri/`（`Cargo.toml`、`tauri.conf.json`、`capabilities/default.json`、`src/main.rs`、`src/lib.rs`）：使用 Rust 实现原生文件打开/保存对话框与 `.harpproj` 工程读写命令、无边框窗口控制命令（`window_minimize` / `window_toggle_maximize` / `window_close`）。
+- 升级 `src/adapters/platformAdapter.ts` 与 `src/components/HeaderBar.tsx`：自动识别 Tauri 2 运行时并路由至 Rust `invoke` 命令，并在顶部栏接入原生窗口拖拽与最小化/最大化/关闭按键；`package.json` 新增 `tauri:dev` 与 `tauri:build` 脚本。
+
+## [2026-12-03] feat | Route B Phase 2：Rust DSP 算法与 WASAPI 原生音频引擎接入
+- 修复 `vite.config.ts`：在 Tauri 环境下禁用 `vite-plugin-electron` / `renderer` 并忽略 `src-tauri/**` 文件监听，解决 `tauri:dev` 启动 `EBUSY` 与黑屏问题。
+- 新增 `src-tauri/src/dsp/`：`pitch_yin.rs`（YIN 音高检测）、`loudness.rs`（-14 LUFS 响度测量与软限幅标准化）、`denoise.rs`（Cooley-Tukey STFT 频谱降噪），含 4 项 Rust 单元测试通过。
+- 新增 `src-tauri/src/audio/engine.rs`：基于 `cpal` 0.15 的 Windows WASAPI 原生音频引擎（设备枚举、独立采集线程、Rust YIN 实时电平/音高帧轮询、原生测试音输出）。
+- 新增 `src/adapters/tauriDspBridge.ts` 并接入 `AudioEngine.ts` / `App.tsx`：Tauri 运行时下优先调用 Rust 后端执行底噪采样、单轨频谱降噪、导出 `-14 LUFS` 标准化与测试音输出（浏览器调试自动回退 TS）。
+
+## [2026-12-03] feat | Route B Phase 3：WASAPI 原生干声录制接入与 Windows NSIS 安装包构建
+- `src-tauri/src/audio/engine.rs` 与 `lib.rs` 新增 `audio_start_recording`、`audio_stop_recording`（`RecordedPcmPayload`），支持 WASAPI 独立线程干声缓冲采集。
+- `src/adapters/tauriDspBridge.ts` 与 `src/audio/AudioEngine.ts` 新增 WASAPI 设备枚举、原生采集/录制启停与帧轮询接口。
+- 执行 `npm run tauri:build` 成功产出 `src-tauri/target/release/harp-studio.exe` 与 NSIS 安装包 `src-tauri/target/release/bundle/nsis/HarpStudio_0.45.0_x64-setup.exe`（`2.29 MiB`）。
+- 同步更新 `wiki/decisions/adr-003-windows-tauri-rust.md`、`wiki/architecture/audio-engine.md` 与 `wiki/log.md`。
+
+## [2026-12-03] chore | 全量代码检查与 Rust/Tauri 健壮性加固
+- `src-tauri/src/audio/engine.rs`：WASAPI 实时音频回调改用 `try_lock()`，所有互斥锁改用 `unwrap_or_else(|e| e.into_inner())` 消除毒锁 panic 风险；`play_test_tone()` 补全 `F32` / `I16` / `U16` 输出格式支持。
+- `src-tauri/src/dsp/pitch_yin.rs`、`src-tauri/src/lib.rs`：消除全部 `clippy` 警告（`needless_range_loop`、`ptr_arg`）。
+- `src-tauri/tauri.conf.json`：将 `identifier` 调整为 `com.harpstudio.desktop`，消除 `.app` 后缀构建警告。
+
+## [2026-12-03] chore | 移除前端移动端入口（聚焦 Windows 桌面版）
+- 移除 `src/components/MobileLayout.tsx`、`src/components/MobileMoreTab.tsx`。
+- 清理 `HeaderBar.tsx`（移除「切换至手机 4-Tab 移动布局」按钮）、`useAppPreferences.ts`（移除 `@capacitor/core` 与 `layoutMode`/`useMobileLayout` 分支）与 `App.tsx` 中的移动端布局入口。
+
+## [2026-12-03] fix | 固定 Tauri 窗口控制按钮于右上角，防止高级模式折行错位
+- `src/components/HeaderBar.tsx`：外层 `<header>` 改为 `flex-nowrap`，工具栏内容放入 `flex-1 flex-wrap min-w-0` 容器，将最小化/最大化/关闭按钮固定在右上角 `shrink-0 self-start` 插槽中。
+
+## [2026-12-03] fix | 最大化 / 还原窗口图标随窗口状态动态切换
+- `src-tauri/src/lib.rs`：新增 `window_is_maximized` 命令，并让 `window_toggle_maximize` 返回最新最大化状态。
+- `src/components/HeaderBar.tsx`：监听窗口 `resize` 与点击事件同步 `isMaximized` 状态，动态切换最大化方块与双重叠还原图标。
+
+## [2026-12-03] fix | 修复窗口模式下「设备/偏好」弹窗左边缘裁切遮挡问题
+- `src/components/HeaderBar.tsx`：打开「设备/偏好」弹窗时根据按钮 `getBoundingClientRect().right` 自适应切换 `left-0` / `right-0` 对齐，并限制 `max-w-[calc(100vw-2rem)]`。
+
+## [2026-12-03] feat | 桌面端 16:9 宽屏双栏工作台布局重构
+- `src/App.tsx` 与 `src/components/PresetPanel.tsx`：主容器放宽至 `max-w-[1920px]`，在 `xl:` 宽屏下切换为 `1.65fr : 1fr` 左右双栏工作台（左侧伴奏波形 + 口琴实时舞台 + 节拍器 + 练琴扩展模块；右侧停靠 DSP 音效预设 + 录音导出 + 多轨叠录机架），窄窗口自动回退单列。
+
+## [2026-12-03] feat | 音轨撤销栈、精选拼合（Comping）、选区试听与口琴压呼吸/防喷麦
+- `src/core/audioEditing.ts`：新增 `attenuateBreathSegments`（智能压呼吸声 -12dB）、`suppressAirPops`（动态防喷麦 <120Hz 抑制）与 `compAudioSegments`（15ms Crossfade 精选拼合）。
+- `src/audio/AudioEngine.ts`：新增 15 步音轨编辑撤销/重做栈（`undoTrackEdit` / `redoTrackEdit`）、`previewTrackRegion`、`debreathTrack`、`depopTrack`、`compTracks`。
+- `src/components/TrackListPanel.tsx` & `src/App.tsx`：新增 `Ctrl+Z` / `Ctrl+Y` 撤销重做快捷键与按钮、选区「试听」、修音栏「压呼吸」「防喷麦」、以及「精选拼合 Comping」面板。
+- `src/core/__tests__/modules.test.ts`：补充 3 项单元测试，全部通过。
+
+## [2026-12-03] feat | 新增内置插件「边录边记 · 复盘简谱轨」（builtin.live-tab-transcriber）
+- 新增 `src/core/liveTabTranscriber.ts`：`LiveTabTranscriberSession` 实时去抖合并录音/吹奏音符、`transcribeEventsToNotation` 简谱生成与 `computeIntonationSummary` 音分准度统计。
+- `src/core/pluginSystem.ts` & `src/hooks/usePluginSystem.ts`：注册可开关内置插件 `BUILTIN_LIVE_TAB_TRANSCRIBER_PLUGIN`。
+- 新增 `src/components/LiveTabTranscriberPanel.tsx` 并接入 `App.tsx` 工作台选项卡：支持随录音后台自动采集与自由吹奏记谱、音准颜色复盘、一键复制简谱/孔位及发送至「动态简谱跟吹」舞台。
+- `src/core/__tests__/modules.test.ts`：新增 `LiveTabTranscriberSession` 单元测试通过。
+
+## [2026-12-03] feat | 底层录音链路增强：原生 WASAPI 采集切换与 Rust FLAC 无损导出
+- 新增 `src-tauri/src/dsp/flac_enc.rs`（基于纯 Rust `flacenc 0.4`）与 `dsp_encode_flac` 命令，支持在 `save_audio_file` 中保存 `.flac` 无损压缩音频。
+- `src/adapters/platformAdapter.ts` & `tauriDspBridge.ts` & `useProjectAndExport.ts`：接入 `flac` 导出格式与 `exportMixFlac()`。
+- `src/audio/AudioEngine.ts`、`HeaderBar.tsx` 与 `App.tsx`：在 Tauri 桌面端「设备/偏好」面板中新增「音频采集引擎」切换（`WebAudio` / `原生 WASAPI`），并增加「FLAC」无损导出按钮。
+
+## [2026-12-03] style | 宽屏工作台 4 项细节打磨（单行顶栏、右栏独立滚动、机架归位、导出双行排布）
+- `src/components/HeaderBar.tsx`：`< 2xl` 宽度下将「脚踏」「插件」「帮助」自动收敛为图标+Tooltip，确保 1280px–1366px 宽屏单行不折行。
+- `src/App.tsx`：右侧 `aside` 限制 `xl:max-h-[calc(100vh-7.5rem)] xl:overflow-y-auto`，固定左侧口琴主舞台；「多轨叠录机架」直接常驻右侧栏（移除左侧遥控开关）；导出区改为「WAV / FLAC / MP3」音频行 + 全宽「导出视频」按钮。
+
+## [2026-12-03] style | 固定顶部栏与底部状态栏，统一左右双栏视口等高独立滚动
+- `src/App.tsx`：根容器改为 `h-screen overflow-hidden flex-col`，固定 `HeaderBar` 与 `footer`；宽屏 `xl:` 下左右两栏统一为 `xl:h-full xl:overflow-y-auto` 等高独立滚动，彻底消除高度不一致与整页滚动错位。
+
+## [2026-12-03] release | 发布 v0.46：Windows 原生 Tauri 2 + Rust/WASAPI 架构、宽屏双栏工作台与录音精修全套升级
+- 版本号升级至 `v0.46`（`0.46.0`），更新 `README.md` 与 `.gitignore`（忽略 `src-tauri/target/`）。
+- 准备发布 GitHub Release `v0.46` 并上传 `HarpStudio_0.46.0_x64-setup.exe`。

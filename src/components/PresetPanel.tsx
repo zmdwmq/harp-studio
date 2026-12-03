@@ -72,7 +72,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg lg:col-span-7">
+    <div className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-sky-400" />

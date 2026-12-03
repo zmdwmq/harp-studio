@@ -20,9 +20,16 @@ export type ChromaticPatternId =
   | 'dom7_arp'
   | 'thirds_seq'
   | 'jazz_1235'
-  | 'ii_v_i';
+  | 'ii_v_i'
+  | 'dorian'
+  | 'mixolydian'
+  | 'whole_tone'
+  | 'diminished'
+  | 'fourths_seq'
+  | 'octaves_leap';
 
 export type ChromaticRangeMode = '1oct' | '2oct' | 'full';
+export type ChromaticFingeringStrategy = 'standard' | 'smooth_breath';
 
 export interface ChromaticKeyInfo {
   id: string;
@@ -121,6 +128,42 @@ export const CHROMATIC_PATTERNS: ChromaticPatternMeta[] = [
     shortDesc: 'ii7 → V7 → Imaj7 转调必练',
     ascIntervals: [0, 2, 4, 5, 7, 9, 11],
   },
+  {
+    id: 'dorian',
+    name: 'Dorian 多利亚调式',
+    shortDesc: '1 2 b3 4 5 6 b7 · 小调爵士/放克',
+    ascIntervals: [0, 2, 3, 5, 7, 9, 10],
+  },
+  {
+    id: 'mixolydian',
+    name: 'Mixolydian 混合利底亚',
+    shortDesc: '1 2 3 4 5 6 b7 · 属七/布鲁斯爵士',
+    ascIntervals: [0, 2, 4, 5, 7, 9, 10],
+  },
+  {
+    id: 'whole_tone',
+    name: '全音阶 (Whole Tone)',
+    shortDesc: '1 2 3 #4 #5 b7 · 梦幻/属增和弦',
+    ascIntervals: [0, 2, 4, 6, 8, 10],
+  },
+  {
+    id: 'diminished',
+    name: '半全减音阶 (Diminished)',
+    shortDesc: '8 音对称 · 属七 b9 张力',
+    ascIntervals: [0, 1, 3, 4, 6, 7, 9, 10],
+  },
+  {
+    id: 'fourths_seq',
+    name: '四度音程模进',
+    shortDesc: '1-4 2-5 3-6 跨孔大跳',
+    ascIntervals: [0, 2, 4, 5, 7, 9, 11],
+  },
+  {
+    id: 'octaves_leap',
+    name: '八度大跳训练',
+    shortDesc: '1-1\' 2-2\' 气息与口型定位',
+    ascIntervals: [0, 2, 4, 5, 7, 9, 11],
+  },
 ];
 
 export interface ChromaticScaleNote {
@@ -133,6 +176,7 @@ export interface ChromaticScaleNote {
   actionLabel: string;
   usesSlide: boolean;
   direction: 'up' | 'down' | 'peak';
+  enharmonicAlt?: string;
 }
 
 export interface ChromaticExerciseResult {
@@ -196,9 +240,15 @@ function collectCandidatesByMidi(holes: HarmonicaHole[]): Map<number, CandidateH
   return map;
 }
 
+function isDrawAction(action: BreathAction): boolean {
+  return action === 'draw' || action === 'slide_draw';
+}
+
 function pickBestCandidate(
   candidates: CandidateHole[] | undefined,
-  prevHole: number | null
+  prevHole: number | null,
+  prevIsDraw: boolean | null,
+  strategy: ChromaticFingeringStrategy
 ): CandidateHole | null {
   if (!candidates || candidates.length === 0) return null;
   if (candidates.length === 1) return candidates[0];
@@ -206,12 +256,23 @@ function pickBestCandidate(
   let best = candidates[0];
   let bestScore = Infinity;
   for (const c of candidates) {
-    const slidePenalty = c.usesSlide ? 2.5 : 0;
     const holeDist = prevHole !== null ? Math.abs(c.hole - prevHole) : 0;
-    const score = holeDist + slidePenalty;
-    if (score < bestScore) {
-      bestScore = score;
-      best = c;
+    if (strategy === 'smooth_breath') {
+      const breathSwitchPenalty =
+        prevIsDraw !== null && isDrawAction(c.action) !== prevIsDraw ? 2.2 : 0;
+      const slidePenalty = c.usesSlide ? 0.8 : 0;
+      const score = holeDist + breathSwitchPenalty + slidePenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    } else {
+      const slidePenalty = c.usesSlide ? 2.5 : 0;
+      const score = holeDist + slidePenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
     }
   }
   return best;
@@ -228,6 +289,7 @@ export function buildChromaticScaleExercise(params: {
   harpKey: HarmonicaKey;
   chromaticTuning?: ChromaticTuning;
   customHolesC?: HarmonicaHole[];
+  fingeringStrategy?: ChromaticFingeringStrategy;
 }): ChromaticExerciseResult {
   const {
     keyId,
@@ -237,6 +299,7 @@ export function buildChromaticScaleExercise(params: {
     harpKey,
     chromaticTuning = 'solo',
     customHolesC,
+    fingeringStrategy = 'standard',
   } = params;
 
   const keyInfo = CHROMATIC_12_KEYS.find((k) => k.id === keyId) ?? CHROMATIC_12_KEYS[0];
@@ -289,6 +352,43 @@ export function buildChromaticScaleExercise(params: {
     for (let i = scaleNotes.length - 1; i - 2 >= 0; i--) {
       combined.push({ midi: scaleNotes[i], direction: 'down' });
       combined.push({ midi: scaleNotes[i - 2], direction: 'down' });
+    }
+  } else if (patternId === 'fourths_seq') {
+    const scaleNotes: number[] = [];
+    for (let oct = 0; oct < maxOctaves; oct++) {
+      for (const iv of [0, 2, 4, 5, 7, 9, 11]) {
+        const m = startRoot + oct * 12 + iv;
+        if (m <= maxMidi) scaleNotes.push(m);
+      }
+    }
+    if (startRoot + maxOctaves * 12 <= maxMidi) {
+      scaleNotes.push(startRoot + maxOctaves * 12);
+    }
+    for (let i = 0; i + 3 < scaleNotes.length; i++) {
+      combined.push({ midi: scaleNotes[i], direction: 'up' });
+      combined.push({ midi: scaleNotes[i + 3], direction: i + 3 === scaleNotes.length - 1 ? 'peak' : 'up' });
+    }
+    for (let i = scaleNotes.length - 1; i - 3 >= 0; i--) {
+      combined.push({ midi: scaleNotes[i], direction: 'down' });
+      combined.push({ midi: scaleNotes[i - 3], direction: 'down' });
+    }
+  } else if (patternId === 'octaves_leap') {
+    const degs = [0, 2, 4, 5, 7, 9, 11, 12];
+    for (let i = 0; i < degs.length; i++) {
+      const low = startRoot + degs[i];
+      const high = low + 12;
+      if (high <= maxMidi) {
+        combined.push({ midi: low, direction: 'up' });
+        combined.push({ midi: high, direction: i === degs.length - 1 ? 'peak' : 'up' });
+      }
+    }
+    for (let i = degs.length - 2; i >= 0; i--) {
+      const low = startRoot + degs[i];
+      const high = low + 12;
+      if (high <= maxMidi) {
+        combined.push({ midi: high, direction: 'down' });
+        combined.push({ midi: low, direction: 'down' });
+      }
     }
   } else if (patternId === 'jazz_1235') {
     for (let oct = 0; oct < maxOctaves; oct++) {
@@ -360,17 +460,24 @@ export function buildChromaticScaleExercise(params: {
   }
 
   let prevHole: number | null = null;
+  let prevIsDraw: boolean | null = null;
   let slideCount = 0;
   let missingCount = 0;
 
   const notes: ChromaticScaleNote[] = combined.map((item, idx) => {
-    const picked = pickBestCandidate(midiMap.get(item.midi), prevHole);
+    const candidates = midiMap.get(item.midi);
+    const picked = pickBestCandidate(candidates, prevHole, prevIsDraw, fingeringStrategy);
     if (picked) {
       prevHole = picked.hole;
+      prevIsDraw = isDrawAction(picked.action);
       if (picked.usesSlide) slideCount++;
     } else {
       missingCount++;
     }
+    const alt =
+      picked && candidates && candidates.length > 1
+        ? candidates.find((c) => c.hole !== picked.hole || c.action !== picked.action)
+        : undefined;
     return {
       index: idx,
       midi: item.midi,
@@ -381,6 +488,7 @@ export function buildChromaticScaleExercise(params: {
       actionLabel: picked ? formatActionShort(picked.action) : '缺音',
       usesSlide: picked?.usesSlide ?? false,
       direction: item.direction,
+      enharmonicAlt: alt ? `可换 ${alt.holeLabel}孔${formatActionShort(alt.action)}` : undefined,
     };
   });
 
@@ -482,4 +590,91 @@ export function exportExerciseToJianpuText(
     bars.push(tokens.slice(i, i + 4).join(' '));
   }
   return bars.join(' | ');
+}
+
+export const CIRCLE_OF_FIFTHS_12_KEYS: string[] = [
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'Db',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+];
+
+export const CHROMATIC_ASC_12_KEYS: string[] = CHROMATIC_12_KEYS.map((k) => k.id);
+
+export interface MarathonKeyResult {
+  keyId: string;
+  accuracy: number;
+  slideAccuracy: number;
+  durationSec: number;
+}
+
+const NOTE_NAMES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+/** 根据当前调性、练习型与音符序号，返回伴奏和弦音 MIDI 列表与和弦名称 */
+export function getChromaticChordForStep(
+  keyId: string,
+  patternId: ChromaticPatternId,
+  stepIdx: number
+): { label: string; midis: number[] } {
+  const semi = CHROMATIC_12_KEYS.find((k) => k.id === keyId)?.semitone ?? 0;
+  const rootMidi = 48 + semi; // C3 ~ B3 温暖中低音区
+
+  if (patternId === 'ii_v_i') {
+    if (stepIdx < 4) {
+      const iiName = NOTE_NAMES_FLAT[(semi + 2) % 12];
+      return {
+        label: `${iiName}m7`,
+        midis: [rootMidi + 2, rootMidi + 5, rootMidi + 9, rootMidi + 12],
+      };
+    }
+    if (stepIdx < 8) {
+      const vName = NOTE_NAMES_FLAT[(semi + 7) % 12];
+      return {
+        label: `${vName}7`,
+        midis: [rootMidi + 7, rootMidi + 11, rootMidi + 14, rootMidi + 17],
+      };
+    }
+    return {
+      label: `${keyId}maj7`,
+      midis: [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 11],
+    };
+  }
+
+  const isMinor =
+    patternId === 'natural_minor' ||
+    patternId === 'harmonic_minor' ||
+    patternId === 'melodic_minor' ||
+    patternId === 'minor_arp' ||
+    patternId === 'dorian';
+
+  if (patternId === 'dom7_arp' || patternId === 'mixolydian') {
+    return {
+      label: `${keyId}7`,
+      midis: [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 10],
+    };
+  }
+  if (patternId === 'diminished') {
+    return {
+      label: `${keyId}dim7`,
+      midis: [rootMidi, rootMidi + 3, rootMidi + 6, rootMidi + 9],
+    };
+  }
+  if (isMinor) {
+    return {
+      label: `${keyId}m`,
+      midis: [rootMidi, rootMidi + 3, rootMidi + 7],
+    };
+  }
+  return {
+    label: `${keyId}maj`,
+    midis: [rootMidi, rootMidi + 4, rootMidi + 7],
+  };
 }

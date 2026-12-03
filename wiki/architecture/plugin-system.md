@@ -21,10 +21,10 @@ HarpStudio 遵循「一切皆插件 · 核心能力可扩展」原则，通过 `
 
 ## 3. 内置可开关插件与状态保障
 
-- **内置插件矩阵**：`builtin.tone-pack`（音色扩展）、`builtin.theme-pack`（主题扩展）、`builtin.pitch-accuracy-tracker`（`v1.1.0`，含 Top3 易跑偏孔位分析）、`builtin.follow-along-practice`（动态简谱跟吹）、`builtin.metronome`（`v1.1.0`，6 组节奏预设）、`builtin.multitrack-rack`（多轨叠录机架）。
+- **内置插件矩阵**：`builtin.jazz-ballad-pack`（爵士抒情音色扩展）、`builtin.theme-pack`（赛博/森林主题扩展）、`builtin.pitch-accuracy-tracker`（`v1.1.0`，含 Top3 易跑偏孔位分析）、`builtin.follow-along-practice`（动态简谱跟吹）、`builtin.metronome`（`v1.1.0`，6 组节奏预设）、`builtin.multitrack-rack`（`v1.3.0`，多轨叠录机架与修音）、`builtin.ear-training`（听音找孔 & 压音肌肉记忆训练）、`builtin.chromatic-mastery`（半音阶 12 调音阶与推杆基本功，含漏按推杆诊断、3 调抽考、渐进加速与「去跟吹」联动）。
 - **开关状态持久化**：内置与社区插件的启用/停用状态持久化至 `harpstudio_builtin_plugin_states_v1`，重启保留偏好。
 - **停用自动回退**：停用或卸载当前正在使用的主题、DSP 音色或调弦插件时，自动平滑回退至 `system` 主题 / 清亮民谣预设 / 标准调弦；停用节拍器插件时自动停止发声并保留底层预备拍时钟；停用多轨机架插件时仅隐藏面板，不清空已录音轨数据。
-- **能力标签与模板导出**：插件中心（`PluginManagerModal.tsx`）自动汇总能力标签，支持将含配置的内置插件一键导出为 `.harp-plugin.json` 模板。
+- **在线仓库与能力标签**：插件中心（`PluginManagerModal.tsx`）自动汇总能力标签，支持在线仓库 `index.json` / `.harp-plugin.json` URL 一键安装，并支持将含配置的内置插件一键导出为 `.harp-plugin.json` 模板。
 
 ## 4. 安全边界与异常隔离
 

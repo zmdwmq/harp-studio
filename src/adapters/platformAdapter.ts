@@ -2,6 +2,8 @@
  * 平台能力适配器接口与桌面/Web 实现（遵循 ADR-002 跨平台解耦）
  */
 
+import { invoke } from '@tauri-apps/api/core';
+
 export interface OpenedAudioFile {
   name: string;
   path?: string;
@@ -25,7 +27,7 @@ export interface IPlatformAdapter {
   saveAudioFile(
     defaultName: string,
     data: Uint8Array,
-    format?: 'wav' | 'mp3' | 'webm'
+    format?: 'wav' | 'mp3' | 'flac' | 'webm'
   ): Promise<SaveAudioResult>;
   openProjectFile(): Promise<OpenedProjectFile | null>;
   saveProjectFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult>;
@@ -39,21 +41,49 @@ declare global {
       saveAudioFile: (
         defaultName: string,
         data: Uint8Array,
-        format?: 'wav' | 'mp3' | 'webm'
+        format?: 'wav' | 'mp3' | 'flac' | 'webm'
       ) => Promise<SaveAudioResult>;
       openProjectFile: () => Promise<OpenedProjectFile | null>;
       saveProjectFile: (defaultName: string, data: Uint8Array) => Promise<SaveAudioResult>;
       setTitleBarTheme?: (theme: 'dark' | 'light' | 'vintage') => void;
     };
+    __TAURI_INTERNALS__?: unknown;
   }
+}
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__);
+}
+
+export async function invokeTauriCommand<T = void>(
+  cmd: string,
+  args?: Record<string, unknown>
+): Promise<T> {
+  return invoke<T>(cmd, args);
+}
+
+interface TauriOpenedFile {
+  name: string;
+  path: string;
+  data: number[];
 }
 
 class DesktopOrWebAdapter implements IPlatformAdapter {
   get platformName(): string {
+    if (isTauriRuntime()) return 'tauri-win32';
     return window.harpDesktop?.platform ?? 'web';
   }
 
   async openAudioFile(): Promise<OpenedAudioFile | null> {
+    if (isTauriRuntime()) {
+      const res = await invoke<TauriOpenedFile | null>('open_audio_file');
+      if (!res) return null;
+      return {
+        name: res.name,
+        path: res.path,
+        data: new Uint8Array(res.data).buffer,
+      };
+    }
     if (window.harpDesktop) {
       return window.harpDesktop.openAudioFile();
     }
@@ -80,13 +110,26 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
   async saveAudioFile(
     defaultName: string,
     data: Uint8Array,
-    format: 'wav' | 'mp3' | 'webm' = 'wav'
+    format: 'wav' | 'mp3' | 'flac' | 'webm' = 'wav'
   ): Promise<SaveAudioResult> {
+    if (isTauriRuntime()) {
+      return invoke<SaveAudioResult>('save_audio_file', {
+        defaultName,
+        data: Array.from(data),
+        format,
+      });
+    }
     if (window.harpDesktop) {
       return window.harpDesktop.saveAudioFile(defaultName, data, format);
     }
     const mime =
-      format === 'webm' ? 'video/webm' : format === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+      format === 'webm'
+        ? 'video/webm'
+        : format === 'mp3'
+          ? 'audio/mpeg'
+          : format === 'flac'
+            ? 'audio/flac'
+            : 'audio/wav';
     const blob = new Blob([data.slice().buffer], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -98,6 +141,15 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
   }
 
   async openProjectFile(): Promise<OpenedProjectFile | null> {
+    if (isTauriRuntime()) {
+      const res = await invoke<TauriOpenedFile | null>('open_project_file');
+      if (!res) return null;
+      return {
+        name: res.name,
+        path: res.path,
+        data: new Uint8Array(res.data),
+      };
+    }
     if (window.harpDesktop) {
       return window.harpDesktop.openProjectFile();
     }
@@ -118,6 +170,12 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
   }
 
   async saveProjectFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult> {
+    if (isTauriRuntime()) {
+      return invoke<SaveAudioResult>('save_project_file', {
+        defaultName,
+        data: Array.from(data),
+      });
+    }
     if (window.harpDesktop) {
       return window.harpDesktop.saveProjectFile(defaultName, data);
     }

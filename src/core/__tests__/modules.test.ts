@@ -30,10 +30,18 @@ import {
 } from '../spectralNoiseReduction';
 import { normalizeAudioChannelsToLufs } from '../loudnessNormalizer';
 import {
+  attenuateBreathSegments,
+  compAudioSegments,
   removeClicksDeClicker,
   silenceAudioRegion,
+  suppressAirPops,
   trimAudioRegion,
 } from '../audioEditing';
+import {
+  LiveTabTranscriberSession,
+  computeIntonationSummary,
+  transcribeEventsToNotation,
+} from '../liveTabTranscriber';
 
 describe('NoiseGateProcessor', () => {
   it('passes signal unchanged when disabled', () => {
@@ -401,6 +409,108 @@ describe('audioEditing (Silence, Trim, De-Clicker)', () => {
     expect(res.clicksRemoved).toBeGreaterThanOrEqual(1);
     expect(Math.abs(res.output[4000])).toBeLessThan(0.2);
   });
+
+  it('attenuates high-ZCR breath segments without destroying tonal notes', () => {
+    const sr = 16000;
+    const buf = new Float32Array(sr);
+    // 前半段为模拟换气气声（中低电平 + 高过零率伪随机）
+    for (let i = 0; i < sr / 2; i++) {
+      buf[i] = 0.04 * (i % 2 === 0 ? 1 : -1) * Math.sin(i * 1.7);
+    }
+    // 后半段为 440Hz 口琴乐音
+    for (let i = sr / 2; i < sr; i++) {
+      buf[i] = 0.4 * Math.sin((2 * Math.PI * 440 * i) / sr);
+    }
+    const res = attenuateBreathSegments(buf, sr, 12);
+    expect(res.breathRegions).toBeGreaterThanOrEqual(1);
+    const breathRmsOut = Math.sqrt(
+      res.output.slice(2000, 6000).reduce((a, v) => a + v * v, 0) / 4000
+    );
+    const breathRmsIn = Math.sqrt(
+      buf.slice(2000, 6000).reduce((a, v) => a + v * v, 0) / 4000
+    );
+    expect(breathRmsOut).toBeLessThan(breathRmsIn * 0.6);
+  });
+
+  it('suppresses low-frequency air pop bursts dynamically', () => {
+    const sr = 16000;
+    const buf = new Float32Array(sr);
+    for (let i = 0; i < sr; i++) {
+      buf[i] = i < sr / 4 ? 0.45 * Math.sin((2 * Math.PI * 45 * i) / sr) : 0.2 * Math.sin((2 * Math.PI * 523 * i) / sr);
+    }
+    const res = suppressAirPops(buf, sr, 12);
+    expect(res.popsSuppressed).toBeGreaterThanOrEqual(1);
+    const popRmsOut = Math.sqrt(res.output.slice(1000, 3000).reduce((a, v) => a + v * v, 0) / 2000);
+    const popRmsIn = Math.sqrt(buf.slice(1000, 3000).reduce((a, v) => a + v * v, 0) / 2000);
+    expect(popRmsOut).toBeLessThan(popRmsIn * 0.7);
+  });
+
+  it('comps multiple audio slices with smooth crossfade', () => {
+    const sr = 1000;
+    const a = new Float32Array(500).fill(0.5);
+    const b = new Float32Array(500).fill(0.5);
+    const comped = compAudioSegments(
+      [
+        { samples: a, startSec: 0, endSec: 0.3 },
+        { samples: b, startSec: 0.1, endSec: 0.4 },
+      ],
+      sr,
+      10
+    );
+    expect(comped.length).toBe(590);
+    expect(comped[100]).toBeCloseTo(0.5, 4);
+  });
+});
+
+describe('LiveTabTranscriberSession', () => {
+  it('debounces jitter, merges sustained notes, and summarizes intonation', () => {
+    const session = new LiveTabTranscriberSession(0.08, 0.09);
+    const noteC4 = {
+      hole: 4,
+      holeLabel: '4吹',
+      action: 'blow' as const,
+      noteName: 'C5',
+      targetMidi: 72,
+      targetHz: 523.25,
+      centsOffset: 4,
+    };
+    const noteD4 = {
+      hole: 4,
+      holeLabel: '4吸',
+      action: 'draw' as const,
+      noteName: 'D5',
+      targetMidi: 74,
+      targetHz: 587.33,
+      centsOffset: -22,
+    };
+    // 短暂杂音 (20ms) 后归于静音，应被过滤
+    session.pushFrame(noteD4, 0.0, 'C', 'diatonic10');
+    session.pushFrame(null, 0.02, 'C', 'diatonic10');
+    session.pushFrame(null, 0.15, 'C', 'diatonic10');
+    // 持续 C5 (0.2s - 0.55s，模拟 50ms 间隔帧)
+    for (let t = 0.2; t <= 0.55; t += 0.05) {
+      session.pushFrame(noteC4, t, 'C', 'diatonic10');
+    }
+    // 持续 D5 (0.6s - 0.9s)
+    for (let t = 0.6; t <= 0.9; t += 0.05) {
+      session.pushFrame(noteD4, t, 'C', 'diatonic10');
+    }
+    const events = session.finalize(0.95);
+    expect(events).toHaveLength(2);
+    expect(events[0].bdCode).toBe('+4');
+    expect(events[0].jianpuToken).toBe('1');
+    expect(events[1].bdCode).toBe('-4');
+    expect(events[1].jianpuToken).toBe('2');
+
+    const notation = transcribeEventsToNotation(events, 120);
+    expect(notation).toContain('1');
+    expect(notation).toContain('2');
+
+    const summary = computeIntonationSummary(events);
+    expect(summary.totalNotes).toBe(2);
+    expect(summary.inTuneCount).toBe(1);
+    expect(summary.flatCount).toBe(1);
+  });
 });
 
 describe('projectSerializer sectionMarkers', () => {
@@ -567,5 +677,83 @@ describe('chromaticScales export & random challenge', () => {
     const jianpu = exportExerciseToJianpuText(ex.notes, 'D');
     expect(jianpu).toContain('|');
     expect(jianpu.startsWith('1 2 3 4')).toBe(true);
+  });
+});
+
+describe('chromaticScales jazz modes, fourths & octave leaps', () => {
+  it('generates dorian, mixolydian, whole_tone, diminished, fourths_seq, and octaves_leap', () => {
+    for (const patternId of [
+      'dorian',
+      'mixolydian',
+      'whole_tone',
+      'diminished',
+      'fourths_seq',
+      'octaves_leap',
+    ] as const) {
+      const res = buildChromaticScaleExercise({
+        keyId: 'G',
+        patternId,
+        rangeMode: '1oct',
+        harmonicaType: 'chromatic12',
+        harpKey: 'C',
+      });
+      expect(res.totalNotes).toBeGreaterThanOrEqual(11);
+      expect(res.missingCount).toBe(0);
+    }
+  });
+});
+
+describe('chromaticScales enharmonic & smooth_breath strategy', () => {
+  it('provides enharmonicAlt hints on duplicate C/F notes and supports smooth_breath', () => {
+    const std = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'major',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+      fingeringStrategy: 'standard',
+    });
+    const smooth = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'major',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+      fingeringStrategy: 'smooth_breath',
+    });
+    expect(std.totalNotes).toBe(smooth.totalNotes);
+    // C5 (index 7, peak) or F4 has enharmonic alternatives on chromatic12
+    const hasAlt = std.notes.some((n) => Boolean(n.enharmonicAlt));
+    expect(hasAlt).toBe(true);
+  });
+});
+
+import { CIRCLE_OF_FIFTHS_12_KEYS, CHROMATIC_ASC_12_KEYS } from '../chromaticScales';
+
+describe('chromaticScales 12-key marathon order', () => {
+  it('contains all 12 unique keys in Circle of Fifths and Chromatic orders', () => {
+    expect(CIRCLE_OF_FIFTHS_12_KEYS).toHaveLength(12);
+    expect(new Set(CIRCLE_OF_FIFTHS_12_KEYS).size).toBe(12);
+    expect(CHROMATIC_ASC_12_KEYS).toHaveLength(12);
+    expect(new Set(CHROMATIC_ASC_12_KEYS).size).toBe(12);
+    expect(CIRCLE_OF_FIFTHS_12_KEYS[0]).toBe('C');
+    expect(CIRCLE_OF_FIFTHS_12_KEYS[1]).toBe('G');
+  });
+});
+
+import { getChromaticChordForStep } from '../chromaticScales';
+
+describe('chromaticScales chord drone helper', () => {
+  it('returns ii7, V7, Imaj7 chords dynamically for ii-V-I and minor/major drones', () => {
+    const ii = getChromaticChordForStep('C', 'ii_v_i', 0);
+    const v = getChromaticChordForStep('C', 'ii_v_i', 5);
+    const i = getChromaticChordForStep('C', 'ii_v_i', 9);
+    expect(ii.label).toBe('Dm7');
+    expect(v.label).toBe('G7');
+    expect(i.label).toBe('Cmaj7');
+
+    const dor = getChromaticChordForStep('Eb', 'dorian', 0);
+    expect(dor.label).toBe('Ebm');
+    expect(dor.midis).toHaveLength(3);
   });
 });

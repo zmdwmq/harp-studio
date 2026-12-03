@@ -20,8 +20,11 @@ import {
 } from '../core/spectralNoiseReduction';
 import { normalizeAudioChannelsToLufs } from '../core/loudnessNormalizer';
 import {
+  attenuateBreathSegments,
+  compAudioSegments,
   removeClicksDeClicker,
   silenceAudioRegion,
+  suppressAirPops,
   trimAudioRegion,
 } from '../core/audioEditing';
 import { NoiseGateProcessor } from '../core/noiseGate';
@@ -33,6 +36,24 @@ import {
   base64ToArrayBuffer,
 } from '../core/projectSerializer';
 import { DspChainHandle, createDspChain } from './DspChain';
+import { isTauriRuntime } from '../adapters/platformAdapter';
+import {
+  NativeMeterFrame,
+  WasapiDeviceEntry,
+  dspDenoiseChannelRust,
+  dspEncodeFlacRust,
+  dspEstimateNoiseProfileAutoRust,
+  dspEstimateNoiseProfileRust,
+  dspNormalizeLufsRust,
+  wasapiListInputDevices,
+  wasapiListOutputDevices,
+  wasapiPlayTestTone,
+  wasapiPollMeterFrame,
+  wasapiStartCapture,
+  wasapiStartRecording,
+  wasapiStopCapture,
+  wasapiStopRecording,
+} from '../adapters/tauriDspBridge';
 import { Metronome, MetronomeSound, MetronomeSubdivision } from './Metronome';
 import { applyTrackFadeEnvelope, renderOfflineMix } from './mixRenderer';
 import { createRecorderWorkletNode, ensureRecorderWorklet } from './recorderWorklet';
@@ -143,6 +164,8 @@ export class AudioEngine {
   private calibratingChunks: Float32Array[] = [];
   private tracks: InternalHarpTrack[] = [];
   private trackSeq = 1;
+  private undoStack: InternalHarpTrack[][] = [];
+  private redoStack: InternalHarpTrack[][] = [];
 
   // 可调参数
   private presetRegistry: Map<string, DspPreset> = new Map(
@@ -168,6 +191,9 @@ export class AudioEngine {
   private lastError: string | null = null;
   private noiseProfile: Float32Array | null = null;
   private exportLoudnessNormalize = true;
+  private audioBackend: 'webaudio' | 'wasapi' = 'webaudio';
+  private wasapiPollTimer: number | null = null;
+  private latestWasapiFrame: NativeMeterFrame | null = null;
 
   getState(): AudioEngineState {
     if (this.lastError) return 'error';
@@ -243,6 +269,14 @@ export class AudioEngine {
 
   /** 播放一段柔和的测试提示音，用于验证输出设备并唤醒 Windows 音量合成器会话 */
   async playTestTone(): Promise<void> {
+    if (isTauriRuntime()) {
+      try {
+        await wasapiPlayTestTone();
+        return;
+      } catch {
+        // 回退到 WebAudio 测试音
+      }
+    }
     const ctx = this.ensureContext();
     if (ctx.state === 'suspended') {
       await ctx.resume();
@@ -262,11 +296,32 @@ export class AudioEngine {
     osc.stop(now + 0.38);
   }
 
+  setAudioBackend(backend: 'webaudio' | 'wasapi'): void {
+    this.audioBackend = backend;
+  }
+
+  getAudioBackend(): 'webaudio' | 'wasapi' {
+    return this.audioBackend;
+  }
+
   async startMic(deviceId?: string): Promise<void> {
     this.stopMic();
     const ctx = this.ensureContext();
     if (ctx.state === 'suspended') {
       await ctx.resume();
+    }
+    if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      await wasapiStartCapture(deviceId);
+      this.wasapiPollTimer = window.setInterval(() => {
+        void wasapiPollMeterFrame()
+          .then((frame) => {
+            this.latestWasapiFrame = frame;
+          })
+          .catch(() => {
+            // ignore poll error
+          });
+      }, 25);
+      return;
     }
     const workletReady = await ensureRecorderWorklet(ctx);
 
@@ -327,6 +382,14 @@ export class AudioEngine {
   }
 
   stopMic(): void {
+    if (this.wasapiPollTimer !== null) {
+      window.clearInterval(this.wasapiPollTimer);
+      this.wasapiPollTimer = null;
+    }
+    this.latestWasapiFrame = null;
+    if (isTauriRuntime()) {
+      void wasapiStopCapture();
+    }
     this.recorderNode?.disconnect();
     this.micSource?.disconnect();
     this.analyser?.disconnect();
@@ -716,9 +779,22 @@ export class AudioEngine {
     this.noiseGate.reset();
     this.recordingWithPlayAlong = withPlayAlong;
     this.isRecording = true;
+    if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      void wasapiStartRecording();
+    }
     if (withPlayAlong && (this.backingBuffer || this.tracks.length > 0)) {
       this.startPlayback(0, true);
     }
+  }
+
+  async stopRecordingAuto(): Promise<HarpTrackMeta | null> {
+    if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      this.isRecording = false;
+      this.stopPlayback(true);
+      const list = await this.stopNativeWasapiRecordingAndAddTrack();
+      return list && list.length > 0 ? list[list.length - 1] : null;
+    }
+    return this.stopRecording();
   }
 
   stopRecording(): HarpTrackMeta | null {
@@ -820,7 +896,44 @@ export class AudioEngine {
     return this.getTracks();
   }
 
+  private cloneTrackSnapshot(): InternalHarpTrack[] {
+    return this.tracks.map((t) => ({ ...t, peaks: [...t.peaks] }));
+  }
+
+  private pushTrackUndoSnapshot(): void {
+    this.undoStack.push(this.cloneTrackSnapshot());
+    if (this.undoStack.length > 15) {
+      this.undoStack.shift();
+    }
+    this.redoStack = [];
+  }
+
+  canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  undoTrackEdit(): HarpTrackMeta[] | null {
+    const prev = this.undoStack.pop();
+    if (!prev) return null;
+    this.redoStack.push(this.cloneTrackSnapshot());
+    this.tracks = prev;
+    return this.getTracks();
+  }
+
+  redoTrackEdit(): HarpTrackMeta[] | null {
+    const next = this.redoStack.pop();
+    if (!next) return null;
+    this.undoStack.push(this.cloneTrackSnapshot());
+    this.tracks = next;
+    return this.getTracks();
+  }
+
   deleteTrack(id: string): HarpTrackMeta[] {
+    this.pushTrackUndoSnapshot();
     this.tracks = this.tracks.filter((t) => t.id !== id);
     return this.getTracks();
   }
@@ -856,23 +969,45 @@ export class AudioEngine {
       merged.set(c, offset);
       offset += c.length;
     }
+    if (isTauriRuntime()) {
+      try {
+        this.noiseProfile = await dspEstimateNoiseProfileRust(merged);
+        return { ok: true };
+      } catch {
+        // 回退到 TS 实现
+      }
+    }
     this.noiseProfile = estimateNoiseProfile(merged);
     return { ok: true };
   }
 
   /** 对单轨执行采样级频谱降噪（优先使用已采样的环境底噪，否则自动提取低能帧估算） */
-  denoiseTrack(trackId: string): { tracks: HarpTrackMeta[]; usedCapturedProfile: boolean } | null {
+  async denoiseTrack(
+    trackId: string
+  ): Promise<{ tracks: HarpTrackMeta[]; usedCapturedProfile: boolean } | null> {
     const target = this.tracks.find((t) => t.id === trackId);
     if (!target) return null;
+    this.pushTrackUndoSnapshot();
     const ctx = this.ensureContext();
     const sr = target.buffer.sampleRate;
     const usedCapturedProfile = this.noiseProfile !== null;
+    const useRust = isTauriRuntime();
     const profile =
-      this.noiseProfile ?? estimateNoiseProfileAuto(target.buffer.getChannelData(0));
+      this.noiseProfile ??
+      (useRust
+        ? await dspEstimateNoiseProfileAutoRust(target.buffer.getChannelData(0)).catch(() =>
+            estimateNoiseProfileAuto(target.buffer.getChannelData(0))
+          )
+        : estimateNoiseProfileAuto(target.buffer.getChannelData(0)));
 
     const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
     for (let c = 0; c < target.buffer.numberOfChannels; c++) {
-      const denoised = applySpectralNoiseReduction(target.buffer.getChannelData(c), profile);
+      const chData = target.buffer.getChannelData(c);
+      const denoised = useRust
+        ? await dspDenoiseChannelRust(chData, profile).catch(() =>
+            applySpectralNoiseReduction(chData, profile)
+          )
+        : applySpectralNoiseReduction(chData, profile);
       outBuf.copyToChannel(new Float32Array(denoised), c);
     }
     target.buffer = outBuf;
@@ -884,6 +1019,7 @@ export class AudioEngine {
   silenceTrackRegion(trackId: string, startSec: number, endSec: number): HarpTrackMeta[] | null {
     const target = this.tracks.find((t) => t.id === trackId);
     if (!target) return null;
+    this.pushTrackUndoSnapshot();
     const ctx = this.ensureContext();
     const sr = target.buffer.sampleRate;
     const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
@@ -900,6 +1036,7 @@ export class AudioEngine {
   trimTrackRegion(trackId: string, startSec: number, endSec: number): HarpTrackMeta[] | null {
     const target = this.tracks.find((t) => t.id === trackId);
     if (!target) return null;
+    this.pushTrackUndoSnapshot();
     const ctx = this.ensureContext();
     const sr = target.buffer.sampleRate;
     const firstTrimmed = trimAudioRegion(target.buffer.getChannelData(0), sr, startSec, endSec);
@@ -921,6 +1058,7 @@ export class AudioEngine {
   declickTrack(trackId: string): { tracks: HarpTrackMeta[]; clicksRemoved: number } | null {
     const target = this.tracks.find((t) => t.id === trackId);
     if (!target) return null;
+    this.pushTrackUndoSnapshot();
     const ctx = this.ensureContext();
     const sr = target.buffer.sampleRate;
     const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
@@ -935,10 +1073,121 @@ export class AudioEngine {
     return { tracks: this.getTracks(), clicksRemoved: totalClicks };
   }
 
+  /** 试听单轨指定时间区间（应用当前轨音色与音量） */
+  previewTrackRegion(trackId: string, startSec: number, endSec: number): void {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return;
+    const ctx = this.ensureContext();
+    const s = Math.max(0, Math.min(target.durationSec, startSec));
+    const e = Math.max(s + 0.05, Math.min(target.durationSec, endSec));
+    if (e <= s) return;
+    this.stopPlayback(false);
+    const src = ctx.createBufferSource();
+    src.buffer = target.buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = target.volume;
+    const preset = this.getPresetById(target.presetId);
+    const dsp = createDspChain(ctx, preset);
+    src.connect(dsp.input);
+    dsp.output.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(0, s, e - s);
+    this.activeTrackSources.push(src);
+  }
+
+  /** 对单轨执行智能压呼吸声（保留自然感，不生硬截断） */
+  debreathTrack(trackId: string): { tracks: HarpTrackMeta[]; breathRegions: number } | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    this.pushTrackUndoSnapshot();
+    const ctx = this.ensureContext();
+    const sr = target.buffer.sampleRate;
+    const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
+    let totalRegions = 0;
+    for (let c = 0; c < target.buffer.numberOfChannels; c++) {
+      const res = attenuateBreathSegments(target.buffer.getChannelData(c), sr, 12);
+      totalRegions += res.breathRegions;
+      outBuf.copyToChannel(new Float32Array(res.output), c);
+    }
+    target.buffer = outBuf;
+    target.peaks = computeWaveformPeaks(outBuf, 80);
+    return { tracks: this.getTracks(), breathRegions: totalRegions };
+  }
+
+  /** 对单轨执行低频气流防喷麦处理 */
+  depopTrack(trackId: string): { tracks: HarpTrackMeta[]; popsSuppressed: number } | null {
+    const target = this.tracks.find((t) => t.id === trackId);
+    if (!target) return null;
+    this.pushTrackUndoSnapshot();
+    const ctx = this.ensureContext();
+    const sr = target.buffer.sampleRate;
+    const outBuf = ctx.createBuffer(target.buffer.numberOfChannels, target.buffer.length, sr);
+    let totalPops = 0;
+    for (let c = 0; c < target.buffer.numberOfChannels; c++) {
+      const res = suppressAirPops(target.buffer.getChannelData(c), sr, 10);
+      totalPops += res.popsSuppressed;
+      outBuf.copyToChannel(new Float32Array(res.output), c);
+    }
+    target.buffer = outBuf;
+    target.peaks = computeWaveformPeaks(outBuf, 80);
+    return { tracks: this.getTracks(), popsSuppressed: totalPops };
+  }
+
+  /** 多轨试唱精选拼合（Comping）：按选定片段顺序交叉淡入淡出合成为一条新主轨 */
+  compTracks(
+    selections: { trackId: string; startSec: number; endSec: number }[]
+  ): HarpTrackMeta[] | null {
+    if (selections.length === 0) return null;
+    const resolved = selections
+      .map((sel) => ({
+        track: this.tracks.find((t) => t.id === sel.trackId),
+        startSec: sel.startSec,
+        endSec: sel.endSec,
+      }))
+      .filter((x): x is { track: InternalHarpTrack; startSec: number; endSec: number } =>
+        Boolean(x.track && x.endSec > x.startSec + 0.02)
+      );
+    if (resolved.length === 0) return null;
+
+    this.pushTrackUndoSnapshot();
+    const ctx = this.ensureContext();
+    const sr = resolved[0].track.buffer.sampleRate;
+    const comped = compAudioSegments(
+      resolved.map((r) => ({
+        samples: r.track.buffer.getChannelData(0),
+        startSec: r.startSec,
+        endSec: r.endSec,
+      })),
+      sr,
+      15
+    );
+    if (comped.length === 0) return null;
+
+    const outBuf = ctx.createBuffer(1, comped.length, sr);
+    outBuf.copyToChannel(new Float32Array(comped), 0);
+    const seq = this.trackSeq++;
+    this.tracks.push({
+      id: `track-comp-${Date.now()}-${seq}`,
+      name: `Comp 精选主轨 #${seq}`,
+      presetId: resolved[0].track.presetId,
+      volume: 1.0,
+      muted: false,
+      solo: false,
+      offsetMs: Math.round(Math.max(0, resolved[0].startSec) * 1000),
+      fadeInMs: 15,
+      fadeOutMs: 30,
+      durationSec: outBuf.duration,
+      peaks: computeWaveformPeaks(outBuf, 80),
+      buffer: outBuf,
+    });
+    return this.getTracks();
+  }
+
   /** 智能母带分析与一键润色：生成专属防刺耳/压缩/混响预设并应用到指定音轨 */
   smartMasterTrack(trackId: string): SmartMasterResult | null {
     const target = this.tracks.find((t) => t.id === trackId);
     if (!target) return null;
+    this.pushTrackUndoSnapshot();
     const ch0 = target.buffer.getChannelData(0);
     const result = analyzeTrackForMastering(ch0, target.buffer.sampleRate);
     // 为每轨生成独立 id 避免相互覆盖
@@ -957,6 +1206,7 @@ export class AudioEngine {
   splitTrackIntoTakes(trackId: string): { tracks: HarpTrackMeta[]; splitCount: number } | null {
     const target = this.tracks.find((t) => t.id === trackId);
     if (!target) return null;
+    this.pushTrackUndoSnapshot();
     const ctx = this.ensureContext();
     const sr = target.buffer.sampleRate;
     const ch0 = target.buffer.getChannelData(0);
@@ -965,6 +1215,7 @@ export class AudioEngine {
       return { tracks: this.getTracks(), splitCount: segments.length };
     }
 
+    this.pushTrackUndoSnapshot();
     target.muted = true;
     segments.forEach((seg, idx) => {
       const len = Math.max(1, seg.endSample - seg.startSample);
@@ -1075,6 +1326,16 @@ export class AudioEngine {
   }
 
   pollMeterAndPitch(): MeterAndPitchFrame {
+    if (this.audioBackend === 'wasapi' && isTauriRuntime() && this.latestWasapiFrame) {
+      const f = this.latestWasapiFrame;
+      return this.buildPitchMatchFrame(
+        f.rms,
+        f.peak,
+        f.clipping,
+        f.pitchHz,
+        f.confidence
+      );
+    }
     if (!this.analyser || !this.ctx) {
       return {
         rms: 0,
@@ -1100,7 +1361,23 @@ export class AudioEngine {
     const clipping = peak >= 0.98;
 
     const yin = detectPitchYin(buf, this.ctx.sampleRate);
-    if (!yin || yin.confidence < 0.78) {
+    return this.buildPitchMatchFrame(
+      rms,
+      peak,
+      clipping,
+      yin && yin.confidence >= 0.78 ? yin.frequency : null,
+      yin ? yin.confidence : 0
+    );
+  }
+
+  private buildPitchMatchFrame(
+    rms: number,
+    peak: number,
+    clipping: boolean,
+    rawFreq: number | null,
+    confidence: number
+  ): MeterAndPitchFrame {
+    if (rawFreq === null || confidence < 0.78) {
       this.smoothedPitchHz = null;
       return {
         rms,
@@ -1116,8 +1393,8 @@ export class AudioEngine {
     const alpha = this.harmonicaType === 'tremolo24' ? 0.35 : 0.65;
     this.smoothedPitchHz =
       this.smoothedPitchHz === null
-        ? yin.frequency
-        : this.smoothedPitchHz * (1 - alpha) + yin.frequency * alpha;
+        ? rawFreq
+        : this.smoothedPitchHz * (1 - alpha) + rawFreq * alpha;
 
     const match = matchFrequencyToHarmonica(
       this.smoothedPitchHz,
@@ -1135,7 +1412,7 @@ export class AudioEngine {
       peak,
       clipping,
       pitchHz: this.smoothedPitchHz,
-      confidence: yin.confidence,
+      confidence,
       match,
       tuner,
     };
@@ -1152,12 +1429,24 @@ export class AudioEngine {
       resolvePreset: (id) => this.getPresetById(id),
     });
     if (rendered && !onlyTracks && this.exportLoudnessNormalize) {
-      normalizeAudioChannelsToLufs(
-        [rendered.getChannelData(0), rendered.getChannelData(1)],
-        rendered.sampleRate,
-        -14,
-        -1.0
-      );
+      const ch0 = rendered.getChannelData(0);
+      const ch1 = rendered.getChannelData(1);
+      if (isTauriRuntime()) {
+        try {
+          const { channels } = await dspNormalizeLufsRust(
+            [ch0, ch1],
+            rendered.sampleRate,
+            -14,
+            -1.0
+          );
+          ch0.set(channels[0]);
+          ch1.set(channels[1]);
+          return rendered;
+        } catch {
+          // 回退到 TS 实现
+        }
+      }
+      normalizeAudioChannelsToLufs([ch0, ch1], rendered.sampleRate, -14, -1.0);
     }
     return rendered;
   }
@@ -1178,6 +1467,16 @@ export class AudioEngine {
       [rendered.getChannelData(0), rendered.getChannelData(1)],
       rendered.sampleRate,
       kbps
+    );
+  }
+
+  async exportMixFlac(): Promise<Uint8Array | null> {
+    if (!isTauriRuntime()) return null;
+    const rendered = await this.renderMixToAudioBuffer();
+    if (!rendered) return null;
+    return dspEncodeFlacRust(
+      [rendered.getChannelData(0), rendered.getChannelData(1)],
+      rendered.sampleRate
     );
   }
 
@@ -1308,5 +1607,62 @@ export class AudioEngine {
     this.trackSeq = restoredTracks.length + 1;
 
     return { backingInfo, tracks: this.getTracks() };
+  }
+
+  async listNativeWasapiDevices(): Promise<{
+    inputs: WasapiDeviceEntry[];
+    outputs: WasapiDeviceEntry[];
+  }> {
+    if (!isTauriRuntime()) return { inputs: [], outputs: [] };
+    const [inputs, outputs] = await Promise.all([
+      wasapiListInputDevices(),
+      wasapiListOutputDevices(),
+    ]);
+    return { inputs, outputs };
+  }
+
+  async startNativeWasapiCapture(deviceName?: string): Promise<number | null> {
+    if (!isTauriRuntime()) return null;
+    return wasapiStartCapture(deviceName);
+  }
+
+  async stopNativeWasapiCapture(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await wasapiStopCapture();
+  }
+
+  async startNativeWasapiRecording(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await wasapiStartRecording();
+  }
+
+  async stopNativeWasapiRecordingAndAddTrack(name?: string): Promise<HarpTrackMeta[] | null> {
+    if (!isTauriRuntime()) return null;
+    const payload = await wasapiStopRecording();
+    if (!payload.samples.length || payload.sampleRate <= 0) return null;
+    const ctx = this.ensureContext();
+    const buf = ctx.createBuffer(1, payload.samples.length, payload.sampleRate);
+    buf.copyToChannel(new Float32Array(payload.samples), 0);
+    const seq = this.trackSeq++;
+    this.tracks.push({
+      id: `track_${Date.now()}_${seq}`,
+      name: name ?? `WASAPI 干声轨 #${seq}`,
+      presetId: this.activePreset.id,
+      volume: 1.0,
+      muted: false,
+      solo: false,
+      offsetMs: 0,
+      fadeInMs: 0,
+      fadeOutMs: 0,
+      durationSec: buf.duration,
+      peaks: computeWaveformPeaks(buf, 80),
+      buffer: buf,
+    });
+    return this.getTracks();
+  }
+
+  async pollNativeWasapiFrame(): Promise<NativeMeterFrame | null> {
+    if (!isTauriRuntime()) return null;
+    return wasapiPollMeterFrame();
   }
 }

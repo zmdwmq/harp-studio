@@ -10,7 +10,9 @@ import {
   Send,
   Shuffle,
   Square,
+  Trophy,
   Volume2,
+  X,
 } from 'lucide-react';
 import {
   BreathAction,
@@ -23,17 +25,23 @@ import {
 } from '../core/harmonicaMap';
 import {
   CHROMATIC_12_KEYS,
+  CHROMATIC_ASC_12_KEYS,
   CHROMATIC_PATTERNS,
+  CIRCLE_OF_FIFTHS_12_KEYS,
+  ChromaticFingeringStrategy,
   ChromaticPatternId,
   ChromaticRangeMode,
+  MarathonKeyResult,
   buildChromaticScaleExercise,
   diagnoseChromaticPitch,
   exportExerciseToJianpuText,
+  getChromaticChordForStep,
   isMatchForChromaticNote,
   pickChallengeKeys,
 } from '../core/chromaticScales';
 import { PluginTabSong } from '../core/pluginSystem';
 import { GuideMelodySynth } from '../audio/guideSynth';
+import { ChordDroneSynth } from '../audio/chordDroneSynth';
 
 const MASTERY_STORAGE_KEY = 'harpstudio_chromatic_mastery_v1';
 
@@ -81,23 +89,34 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
   const [selectedKeyId, setSelectedKeyId] = React.useState<string>('C');
   const [patternId, setPatternId] = React.useState<ChromaticPatternId>('major');
   const [rangeMode, setRangeMode] = React.useState<ChromaticRangeMode>('1oct');
+  const [fingeringStrategy, setFingeringStrategy] =
+    React.useState<ChromaticFingeringStrategy>('standard');
   const [notationMode, setNotationMode] = React.useState<'movable' | 'fixed' | 'note'>('movable');
   const [waitForNote, setWaitForNote] = React.useState(true);
   const [autoRampBpm, setAutoRampBpm] = React.useState(false);
   const [guideAudio, setGuideAudio] = React.useState(true);
+  const [chordDroneEnabled, setChordDroneEnabled] = React.useState(false);
   const [bpm, setBpm] = React.useState(76);
   const [isPracticing, setIsPracticing] = React.useState(false);
   const [stepIdx, setStepIdx] = React.useState(0);
-  const [hitCount, setHitCount] = React.useState(0);
-  const [slideHitCount, setSlideHitCount] = React.useState(0);
   const [slideDiagnostic, setSlideDiagnostic] = React.useState<'missing_slide' | 'extra_slide' | null>(null);
   const [challengeQueue, setChallengeQueue] = React.useState<string[]>([]);
   const [challengeIdx, setChallengeIdx] = React.useState(0);
+  const [marathonOrder, setMarathonOrder] = React.useState<'fifths' | 'chromatic_up'>('fifths');
+  const [marathonReport, setMarathonReport] = React.useState<MarathonKeyResult[] | null>(null);
   const [masteryMap, setMasteryMap] = React.useState<MasteryRecordMap>(() => loadMasteryMap());
 
   const synthRef = React.useRef<GuideMelodySynth | null>(null);
   if (!synthRef.current) synthRef.current = new GuideMelodySynth();
+  const droneSynthRef = React.useRef<ChordDroneSynth | null>(null);
+  if (!droneSynthRef.current) droneSynthRef.current = new ChordDroneSynth();
   const holdFramesRef = React.useRef(0);
+  const hitStepsRef = React.useRef<Set<number>>(new Set());
+  const hitCountRef = React.useRef(0);
+  const slideHitCountRef = React.useRef(0);
+  const stepIdxRef = React.useRef(0);
+  const keyStartPerfRef = React.useRef(0);
+  const marathonResultsRef = React.useRef<MarathonKeyResult[]>([]);
   const noteCardRefs = React.useRef<Record<number, HTMLButtonElement | null>>({});
 
   const isChromaticHarp =
@@ -115,8 +134,18 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
         harpKey,
         chromaticTuning,
         customHolesC,
+        fingeringStrategy,
       }),
-    [selectedKeyId, patternId, rangeMode, harmonicaType, harpKey, chromaticTuning, customHolesC]
+    [
+      selectedKeyId,
+      patternId,
+      rangeMode,
+      harmonicaType,
+      harpKey,
+      chromaticTuning,
+      customHolesC,
+      fingeringStrategy,
+    ]
   );
 
   const completedKeysCount = React.useMemo(() => {
@@ -162,6 +191,16 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
       if (!waitForNote && autoRampBpm) {
         setBpm((prev) => Math.min(160, prev + 5));
       }
+      const durationSec =
+        keyStartPerfRef.current > 0
+          ? Number(((performance.now() - keyStartPerfRef.current) / 1000).toFixed(1))
+          : 0;
+      if (challengeQueue.length > 0) {
+        marathonResultsRef.current = [
+          ...marathonResultsRef.current,
+          { keyId: selectedKeyId, accuracy: acc, slideAccuracy: slideAcc, durationSec },
+        ];
+      }
       if (challengeQueue.length > 0 && challengeIdx + 1 < challengeQueue.length) {
         const nextIdx = challengeIdx + 1;
         const nextKey = challengeQueue[nextIdx];
@@ -169,13 +208,19 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
         setSelectedKeyId(nextKey);
         setStepIdx(0);
         onStatusMessage(
-          `✅ 抽考第 ${challengeIdx + 1}/${challengeQueue.length} 调 (${selectedKeyId}) 通关！下一调：${nextKey} 调`
+          `✅ 第 ${challengeIdx + 1}/${challengeQueue.length} 调 (${selectedKeyId}) 通关！下一调：${nextKey} 调`
         );
       } else if (challengeQueue.length > 0 && challengeIdx + 1 === challengeQueue.length) {
+        const isMarathon12 = challengeQueue.length === 12;
+        if (isMarathon12) {
+          setMarathonReport([...marathonResultsRef.current]);
+        }
         setChallengeQueue([]);
         setChallengeIdx(0);
         onStatusMessage(
-          `🏆 3 调冷门抽考全部通关！本调总命中 ${acc}%（普通音 ${normalAcc}% · 推杆音 ${slideAcc}%）`
+          isMarathon12
+            ? `🏆 12 调马拉松全部通关！本调命中 ${acc}%（普通音 ${normalAcc}% · 推杆音 ${slideAcc}%）`
+            : `🏆 3 调冷门抽考全部通关！本调总命中 ${acc}%（普通音 ${normalAcc}% · 推杆音 ${slideAcc}%）`
         );
       } else {
         const rampSuffix = !waitForNote && autoRampBpm ? ` · 速度自动升至 ${Math.min(160, bpm + 5)} BPM` : '';
@@ -203,11 +248,29 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
 
   const handleStartChallenge = () => {
     const picked = pickChallengeKeys(masteryMap, patternId, 3);
+    marathonResultsRef.current = [];
+    setMarathonReport(null);
     setChallengeQueue(picked);
     setChallengeIdx(0);
     setSelectedKeyId(picked[0]);
     setStepIdx(0);
     onStatusMessage(`🎯 已开启 3 调随机抽考：${picked.join(' → ')}`);
+  };
+
+  const handleStartMarathon = (order: 'fifths' | 'chromatic_up') => {
+    const queue = order === 'fifths' ? [...CIRCLE_OF_FIFTHS_12_KEYS] : [...CHROMATIC_ASC_12_KEYS];
+    setMarathonOrder(order);
+    marathonResultsRef.current = [];
+    setMarathonReport(null);
+    setChallengeQueue(queue);
+    setChallengeIdx(0);
+    setSelectedKeyId(queue[0]);
+    setStepIdx(0);
+    onStatusMessage(
+      order === 'fifths'
+        ? '🏆 已开启「五度圈 12 调马拉松」：C → G → D → A → ... → F'
+        : '🏆 已开启「半音上行 12 调马拉松」：C → Db → D → ... → B'
+    );
   };
 
   const handleSendToFollow = () => {
@@ -233,9 +296,12 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
       await onEnsureMic();
     }
     holdFramesRef.current = 0;
+    hitStepsRef.current.clear();
+    hitCountRef.current = 0;
+    slideHitCountRef.current = 0;
+    stepIdxRef.current = 0;
+    keyStartPerfRef.current = performance.now();
     setStepIdx(0);
-    setHitCount(0);
-    setSlideHitCount(0);
     setSlideDiagnostic(null);
     setIsPracticing(true);
     const first = exercise.notes[0];
@@ -248,6 +314,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
 
   // 同步目标孔位提示 + 自动滚动到当前音符
   React.useEffect(() => {
+    stepIdxRef.current = stepIdx;
     if (!isPracticing) return;
     const cur = exercise.notes[stepIdx];
     if (!cur) return;
@@ -263,28 +330,27 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
     });
   }, [exercise.notes, isPracticing, onTargetCueChange, stepIdx]);
 
-  // 节拍自动推进模式（非卡点模式）
+  // 节拍自动推进模式（非卡点模式，定时器不受命中状态影响）
   React.useEffect(() => {
     if (!isPracticing || waitForNote) return;
     const intervalMs = Math.max(250, Math.round(60000 / bpm));
     const timer = window.setInterval(() => {
-      setStepIdx((prev) => {
-        const next = prev + 1;
-        if (next >= exercise.notes.length) {
-          finishExercise(hitCount, slideHitCount);
-          return prev;
-        }
-        const nextNote = exercise.notes[next];
-        if (guideAudio && nextNote) {
-          synthRef.current?.playNote(nextNote.midi, Math.min(0.45, (intervalMs / 1000) * 0.8));
-        }
-        return next;
-      });
+      const next = stepIdxRef.current + 1;
+      if (next >= exercise.notes.length) {
+        finishExercise(hitCountRef.current, slideHitCountRef.current);
+        return;
+      }
+      stepIdxRef.current = next;
+      setStepIdx(next);
+      const nextNote = exercise.notes[next];
+      if (guideAudio && nextNote) {
+        synthRef.current?.playNote(nextNote.midi, Math.min(0.45, (intervalMs / 1000) * 0.8));
+      }
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [bpm, exercise.notes, finishExercise, guideAudio, hitCount, isPracticing, waitForNote]);
+  }, [bpm, exercise.notes, finishExercise, guideAudio, isPracticing, waitForNote]);
 
-  // 实时音高判定
+  // 实时音高判定（每步最多计入一次命中，避免重复累加超过 100%）
   React.useEffect(() => {
     if (!isPracticing) return;
     const target = exercise.notes[stepIdx];
@@ -298,18 +364,23 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
     }
 
     if (diag === 'hit' || isMatchForChromaticNote(match, target)) {
+      if (hitStepsRef.current.has(stepIdx)) return;
       holdFramesRef.current += 1;
       if (holdFramesRef.current >= 2) {
         holdFramesRef.current = 0;
-        const nextHits = hitCount + 1;
-        const nextSlideHits = target.usesSlide ? slideHitCount + 1 : slideHitCount;
-        setHitCount(nextHits);
-        if (target.usesSlide) setSlideHitCount(nextSlideHits);
+        hitStepsRef.current.add(stepIdx);
+        const nextHits = hitCountRef.current + 1;
+        const nextSlideHits = target.usesSlide
+          ? slideHitCountRef.current + 1
+          : slideHitCountRef.current;
+        hitCountRef.current = nextHits;
+        slideHitCountRef.current = nextSlideHits;
         if (waitForNote) {
           const next = stepIdx + 1;
           if (next >= exercise.notes.length) {
             finishExercise(nextHits, nextSlideHits);
           } else {
+            stepIdxRef.current = next;
             setStepIdx(next);
             const nextNote = exercise.notes[next];
             if (guideAudio && nextNote) {
@@ -321,11 +392,25 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
     } else {
       holdFramesRef.current = 0;
     }
-  }, [exercise.notes, finishExercise, guideAudio, hitCount, isPracticing, match, slideHitCount, stepIdx, waitForNote]);
+  }, [exercise.notes, finishExercise, guideAudio, isPracticing, match, stepIdx, waitForNote]);
+
+  const activeChord = React.useMemo(
+    () => getChromaticChordForStep(selectedKeyId, patternId, isPracticing ? stepIdx : 0),
+    [selectedKeyId, patternId, isPracticing, stepIdx]
+  );
+
+  React.useEffect(() => {
+    if (chordDroneEnabled && !collapsed) {
+      droneSynthRef.current?.playChord(activeChord.midis);
+    } else {
+      droneSynthRef.current?.stop();
+    }
+  }, [activeChord.midis, chordDroneEnabled, collapsed]);
 
   React.useEffect(() => {
     return () => {
       onTargetCueChange(null);
+      droneSynthRef.current?.stop();
     };
   }, [onTargetCueChange]);
 
@@ -428,16 +513,43 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               onClick={handleStartChallenge}
               title="随机抽取 3 个冷门/未通关调性连续闯关"
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition disabled:opacity-50 ${
-                challengeQueue.length > 0
+                challengeQueue.length === 3
                   ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
                   : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-amber-400 hover:text-amber-300'
               }`}
             >
               <Shuffle className="h-3 w-3" />
               <span>
-                {challengeQueue.length > 0
-                  ? `抽考 ${challengeIdx + 1}/${challengeQueue.length}`
+                {challengeQueue.length === 3
+                  ? `抽考 ${challengeIdx + 1}/3`
                   : '抽考3调'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isPracticing}
+              onClick={() =>
+                handleStartMarathon(
+                  challengeQueue.length === 12
+                    ? marathonOrder === 'fifths'
+                      ? 'chromatic_up'
+                      : 'fifths'
+                    : 'fifths'
+                )
+              }
+              title="按五度圈（C→G→D…）或半音上行一口气练完 12 调并生成成绩单"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition disabled:opacity-50 ${
+                challengeQueue.length === 12
+                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                  : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-emerald-400 hover:text-emerald-300'
+              }`}
+            >
+              <Trophy className="h-3 w-3" />
+              <span>
+                {challengeQueue.length === 12
+                  ? `马拉松 ${challengeIdx + 1}/12`
+                  : '12调马拉松'}
               </span>
             </button>
 
@@ -582,6 +694,32 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
                 </>
               )}
 
+              <div
+                className="inline-flex rounded-full border border-[#283042] bg-[#141821] p-0.5 text-[10px]"
+                title="标准指法尽量少按推杆；顺滑换气优先保持同吹/同吸方向减少换气反转"
+              >
+                {(
+                  [
+                    { id: 'standard', label: '标准指法' },
+                    { id: 'smooth_breath', label: '顺滑换气' },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    disabled={isPracticing}
+                    onClick={() => setFingeringStrategy(st.id)}
+                    className={`rounded-full px-2 py-0.5 font-medium transition disabled:opacity-50 ${
+                      fingeringStrategy === st.id
+                        ? 'bg-teal-500/25 text-teal-300'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
               <label className="flex items-center gap-1 text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
@@ -591,6 +729,19 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
                 />
                 示范音引导
               </label>
+
+              <button
+                type="button"
+                onClick={() => setChordDroneEnabled((v) => !v)}
+                title="开启柔和和弦持续底音（练 ii-V-I 时随进度实时切换 ii7 → V7 → Imaj7 和弦）"
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold active:scale-95 transition ${
+                  chordDroneEnabled
+                    ? 'border-violet-400/50 bg-violet-500/20 text-violet-300 shadow-[0_0_10px_rgba(139,92,246,0.25)]'
+                    : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span>和弦底音: {activeChord.label}</span>
+              </button>
 
               {completedKeysCount > 0 && (
                 <button
@@ -638,7 +789,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
                   }}
                   type="button"
                   onClick={() => synthRef.current?.playNote(n.midi, 0.38)}
-                  title={`${n.noteName} · ${n.holeLabel}孔${n.actionLabel}（点击试听）`}
+                  title={`${n.noteName} · ${n.holeLabel}孔${n.actionLabel}${n.enharmonicAlt ? `（${n.enharmonicAlt}）` : ''}（点击试听）`}
                   className={`relative flex h-[96px] w-[74px] shrink-0 flex-col items-center justify-between rounded-lg border px-1.5 py-2 active:scale-95 transition ${
                     isActive
                       ? 'scale-105 border-teal-400 bg-teal-500/25 text-slate-100 ring-2 ring-teal-400/50 shadow-[0_0_16px_rgba(20,184,166,0.45)]'
@@ -658,6 +809,12 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
                       </span>
                     )}
                   </div>
+                  {n.enharmonicAlt && !isDone && (
+                    <span
+                      title={n.enharmonicAlt}
+                      className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400/80"
+                    />
+                  )}
 
                   {jianpu ? (
                     <div className="flex flex-col items-center leading-none">
@@ -682,6 +839,55 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               );
             })}
           </div>
+
+          {marathonReport && marathonReport.length > 0 && (() => {
+            const totalTime = marathonReport.reduce((s, r) => s + r.durationSec, 0);
+            const avgAcc = Math.round(
+              marathonReport.reduce((s, r) => s + r.accuracy, 0) / marathonReport.length
+            );
+            const avgSlide = Math.round(
+              marathonReport.reduce((s, r) => s + r.slideAccuracy, 0) / marathonReport.length
+            );
+            return (
+              <div className="hs-fade-in rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                    <Trophy className="h-4 w-4 text-amber-400" />
+                    <span>12 调马拉松通关成绩单</span>
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px]">
+                      均分 {avgAcc}% · 推杆 {avgSlide}% · 总耗时 {totalTime.toFixed(1)}s
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMarathonReport(null)}
+                    className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-slate-200"
+                    title="收起成绩单"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 md:grid-cols-12">
+                  {marathonReport.map((r) => (
+                    <div
+                      key={r.keyId}
+                      className={`flex flex-col items-center rounded-lg border px-1.5 py-1.5 font-mono text-[10px] ${
+                        r.accuracy >= 90
+                          ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
+                          : r.accuracy >= 75
+                            ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                            : 'border-amber-500/45 bg-amber-500/15 text-amber-300'
+                      }`}
+                    >
+                      <span className="font-bold">{r.keyId}</span>
+                      <span>{r.accuracy}%</span>
+                      <span className="text-[9px] opacity-80">{r.durationSec.toFixed(0)}s</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="flex items-center justify-between text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1">

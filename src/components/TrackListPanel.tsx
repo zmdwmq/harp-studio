@@ -13,6 +13,13 @@ import {
   Crop,
   Zap,
   SlidersHorizontal,
+  Undo2,
+  Redo2,
+  Play,
+  Wind,
+  ShieldAlert,
+  GitMerge,
+  Plus,
 } from 'lucide-react';
 import { HarpTrackMeta } from '../audio/AudioEngine';
 import { DspPreset, DspPresetId } from '../core/dspPresets';
@@ -39,6 +46,14 @@ interface TrackListPanelProps {
   onDeclickTrack?: (id: string) => void;
   onSilenceTrackRegion?: (id: string, startSec: number, endSec: number) => void;
   onTrimTrackRegion?: (id: string, startSec: number, endSec: number) => void;
+  onPreviewTrackRegion?: (id: string, startSec: number, endSec: number) => void;
+  onDebreathTrack?: (id: string) => void;
+  onDepopTrack?: (id: string) => void;
+  onCompTracks?: (selections: { trackId: string; startSec: number; endSec: number }[]) => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 export const TrackListPanel: React.FC<TrackListPanelProps> = ({
@@ -54,6 +69,14 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   onDeclickTrack,
   onSilenceTrackRegion,
   onTrimTrackRegion,
+  onPreviewTrackRegion,
+  onDebreathTrack,
+  onDepopTrack,
+  onCompTracks,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
 }) => {
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -66,6 +89,10 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   const [selStartSec, setSelStartSec] = React.useState(0);
   const [selEndSec, setSelEndSec] = React.useState(0);
   const dragAnchorSecRef = React.useRef<number | null>(null);
+  const [compOpen, setCompOpen] = React.useState(false);
+  const [compSegments, setCompSegments] = React.useState<
+    { trackId: string; startSec: number; endSec: number }[]
+  >([]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -93,10 +120,57 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
             {t.tracksTitle} ({tracks.length} {t.trackUnit})
           </span>
         </button>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-[11px] text-slate-500 md:inline">
-            {t.tracksHint}
-          </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(onUndo || onRedo) && (
+            <div className="flex items-center gap-1 mr-1">
+              <button
+                type="button"
+                onClick={onUndo}
+                disabled={!canUndo}
+                title="撤销上一步音轨编辑 (Ctrl+Z)"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 disabled:opacity-35 transition"
+              >
+                <Undo2 className="h-3 w-3" />
+                撤销
+              </button>
+              <button
+                type="button"
+                onClick={onRedo}
+                disabled={!canRedo}
+                title="重做音轨编辑 (Ctrl+Y)"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 disabled:opacity-35 transition"
+              >
+                <Redo2 className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+          {onCompTracks && tracks.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => {
+                setCompOpen((v) => {
+                  const next = !v;
+                  if (next && compSegments.length === 0 && tracks.length >= 2) {
+                    const mid = Number((tracks[0].durationSec / 2).toFixed(2));
+                    setCompSegments([
+                      { trackId: tracks[0].id, startSec: 0, endSec: mid },
+                      { trackId: tracks[1].id, startSec: mid, endSec: Number(tracks[1].durationSec.toFixed(2)) },
+                    ]);
+                  }
+                  return next;
+                });
+              }}
+              title="从多个 Take 音轨中选取最佳片段并交叉淡入淡出拼合为一条主轨"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                compOpen
+                  ? 'border-violet-400 bg-violet-500/20 text-violet-200'
+                  : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-violet-400 hover:text-violet-300'
+              }`}
+            >
+              <GitMerge className="h-3.5 w-3.5" />
+              精选拼合
+            </button>
+          )}
           <button
             onClick={onImportTrack}
             className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2.5 py-1 text-xs font-medium text-sky-300 hover:bg-sky-500/25 transition"
@@ -106,6 +180,97 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {!collapsed && compOpen && onCompTracks && tracks.length >= 1 && (
+        <div className="mb-3 rounded-lg border border-violet-500/35 bg-[#0c0e14] p-3 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-violet-300">
+              多轨精选拼合（Comping · 15ms Crossfade 无缝拼接）
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const base = tracks[0];
+                  setCompSegments((prev) => [
+                    ...prev,
+                    { trackId: base.id, startSec: 0, endSec: Number(base.durationSec.toFixed(2)) },
+                  ]);
+                }}
+                className="inline-flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[11px] text-slate-300 hover:border-sky-400"
+              >
+                <Plus className="h-3 w-3" />
+                加片段
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onCompTracks(compSegments);
+                  setCompOpen(false);
+                }}
+                className="inline-flex items-center gap-1 rounded bg-violet-500 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-violet-400"
+              >
+                <GitMerge className="h-3 w-3" />
+                合成主轨
+              </button>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            {compSegments.map((seg, idx) => (
+              <div key={idx} className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="w-10 font-mono text-slate-500">#{idx + 1}</span>
+                <select
+                  value={seg.trackId}
+                  onChange={(e) =>
+                    setCompSegments((prev) =>
+                      prev.map((s, i) => (i === idx ? { ...s, trackId: e.target.value } : s))
+                    )
+                  }
+                  className="flex-1 min-w-[120px] rounded border border-[#283042] bg-[#141821] px-2 py-1 text-slate-200"
+                >
+                  {tracks.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.name} ({tr.durationSec.toFixed(1)}s)
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0}
+                  value={seg.startSec}
+                  onChange={(e) =>
+                    setCompSegments((prev) =>
+                      prev.map((s, i) => (i === idx ? { ...s, startSec: Number(e.target.value) } : s))
+                    )
+                  }
+                  className="w-16 rounded border border-[#283042] bg-[#141821] px-1.5 py-1 font-mono text-slate-200"
+                />
+                <span className="text-slate-500">–</span>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0}
+                  value={seg.endSec}
+                  onChange={(e) =>
+                    setCompSegments((prev) =>
+                      prev.map((s, i) => (i === idx ? { ...s, endSec: Number(e.target.value) } : s))
+                    )
+                  }
+                  className="w-16 rounded border border-[#283042] bg-[#141821] px-1.5 py-1 font-mono text-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCompSegments((prev) => prev.filter((_, i) => i !== idx))}
+                  className="rounded p-1 text-slate-500 hover:text-rose-400"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!collapsed && (tracks.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#283042] bg-[#0c0e14] py-4 text-center text-xs text-slate-500">
@@ -410,6 +575,21 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                       {Math.max(selStartSec, selEndSec).toFixed(2)}s（总长 {t.durationSec.toFixed(2)}s）
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {onPreviewTrackRegion && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const s = Math.min(selStartSec, selEndSec);
+                            const e = Math.max(selStartSec, selEndSec);
+                            if (e > s + 0.05) onPreviewTrackRegion(t.id, s, e);
+                          }}
+                          title="试听当前框选区间"
+                          className="inline-flex items-center gap-1 rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25"
+                        >
+                          <Play className="h-3 w-3" />
+                          试听
+                        </button>
+                      )}
                       {onSilenceTrackRegion && (
                         <button
                           type="button"
@@ -451,6 +631,28 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                         >
                           <Zap className="h-3 w-3" />
                           消咔哒
+                        </button>
+                      )}
+                      {onDebreathTrack && (
+                        <button
+                          type="button"
+                          onClick={() => onDebreathTrack(t.id)}
+                          title="智能识别换气呼吸声并温和压低 -12dB（保留自然空气感）"
+                          className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/25"
+                        >
+                          <Wind className="h-3 w-3" />
+                          压呼吸
+                        </button>
+                      )}
+                      {onDepopTrack && (
+                        <button
+                          type="button"
+                          onClick={() => onDepopTrack(t.id)}
+                          title="动态抑制 120Hz 以下强气流喷麦冲击"
+                          className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25"
+                        >
+                          <ShieldAlert className="h-3 w-3" />
+                          防喷麦
                         </button>
                       )}
                     </div>

@@ -78,9 +78,14 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
   const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
 
   const handleExport = React.useCallback(
-    async (format: 'wav' | 'mp3') => {
+    async (format: 'wav' | 'mp3' | 'flac') => {
       setStatusMsg(t.status.exporting);
-      const bytes = format === 'mp3' ? await engine.exportMixMp3(320) : await engine.exportMixWav();
+      const bytes =
+        format === 'mp3'
+          ? await engine.exportMixMp3(320)
+          : format === 'flac'
+            ? await engine.exportMixFlac()
+            : await engine.exportMixWav();
       if (!bytes) {
         setStatusMsg(t.status.exportEmpty);
         return;
