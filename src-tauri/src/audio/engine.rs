@@ -60,9 +60,7 @@ impl Default for WasapiEngine {
 impl WasapiEngine {
     pub fn list_input_devices(&self) -> Result<Vec<AudioDeviceEntry>, String> {
         let host = cpal::default_host();
-        let default_name = host
-            .default_input_device()
-            .and_then(|d| d.name().ok());
+        let default_name = host.default_input_device().and_then(|d| d.name().ok());
         let devices = host.input_devices().map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for (idx, dev) in devices.enumerate() {
@@ -79,9 +77,7 @@ impl WasapiEngine {
 
     pub fn list_output_devices(&self) -> Result<Vec<AudioDeviceEntry>, String> {
         let host = cpal::default_host();
-        let default_name = host
-            .default_output_device()
-            .and_then(|d| d.name().ok());
+        let default_name = host.default_output_device().and_then(|d| d.name().ok());
         let devices = host.output_devices().map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for (idx, dev) in devices.enumerate() {
@@ -149,7 +145,9 @@ impl WasapiEngine {
                 cpal::SampleFormat::I16 => device.build_input_stream(
                     &config.into(),
                     move |data: &[i16], _| {
-                        push_mono_samples(&shared_cb, data, channels, |s| s as f32 / i16::MAX as f32);
+                        push_mono_samples(&shared_cb, data, channels, |s| {
+                            s as f32 / i16::MAX as f32
+                        });
                     },
                     err_fn,
                     None,
@@ -157,7 +155,9 @@ impl WasapiEngine {
                 cpal::SampleFormat::U16 => device.build_input_stream(
                     &config.into(),
                     move |data: &[u16], _| {
-                        push_mono_samples(&shared_cb, data, channels, |s| (s as f32 / u16::MAX as f32) * 2.0 - 1.0);
+                        push_mono_samples(&shared_cb, data, channels, |s| {
+                            (s as f32 / u16::MAX as f32) * 2.0 - 1.0
+                        });
                     },
                     err_fn,
                     None,
@@ -191,8 +191,14 @@ impl WasapiEngine {
 
         match ready_rx.recv() {
             Ok(Ok(())) => {
-                *self.capture_shared.lock().unwrap_or_else(|e| e.into_inner()) = Some(shared);
-                *self.capture_thread.lock().unwrap_or_else(|e| e.into_inner()) = Some(handle);
+                *self
+                    .capture_shared
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(shared);
+                *self
+                    .capture_thread
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(handle);
                 Ok(sample_rate)
             }
             Ok(Err(e)) => {
@@ -226,7 +232,10 @@ impl WasapiEngine {
     }
 
     pub fn start_recording(&self) -> Result<(), String> {
-        let guard = self.capture_shared.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = self
+            .capture_shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let Some(shared) = guard.as_ref() else {
             return Err("WASAPI 采集未启动".to_string());
         };
@@ -240,7 +249,10 @@ impl WasapiEngine {
     }
 
     pub fn stop_recording(&self) -> Result<RecordedPcmPayload, String> {
-        let guard = self.capture_shared.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = self
+            .capture_shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let Some(shared) = guard.as_ref() else {
             return Err("WASAPI 采集未启动".to_string());
         };
@@ -258,7 +270,10 @@ impl WasapiEngine {
     }
 
     pub fn poll_meter_frame(&self) -> NativeMeterFrame {
-        let guard = self.capture_shared.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = self
+            .capture_shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let Some(shared) = guard.as_ref() else {
             return NativeMeterFrame {
                 rms: 0.0,

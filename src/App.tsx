@@ -240,6 +240,7 @@ export default function App() {
   const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
   const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
   const [audioBackend, setAudioBackend] = React.useState<'webaudio' | 'wasapi'>('webaudio');
+  const [exportFormat, setExportFormat] = React.useState<'wav' | 'flac' | 'mp3' | 'video'>('wav');
   const [showRecSettings, setShowRecSettings] = React.useState(false);
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
   const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
@@ -1142,96 +1143,101 @@ export default function App() {
           }}
         />
 
-        {/* 工作台扩展模块选项卡（一屏专注 / 按需切换） */}
-        {(pluginTabs.length > 0 ||
-          chromaticMasteryPluginEnabled ||
-          liveTabTranscriberPluginEnabled ||
-          (uiMode === 'advanced' && earTrainingPluginEnabled)) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#141821] px-3.5 py-2 shadow-lg">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {pluginTabs.length > 0 && (
+        {/* 工作台扩展模块一体化卡片（仅高级模式显示，保持简洁模式清爽） */}
+        {uiMode === 'advanced' &&
+          (pluginTabs.length > 0 ||
+            chromaticMasteryPluginEnabled ||
+            liveTabTranscriberPluginEnabled ||
+            earTrainingPluginEnabled) && (
+          <div className="rounded-xl border border-[#283042] bg-[#141821] shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                {pluginTabs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => selectStudioDockTab(studioDockTab === 'follow' ? 'none' : 'follow')}
+                    className={`rounded-lg px-3 py-1 font-medium active:scale-95 transition ${
+                      studioDockTab === 'follow' || studioDockTab === 'all'
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                    }`}
+                  >
+                    动态简谱跟吹
+                  </button>
+                )}
+                {chromaticMasteryPluginEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => selectStudioDockTab(studioDockTab === 'chromatic' ? 'none' : 'chromatic')}
+                    className={`rounded-lg px-3 py-1 font-medium active:scale-95 transition ${
+                      studioDockTab === 'chromatic' || studioDockTab === 'all'
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                    }`}
+                  >
+                    半音阶 12 调
+                  </button>
+                )}
+                {earTrainingPluginEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => selectStudioDockTab(studioDockTab === 'ear' ? 'none' : 'ear')}
+                    className={`rounded-lg px-3 py-1 font-medium active:scale-95 transition ${
+                      studioDockTab === 'ear' || studioDockTab === 'all'
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                    }`}
+                  >
+                    听音找孔训练
+                  </button>
+                )}
+                {liveTabTranscriberPluginEnabled && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      selectStudioDockTab(studioDockTab === 'transcriber' ? 'none' : 'transcriber')
+                    }
+                    className={`rounded-lg px-3 py-1 font-medium active:scale-95 transition ${
+                      studioDockTab === 'transcriber' || studioDockTab === 'all'
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                    }`}
+                  >
+                    复盘简谱轨
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px]">
                 <button
                   type="button"
-                  onClick={() => selectStudioDockTab(studioDockTab === 'follow' ? 'none' : 'follow')}
-                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
-                    studioDockTab === 'follow' || studioDockTab === 'all'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/45 shadow-[0_0_12px_rgba(16,185,129,0.22)]'
-                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
+                  onClick={() => selectStudioDockTab(studioDockTab === 'all' ? 'follow' : 'all')}
+                  className={`rounded-md px-2 py-0.5 transition ${
+                    studioDockTab === 'all'
+                      ? 'bg-sky-500/15 text-sky-300'
+                      : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
                   }`}
                 >
-                  动态简谱跟吹
+                  {studioDockTab === 'all' ? '单栏聚焦' : '全部平铺'}
                 </button>
-              )}
-              {chromaticMasteryPluginEnabled && (
                 <button
                   type="button"
-                  onClick={() => selectStudioDockTab(studioDockTab === 'chromatic' ? 'none' : 'chromatic')}
-                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
-                    studioDockTab === 'chromatic' || studioDockTab === 'all'
-                      ? 'bg-teal-500/20 text-teal-300 border border-teal-500/45 shadow-[0_0_12px_rgba(20,184,166,0.22)]'
-                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
+                  onClick={() => selectStudioDockTab('none')}
+                  className={`rounded-md px-2 py-0.5 transition ${
+                    studioDockTab === 'none'
+                      ? 'bg-white/[0.08] text-slate-200'
+                      : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
                   }`}
                 >
-                  半音阶 12 调
+                  收起
                 </button>
-              )}
-              {uiMode === 'advanced' && earTrainingPluginEnabled && (
-                <button
-                  type="button"
-                  onClick={() => selectStudioDockTab(studioDockTab === 'ear' ? 'none' : 'ear')}
-                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
-                    studioDockTab === 'ear' || studioDockTab === 'all'
-                      ? 'bg-violet-500/20 text-violet-300 border border-violet-500/45 shadow-[0_0_12px_rgba(139,92,246,0.22)]'
-                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
-                  }`}
-                >
-                  听音找孔训练
-                </button>
-              )}
-              {liveTabTranscriberPluginEnabled && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    selectStudioDockTab(studioDockTab === 'transcriber' ? 'none' : 'transcriber')
-                  }
-                  className={`rounded-full px-3.5 py-1 font-medium active:scale-95 transition ${
-                    studioDockTab === 'transcriber' || studioDockTab === 'all'
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/45 shadow-[0_0_12px_rgba(245,158,11,0.22)]'
-                      : 'bg-[#0c0e14] text-slate-400 border border-[#283042] hover:text-slate-200'
-                  }`}
-                >
-                  复盘简谱轨
-                </button>
-              )}
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => selectStudioDockTab(studioDockTab === 'all' ? 'follow' : 'all')}
-                className={`rounded-full px-2.5 py-0.5 border active:scale-95 transition ${
-                  studioDockTab === 'all'
-                    ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
-                    : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {studioDockTab === 'all' ? '单栏聚焦' : '全部平铺'}
-              </button>
-              <button
-                type="button"
-                onClick={() => selectStudioDockTab('none')}
-                className={`rounded-full px-2.5 py-0.5 border active:scale-95 transition ${
-                  studioDockTab === 'none'
-                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
-                    : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                收起专注一屏
-              </button>
-            </div>
-          </div>
-        )}
 
-        {(pluginTabs.length > 0 || injectedChromaticTabs.length > 0) &&
+            {studioDockTab !== 'none' && (
+              <div className="p-2 space-y-2.5">
+
+        {uiMode === 'advanced' &&
+          (pluginTabs.length > 0 || injectedChromaticTabs.length > 0) &&
           (studioDockTab === 'follow' || studioDockTab === 'all') && (
           <FollowAlongPanel
             tabs={[...injectedChromaticTabs, ...pluginTabs]}
@@ -1279,7 +1285,8 @@ export default function App() {
           />
         )}
 
-        {chromaticMasteryPluginEnabled &&
+        {uiMode === 'advanced' &&
+          chromaticMasteryPluginEnabled &&
           (studioDockTab === 'chromatic' || studioDockTab === 'all') && (
           <ChromaticMasteryPanel
             harmonicaType={harpType}
@@ -1327,7 +1334,10 @@ export default function App() {
 
         {liveTabTranscriberPluginEnabled && (
           <LiveTabTranscriberPanel
-            visible={studioDockTab === 'transcriber' || studioDockTab === 'all'}
+            visible={
+              uiMode === 'advanced' &&
+              (studioDockTab === 'transcriber' || studioDockTab === 'all')
+            }
             harmonicaType={harpType}
             harmonicaKey={harpKey}
             diatonicTuning={diatonicTuning}
@@ -1354,6 +1364,10 @@ export default function App() {
             onStatusMessage={setStatusMsg}
           />
         )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 插件快捷工具条（当已启用插件提供动作按钮时显示） */}
         {pluginActions.length > 0 && (
@@ -1372,7 +1386,7 @@ export default function App() {
         )}
           </div>
 
-          {/* 右侧停靠控制台：DSP 音色预设 + 录音导出 + 多轨叠录机架 */}
+          {/* 右侧停靠控制台：音色预设 → 多轨叠录机架 → 录音导出 */}
           <aside className="flex min-w-0 flex-col gap-3.5 xl:h-full xl:overflow-y-auto xl:pr-1">
           <PresetPanel
             t={t}
@@ -1385,6 +1399,31 @@ export default function App() {
             onSaveCustomPreset={handleSaveCustomPreset}
             onDeleteCustomPreset={handleDeleteCustomPreset}
           />
+
+          {multitrackRackPluginEnabled && (
+            <TrackListPanel
+              t={t}
+              tracks={tracks}
+              presets={allPresets}
+              onImportTrack={handleImportTrackToRack}
+              onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
+              onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
+              onSmartMasterTrack={handleSmartMasterTrack}
+              onSplitTrackTakes={handleSplitTrackTakes}
+              onDenoiseTrack={handleDenoiseTrack}
+              onDeclickTrack={handleDeclickTrack}
+              onSilenceTrackRegion={handleSilenceTrackRegion}
+              onTrimTrackRegion={handleTrimTrackRegion}
+              onPreviewTrackRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
+              onDebreathTrack={handleDebreathTrack}
+              onDepopTrack={handleDepopTrack}
+              onCompTracks={handleCompTracks}
+              canUndo={engine.canUndo()}
+              canRedo={engine.canRedo()}
+              onUndo={handleUndoTrackEdit}
+              onRedo={handleRedoTrackEdit}
+            />
+          )}
 
           <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
             <div className="flex flex-col gap-3">
@@ -1414,7 +1453,8 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-[11px]">
+              {uiMode === 'advanced' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-[11px]">
                 <span className="font-mono text-slate-400">
                   校准 {latencyCompensationMs}ms · 降噪门{' '}
                   {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
@@ -1445,6 +1485,7 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              )}
 
               {showRecSettings && (
                 <div className="space-y-2">
@@ -1543,10 +1584,10 @@ export default function App() {
                   disabled={punchInPhase !== 'idle'}
                   className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-45 ${
                     isRecording
-                      ? 'bg-rose-600 text-white animate-pulse'
+                      ? 'bg-gradient-to-r from-rose-600 to-rose-500 text-white animate-pulse'
                       : countInBeat !== null
-                        ? 'bg-amber-500 text-slate-950 animate-pulse'
-                        : 'bg-rose-500 text-white hover:bg-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.35)]'
+                        ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 animate-pulse'
+                        : 'bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-400 hover:to-pink-400 shadow-[0_6px_20px_-4px_rgba(244,63,94,0.45)]'
                   }`}
                 >
                   {isRecording || countInBeat !== null ? (
@@ -1596,59 +1637,65 @@ export default function App() {
                 </button>
               )}
 
-              <div className="space-y-2">
-                <div className={`grid gap-2 ${isTauriRuntime() ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                  <button
-                    onClick={() => handleExport('wav')}
-                    disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                    title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出无损 WAV 混音成品'}
-                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(16,185,129,0.45)] hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
-                  >
-                    <Download className="h-4 w-4 shrink-0" />
-                    WAV
-                  </button>
-
-                  {isTauriRuntime() && (
+              <div className="flex items-center gap-2">
+                <div className="flex flex-1 items-center rounded-xl border border-white/[0.08] bg-[#0c0e14] p-1 text-[11px]">
+                  {(
+                    [
+                      { id: 'wav', label: 'WAV' },
+                      ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
+                      { id: 'mp3', label: 'MP3' },
+                      { id: 'video', label: '720p视频' },
+                    ] as { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[]
+                  ).map((opt) => (
                     <button
-                      onClick={() => handleExport('flac')}
-                      disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                      title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : 'Rust 原生导出 FLAC 无损压缩音频（体积约省 50%）'}
-                      className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-400 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(45,212,191,0.45)] hover:bg-teal-300 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setExportFormat(opt.id)}
+                      className={`flex-1 rounded-lg py-1.5 font-semibold transition ${
+                        exportFormat === opt.id
+                          ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
                     >
-                      <Download className="h-4 w-4 shrink-0" />
-                      FLAC
+                      {opt.label}
                     </button>
-                  )}
-
-                  <button
-                    onClick={() => handleExport('mp3')}
-                    disabled={(tracks.length === 0 && !track) || videoExportProgress !== null}
-                    title={tracks.length === 0 && !track ? '请先录音或导入音频后再导出' : '导出 320kbps 高品质 MP3'}
-                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 shadow-[0_4px_14px_-4px_rgba(56,189,248,0.45)] hover:bg-sky-400 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none transition"
-                  >
-                    <Download className="h-4 w-4 shrink-0" />
-                    MP3
-                  </button>
+                  ))}
                 </div>
 
                 <button
-                  onClick={handleExportVideo}
-                  disabled={tracks.length === 0 && !track}
+                  type="button"
+                  onClick={() => {
+                    if (exportFormat === 'video') {
+                      void handleExportVideo();
+                    } else {
+                      void handleExport(exportFormat);
+                    }
+                  }}
+                  disabled={
+                    (tracks.length === 0 && !track) ||
+                    (exportFormat !== 'video' && videoExportProgress !== null)
+                  }
                   title={
                     tracks.length === 0 && !track
-                      ? '请先录音或导入音频后再导出视频'
-                      : '一键导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）'
+                      ? '请先录音或导入音频后再导出'
+                      : exportFormat === 'video'
+                        ? '导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）'
+                        : `导出 ${exportFormat.toUpperCase()} 混音成品`
                   }
-                  className={`w-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
+                  className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
                     videoExportProgress !== null
-                      ? 'bg-amber-500 text-slate-950 animate-pulse'
-                      : 'bg-violet-500 text-white shadow-[0_4px_14px_-4px_rgba(139,92,246,0.45)] hover:bg-violet-400'
+                      ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 animate-pulse'
+                      : 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-[0_6px_18px_-4px_rgba(16,185,129,0.45)] hover:from-emerald-400 hover:to-teal-300'
                   }`}
                 >
-                  <Video className="h-4 w-4 shrink-0" />
+                  {exportFormat === 'video' ? (
+                    <Video className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <Download className="h-4 w-4 shrink-0" />
+                  )}
                   {videoExportProgress !== null
                     ? `${Math.round(videoExportProgress * 100)}%`
-                    : t.exportVideoBtn}
+                    : '导出成品'}
                 </button>
               </div>
             </div>
@@ -1694,31 +1741,6 @@ export default function App() {
               </div>
             </div>
           </div>
-
-          {multitrackRackPluginEnabled && (
-            <TrackListPanel
-              t={t}
-              tracks={tracks}
-              presets={allPresets}
-              onImportTrack={handleImportTrackToRack}
-              onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
-              onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
-              onSmartMasterTrack={handleSmartMasterTrack}
-              onSplitTrackTakes={handleSplitTrackTakes}
-              onDenoiseTrack={handleDenoiseTrack}
-              onDeclickTrack={handleDeclickTrack}
-              onSilenceTrackRegion={handleSilenceTrackRegion}
-              onTrimTrackRegion={handleTrimTrackRegion}
-              onPreviewTrackRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
-              onDebreathTrack={handleDebreathTrack}
-              onDepopTrack={handleDepopTrack}
-              onCompTracks={handleCompTracks}
-              canUndo={engine.canUndo()}
-              canRedo={engine.canRedo()}
-              onUndo={handleUndoTrackEdit}
-              onRedo={handleRedoTrackEdit}
-            />
-          )}
           </aside>
         </div>
       </main>

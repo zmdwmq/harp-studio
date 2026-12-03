@@ -124,21 +124,22 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
           return (
             <div
               key={p.id}
+              title={displaySub}
               onClick={() => {
                 setBypassed(false);
                 savedParamsRef.current = null;
                 onSelectPreset(p);
               }}
-              className={`group relative cursor-pointer rounded-lg border p-3 text-left transition ${
+              className={`group relative flex min-h-[38px] cursor-pointer items-center rounded-lg border px-2.5 py-1.5 text-left transition ${
                 active
                   ? 'border-sky-400 bg-sky-500/15 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
-                  : 'border-[#283042] bg-[#1b202c] hover:border-slate-500'
+                  : 'border-white/[0.08] bg-white/[0.03] hover:border-slate-500'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+              <div className="flex w-full min-w-0 items-center justify-between gap-1.5">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <span
-                    className={`h-2 w-2 rounded-full transition ${
+                    className={`h-2 w-2 shrink-0 rounded-full transition ${
                       active
                         ? p.id === 'chicago_blues'
                           ? 'bg-amber-400 shadow-[0_0_8px_#f59e0b]'
@@ -146,14 +147,16 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
                         : 'bg-slate-700'
                     }`}
                   />
-                  <span className="text-sm font-semibold text-slate-100">{displayName}</span>
+                  <span className="truncate text-[13px] font-semibold text-slate-100">
+                    {displayName}
+                  </span>
                   {p.isCustom && (
-                    <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300">
                       {t.customBadge}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                   {p.reverbWet > 0 && (
                     <span className="rounded-full border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[9px] font-mono text-slate-400">
                       {(p.reverbType ?? 'plate').toUpperCase()}
@@ -177,7 +180,6 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
                   )}
                 </div>
               </div>
-              <div className="mt-1.5 text-[11px] text-slate-400">{displaySub}</div>
             </div>
           );
         })}

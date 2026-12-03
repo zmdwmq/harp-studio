@@ -683,3 +683,41 @@
 - `src/core/liveTabTranscriber.ts`：新增 `transcribeEventsToLrc` 与 `transcribeEventsToVideoNotes`，按真实录制时间轴生成 `.lrc` 字幕及 `VideoJianpuSubtitle` 事件。
 - `src/components/LiveTabTranscriberPanel.tsx` & `src/App.tsx`：新增面板折叠开关（`localStorage` 记忆）、点击任意音符胶囊自动回听对应录音区间（`previewTrackRegion`）、导出 `.lrc`、以及「设为视频字幕」一键喂给 720p 视频导出。
 - `src/core/__tests__/modules.test.ts`：补充 LRC 与视频字幕生成单元测试，全部通过。
+
+## [2026-12-03] style | 统一窗口模式下「设备/偏好」按钮为仅图标展示
+- `src/components/HeaderBar.tsx`：将「设备/偏好」文字加上 `hidden 2xl:inline`，与「脚踏」「插件」「帮助」在窗口模式下保持视觉一致。
+
+## [2026-12-03] style | 界面清爽化减法重构（右栏 Tab 化、音色卡片瘦身、调性换算折叠、简洁模式精简）
+- `src/App.tsx`：右侧停靠栏上方改为「口琴音色预设 | 多轨叠录机架 (N)」双 Tab 切换，下方固定录音导出卡片；简洁模式隐藏左侧扩展模块选项卡与录音参数摘要条。
+- `src/components/PresetPanel.tsx`：音色预设卡片移除两行副标题正文（保留 `title` 悬停提示），卡片高度缩减近半并弱化边框。
+- `src/components/WaveformPanel.tsx`：「移调换算助手」默认折叠，通过「调性换算」按钮按需展开。
+
+## [2026-12-03] style | 第二轮视觉降噪（融合左侧扩展卡片、音轨条瘦身、导出格式合一、统一中性色调）
+- `src/App.tsx`：左侧扩展模块选项卡与激活面板融合为单一卡片；导出区改为 `[WAV | FLAC | MP3 | 720p视频]` 分段选择 + 单个「导出成品」主按钮。
+- `src/components/TrackListPanel.tsx`：单轨默认仅保留轨名、M/S、波形、音色、音量与「精修」按钮；声像/偏移/淡入淡出/降噪/母带/切Take 统一收入「精修」抽屉，并将辅助按钮收敛为克制的中性深灰配色。
+
+## [2026-12-03] style | 调整右侧栏顺序：音色预设 → 多轨叠录机架 → 录音与混音导出
+- `src/App.tsx`：移除右侧 `rightDockTab` 切换，将 `<TrackListPanel />` 置于 `<PresetPanel />` 与录音导出卡片之间，方便同屏操作音色、多轨与录音。
+
+## [2026-12-03] style | 修复窗口模式下音色预设卡片名称与 DLY 徽章折行错位
+- `src/components/PresetPanel.tsx`：为卡片名添加 `min-w-0 truncate`、徽章组添加 `shrink-0 whitespace-nowrap`、卡片统一单行垂直居中，消除「芝加哥布鲁斯」与 `DLY 95ms` 折行撑高相邻卡片的问题。
+
+## [2026-12-03] fix | 修复未开启跟吹时导出 720p 视频默认带出「欢乐颂」字幕的问题
+- `src/components/FollowAlongPanel.tsx`：仅在用户实际启动过跟吹或传入外部曲谱后（`hasActivatedFollow`）才同步 `onSubtitleStateChange`；未启动跟吹时导出 720p 视频将自动对实录口琴干声做逐帧 YIN 音高分析生成真实孔位与简谱（或使用「边录边记」手动设置的视频字幕）。
+
+## [2026-12-03] style | 视觉质感美化（自定义 DAW 推子滑块、极细滚动条、卡片内高光与主按钮微渐变）
+- `src/index.css`：定制 `5px` 透明轨道极细滚动条与全局 `input[type='range']` 发光推子样式，为工作台卡片叠加顶部内高光与立体投影（兼容暗色/亮色/复古主题）。
+- `src/App.tsx`：为「开始录音」与「导出成品」主按钮增加细腻渐变与柔和光晕。
+
+## [2026-12-03] style | 半音阶 12 调音符卡片吹吸标记改为 B/D（如 1B / 1D）
+- `src/components/ChromaticMasteryPanel.tsx`：将音符卡片中的 `{holeLabel}孔{actionLabel}` 改为 `{holeLabel}B` / `{holeLabel}D` 国际通用口琴吹吸简写。
+
+## [2026-12-03] style | 缩小半音阶 12 调音符卡片尺寸（h-76px × w-54px）
+- `src/components/ChromaticMasteryPanel.tsx`：将音符卡片从 `96×74px` 调整为 `76×54px` 紧凑尺寸并微调字号，一排可展示更多音符。
+
+## [2026-12-03] style | 半音阶音符卡片「推杆」徽标改为 Slide
+- `src/components/ChromaticMasteryPanel.tsx`：将音符卡片上的「推杆」徽标及底部提示改为 `Slide`。
+
+## [2026-12-03] release | 发布 v0.47：界面清爽化与视觉质感升级、半音阶 BD/Slide 卡片、720p 视频字幕修正
+- 版本号同步递增至 `v0.47`（`0.47.0`）。
+- 汇总本轮更新：右栏「音色预设 → 多轨叠录机架 → 录音导出」紧凑排布、单轨「精修」抽屉与中性配色、导出格式合一、DAW 推子与极细滚动条、半音阶 `1B/1D/Slide` 紧凑卡片、720p 视频字幕默认走实录音高分析，以及前后端全量检查通过。

@@ -57,15 +57,48 @@
   }
 
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
   }
   ::-webkit-scrollbar-track {
-    background: var(--hs-panel);
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--hs-border);
-    border-radius: 3px;
+    background: rgba(148, 163, 184, 0.24);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.45);
+  }
+
+  /* 现代 DAW 滑块推子统一样式 */
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(148, 163, 184, 0.22);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: var(--hs-accent);
+    border: 2px solid var(--hs-panel);
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  input[type='range']::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+  }
+  input[type='range']:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 }
 
@@ -351,4 +384,19 @@ input[type='range']:disabled {
 
 .hs-fade-in {
   animation: hs-fade-in 0.16s ease-out both;
+}
+
+/* 硬件机架卡片顶部内高光与柔和立体投影 */
+section.rounded-xl,
+div.rounded-xl.border {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 10px 26px -14px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='light'] section.rounded-xl,
+[data-theme='light'] div.rounded-xl.border {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.8),
+    0 6px 18px -10px rgba(15, 23, 42, 0.12);
 }

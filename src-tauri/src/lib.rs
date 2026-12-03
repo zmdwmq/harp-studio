@@ -203,7 +203,11 @@ fn window_close(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
-fn dsp_detect_pitch_yin(samples: Vec<f32>, sample_rate: f32, threshold: Option<f32>) -> Option<YinResult> {
+fn dsp_detect_pitch_yin(
+    samples: Vec<f32>,
+    sample_rate: f32,
+    threshold: Option<f32>,
+) -> Option<YinResult> {
     detect_pitch_yin(&samples, sample_rate, threshold.unwrap_or(0.15))
 }
 
@@ -261,12 +265,16 @@ fn dsp_encode_flac(channels: Vec<Vec<f32>>, sample_rate: usize) -> Result<Vec<u8
 }
 
 #[tauri::command]
-fn audio_list_input_devices(engine: State<'_, WasapiEngine>) -> Result<Vec<AudioDeviceEntry>, String> {
+fn audio_list_input_devices(
+    engine: State<'_, WasapiEngine>,
+) -> Result<Vec<AudioDeviceEntry>, String> {
     engine.list_input_devices()
 }
 
 #[tauri::command]
-fn audio_list_output_devices(engine: State<'_, WasapiEngine>) -> Result<Vec<AudioDeviceEntry>, String> {
+fn audio_list_output_devices(
+    engine: State<'_, WasapiEngine>,
+) -> Result<Vec<AudioDeviceEntry>, String> {
     engine.list_output_devices()
 }
 

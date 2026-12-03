@@ -214,6 +214,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [isNewPb, setIsNewPb] = React.useState(false);
   const [useCountIn, setUseCountIn] = React.useState(true);
   const [isPracticing, setIsPracticing] = React.useState(false);
+  const [hasActivatedFollow, setHasActivatedFollow] = React.useState(false);
   const [isCountingIn, setIsCountingIn] = React.useState(false);
   const [currentBeat, setCurrentBeat] = React.useState<number>(0);
   const [activeNoteIdx, setActiveNoteIdx] = React.useState<number>(-1);
@@ -268,7 +269,13 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const totalBeats = React.useMemo(() => getTabTotalBeats(parsedNotes), [parsedNotes]);
 
   React.useEffect(() => {
-    if (!onSubtitleStateChange) return;
+    if (isPracticing || externalTabId) {
+      setHasActivatedFollow(true);
+    }
+  }, [isPracticing, externalTabId]);
+
+  React.useEffect(() => {
+    if (!onSubtitleStateChange || !hasActivatedFollow) return;
     if (parsedNotes.length === 0) {
       onSubtitleStateChange(undefined);
     } else {
@@ -281,10 +288,17 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         offsetSec: backingOffsetSec,
       });
     }
-    return () => {
-      onSubtitleStateChange(undefined);
-    };
-  }, [onSubtitleStateChange, songTitle, bpm, speedRate, songKey, parsedNotes, notationMode, backingOffsetSec]);
+  }, [
+    hasActivatedFollow,
+    onSubtitleStateChange,
+    songTitle,
+    bpm,
+    speedRate,
+    songKey,
+    parsedNotes,
+    notationMode,
+    backingOffsetSec,
+  ]);
 
   React.useEffect(() => {
     setLoopRange(null);

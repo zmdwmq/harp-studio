@@ -789,8 +789,8 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
                   }}
                   type="button"
                   onClick={() => synthRef.current?.playNote(n.midi, 0.38)}
-                  title={`${n.noteName} · ${n.holeLabel}孔${n.actionLabel}${n.enharmonicAlt ? `（${n.enharmonicAlt}）` : ''}（点击试听）`}
-                  className={`relative flex h-[96px] w-[74px] shrink-0 flex-col items-center justify-between rounded-lg border px-1.5 py-2 active:scale-95 transition ${
+                  title={`${n.noteName} · ${n.holeLabel}${isDraw ? 'D' : 'B'}${n.usesSlide ? '（推杆）' : ''}${n.enharmonicAlt ? `（${n.enharmonicAlt}）` : ''}（点击试听）`}
+                  className={`relative flex h-[76px] w-[54px] shrink-0 flex-col items-center justify-between rounded-lg border px-1 py-1.5 active:scale-95 transition ${
                     isActive
                       ? 'scale-105 border-teal-400 bg-teal-500/25 text-slate-100 ring-2 ring-teal-400/50 shadow-[0_0_16px_rgba(20,184,166,0.45)]'
                       : isDone
@@ -805,7 +805,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
                   <div className="flex h-3.5 items-center justify-center">
                     {n.usesSlide && (
                       <span className="rounded-full bg-teal-500 px-1.5 py-0 text-[8px] font-extrabold leading-tight text-white shadow-sm">
-                        推杆
+                        Slide
                       </span>
                     )}
                   </div>
@@ -818,19 +818,20 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
 
                   {jianpu ? (
                     <div className="flex flex-col items-center leading-none">
-                      <span className="h-2 text-[10px] font-black leading-none">{upperDots}</span>
-                      <span className="font-mono text-base font-extrabold leading-tight">{jianpu.label}</span>
-                      <span className="h-2 text-[10px] font-black leading-none">{lowerDots}</span>
+                      <span className="h-1.5 text-[9px] font-black leading-none">{upperDots}</span>
+                      <span className="font-mono text-sm font-extrabold leading-tight">{jianpu.label}</span>
+                      <span className="h-1.5 text-[9px] font-black leading-none">{lowerDots}</span>
                     </div>
                   ) : (
-                    <span className="font-mono text-sm font-extrabold">{n.noteName}</span>
+                    <span className="font-mono text-xs font-extrabold">{n.noteName}</span>
                   )}
 
-                  <span className="font-mono text-[11px] font-bold">
-                    {n.holeLabel}孔{n.actionLabel}
+                  <span className="font-mono text-[10px] font-bold leading-none">
+                    {n.holeLabel}
+                    {isDraw ? 'D' : 'B'}
                   </span>
                   {jianpu && (
-                    <span className="font-mono text-[9px] text-slate-400">{n.noteName}</span>
+                    <span className="font-mono text-[8px] leading-none text-slate-400">{n.noteName}</span>
                   )}
                   {isDone && (
                     <Award className="absolute right-1 top-1 h-2.5 w-2.5 text-emerald-400" />
@@ -892,7 +893,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
           <div className="flex items-center justify-between text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1">
               <Volume2 className="h-3.5 w-3.5 text-sky-400" />
-              点击任意音符卡片可单独试听音高；带「推杆」徽标的音符需按下半音阶推键
+              点击任意音符卡片可单独试听音高；带「Slide」徽标的音符需按下半音阶推键
             </span>
             {masteryMap[`${selectedKeyId}:${patternId}`] && (
               <span className="font-mono text-emerald-300">

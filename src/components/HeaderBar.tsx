@@ -454,7 +454,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             }`}
           >
             <Settings2 className="h-3.5 w-3.5" />
-            <span>设备/偏好</span>
+            <span className="hidden 2xl:inline">设备/偏好</span>
           </button>
 
           {openMenu === 'prefs' && (

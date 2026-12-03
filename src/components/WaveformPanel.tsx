@@ -80,6 +80,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   const [songKeyIdx, setSongKeyIdx] = React.useState(0);
   const [harpPosition, setHarpPosition] = React.useState<number>(1);
   const [customMarkerLabel, setCustomMarkerLabel] = React.useState('');
+  const [showKeyHelper, setShowKeyHelper] = React.useState(false);
 
   const createMarker = (label: string) => {
     if (!track || !onAddSectionMarker) return;
@@ -491,12 +492,26 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
                 {tempoRate.toFixed(2)}x
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowKeyHelper((v) => !v)}
+              title="展开/收起伴奏调性与口琴把位换算助手"
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] transition ${
+                showKeyHelper
+                  ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
+                  : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Calculator className="h-3 w-3" />
+              <span>调性换算</span>
+            </button>
           </div>
         )}
       </div>
 
-      {/* 初学者调性换算助手（高级模式） */}
-      {!compact && (
+      {/* 初学者调性换算助手（高级模式按需展开） */}
+      {!compact && showKeyHelper && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <Calculator className="h-3.5 w-3.5 text-sky-400" />
