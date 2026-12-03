@@ -16,7 +16,8 @@
 - **决策留痕**：凡涉及技术选型、DSP 算法替换、文件格式变更，必须在 `wiki/decisions/` 下新增 `adr-XXX-<topic>.md`。
 - **事实核查**：`wiki/` 中记录的依赖版本、API 能力、测试结果必须与当前代码和本地环境一致，禁止臆测未验证的功能。
 - **定期 Lint**：阶段性检查 `wiki/index.md` 是否存在断链、过时描述或未归档的新模块。
-- **回复规范**：每次完成功能开发或代码修改后，必须在回复末尾附上可直接复制的启动命令（`cd f:\google\harp-studio` 与 `npm run dev`）。
-- **版本迭代规范**：
-  - 全端（Windows / macOS / Android）统一版本号，主程序功能迭代或修复后，将 `src/core/version.ts`（`APP_VERSION`，`ANDROID_APP_VERSION` 直接引用 `APP_VERSION`）、三端 `package.json` 及 `harp-studio-android/android/app/build.gradle`（`versionCode` / `versionName`）同步递增 `0.01`（如 `v0.35 → v0.36`）。
+- **回复规范**：每次完成功能开发或代码修改后，必须在回复末尾附上可直接复制的启动命令（`cd f:\google\harp-studio` 与 `npm run tauri:dev` / `npm run dev`）。
+- **版本迭代与 GitHub 同步规范**：
+  - **Windows 单端聚焦**：除非用户特殊说明，**不再同步 `harp-studio-mac`（macOS）与 `harp-studio-android`（Android）版本至 GitHub**，二者保持冻结于 `v0.45`。仅维护并推送 Windows 仓库（`harp-studio`）。
+  - 主程序功能迭代或修复后，将 `src/core/version.ts`（`APP_VERSION`）、`package.json`、`src-tauri/Cargo.toml` 与 `src-tauri/tauri.conf.json` 同步递增（如 `v0.45 → v0.46`）。
   - **插件更新例外**：若本次迭代**仅更新内置插件功能**（如 `src/core/pluginSystem.ts` 中的内置插件包或插件自身能力），**只更新对应内置插件的 `version` 字段**，不递增主程序版本号。

@@ -667,3 +667,6 @@
 ## [2026-12-03] build | 新增 Tauri 单文件绿色版打包脚本 `tauri:portable` 并补传 v0.46 Release
 - `package.json`：新增 `tauri:portable` 脚本（`tauri build --no-bundle` + 自动压缩 `harp-studio.exe` 为 `release/HarpStudio_<version>_x64-portable.zip`）。
 - 更新 `README.md` 下载与打包说明，生成并上传 `HarpStudio_0.46.0_x64-portable.zip` 至 GitHub Release `v0.46`。
+
+## [2026-12-03] docs | 更新 AGENTS.md：明确不再同步 Mac 与 Android 版本至 GitHub
+- `AGENTS.md`：更新版本迭代与 GitHub 同步规范，明确除非特殊说明，不再同步 `harp-studio-mac` 与 `harp-studio-android` 至 GitHub，仅维护与发布 Windows 版（`harp-studio`）。
