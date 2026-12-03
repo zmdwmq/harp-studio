@@ -1,9 +1,15 @@
 import {
+  ChromaticTuning,
+  DiatonicTuning,
+  HarmonicaHole,
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
+  getHarmonicaLayout,
+  mapMidiToHarmonicaTarget,
   midiToJianpuParts,
 } from './harmonicaMap';
+import { TabNoteEvent } from './tabParser';
 
 export interface TranscribedNoteEvent {
   id: string;
@@ -209,4 +215,83 @@ export function computeIntonationSummary(events: TranscribedNoteEvent[]): Intona
     flatCount,
     avgAbsCents: Math.round(absSum / events.length),
   };
+}
+
+function formatLrcTimestamp(sec: number): string {
+  const safe = Math.max(0, sec);
+  const mins = Math.floor(safe / 60);
+  const rem = safe - mins * 60;
+  const whole = Math.floor(rem);
+  const centis = Math.floor((rem - whole) * 100);
+  return `[${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${String(centis).padStart(2, '0')}]`;
+}
+
+/** 导出带精确时间戳的 .lrc 复盘简谱/孔位字幕 */
+export function transcribeEventsToLrc(
+  events: TranscribedNoteEvent[],
+  harmonicaKey: HarmonicaKey,
+  title = 'HarpStudio 复盘简谱'
+): string {
+  const header = [`[ti:${title} (${harmonicaKey}调)]`, '[by:HarpStudio 边录边记插件]'];
+  const lines = events.map((ev) => {
+    const cents = ev.avgCentsOffset >= 0 ? `+${ev.avgCentsOffset}c` : `${ev.avgCentsOffset}c`;
+    return `${formatLrcTimestamp(ev.startSec)} ${ev.jianpuToken} (${ev.bdCode}) · ${ev.noteName} ${cents}`;
+  });
+  return [...header, ...lines].join('\n');
+}
+
+function parseLabelParts(label: string, octaveDiff: number): {
+  degree: number;
+  accidental: '' | '#' | 'b';
+  octaveDiff: number;
+} {
+  const accidental: '' | '#' | 'b' = label.startsWith('#')
+    ? '#'
+    : label.startsWith('b')
+      ? 'b'
+      : '';
+  const numStr = accidental ? label.slice(1) : label;
+  const degree = Math.max(1, Math.min(7, Number(numStr) || 1));
+  return { degree, accidental, octaveDiff };
+}
+
+/** 将复盘音符序列转为按真实录制时间轴对齐的 720p 视频简谱字幕事件 */
+export function transcribeEventsToVideoNotes(
+  events: TranscribedNoteEvent[],
+  harmonicaType: HarmonicaType,
+  harmonicaKey: HarmonicaKey,
+  diatonicTuning: DiatonicTuning,
+  chromaticTuning: ChromaticTuning,
+  bpm: number,
+  customHolesC?: HarmonicaHole[]
+): TabNoteEvent[] {
+  const beatsPerSec = Math.max(40, bpm) / 60;
+  const layout = getHarmonicaLayout(
+    harmonicaType,
+    harmonicaKey,
+    diatonicTuning,
+    chromaticTuning,
+    customHolesC
+  );
+  return events.map((ev) => {
+    const movableParts = midiToJianpuParts(ev.targetMidi, harmonicaKey, harmonicaType);
+    const fixedParts = midiToJianpuParts(ev.targetMidi, 'C', harmonicaType);
+    const movable = parseLabelParts(movableParts.label, movableParts.octaveDiff);
+    const fixedDo = parseLabelParts(fixedParts.label, fixedParts.octaveDiff);
+    const startBeat = ev.startSec * beatsPerSec;
+    const durationBeats = Math.max(0.25, ev.durationSec * beatsPerSec);
+    return {
+      id: ev.id,
+      degree: movable.degree,
+      accidental: movable.accidental,
+      octaveDiff: movable.octaveDiff,
+      fixedDo,
+      targetMidi: ev.targetMidi,
+      mapped: mapMidiToHarmonicaTarget(ev.targetMidi, layout),
+      startBeat,
+      durationBeats,
+      measureIndex: Math.floor(startBeat / 4),
+      rawToken: ev.jianpuToken,
+    };
+  });
 }

@@ -678,3 +678,8 @@
 
 ## [2026-12-03] fix | 修复打包 exe 首次启动默认简洁模式下叠录机架不可见的问题
 - `src/App.tsx`：移除右侧栏 `<TrackListPanel />` 对 `uiMode === 'advanced'` 的隐藏限制，只要「多轨叠录机架」插件启用即常驻右侧栏（支持自身折叠开关），避免打包 exe 首次启动因无历史 `localStorage` 缓存进入简洁模式而看不到叠录机架。
+
+## [2026-12-03] feat | 升级「边录边记」插件：支持折叠、点击音符回听、.lrc 导出与 720p 视频字幕联动
+- `src/core/liveTabTranscriber.ts`：新增 `transcribeEventsToLrc` 与 `transcribeEventsToVideoNotes`，按真实录制时间轴生成 `.lrc` 字幕及 `VideoJianpuSubtitle` 事件。
+- `src/components/LiveTabTranscriberPanel.tsx` & `src/App.tsx`：新增面板折叠开关（`localStorage` 记忆）、点击任意音符胶囊自动回听对应录音区间（`previewTrackRegion`）、导出 `.lrc`、以及「设为视频字幕」一键喂给 720p 视频导出。
+- `src/core/__tests__/modules.test.ts`：补充 LRC 与视频字幕生成单元测试，全部通过。

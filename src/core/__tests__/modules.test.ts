@@ -40,7 +40,9 @@ import {
 import {
   LiveTabTranscriberSession,
   computeIntonationSummary,
+  transcribeEventsToLrc,
   transcribeEventsToNotation,
+  transcribeEventsToVideoNotes,
 } from '../liveTabTranscriber';
 
 describe('NoiseGateProcessor', () => {
@@ -510,6 +512,22 @@ describe('LiveTabTranscriberSession', () => {
     expect(summary.totalNotes).toBe(2);
     expect(summary.inTuneCount).toBe(1);
     expect(summary.flatCount).toBe(1);
+
+    const lrc = transcribeEventsToLrc(events, 'C', '测试吹奏');
+    expect(lrc).toContain('[00:00.20] 1 (+4)');
+    expect(lrc).toContain('[00:00.60] 2 (-4)');
+
+    const vNotes = transcribeEventsToVideoNotes(
+      events,
+      'diatonic10',
+      'C',
+      'richter',
+      'solo',
+      120
+    );
+    expect(vNotes).toHaveLength(2);
+    expect(vNotes[0].startBeat).toBeCloseTo(0.4, 2);
+    expect(vNotes[0].mapped?.hole).toBe(4);
   });
 });
 

@@ -1330,10 +1330,15 @@ export default function App() {
             visible={studioDockTab === 'transcriber' || studioDockTab === 'all'}
             harmonicaType={harpType}
             harmonicaKey={harpKey}
+            diatonicTuning={diatonicTuning}
+            chromaticTuning={chromaticTuning}
+            customHolesC={activePluginTuning?.holesC}
             bpm={metroBpm}
             isRecording={isRecording}
             micActive={micActive}
             match={meter.match}
+            tracks={tracks}
+            onPreviewTrackRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
             onEnsureMic={async () => {
               if (!micActive) await handleToggleMic();
             }}
@@ -1342,6 +1347,9 @@ export default function App() {
               setExternalFollowTabId(tab.id);
               selectStudioDockTab('follow');
               setStatusMsg(`已将「${tab.title}」发送至动态简谱跟吹舞台`);
+            }}
+            onSetVideoSubtitle={(sub) => {
+              videoJianpuSubtitleRef.current = sub;
             }}
             onStatusMessage={setStatusMsg}
           />
