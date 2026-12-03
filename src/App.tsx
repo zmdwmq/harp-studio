@@ -1146,7 +1146,7 @@ export default function App() {
         {(pluginTabs.length > 0 ||
           chromaticMasteryPluginEnabled ||
           liveTabTranscriberPluginEnabled ||
-          (uiMode === 'advanced' && (earTrainingPluginEnabled || multitrackRackPluginEnabled))) && (
+          (uiMode === 'advanced' && earTrainingPluginEnabled)) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#141821] px-3.5 py-2 shadow-lg">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {pluginTabs.length > 0 && (
@@ -1687,7 +1687,7 @@ export default function App() {
             </div>
           </div>
 
-          {uiMode === 'advanced' && multitrackRackPluginEnabled && (
+          {multitrackRackPluginEnabled && (
             <TrackListPanel
               t={t}
               tracks={tracks}

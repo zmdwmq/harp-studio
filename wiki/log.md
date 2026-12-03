@@ -675,3 +675,6 @@
 - 删除 `v0.46` Release 上由旧版 CI 自动上传的 6 个 Electron / Mac 安装包，仅保留 `HarpStudio_0.46.0_x64-setup.exe` 与 `HarpStudio_0.46.0_x64-portable.zip`。
 - 停用 `mac-dmg.yml` 与 `android-apk.yml` 的 `v*` tag 自动触发（改为仅 `workflow_dispatch` 手动触发）。
 - 更新 `ci.yml`（新增 Windows Rust `clippy` + `cargo test` 任务）与 `win-release.yml`（切换为 `tauri:build` + `tauri:portable` 打包并上传）。
+
+## [2026-12-03] fix | 修复打包 exe 首次启动默认简洁模式下叠录机架不可见的问题
+- `src/App.tsx`：移除右侧栏 `<TrackListPanel />` 对 `uiMode === 'advanced'` 的隐藏限制，只要「多轨叠录机架」插件启用即常驻右侧栏（支持自身折叠开关），避免打包 exe 首次启动因无历史 `localStorage` 缓存进入简洁模式而看不到叠录机架。
