@@ -1,4 +1,4 @@
-name: Build Windows Installer & ZIP
+name: Build Windows Tauri Installer & Portable ZIP
 
 on:
   workflow_dispatch:
@@ -18,28 +18,34 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Install dependencies & verify
         run: |
           npm ci
           npm run typecheck
           npm test
-          npm run build
-      - name: Build Windows NSIS EXE & ZIP
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --win --publish never
+      - name: Run Rust tests
+        working-directory: src-tauri
+        run: cargo test
+      - name: Build Tauri NSIS Installer & Portable ZIP
+        run: |
+          npm run tauri:build
+          npm run tauri:portable
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: HarpStudio-Windows-${{ github.ref_name }}
           path: |
-            release/HarpStudio-Setup-*.exe
-            release/HarpStudio-*-win.zip
+            src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe
+            release/HarpStudio_*_x64-portable.zip
       - name: Attach Windows builds to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            release/HarpStudio-Setup-*.exe
-            release/HarpStudio-*-win.zip
+            src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe
+            release/HarpStudio_*_x64-portable.zip

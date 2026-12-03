@@ -670,3 +670,8 @@
 
 ## [2026-12-03] docs | 更新 AGENTS.md：明确不再同步 Mac 与 Android 版本至 GitHub
 - `AGENTS.md`：更新版本迭代与 GitHub 同步规范，明确除非特殊说明，不再同步 `harp-studio-mac` 与 `harp-studio-android` 至 GitHub，仅维护与发布 Windows 版（`harp-studio`）。
+
+## [2026-12-03] ci | 清理 v0.46 旧版 Release 附件并切换 GitHub Actions 至 Tauri 2 + Rust
+- 删除 `v0.46` Release 上由旧版 CI 自动上传的 6 个 Electron / Mac 安装包，仅保留 `HarpStudio_0.46.0_x64-setup.exe` 与 `HarpStudio_0.46.0_x64-portable.zip`。
+- 停用 `mac-dmg.yml` 与 `android-apk.yml` 的 `v*` tag 自动触发（改为仅 `workflow_dispatch` 手动触发）。
+- 更新 `ci.yml`（新增 Windows Rust `clippy` + `cargo test` 任务）与 `win-release.yml`（切换为 `tauri:build` + `tauri:portable` 打包并上传）。
