@@ -4,7 +4,7 @@
 
 > 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Windows 原生 **Tauri 2 + Rust + WASAPI** / Web 版）。
 
-- **直接下载（Windows 安装包 · 仅 ~2.3 MiB）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（基于 Tauri 2 + WebView2 + Rust 后端，安装轻快）。
+- **直接下载（Windows 安装版 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（标准安装版，约 2.4 MiB）或 `HarpStudio_*_x64-portable.zip`（单文件解压即用绿色版，基于 Tauri 2 + WebView2 + Rust 后端）。
 
 ## 核心功能
 
@@ -43,6 +43,9 @@ cargo clippy --all-targets -- -D warnings
 
 # 打包 Windows NSIS 安装包 (输出至 src-tauri/target/release/bundle/nsis/)
 npm run tauri:build
+
+# 打包 Windows 单文件绿色解压版 .zip (输出至 release/)
+npm run tauri:portable
 ```
 
 ## 参与插件开发

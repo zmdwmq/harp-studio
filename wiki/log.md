@@ -663,3 +663,7 @@
 ## [2026-12-03] release | 发布 v0.46：Windows 原生 Tauri 2 + Rust/WASAPI 架构、宽屏双栏工作台与录音精修全套升级
 - 版本号升级至 `v0.46`（`0.46.0`），更新 `README.md` 与 `.gitignore`（忽略 `src-tauri/target/`）。
 - 准备发布 GitHub Release `v0.46` 并上传 `HarpStudio_0.46.0_x64-setup.exe`。
+
+## [2026-12-03] build | 新增 Tauri 单文件绿色版打包脚本 `tauri:portable` 并补传 v0.46 Release
+- `package.json`：新增 `tauri:portable` 脚本（`tauri build --no-bundle` + 自动压缩 `harp-studio.exe` 为 `release/HarpStudio_<version>_x64-portable.zip`）。
+- 更新 `README.md` 下载与打包说明，生成并上传 `HarpStudio_0.46.0_x64-portable.zip` 至 GitHub Release `v0.46`。
