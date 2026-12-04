@@ -21,3 +21,8 @@
   - **Windows 单端聚焦**：除非用户特殊说明，**不再同步 `harp-studio-mac`（macOS）与 `harp-studio-android`（Android）版本至 GitHub**，二者保持冻结于 `v0.45`。仅维护并推送 Windows 仓库（`harp-studio`）。
   - 主程序功能迭代或修复后，将 `src/core/version.ts`（`APP_VERSION`）、`package.json`、`src-tauri/Cargo.toml` 与 `src-tauri/tauri.conf.json` 同步递增（如 `v0.45 → v0.46`）。
   - **插件更新例外**：若本次迭代**仅更新内置插件功能**（如 `src/core/pluginSystem.ts` 中的内置插件包或插件自身能力），**只更新对应内置插件的 `version` 字段**，不递增主程序版本号。
+
+## 3. UI 布局与组件开发铁律
+
+- **横向卡片组固定槽位对齐**：凡是横向排列的卡片流（如音符流、和弦流、12 调矩阵、复盘音符卡片），**严禁因条件徽标（如 `Slide`、升降号、和弦名、状态角标）の有無导致相邻卡片内部上下错位**。所有条件徽标必须放在**固定高度占位槽**（如 `h-3.5`）或 `absolute` 定位角标中，并配合 `flex-1 justify-between` 锁定中间主文字与底部副标签的水平基线。
+- **修改卡片流后的自检**：改动任何音符/矩阵卡片样式后，必须在脑中或实际构建中核对“有徽标卡片”与“无徽标卡片”并排时的垂直基线是否完全一致。

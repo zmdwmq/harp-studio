@@ -19,34 +19,45 @@
 - **Web Audio 兼容层**：`AudioContext` + `AudioWorklet` + 纯 TS DSP 作为浏览器独立调试回退及多轨混音管线。
 - **音频编解码与导出**：`AudioContext.decodeAudioData` 解码常见格式（MP3/WAV/OGG/FLAC）；WAV 编码直出（零依赖），MP3 编码使用 `lamejs`（320kbps）。
 
-## 3. 实际代码目录结构（Windows Tauri 2 单端主力，Mac/Android 冻结于 v0.45）
+## 3. 实际代码目录结构（Windows Tauri 2 主力 `v0.47.0`，Mac/Android 冻结于 `v0.45`）
 
-> 遵循 [ADR-002](../decisions/adr-002-cross-platform-decoupling.md)：`src/core/` 与 `src/components/` 严禁直接调用 Node.js 或 Electron API，所有系统能力通过 `src/adapters/` 注入；Windows（`harp-studio`，NSIS 安装包 + 绿色 ZIP）、macOS（`harp-studio-mac`，`arm64`/`x64` DMG/ZIP）与 Android（`harp-studio-android`，Capacitor APK）共享同一套 `src/` 与统一版本号（当前 `v0.36`）。
+> 遵循 [ADR-002](../decisions/adr-002-cross-platform-decoupling.md)：`src/core/` 与 `src/components/` 严禁直接调用系统原生 API，平台能力通过 `src/adapters/` 注入；核心大文件已按高内聚模块拆分。
 
 ```text
 harp-studio/
 ├── AGENTS.md
 ├── raw/
 ├── wiki/
-├── package.json            # 锁定 electron@33.4.11，含 dist:win / dist:mac
-├── postcss.config.cjs
-├── vite.config.ts          # manualChunks 分包（react / icons）
-├── electron/               # 桌面壳（main.ts含macOS麦克风授权、preload.ts）
-├── src/
-│   ├── core/               # 【100% 跨平台纯 TS】零平台依赖
-│   │   ├── harmonicaMap.ts # 十孔 / 半音阶 / 复音口琴孔位、简谱与频率映射
-│   │   ├── tabParser.ts    # 动态简谱解析与练琴打分引擎
-│   │   ├── pitchYin.ts     # YIN 音高与压音音分计算
-│   │   ├── dspPresets.ts   # 口琴专属预设参数模型
-│   │   ├── noiseGate.ts    # 录音前端噪声门
-│   │   ├── pluginSystem.ts # 七类扩展点、内置插件与 JSON 导入导出校验
-│   │   ├── projectSerializer.ts # .harpproj Gzip 工程序列化
-│   │   ├── pedalController.ts   # MIDI / 蓝牙脚踏控制映射
-│   │   ├── wavEncoder.ts / mp3Encoder.ts # 纯 TS WAV / MP3 编码器
-│   │   └── __tests__/      # core.test.ts + modules.test.ts（27 项单测）
-│   ├── adapters/           # 平台抽象接口 + Electron / Web / Capacitor 实现
-│   ├── audio/              # AudioEngine（含状态机）、mixRenderer、DspChain、Metronome、VideoExporter
-│   ├── hooks/              # useAppPreferences、useProjectAndExport、usePluginSystem、usePedalController
-│   ├── plugins/            # community/ 社区插件自动扫描入口
-│   └── components/         # React + Canvas UI（HarmonicaVisualizer、FollowAlongPanel、MobileLayout、MobileMoreTab 等）
+├── package.json                  # v0.47.0，含 tauri:dev / tauri:build / test / typecheck
+├── vite.config.ts                # manualChunks 分包（react / icons）
+├── src-tauri/                    # Tauri 2 Rust 后端（WASAPI 采集/录音 + Rust DSP）
+│   └── src/
+│       ├── audio/engine.rs       # cpal WASAPI 设备管理、干声采集与轮询帧
+│       └── dsp/                  # pitch_yin.rs / denoise.rs / loudness.rs
+├── electron/                     # 历史 Electron 兼容壳（保留构建脚本兼容）
+└── src/
+    ├── core/                     # 【100% 跨平台纯 TS】零平台依赖
+    │   ├── harmonicaMap.ts       # 十孔 / 半音阶 / 复音口琴孔位、简谱与频率映射
+    │   ├── chromaticScales.ts    # 半音阶 12 调、21 种音型、同音异孔与转调和弦
+    │   ├── tabParser.ts          # 动态简谱解析、B/D+Slide 统一标记与打分引擎
+    │   ├── earTraining.ts        # 听音找孔与压音/推杆训练题库生成
+    │   ├── liveTabTranscriber.ts # 实时吹奏帧去抖与扒谱成段算法
+    │   ├── pitchYin.ts           # YIN 音高与压音音分计算
+    │   ├── dspPresets.ts         # 口琴专属预设参数模型
+    │   ├── noiseGate.ts          # 录音前端噪声门
+    │   ├── spectralNoiseReduction.ts / loudnessNormalizer.ts / audioEditing.ts
+    │   ├── pluginSystem.ts       # 扩展点、内置插件、在线仓库与 JSON 校验
+    │   ├── projectSerializer.ts  # .harpproj Gzip 工程序列化
+    │   ├── pedalController.ts    # MIDI / 蓝牙脚踏控制映射
+    │   ├── wavEncoder.ts / mp3Encoder.ts / midiParser.ts / keyDetector.ts
+    │   └── __tests__/            # core.test.ts + modules.test.ts（57 项单测）
+    ├── adapters/                 # platformAdapter + tauriDspBridge（Rust/TS 双路由）
+    ├── audio/                    # AudioEngine、audioEngineProjectIO、mixRenderer、DspChain、Metronome、guideSynth、chordDroneSynth、VideoExporter
+    ├── hooks/                    # useAppPreferences、useProjectAndExport、usePluginSystem、usePedalController
+    ├── plugins/                  # community/ 社区插件自动扫描入口
+    └── components/               # 模块化 React + Canvas UI
+        ├── chromatic/            # ChromaticKeyGrid / ChromaticMasteryMatrix / ChromaticNoteStream / ChromaticSettingsDrawer / Storage
+        ├── followAlong/          # JianpuGlyph / FollowAlongNoteStream / FollowAlongPracticeSettings / Storage
+        ├── StudioExtensionCard.tsx / RecordingExportCard.tsx
+        └── HeaderBar / WaveformPanel / HarmonicaVisualizer / MetronomeBar / TrackListPanel / HelpAndOnboarding 等
 ```

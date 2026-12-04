@@ -53,6 +53,7 @@ interface EarTrainingPanelProps {
   micActive: boolean;
   onEnsureMic: () => Promise<void>;
   onStatusMessage: (msg: string) => void;
+  embedded?: boolean;
 }
 
 export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
@@ -65,14 +66,16 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
   micActive,
   onEnsureMic,
   onStatusMessage,
+  embedded = false,
 }) => {
-  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
+  const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('harpstudio_ear_collapsed_v1') !== '0';
     } catch {
       return true;
     }
   });
+  const collapsed = embedded ? false : collapsedState;
   const [mode, setMode] = React.useState<EarTrainingMode>('bend_focus');
   const [showAnswer, setShowAnswer] = React.useState(false);
   const [isTraining, setIsTraining] = React.useState(false);
@@ -245,16 +248,24 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
   );
 
   return (
-    <section className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
+    <section
+      className={
+        embedded
+          ? 'p-2'
+          : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
+      }
+    >
       <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
         <button
           type="button"
-          onClick={toggleCollapsed}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
+          onClick={embedded ? undefined : toggleCollapsed}
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 transition ${
+            embedded ? 'cursor-default' : 'hover:text-sky-300'
+          }`}
         >
-          {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          {!embedded && (collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />)}
           <Ear className="h-4 w-4 text-violet-400" />
-          <span>听音找孔 & 压音肌肉记忆训练（插件）</span>
+          <span>{embedded ? '听音找孔 & 压音肌肉记忆训练' : '听音找孔 & 压音肌肉记忆训练（插件）'}</span>
           {streak > 0 && (
             <span className="ml-1 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.25)]">
               连胜 {streak}

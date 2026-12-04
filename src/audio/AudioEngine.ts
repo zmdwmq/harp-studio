@@ -30,11 +30,12 @@ import {
 import { NoiseGateProcessor } from '../core/noiseGate';
 import { encodeWav } from '../core/wavEncoder';
 import { encodeMp3 } from '../core/mp3Encoder';
+import { HarpProjectFile } from '../core/projectSerializer';
 import {
-  HarpProjectFile,
-  audioBufferToWavBase64,
-  base64ToArrayBuffer,
-} from '../core/projectSerializer';
+  computeWaveformPeaks,
+  deserializeEngineProject,
+  serializeEngineProject,
+} from './audioEngineProjectIO';
 import { DspChainHandle, createDspChain } from './DspChain';
 import { isTauriRuntime } from '../adapters/platformAdapter';
 import {
@@ -54,7 +55,15 @@ import {
   wasapiStopCapture,
   wasapiStopRecording,
 } from '../adapters/tauriDspBridge';
-import { Metronome, MetronomeSound, MetronomeSubdivision } from './Metronome';
+import {
+  BeatAccentLevel,
+  Metronome,
+  MetronomeBeatMeta,
+  MetronomeSound,
+  MetronomeSubdivision,
+  MetronomeTrainerConfig,
+  getDefaultBeatPattern,
+} from './Metronome';
 import { applyTrackFadeEnvelope, renderOfflineMix } from './mixRenderer';
 import { createRecorderWorkletNode, ensureRecorderWorklet } from './recorderWorklet';
 import {
@@ -63,7 +72,14 @@ import {
   updatePitchShifterParams,
 } from './pitchShifterWorklet';
 
-export type { MetronomeSound, MetronomeSubdivision };
+export { getDefaultBeatPattern };
+export type {
+  BeatAccentLevel,
+  MetronomeBeatMeta,
+  MetronomeSound,
+  MetronomeSubdivision,
+  MetronomeTrainerConfig,
+};
 export type AudioEngineState = 'idle' | 'ready' | 'recording' | 'error';
 
 export interface AudioInputDevice {
@@ -111,24 +127,6 @@ export interface HarpTrackMeta {
 
 interface InternalHarpTrack extends HarpTrackMeta {
   buffer: AudioBuffer;
-}
-
-/** 计算波形缩略图峰值数组 */
-function computeWaveformPeaks(buffer: AudioBuffer, bars = 220): number[] {
-  const ch0 = buffer.getChannelData(0);
-  const step = Math.max(1, Math.floor(ch0.length / bars));
-  const peaks: number[] = [];
-  for (let i = 0; i < bars; i++) {
-    let max = 0;
-    const start = i * step;
-    const end = Math.min(ch0.length, start + step);
-    for (let j = start; j < end; j++) {
-      const v = Math.abs(ch0[j]);
-      if (v > max) max = v;
-    }
-    peaks.push(max);
-  }
-  return peaks;
 }
 
 export class AudioEngine {
@@ -451,7 +449,7 @@ export class AudioEngine {
     this.a4Hz = hz;
   }
 
-  setOnBeatCallback(cb: ((beat: number) => void) | null): void {
+  setOnBeatCallback(cb: ((beat: number, meta?: MetronomeBeatMeta) => void) | null): void {
     this.metronome.setOnBeatCallback(cb);
   }
 
@@ -466,6 +464,10 @@ export class AudioEngine {
     subdivision?: MetronomeSubdivision;
     sound?: MetronomeSound;
     volume?: number;
+    beatPattern?: BeatAccentLevel[];
+    gapPlayBars?: number;
+    gapMuteBars?: number;
+    trainer?: Partial<MetronomeTrainerConfig>;
   }): void {
     this.metronome.configure(() => this.ensureContext(), opts);
   }
@@ -1513,41 +1515,21 @@ export class AudioEngine {
   }
 
   exportProjectData(customPresets: DspPreset[]): HarpProjectFile {
-    return {
-      version: 1,
-      savedAt: new Date().toISOString(),
+    return serializeEngineProject({
       harmonicaType: this.harmonicaType,
       harmonicaKey: this.harmonicaKey,
       a4Hz: this.a4Hz,
-      backingTrack: this.backingBuffer
-        ? {
-            name: this.backingTrackName || 'backing.wav',
-            wavBase64: audioBufferToWavBase64(this.backingBuffer),
-          }
-        : null,
-      backingParams: {
-        volume: this.backingVolume,
-        tempoRate: this.tempoRate,
-        pitchSemitones: this.pitchSemitones,
-        loopEnabled: this.loopEnabled,
-        loopA: this.loopA,
-        loopB: this.loopB,
-      },
-      tracks: this.tracks.map((t) => ({
-        id: t.id,
-        name: t.name,
-        presetId: t.presetId,
-        volume: t.volume,
-        muted: t.muted,
-        solo: t.solo,
-        offsetMs: t.offsetMs,
-        fadeInMs: t.fadeInMs,
-        fadeOutMs: t.fadeOutMs,
-        durationSec: t.durationSec,
-        wavBase64: audioBufferToWavBase64(t.buffer),
-      })),
+      backingBuffer: this.backingBuffer,
+      backingTrackName: this.backingTrackName,
+      backingVolume: this.backingVolume,
+      tempoRate: this.tempoRate,
+      pitchSemitones: this.pitchSemitones,
+      loopEnabled: this.loopEnabled,
+      loopA: this.loopA,
+      loopB: this.loopB,
+      tracks: this.tracks,
       customPresets,
-    };
+    });
   }
 
   async loadProjectData(project: HarpProjectFile): Promise<{
@@ -1559,54 +1541,21 @@ export class AudioEngine {
 
     this.harmonicaType = project.harmonicaType;
     this.harmonicaKey = project.harmonicaKey;
-    this.a4Hz = project.a4Hz || 440;
 
-    let backingInfo: BackingTrackInfo | null = null;
-    if (project.backingTrack) {
-      const ab = base64ToArrayBuffer(project.backingTrack.wavBase64);
-      const decoded = await ctx.decodeAudioData(ab);
-      this.backingTrackName = project.backingTrack.name;
-      this.backingBuffer = decoded;
-      backingInfo = {
-        name: project.backingTrack.name,
-        durationSec: decoded.duration,
-        sampleRate: decoded.sampleRate,
-        peaks: computeWaveformPeaks(decoded, 220),
-        detectedKey: detectBackingKey(decoded.getChannelData(0), decoded.sampleRate, this.a4Hz),
-      };
-    } else {
-      this.backingTrackName = '';
-      this.backingBuffer = null;
-    }
+    const restored = await deserializeEngineProject(ctx, project);
+    this.a4Hz = restored.a4Hz;
+    this.backingTrackName = restored.backingTrackName;
+    this.backingBuffer = restored.backingBuffer;
 
     const bp = project.backingParams;
     this.setBackingVolume(bp.volume);
     this.setTempoAndPitch(bp.tempoRate, bp.pitchSemitones);
     this.setLoop(bp.loopEnabled, bp.loopA, bp.loopB);
 
-    const restoredTracks: InternalHarpTrack[] = [];
-    for (const st of project.tracks) {
-      const ab = base64ToArrayBuffer(st.wavBase64);
-      const decoded = await ctx.decodeAudioData(ab);
-      restoredTracks.push({
-        id: st.id,
-        name: st.name,
-        presetId: st.presetId,
-        volume: st.volume,
-        muted: st.muted,
-        solo: st.solo,
-        offsetMs: st.offsetMs ?? 0,
-        fadeInMs: st.fadeInMs ?? 0,
-        fadeOutMs: st.fadeOutMs ?? 0,
-        durationSec: decoded.duration,
-        peaks: computeWaveformPeaks(decoded, 80),
-        buffer: decoded,
-      });
-    }
-    this.tracks = restoredTracks;
-    this.trackSeq = restoredTracks.length + 1;
+    this.tracks = restored.tracks;
+    this.trackSeq = restored.tracks.length + 1;
 
-    return { backingInfo, tracks: this.getTracks() };
+    return { backingInfo: restored.backingPeakInfo, tracks: this.getTracks() };
   }
 
   async listNativeWasapiDevices(): Promise<{

@@ -1,0 +1,163 @@
+import { DspPreset, DspPresetId } from '../core/dspPresets';
+import { HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
+import { detectBackingKey } from '../core/keyDetector';
+import {
+  HarpProjectFile,
+  audioBufferToWavBase64,
+  base64ToArrayBuffer,
+} from '../core/projectSerializer';
+
+export interface ProjectTrackSnapshot {
+  id: string;
+  name: string;
+  presetId: DspPresetId;
+  volume: number;
+  muted: boolean;
+  solo: boolean;
+  offsetMs: number;
+  fadeInMs: number;
+  fadeOutMs: number;
+  durationSec: number;
+  peaks: number[];
+  buffer: AudioBuffer;
+}
+
+/** 计算波形缩略图峰值数组 */
+export function computeWaveformPeaks(buffer: AudioBuffer, bars = 220): number[] {
+  const ch0 = buffer.getChannelData(0);
+  const step = Math.max(1, Math.floor(ch0.length / bars));
+  const peaks: number[] = [];
+  for (let i = 0; i < bars; i++) {
+    let max = 0;
+    const start = i * step;
+    const end = Math.min(ch0.length, start + step);
+    for (let j = start; j < end; j++) {
+      const v = Math.abs(ch0[j]);
+      if (v > max) max = v;
+    }
+    peaks.push(max);
+  }
+  return peaks;
+}
+
+export function serializeEngineProject(params: {
+  harmonicaType: HarmonicaType;
+  harmonicaKey: HarmonicaKey;
+  a4Hz: number;
+  backingBuffer: AudioBuffer | null;
+  backingTrackName: string;
+  backingVolume: number;
+  tempoRate: number;
+  pitchSemitones: number;
+  loopEnabled: boolean;
+  loopA: number;
+  loopB: number;
+  tracks: ProjectTrackSnapshot[];
+  customPresets: DspPreset[];
+}): HarpProjectFile {
+  return {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    harmonicaType: params.harmonicaType,
+    harmonicaKey: params.harmonicaKey,
+    a4Hz: params.a4Hz,
+    backingTrack: params.backingBuffer
+      ? {
+          name: params.backingTrackName || 'backing.wav',
+          wavBase64: audioBufferToWavBase64(params.backingBuffer),
+        }
+      : null,
+    backingParams: {
+      volume: params.backingVolume,
+      tempoRate: params.tempoRate,
+      pitchSemitones: params.pitchSemitones,
+      loopEnabled: params.loopEnabled,
+      loopA: params.loopA,
+      loopB: params.loopB,
+    },
+    tracks: params.tracks.map((t) => ({
+      id: t.id,
+      name: t.name,
+      presetId: t.presetId,
+      volume: t.volume,
+      muted: t.muted,
+      solo: t.solo,
+      offsetMs: t.offsetMs,
+      fadeInMs: t.fadeInMs,
+      fadeOutMs: t.fadeOutMs,
+      durationSec: t.durationSec,
+      wavBase64: audioBufferToWavBase64(t.buffer),
+    })),
+    customPresets: params.customPresets,
+  };
+}
+
+export async function deserializeEngineProject(
+  ctx: AudioContext,
+  project: HarpProjectFile
+): Promise<{
+  a4Hz: number;
+  backingTrackName: string;
+  backingBuffer: AudioBuffer | null;
+  backingPeakInfo: {
+    name: string;
+    durationSec: number;
+    sampleRate: number;
+    peaks: number[];
+    detectedKey: ReturnType<typeof detectBackingKey>;
+  } | null;
+  tracks: ProjectTrackSnapshot[];
+}> {
+  const a4Hz = project.a4Hz || 440;
+  let backingTrackName = '';
+  let backingBuffer: AudioBuffer | null = null;
+  let backingPeakInfo: {
+    name: string;
+    durationSec: number;
+    sampleRate: number;
+    peaks: number[];
+    detectedKey: ReturnType<typeof detectBackingKey>;
+  } | null = null;
+
+  if (project.backingTrack) {
+    const ab = base64ToArrayBuffer(project.backingTrack.wavBase64);
+    const decoded = await ctx.decodeAudioData(ab);
+    backingTrackName = project.backingTrack.name;
+    backingBuffer = decoded;
+    backingPeakInfo = {
+      name: project.backingTrack.name,
+      durationSec: decoded.duration,
+      sampleRate: decoded.sampleRate,
+      peaks: computeWaveformPeaks(decoded, 220),
+      detectedKey: detectBackingKey(decoded.getChannelData(0), decoded.sampleRate, a4Hz),
+    };
+  }
+
+  const tracks: ProjectTrackSnapshot[] = [];
+  for (const st of project.tracks) {
+    const ab = base64ToArrayBuffer(st.wavBase64);
+    const decoded = await ctx.decodeAudioData(ab);
+    tracks.push({
+      id: st.id,
+      name: st.name,
+      presetId: st.presetId,
+      volume: st.volume,
+      muted: st.muted,
+      solo: st.solo,
+      offsetMs: st.offsetMs ?? 0,
+      fadeInMs: st.fadeInMs ?? 0,
+      fadeOutMs: st.fadeOutMs ?? 0,
+      durationSec: decoded.duration,
+      peaks: computeWaveformPeaks(decoded, 80),
+      buffer: decoded,
+    });
+  }
+
+  return {
+    a4Hz,
+    backingTrackName,
+    backingBuffer,
+    backingPeakInfo,
+    tracks,
+  };
+}

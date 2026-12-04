@@ -721,3 +721,62 @@
 ## [2026-12-03] release | 发布 v0.47：界面清爽化与视觉质感升级、半音阶 BD/Slide 卡片、720p 视频字幕修正
 - 版本号同步递增至 `v0.47`（`0.47.0`）。
 - 汇总本轮更新：右栏「音色预设 → 多轨叠录机架 → 录音导出」紧凑排布、单轨「精修」抽屉与中性配色、导出格式合一、DAW 推子与极细滚动条、半音阶 `1B/1D/Slide` 紧凑卡片、720p 视频字幕默认走实录音高分析，以及前后端全量检查通过。
+
+## [2026-12-04] 半音阶 12 调插件优化（严格节拍计时 + 掌握度热力图与专攻最弱 3 调）
+- 在 [chromaticScales.ts](file:///f:/google/harp-studio/src/core/chromaticScales.ts) 新增 `evaluateRhythmTiming(deltaMs)` 与 `selectWeakestKeys(masteryMap, patternId, count)`。
+- 在 [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx) 关闭“卡点等音”时记录每音节拍偏差，实时展示 `准时 +XXms` / `拖拍 +XXms`，并在结束时汇总展示节奏准点率与平均延迟。
+- 为 12 调打卡矩阵按钮添加底部 2px 掌握度热力条（绿 ≥90% / 琥珀 70–89% / 玫瑰红 <70% / 未练暗色）与悬浮准确率提示，并新增「专攻最弱3调」连续闯关按钮。
+- 在 [modules.test.ts](file:///f:/google/harp-studio/src/core/__tests__/modules.test.ts) 补充 `selectWeakestKeys` 与 `evaluateRhythmTiming` 单元测试。
+
+## [2026-12-04] 半音阶 12 调插件深化（音程模进与爵士 ii-V-I 导音解决）
+- 在 [chromaticScales.ts](file:///f:/google/harp-studio/src/core/chromaticScales.ts) 统一 `thirds_seq` / `fourths_seq` 并新增 `sixths_seq`（六度音程模进）与 `ii_v_i_guide`（爵士 `ii7 → V7 → Imaj7` 3-7 导音半音平滑解决），同步更新 `getChromaticChordForStep`。
+- 在 [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx) 为 `ii_v_i` 与 `ii_v_i_guide` 增加信息栏当前和弦徽标及音符流和弦切换分隔卡片（如 `Dm7 / ii7`、`G7 / V7`、`Cmaj7 / Imaj7`）。
+- 在 [modules.test.ts](file:///f:/google/harp-studio/src/core/__tests__/modules.test.ts) 补充 `sixths_seq` 与 `ii_v_i_guide` 单元测试。
+
+## [2026-12-04] 半音阶 12 调插件面板清爽化收折
+- 在 [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx) 新增 `showSettings` 折叠状态与顶部「练习设置」开关，默认仅保留 **音型选择、抽考/专攻/马拉松、开始练琴、12 调矩阵、精简状态摘要与音符卡片流**。
+- 将音域、记谱模式、指法策略、卡点等音、BPM、渐进加速、示范音引导、和弦底音、去跟吹与重置打卡收进可展开的「练习设置」面板。
+
+## [2026-12-04] refactor | 核心大文件省流化拆分改造
+- **半音阶 12 调模块**（`ChromaticMasteryPanel.tsx`）：抽离出 [chromaticMasteryStorage.ts](file:///f:/google/harp-studio/src/components/chromatic/chromaticMasteryStorage.ts)、[ChromaticKeyGrid.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticKeyGrid.tsx)、[ChromaticSettingsDrawer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticSettingsDrawer.tsx)、[ChromaticNoteStream.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticNoteStream.tsx)。
+- **动态简谱跟吹模块**（`FollowAlongPanel.tsx`）：抽离出 [followAlongStorage.ts](file:///f:/google/harp-studio/src/components/followAlong/followAlongStorage.ts)、[JianpuGlyph.tsx](file:///f:/google/harp-studio/src/components/followAlong/JianpuGlyph.tsx)、[FollowAlongPracticeSettings.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongPracticeSettings.tsx)、[FollowAlongNoteStream.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongNoteStream.tsx)。
+- **主工作台与音频引擎**：从 `App.tsx` 抽离 [StudioExtensionCard.tsx](file:///f:/google/harp-studio/src/components/StudioExtensionCard.tsx) 与 [RecordingExportCard.tsx](file:///f:/google/harp-studio/src/components/RecordingExportCard.tsx)；从 `AudioEngine.ts` 抽离 [audioEngineProjectIO.ts](file:///f:/google/harp-studio/src/audio/audioEngineProjectIO.ts)（工程序列化/反序列化与波形峰值计算）。
+- 全量验证：`npm run typecheck`、`npm test`（56/56 通过）、`npm run build:web` 全部通过。
+
+## [2026-12-04] style | UI 进一步优化（顶部栏收拢 + 伴奏波形控制分级 + 扩展面板去套娃）
+- [HeaderBar.tsx](file:///f:/google/harp-studio/src/components/HeaderBar.tsx)：将「MIDI / 蓝牙脚踏开关映射」收进「全局设置」弹出面板（连接设备时顶栏图标显示绿点提示），顶部右侧精简为「插件、全局设置、帮助」三枚按钮。
+- [WaveformPanel.tsx](file:///f:/google/harp-studio/src/components/WaveformPanel.tsx)：新增 `showMixDrawer` 折叠抽屉，主行仅保留「播停 + A-B 循环 + 混音/段落摘要开关」，将移调/变速滑块、调性换算与段落标签轨道收进按需展开抽屉。
+- [StudioExtensionCard.tsx](file:///f:/google/harp-studio/src/components/StudioExtensionCard.tsx) 与 4 个扩展面板（[FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx)、[ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx)、[EarTrainingPanel.tsx](file:///f:/google/harp-studio/src/components/EarTrainingPanel.tsx)、[LiveTabTranscriberPanel.tsx](file:///f:/google/harp-studio/src/components/LiveTabTranscriberPanel.tsx)）：在单栏 Tab 聚焦模式下传入 `embedded={true}`，自动展开内容并移除内层重复卡片边框与折叠箭头，消除“框中套框”的视觉冗余。
+
+## [2026-12-04] style | 动态简谱孔位表示统一为 B/D + Slide 徽标
+- [tabParser.ts](file:///f:/google/harp-studio/src/core/tabParser.ts)：`formatMappedHoleLabel` 由 `↑` / `↓` / `⇄` 箭头改为与半音阶 12 调一致的 `B` / `D` / `· Slide` 国际通用标记（如 `1D`、`3B`、`2D'`）。
+- [FollowAlongNoteStream.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongNoteStream.tsx)：为推杆音符卡片统一使用青绿配色与顶部 `Slide` 徽标，底部直接展示 `{holeLabel}B` / `{holeLabel}D`。
+
+## [2026-12-04] fix | 修复动态简谱卡片因 Slide 徽标占位导致的上下错位
+- [FollowAlongNoteStream.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongNoteStream.tsx)：为顶部 `Slide` 徽标预留固定 `h-3.5` 占位槽并将卡片内部改为 `flex-1 justify-between`，使所有卡片的简谱音高与底部孔位严格水平对齐。
+
+## [2026-12-04] style | 顶部品牌图标替换为 exe 应用图标
+- [HeaderBar.tsx](file:///f:/google/harp-studio/src/components/HeaderBar.tsx)：将左上角 `H` 字母占位图标替换为 [icon.png](file:///f:/google/harp-studio/public/icon.png)（与 [src-tauri/icons/icon.png](file:///f:/google/harp-studio/src-tauri/icons/icon.png) 一致）。
+
+## [2026-12-04] feat | 半音阶 12 调插件全面升级（同音异孔切换、推杆轨迹、热力矩阵、专项模式、Swing 节拍器与日常模板）
+- [chromaticScales.ts](file:///f:/google/harp-studio/src/core/chromaticScales.ts)：新增 `slide_trill`（推杆装饰滑奏）与 `modulation_sprint`（4 调转调视奏突击）练习模式；支持 `enharmonicOptions`、`fingeringOverrides` 单步同音异孔指法锁定，以及转调片段和弦随步联动。
+- [ChromaticNoteStream.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticNoteStream.tsx)：新增连续推杆视觉连线（Slide Trail）、转调分隔标签卡、点击卡片弹出同音异孔切换条与恢复默认指法，以及练后「推杆错题复盘」条。
+- [ChromaticMasteryMatrix.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticMasteryMatrix.tsx) & [chromaticMasteryStorage.ts](file:///f:/google/harp-studio/src/components/chromatic/chromaticMasteryStorage.ts)：新增 `12 调 × 6 核心音阶` 二维热力矩阵、单调最高稳定 `bestBpm` 记录，以及日常练习套餐/模板收藏与一键加载。
+- [guideSynth.ts](file:///f:/google/harp-studio/src/audio/guideSynth.ts) & [ChromaticSettingsDrawer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticSettingsDrawer.tsx)：新增 `Straight / Swing`（2:1 摇摆律动）切换与 Web Audio 强弱拍节拍器脉冲（`playMetronomeClick`）。
+
+## [2026-12-04] feat | 节拍器插件全面拓展（重音矩阵、Gap Click、自动提速、预备拍与伴奏倍速联动）
+- [Metronome.ts](file:///f:/google/harp-studio/src/audio/Metronome.ts) & [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts)：支持自定义每拍重音/静音数组（`beatPattern`）、Gap Click 静音稳拍训练（`gapPlayBars` / `gapMuteBars`）、小节计数、自动阶梯提速（`trainer`），并升级 `drumkit` 音色（区分底鼓 Kick、军鼓 Snare 与闭合踩镲）。
+- [MetronomeBar.tsx](file:///f:/google/harp-studio/src/components/MetronomeBar.tsx) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：LED 指示灯支持点击循环切换强/次强/普通/静音拍，新增 2/4 反拍快捷按钮、实时小节与计时显示（含 3/5/10 分钟目标提醒）、可折叠「训练拓展」抽屉，并打通录音预备拍（Count-in）与伴奏倍速（`tempoRate`）同步缩放。
+
+## [2026-12-04] docs | 全面更新三语帮助文档、新手引导与滚动小提示
+- [HelpAndOnboarding.tsx](file:///f:/google/harp-studio/src/components/HelpAndOnboarding.tsx)：同步更新中/英/日三语 `TIPS_BY_LOCALE`、`ONBOARDING_STEPS` 与 `HelpModal`，补全全局设置中的脚踏映射、波形「混音/段落」抽屉、动态简谱统一 `B/D + Slide` 表示、实时扒谱、半音阶 12 调矩阵/模板/同音异孔/Swing/转调突击，以及节拍器 Tap 测速、LED 重音编辑、Gap Click、自动阶梯提速与伴奏倍速同步说明。
+
+## [2026-12-04] docs | Wiki 全量巡检与架构文档补全
+- 更新 [ui-spec.md](file:///f:/google/harp-studio/wiki/overview/ui-spec.md)：补充 `v0.47.0` 顶部栏收拢（脚踏进入全局设置）、波形 `showMixDrawer` 抽屉、`StudioExtensionCard` 去嵌套规范、统一 `B/D + Slide` 记法、横排卡片对齐铁律与新品牌图标说明。
+- 更新 [roadmap.md](file:///f:/google/harp-studio/wiki/overview/roadmap.md)：补全 M3 已完成项，并新增 **M4：练习插件体系深化与界面工程化** 里程碑。
+- 更新 [tech-stack.md](file:///f:/google/harp-studio/wiki/architecture/tech-stack.md)：同步 `v0.47.0`、`src-tauri/` 与拆分后的 `chromatic/`、`followAlong/` 等真实目录结构及 57 项单测状态。
+- 更新 [audio-engine.md](file:///f:/google/harp-studio/wiki/architecture/audio-engine.md)：补充 `Metronome.ts` 拓展功能（重音矩阵、Gap Click、自动提速、Kick/Snare/Hi-Hat 鼓组）、`GuideMelodySynth`、`ChordDroneSynth` 与 `audioEngineProjectIO.ts`。
+- 新增 [practice-plugins.md](file:///f:/google/harp-studio/wiki/architecture/practice-plugins.md) 并注册至 [index.md](file:///f:/google/harp-studio/wiki/index.md)，沉淀四大练习与扒谱插件的模块结构、算法职责与持久化键。
+
+## [2026-12-04] release | 版本升级至 v0.48.0 并准备 GitHub Release
+- 同步升级 [package.json](file:///f:/google/harp-studio/package.json)、[tauri.conf.json](file:///f:/google/harp-studio/src-tauri/tauri.conf.json)、[Cargo.toml](file:///f:/google/harp-studio/src-tauri/Cargo.toml) 与 [version.ts](file:///f:/google/harp-studio/src/core/version.ts) 至 `0.48.0` / `v0.48`。

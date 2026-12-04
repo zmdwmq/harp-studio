@@ -66,6 +66,35 @@ export class GuideMelodySynth {
     }
   }
 
+  /** 播放清脆柔和的节拍器脉冲（强拍更高音） */
+  playMetronomeClick(isAccent: boolean, volume = 0.09): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(isAccent ? 1320 : 880, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(isAccent ? volume * 1.25 : volume * 0.8, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    osc.start(now);
+    osc.stop(now + 0.036);
+  }
+
   stopAll(): void {
     for (const handle of this.activeNodes) {
       try {

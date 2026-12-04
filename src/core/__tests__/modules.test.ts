@@ -759,7 +759,11 @@ describe('chromaticScales 12-key marathon order', () => {
   });
 });
 
-import { getChromaticChordForStep } from '../chromaticScales';
+import {
+  getChromaticChordForStep,
+  selectWeakestKeys,
+  evaluateRhythmTiming,
+} from '../chromaticScales';
 
 describe('chromaticScales chord drone helper', () => {
   it('returns ii7, V7, Imaj7 chords dynamically for ii-V-I and minor/major drones', () => {
@@ -773,5 +777,101 @@ describe('chromaticScales chord drone helper', () => {
     const dor = getChromaticChordForStep('Eb', 'dorian', 0);
     expect(dor.label).toBe('Ebm');
     expect(dor.midis).toHaveLength(3);
+  });
+
+  it('selects weakest keys first based on bestAccuracy and pads with unpracticed keys', () => {
+    const mastery = {
+      'C:major': { bestAccuracy: 98, completions: 3 },
+      'G:major': { bestAccuracy: 85, completions: 2 },
+      'D:major': { bestAccuracy: 60, completions: 1 },
+      'A:major': { bestAccuracy: 72, completions: 1 },
+    };
+    expect(selectWeakestKeys(mastery, 'major', 3)).toEqual(['D', 'A', 'G']);
+
+    const sparse = {
+      'C:major': { bestAccuracy: 98, completions: 2 },
+    };
+    const padded = selectWeakestKeys(sparse, 'major', 3);
+    expect(padded).toHaveLength(3);
+    expect(padded[0]).toBe('C');
+  });
+
+  it('evaluates rhythm timing within 120ms as onBeat', () => {
+    expect(evaluateRhythmTiming(45)).toEqual({ onBeat: true, label: '准时 +45ms' });
+    expect(evaluateRhythmTiming(120)).toEqual({ onBeat: true, label: '准时 +120ms' });
+    expect(evaluateRhythmTiming(185)).toEqual({ onBeat: false, label: '拖拍 +185ms' });
+  });
+
+  it('builds sixths_seq and ii_v_i_guide exercises with matching chord progression', () => {
+    const sixths = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'sixths_seq',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(sixths.totalNotes).toBeGreaterThanOrEqual(10);
+    // First pair is C4 (60) -> A4 (69), a major sixth (9 semitones)
+    expect(sixths.notes[1].midi - sixths.notes[0].midi).toBe(9);
+
+    const guide = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'ii_v_i_guide',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(guide.totalNotes).toBe(12);
+    // 7th of Dm7 (C5=72) resolves down a half-step to 3rd of G7 (B4=71)
+    expect(guide.notes[3].midi).toBe(72);
+    expect(guide.notes[4].midi).toBe(71);
+    expect(getChromaticChordForStep('C', 'ii_v_i_guide', 4).label).toBe('G7');
+  });
+
+  it('builds slide_trill and modulation_sprint with enharmonicOptions and fingeringOverrides', () => {
+    const trill = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'slide_trill',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(trill.slideCount).toBeGreaterThan(0);
+    // C4 (60) has enharmonic alternatives (e.g., 1 blow and 4 blow / 12 blow etc., or C5=72 has 4 blow and 5 blow)
+    const multiOptNote = trill.notes.find((n) => n.enharmonicOptions && n.enharmonicOptions.length > 1);
+    expect(multiOptNote).toBeDefined();
+
+    if (multiOptNote && multiOptNote.enharmonicOptions) {
+      const alt = multiOptNote.enharmonicOptions.find(
+        (o) => o.hole !== multiOptNote.hole || o.action !== multiOptNote.action
+      );
+      if (alt) {
+        const overridden = buildChromaticScaleExercise({
+          keyId: 'C',
+          patternId: 'slide_trill',
+          rangeMode: '1oct',
+          harmonicaType: 'chromatic12',
+          harpKey: 'C',
+          fingeringOverrides: {
+            [multiOptNote.index]: { hole: alt.hole, action: alt.action },
+          },
+        });
+        expect(overridden.notes[multiOptNote.index].hole).toBe(alt.hole);
+        expect(overridden.notes[multiOptNote.index].action).toBe(alt.action);
+      }
+    }
+
+    const mod = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'modulation_sprint',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+      modulationKeys: ['C', 'Eb', 'Gb', 'A'],
+    });
+    expect(mod.totalNotes).toBe(16);
+    expect(mod.notes[0].segmentKeyId).toBe('C');
+    expect(mod.notes[4].segmentKeyId).toBe('Eb');
+    expect(getChromaticChordForStep('C', 'modulation_sprint', 4, mod.notes[4].segmentKeyId).label).toBe('Ebmaj7');
   });
 });

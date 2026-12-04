@@ -192,9 +192,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       {/* 左侧：品牌标识 + 简洁/高级切换 */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 text-sm font-black text-white shadow-[0_0_14px_rgba(56,189,248,0.35)]">
-            H
-          </div>
+          <img
+            src="./icon.png"
+            alt="HarpStudio"
+            className="h-8 w-8 rounded-xl object-cover shadow-[0_0_14px_rgba(56,189,248,0.28)]"
+          />
           <div>
             <h1 className="text-sm font-bold tracking-wide text-slate-100 leading-tight">
               HarpStudio
@@ -414,18 +416,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       {/* 右侧：快捷功能图标与音频/偏好设置弹窗 */}
       <div className="flex flex-wrap items-center gap-1.5">
         <button
-          onClick={onOpenPedal}
-          title="MIDI / 蓝牙脚踏开关设置"
-          className="inline-flex items-center gap-1 rounded-full border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
-        >
-          <Footprints className="h-3.5 w-3.5" />
-          <span className="hidden 2xl:inline">脚踏</span>
-          {midiDeviceCount > 0 && (
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          )}
-        </button>
-
-        <button
           onClick={onOpenPlugins}
           title={t.pluginsBtn}
           className="inline-flex items-center gap-1 rounded-full border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
@@ -446,15 +436,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               }
               setOpenMenu((m) => (m === 'prefs' ? null : 'prefs'));
             }}
-            title="音频设备、试音、主题与语言设置"
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs transition ${
+            title="音频设备、脚踏开关、主题与语言设置"
+            className={`relative inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs transition ${
               openMenu === 'prefs'
                 ? 'border-sky-400 bg-sky-500/20 text-sky-300'
                 : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400 hover:text-sky-300'
             }`}
           >
             <Settings2 className="h-3.5 w-3.5" />
-            <span className="hidden 2xl:inline">设备/偏好</span>
+            <span className="hidden 2xl:inline">全局设置</span>
+            {midiDeviceCount > 0 && (
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" title="已连接 MIDI 脚踏" />
+            )}
           </button>
 
           {openMenu === 'prefs' && (
@@ -573,6 +566,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   </select>
                 </label>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onOpenPedal();
+                }}
+                className="flex w-full items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2 text-xs text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Footprints className="h-3.5 w-3.5 text-sky-400" />
+                  MIDI / 蓝牙脚踏开关映射
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  {midiDeviceCount > 0 ? `已连 ${midiDeviceCount} 台` : '配置'}
+                </span>
+              </button>
             </div>
           )}
         </div>

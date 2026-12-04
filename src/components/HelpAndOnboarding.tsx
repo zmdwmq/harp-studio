@@ -18,7 +18,9 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 动态简谱支持导入 .mid/.midi 文件、卡点等音、压音复盘曲线，以及 Space 启停 / R 重练 / 蓝牙踏板切歌！',
     '💡 开启「听音找孔 & 压音肌肉记忆训练」插件，可专项练习压音与推杆并生成弱项孔位准确率热力图。',
     '💡 录音前可先点「采样底噪」提取环境噪声；多轨机架支持「降噪」「修音(框选静音/裁剪/消咔哒)」「Pan声像」与 -14 LUFS 导出标准化！',
-    '💡 「半音阶 12 调」插件支持 12 调大/小调、三度模进、爵士 ii-V-I、漏按推杆实时诊断、3 调抽考与一键「去跟吹」！',
+    '💡 「半音阶 12 调」插件支持 12 调×音阶热力矩阵、点击卡片切换同音异孔、连续推杆轨迹线、Swing 律动、转调突击与日常套餐模板！',
+    '💡 节拍器点击 LED 可自定义强/弱/静音拍，支持 Tap 测速、静音稳拍盲打、自动阶梯提速、2/4 反拍与同步伴奏倍速！',
+    '💡 「实时扒谱」插件可把即兴吹奏实时转写为简谱与 B/D 孔位，并一键发送到动态简谱反复跟吹！',
     '💡 桌面端可直接将 MP3/WAV/FLAC 伴奏文件拖入窗口加载，点击口琴孔位或音阶卡片均可直接试听音高！',
   ],
   en: [
@@ -36,7 +38,9 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 Follow-Along supports .mid/.midi import, Wait-for-Note mode, Pitch Replay curves, and Space/R/Bluetooth pedal shortcuts.',
     '💡 Try the Ear Training & Bend Muscle Memory plugin to drill bends/slides and track your per-hole accuracy heatmap.',
     '💡 Sample room noise before recording; the rack offers FFT Denoise, Waveform Edit (Silence/Trim/De-Click), Pan (L/C/R), and -14 LUFS export normalization!',
-    '💡 The Chromatic 12-Key Mastery plugin covers Major/Minor, 3rds, Jazz ii-V-I, live missing-slide hints, 3-key challenges, and Send to Follow-Along!',
+    '💡 Chromatic 12-Key Mastery now features a 12-key matrix, tap-to-swap enharmonic fingerings, slide trails, Swing feel, modulation sprints & daily templates!',
+    '💡 Click Metronome LEDs to customize accents/mutes; try Tap Tempo, Gap Click mute bars, Speed Trainer auto-ramp, 2/4 backbeat & backing tempo sync!',
+    '💡 Live Tab Transcriber turns your live harmonica playing into Jianpu & B/D hole tabs and sends them straight to Follow-Along!',
     '💡 Drag and drop MP3/WAV/FLAC files anywhere onto the desktop window to load a backing track, or click any hole/note card to audition its pitch!',
   ],
   ja: [
@@ -54,7 +58,9 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 動的譜面は .mid/.midi 読込、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応しています。',
     '💡 「聴音・ベンド記憶トレーニング」プラグインで弱点ホールの命中率ヒートマップを確認できます。',
     '💡 「ノイズ採取」後のFFTノイズ除去、波形範囲のミュート/トリム/クリック除去、L/Rパン、-14 LUFS書き出しに対応！',
-    '💡 「クロマチック12キー基礎」プラグインでは長短音階・3度・ジャズii-V-I、スライド押し忘れ診断、3キー抜き打ち試験、動的譜面への送信が可能です！',
+    '💡 「クロマチック12キー基礎」は12キー×音階マトリクス、異名同音運指切替、連続スライド線、Swing、転調訓練＆マイテンプレートに対応！',
+    '💡 メトロノームLEDクリックで強弱/ミュート設定可能！Tap計測、ミュート小節練習、自動ステップ加速、2/4バックビート＆伴奏速度同期も搭載！',
+    '💡 「リアルタイム採譜」プラグインで演奏を即座に数字譜・B/D穴番号へ文字起こしし、動的譜面へ送信できます！',
     '💡 デスクトップ版はMP3/WAV/FLACをウィンドウへドラッグ＆ドロップで伴奏読込でき、ホールや音符カードをクリックして試聴できます！',
   ],
 };
@@ -94,15 +100,15 @@ const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
     },
     {
       title: '2. 连接麦克风 / 声卡与脚踏',
-      desc: '点击「开启麦克风」即可看到实时输入电平与孔位高亮。使用带硬件监听的声卡请保持「耳返：关」。双手持琴时可点顶部「脚踏」一键绑定 MIDI 踏板或蓝牙翻谱脚踏，用脚控制录音、播放、AB循环与切换音色。',
+      desc: '点击「开启麦克风」即可看到实时输入电平与孔位高亮。使用带硬件监听的声卡请保持「耳返：关」。双手持琴时可点右上角「全局设置」进入「脚踏开关映射」，一键绑定 MIDI 或蓝牙翻谱脚踏控制录音与切歌。',
     },
     {
-      title: '3. 伴奏智能测调与精准叠录 / 局部补录',
-      desc: '导入 MP3/WAV 伴奏后将自动测调并推荐 1/2 把位口琴。切到「高级模式」可使用伴奏升降调、AB 循环、A-B 局部补录（2秒预滚自动切入）、Swing 节拍器与多轨叠录（支持「母带」一键润色与「切Take」自动分段）。',
+      title: '3. 伴奏测调、节拍器拓展与多轨叠录',
+      desc: '导入伴奏后自动测调并推荐把位；展开波形区「混音 / 段落」可调升降调、倍速与段落标记。高级模式节拍器支持 Tap 测速、点击 LED 改重音、Gap Click 静音稳拍、阶梯自动提速与同步伴奏倍速，多轨支持「母带」与「A-B 局部补录」。',
     },
     {
-      title: '4. 动态简谱跟吹、听音训练与出片',
-      desc: '支持动态简谱跟吹（含 .mid 导入、压音复盘曲线、踏板快捷键）与「听音找孔 & 压音训练」热力图。录完可导出 WAV/MP3 或带简谱字幕的 720p 视频，并通过「插件」从本地或在线仓库扩展曲库与音色。',
+      title: '4. 简谱跟吹、12调基本功、实时扒谱与出片',
+      desc: '底部工作台支持切换「动态简谱」「半音阶12调」「听音压音」「实时扒谱」插件（统一采用 B吹/D吸 + Slide 徽标）。录完可导出 WAV/MP3 或带简谱字幕的 720p 视频，并通过「插件」从本地或在线仓库扩展。',
     },
   ],
   en: [
@@ -112,15 +118,15 @@ const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
     },
     {
       title: '2. Mic, Interface & Foot Pedals',
-      desc: 'Click "Enable Mic" for live VU metering and hole highlighting (keep Software Monitor OFF for hardware-monitoring interfaces). Open "Pedal" at the top to bind MIDI or Bluetooth page-turner pedals for hands-free control.',
+      desc: 'Click "Enable Mic" for live VU metering and hole highlighting (keep Software Monitor OFF for hardware-monitoring interfaces). Open top-right "Settings" -> "Pedal Mapping" to bind MIDI or Bluetooth page-turner pedals.',
     },
     {
-      title: '3. Auto Key Detection, Overdub & Punch-In',
-      desc: 'Backing tracks auto-detect key and recommend 1st/2nd position harps. Switch to "Advanced" mode for Key Transposition, AB Loop, A-B Punch-In (2s pre-roll), Smart Mastering, Auto Take Splitting, and ±5ms per-track nudging.',
+      title: '3. Key Detection, Pro Metronome & Overdubs',
+      desc: 'Backing tracks auto-detect key & position; expand "Mix / Sections" on the waveform for transpose, tempo, and markers. Advanced Metronome offers Tap Tempo, clickable LED accents, Gap Click mute bars, Speed Trainer ramp, Smart Master & A-B Punch-In.',
     },
     {
-      title: '4. Follow-Along, Ear Training & Export',
-      desc: 'Practice with Dynamic Jianpu (.mid import, pitch replay curve, pedal shortcuts) and Ear Training heatmaps. Export WAV/MP3 or 720p videos with karaoke Jianpu subtitles, and install community packs via URL or online catalogs.',
+      title: '4. Follow-Along, Chromatic 12-Key, Live Tab & Export',
+      desc: 'Switch tabs in the studio dock for Follow-Along (unified B/D + Slide notation), Chromatic 12-Key Mastery, Ear Training, or Live Tab Transcriber. Export WAV/MP3 or 720p subtitled videos anytime.',
     },
   ],
   ja: [
@@ -130,15 +136,15 @@ const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
     },
     {
       title: '2. マイク・I/F・フットペダル連携',
-      desc: '「マイク接続」でリアルタイム表示（ハードウェアモニター使用時はモニターOFF）。上部の「脚踏 / Pedal」からMIDIペダルやBluetooth譜めくりペダルを学習登録し、ハンズフリー操作が可能です。',
+      desc: '「マイク接続」でリアルタイム表示（ハードウェアモニター使用時はモニターOFF）。右上の「設定」内のペダル設定からMIDI/Bluetoothペダルを学習登録できます。',
     },
     {
-      title: '3. 伴奏キー自動判定とパンチイン・重ね録り',
-      desc: '伴奏読込時にキーを自動判定し推奨ハーモニカを表示。「アドバンス」ではキー変更、ABループ、A-Bパンチイン（2秒プリロール）、スマートマスタリング、Take自動分割、±5ms単位のタイミング微調整に対応します。',
+      title: '3. 伴奏キー判定・高機能メトロノーム・重ね録り',
+      desc: '伴奏読込時にキー自動判定；波形の「Mix / セクション」で移調・速度・マーカーを調整可能。アドバンス版のメトロノームはTap計測、LEDクリック強弱、ミュート小節訓練、自動加速、A-Bパンチインに対応します。',
     },
     {
-      title: '4. 動的譜面・聴音訓練・動画書き出し',
-      desc: '動的譜面（.mid読込・ベンド軌跡比較・ペダル操作）や聴音ヒートマップで練習可能。WAV/MP3や字幕付き720p動画を書き出し、オンラインリポジトリ/URLからプラグインや譜面を追加できます。',
+      title: '4. 動的譜面・12キー・リアルタイム採譜・動画出力',
+      desc: '下部ドックで「動的譜面（統一B/D+Slide表記）」「クロマチック12キー」「聴音訓練」「リアルタイム採譜」を切替可能。WAV/MP3や字幕付き720p動画を書き出せます。',
     },
   ],
 };
@@ -279,10 +285,10 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Simple Mode keeps only backing playback, hole visualizer, presets, and recording/export. Advanced Mode unlocks Key Helper (1–12 positions), AB Loop, Swing Metronome, Multi-Track Overdubbing, and the 8-band Tone Customizer.'
+                ? 'Simple Mode keeps only backing playback, hole visualizer, presets, and recording/export. Advanced Mode unlocks Mix / Sections drawer (Key Helper 1–12 positions, Transpose/Tempo, Section Markers), AB Loop, Pro Metronome (Tap Tempo, clickable LED accents/mutes, 2/4 backbeat, Gap Click mute bars, Speed Trainer auto-ramp, Bar/Timer goals & Backing Tempo Sync), Multi-Track Overdubbing, and the 8-band Tone Customizer.'
                 : isJa
-                  ? 'シンプルモードは伴奏・穴位置・音色・録音のみを表示します。アドバンスモードでは移調計算（12ポジション）、ABループ、メトロノーム、重ね録り、詳細トーン調整が使えます。'
-                  : '「简洁模式」专注日常吹奏与快速出片；切到「高级模式」可展开伴奏移调换算（支持十孔 1~12 全把位）、AB 循环、节拍器（含 Swing 摇摆）、多轨叠录机架、导入分轨与 8 参数调音台。'}
+                  ? 'シンプルモードは伴奏・穴位置・音色・録音のみを表示します。アドバンスモードではMix/セクション（移調12ポジション・速度・マーカー）、ABループ、高機能メトロノーム（Tap・LED強弱切替・2/4バックビート・ミュート小節・自動ステップ加速・タイマー・伴奏速度同期）、重ね録り、詳細トーン調整が使えます。'
+                  : '「简洁模式」专注日常吹奏与快速出片；切到「高级模式」可展开波形「混音 / 段落」抽屉（含十孔 1~12 全把位换算、升降调/变速与段落标记）、AB 循环、拓展版节拍器（Tap 测速、点击 LED 改强弱/静音、2/4 反拍、Gap Click 静音稳拍、自动阶梯提速、小节/计时提醒与同步伴奏倍速）、多轨叠录机架及 8 参数调音台。'}
             </p>
           </section>
 
@@ -330,27 +336,27 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Click "Pedal" to bind USB/Bluetooth MIDI pedals or page-turner pedals. Open "Plugins" to toggle built-in modules, install packs directly from an online repository index.json or .harp-plugin.json URL, or import/export local JSON packs.'
+                ? 'Open top-right "Settings" -> "Pedal Mapping" to bind USB/Bluetooth MIDI pedals or page-turner pedals. Open "Plugins" to toggle built-in modules, install packs directly from an online repository index.json or .harp-plugin.json URL, or import/export local JSON packs.'
                 : isJa
-                  ? '「ペダル」でMIDI/Bluetoothペダルを学習登録できます。「プラグイン」では内蔵機能のオン/オフ、オンラインリポジトリ（index.json / URL）からのワンクリック導入、.harp-plugin.json の読込/書き出しが可能です。'
-                  : '点击顶部「脚踏」可学习绑定 MIDI 踏板或蓝牙翻谱脚踏。点击顶部「插件」可开关内置插件模块，支持通过「在线仓库 / URL」输入 .harp-plugin.json 直链或 index.json 仓库地址一键安装，也支持本地导入/导出分享配置。'}
+                  ? '右上の「設定」内のペダル設定からMIDI/Bluetoothペダルを学習登録できます。「プラグイン」では内蔵機能のオン/オフ、オンラインリポジトリ（index.json / URL）からのワンクリック導入、.harp-plugin.json の読込/書き出しが可能です。'
+                  : '点击右上角「全局设置」进入「脚踏开关映射」，可学习绑定 MIDI 踏板或蓝牙翻谱脚踏。点击顶部「插件」可开关内置插件模块，支持通过「在线仓库 / URL」输入 .harp-plugin.json 直链或 index.json 仓库地址一键安装，也支持本地导入/导出分享配置。'}
             </p>
           </section>
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
               {isEn
-                ? '6. Dynamic Follow-Along, Ear Training & Smart Mastering'
+                ? '6. Follow-Along, Ear Training, Live Tab & Smart Mastering'
                 : isJa
-                  ? '6. 動的譜面・聴音訓練・スマートマスタリング'
-                  : '六、动态简谱跟吹、听音训练与智能后期'}
+                  ? '6. 動的譜面・聴音・リアルタイム採譜・後期処理'
+                  : '六、动态简谱、听音训练、实时扒谱与智能后期'}
             </h3>
             <p>
               {isEn
-                ? 'Follow-Along supports .txt/.json/.mid/.midi import, Fixed/Movable Do, ±24 transposition, Wait-for-Note mode, A-B BPM ramp, Pitch Replay curve, and Space / R / PageDown / Arrow shortcuts. Ear Training drills bends & intervals with a per-hole accuracy heatmap. In the multi-track rack & tone panel, use Delay/Plate-Hall-Spring Reverb, A/B Bypass, Pan (L/C/R), Smart Master, Split Takes, FFT Denoise, Waveform Silence/Trim/De-Click, and -14 LUFS loudness normalization.'
+                ? 'Follow-Along uses unified B/D + Slide badges and supports .txt/.json/.mid/.midi import, Fixed/Movable Do, ±24 transposition, Wait-for-Note mode, A-B BPM ramp, Pitch Replay curve, and Space / R / PageDown / Arrow shortcuts. Ear Training drills bends & intervals with a per-hole accuracy heatmap, while Live Tab Transcriber converts live playing into Jianpu & tabs. In the rack & tone panel, use Delay/Reverb, A/B Bypass, Pan, Smart Master, Split Takes, FFT Denoise, Waveform Silence/Trim/De-Click, and -14 LUFS loudness normalization.'
                 : isJa
-                  ? '動的譜面は .mid/.midi 読込、固定ド/移動ド、±24半音移調、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応。聴音訓練は弱点ホールの命中率ヒートマップを生成します。後期処理ではDelay、3種リバーブ、A/Bバイパス、L/Rパン、マスタリング、Take分割、FFTノイズ除去、波形ミュート/トリム/クリック除去、-14 LUFS正規化が使えます。'
-                  : '「动态简谱跟吹」支持 .txt/.json/.mid/.midi 导入、固定调/首调、±24 半音移调、卡点等音、压音复盘曲线及 Space/R/踏板快捷键；「听音找孔训练」提供压音专项与准确率热力图。后期方面支持 Delay 回声、板式/厅堂/弹簧混响、A/B 旁路对比、单轨 Pan 声像、采样级 FFT 频谱降噪、波形框选静音/裁剪/消咔哒、智能母带与 -14 LUFS 导出响度标准化。'}
+                  ? '動的譜面は統一B/D+Slide表記で .mid/.midi 読込、固定ド/移動ド、±24半音移調、音待ち、ベンド軌跡比較、Space/R/ペダル操作に対応。聴音訓練は弱点ヒートマップを生成し、「リアルタイム採譜」で演奏を即座に譜面化できます。後期処理ではDelay、3種リバーブ、A/Bバイパス、L/Rパン、マスタリング、Take分割、FFTノイズ除去、波形編集、-14 LUFS正規化が使えます。'
+                  : '工作台支持单栏聚焦切换或全部展开：「动态简谱跟吹」采用统一 B(吹)/D(吸)+顶部 Slide 徽标，支持 .txt/.json/.mid/.midi 导入、固定调/首调、±24 半音移调、卡点等音、压音复盘曲线及快捷键；「听音找孔训练」提供压音专项与准确率热力图；「实时扒谱」可将吹奏实时转写为简谱并发送去跟吹。后期支持 Delay、3 种混响、A/B 旁路、Pan 声像、FFT 降噪、波形静音/裁剪/消咔哒、智能母带与 -14 LUFS 标准化。'}
             </p>
           </section>
 
@@ -364,10 +370,10 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Open the "Chromatic 12-Key" tab to practice Major, Natural/Harmonic/Melodic Minor, Chromatic Run, 3rds, Jazz 1-2-3-5 & ii-V-I across all 12 keys with Movable/Fixed Do, real-time missing-slide hints, 3-Key Random Challenge, Auto-Ramp (+5 BPM), and one-click "Send to Follow-Along". On desktop, drag & drop audio files anywhere to load backing tracks, and click any harmonica hole to audition its pitch.'
+                ? 'Open "Chromatic 12-Key" to practice 21 patterns (Major/Minor, 3rds/4ths/6ths/Octaves, Jazz ii-V-I, Slide Trills, Modulation Sprint) across all 12 keys with a 12×6 Mastery Matrix, tap-to-swap enharmonic fingerings, slide-hold trails, Swing & metronome pulse, live slide hints, post-run mistake review, best BPM tracking, daily templates, and "Send to Follow-Along". On desktop, drag & drop audio files anywhere to load backing tracks, and click any hole to audition its pitch.'
                 : isJa
-                  ? '「クロマチック12キー」タブでは全12キーの長短音階・半音階・3度・ジャズii-V-Iを移動ド/固定ドで練習でき、スライド押し忘れ診断、3キー抜き打ち試験、自動加速(+5 BPM)、動的譜面への送信に対応しています。デスクトップ版では音声のドラッグ＆ドロップ読込やホールクリック試聴も可能です。'
-                  : '在工作台「半音阶 12 调」选项卡中，可练习全部 12 个调的自然大/小调、和声/旋律小调、半音阶、三度模进、爵士 1-2-3-5 与 ii-V-I 串联；支持「首调 / 固定调 / 音名」胶囊切换、漏按/未松推杆实时诊断、随机「抽考3调」、节拍「渐进加速 (+5 BPM)」以及一键「去跟吹」联动。桌面端支持直接拖入音频文件加载伴奏，点击琴孔或音阶卡片即可试听音高。'}
+                  ? '「クロマチック12キー」では全12キーで21種のパターン（音階・音程跳躍・ii-V-I・スライド装飾音・転調訓練）を練習可能。12×6マトリクス、音符クリックによる異名同音運指切替、連続スライド線、Swing拍・メトロノームパルス、ミス復習、最高BPM記録、マイテンプレート保存、動的譜面への送信に対応しています。'
+                  : '在「半音阶 12 调」选项卡中，可练习全部 12 个调的 21 种音型（大/小调、三/四/六/八度模进、爵士 ii-V-I 与导音解决、推杆装饰滑奏、4 调转调视奏突击）；支持 12 调 × 6 核心音阶热力矩阵、点击卡片切换同音异孔指法、连续推杆轨迹连线、Straight/Swing 律动与节拍器脉冲、练后推杆错题复盘、单调最高 BPM 记录、日常练习模板收藏及一键「去跟吹」。桌面端支持拖入音频加载伴奏，点击琴孔或卡片即可试听。'}
             </p>
           </section>
 

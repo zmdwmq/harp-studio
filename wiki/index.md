@@ -12,6 +12,7 @@
 - [audio-engine.md](architecture/audio-engine.md) — 音频采集、监听路由、AudioWorklet 实时 DSP 效果链设计
 - [data-flow.md](architecture/data-flow.md) — 伴奏移调变速、干湿双轨同步录制与成品混音导出数据流
 - [plugin-system.md](architecture/plugin-system.md) — 插件扩展架构、零代码 JSON 插件、社区自动扫描与钩子异常隔离
+- [practice-plugins.md](architecture/practice-plugins.md) — 四大练习与扒谱插件（动态简谱、半音阶 12 调、听音压音、实时扒谱）模块架构
 - [video-and-pedal.md](architecture/video-and-pedal.md) — 一键出片 720p 视频导出管线与 MIDI / 蓝牙脚踏开关控制
 
 ## 🎵 口琴领域知识 (`domain/`)

@@ -33,6 +33,7 @@ import type { HarpTrackMeta } from '../audio/AudioEngine';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 
 interface LiveTabTranscriberPanelProps {
+  embedded?: boolean;
   visible: boolean;
   harmonicaType: HarmonicaType;
   harmonicaKey: HarmonicaKey;
@@ -52,6 +53,7 @@ interface LiveTabTranscriberPanelProps {
 }
 
 export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = ({
+  embedded = false,
   visible,
   harmonicaType,
   harmonicaKey,
@@ -73,13 +75,14 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   const startTimeRef = React.useRef<number>(0);
   const wasRecordingRef = React.useRef<boolean>(false);
 
-  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
+  const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('harpstudio_transcriber_collapsed_v1') === '1';
     } catch {
       return false;
     }
   });
+  const collapsed = embedded ? false : collapsedState;
   const [manualCapture, setManualCapture] = React.useState(false);
   const [events, setEvents] = React.useState<TranscribedNoteEvent[]>([]);
   const [copied, setCopied] = React.useState(false);
@@ -228,16 +231,22 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
     <section
       className={`${
         visible ? 'block' : 'hidden'
-      } rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg`}
+      } ${
+        embedded
+          ? 'p-2'
+          : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
+      }`}
     >
       <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
         <button
           type="button"
-          onClick={toggleCollapsed}
-          title={collapsed ? '展开复盘简谱轨' : '收起复盘简谱轨'}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-amber-300 transition"
+          onClick={embedded ? undefined : toggleCollapsed}
+          title={embedded ? undefined : collapsed ? '展开复盘简谱轨' : '收起复盘简谱轨'}
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300 transition ${
+            embedded ? 'cursor-default' : 'hover:text-amber-300'
+          }`}
         >
-          {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          {!embedded && (collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />)}
           <FileMusic className="h-4 w-4 text-amber-400" />
           <span>边录边记 · 复盘简谱轨</span>
           {events.length > 0 && (

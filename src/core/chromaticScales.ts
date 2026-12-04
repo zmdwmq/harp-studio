@@ -21,15 +21,28 @@ export type ChromaticPatternId =
   | 'thirds_seq'
   | 'jazz_1235'
   | 'ii_v_i'
+  | 'ii_v_i_guide'
   | 'dorian'
   | 'mixolydian'
   | 'whole_tone'
   | 'diminished'
   | 'fourths_seq'
-  | 'octaves_leap';
+  | 'sixths_seq'
+  | 'octaves_leap'
+  | 'slide_trill'
+  | 'modulation_sprint';
 
 export type ChromaticRangeMode = '1oct' | '2oct' | 'full';
 export type ChromaticFingeringStrategy = 'standard' | 'smooth_breath';
+export type ChromaticRhythmFeel = 'straight' | 'swing';
+
+export interface ChromaticHoleOption {
+  hole: number;
+  holeLabel: string;
+  action: BreathAction;
+  actionLabel: string;
+  usesSlide: boolean;
+}
 
 export interface ChromaticKeyInfo {
   id: string;
@@ -129,6 +142,12 @@ export const CHROMATIC_PATTERNS: ChromaticPatternMeta[] = [
     ascIntervals: [0, 2, 4, 5, 7, 9, 11],
   },
   {
+    id: 'ii_v_i_guide',
+    name: '爵士 ii-V-I 导音解决',
+    shortDesc: '3-7 音半音平滑连接 (ii7→V7→Imaj7)',
+    ascIntervals: [0, 2, 4, 5, 7, 9, 11],
+  },
+  {
     id: 'dorian',
     name: 'Dorian 多利亚调式',
     shortDesc: '1 2 b3 4 5 6 b7 · 小调爵士/放克',
@@ -159,11 +178,38 @@ export const CHROMATIC_PATTERNS: ChromaticPatternMeta[] = [
     ascIntervals: [0, 2, 4, 5, 7, 9, 11],
   },
   {
+    id: 'sixths_seq',
+    name: '六度音程模进',
+    shortDesc: '1-6 2-7 3-8 宽幅跨孔定位',
+    ascIntervals: [0, 2, 4, 5, 7, 9, 11],
+  },
+  {
     id: 'octaves_leap',
     name: '八度大跳训练',
     shortDesc: '1-1\' 2-2\' 气息与口型定位',
     ascIntervals: [0, 2, 4, 5, 7, 9, 11],
   },
+  {
+    id: 'slide_trill',
+    name: '推杆装饰滑奏',
+    shortDesc: 'b3→3 / #4→5 半音推杆回弹',
+    ascIntervals: [0, 2, 3, 4, 6, 7, 10, 11],
+  },
+  {
+    id: 'modulation_sprint',
+    name: '转调视奏突击',
+    shortDesc: '4 调连续切换 · 即时反应',
+    ascIntervals: [0, 2, 4, 7],
+  },
+];
+
+export const MATRIX_CORE_PATTERNS: ChromaticPatternId[] = [
+  'major',
+  'natural_minor',
+  'harmonic_minor',
+  'chromatic_run',
+  'ii_v_i',
+  'dom7_arp',
 ];
 
 export interface ChromaticScaleNote {
@@ -177,6 +223,8 @@ export interface ChromaticScaleNote {
   usesSlide: boolean;
   direction: 'up' | 'down' | 'peak';
   enharmonicAlt?: string;
+  enharmonicOptions?: ChromaticHoleOption[];
+  segmentKeyId?: string;
 }
 
 export interface ChromaticExerciseResult {
@@ -290,6 +338,8 @@ export function buildChromaticScaleExercise(params: {
   chromaticTuning?: ChromaticTuning;
   customHolesC?: HarmonicaHole[];
   fingeringStrategy?: ChromaticFingeringStrategy;
+  modulationKeys?: string[];
+  fingeringOverrides?: Record<number, { hole: number; action: BreathAction }>;
 }): ChromaticExerciseResult {
   const {
     keyId,
@@ -300,6 +350,8 @@ export function buildChromaticScaleExercise(params: {
     chromaticTuning = 'solo',
     customHolesC,
     fingeringStrategy = 'standard',
+    modulationKeys,
+    fingeringOverrides,
   } = params;
 
   const keyInfo = CHROMATIC_12_KEYS.find((k) => k.id === keyId) ?? CHROMATIC_12_KEYS[0];
@@ -332,9 +384,67 @@ export function buildChromaticScaleExercise(params: {
   const maxOctaves =
     rangeMode === '1oct' ? 1 : rangeMode === '2oct' ? 2 : Math.max(1, Math.floor((maxMidi - startRoot) / 12));
 
-  const combined: Array<{ midi: number; direction: 'up' | 'down' | 'peak' }> = [];
+  const combined: Array<{ midi: number; direction: 'up' | 'down' | 'peak'; segmentKeyId?: string }> = [];
 
-  if (patternId === 'thirds_seq') {
+  if (patternId === 'slide_trill') {
+    const trillPairs: Array<[number, number]> = [
+      [3, 4],
+      [6, 7],
+      [10, 11],
+    ];
+    for (let oct = 0; oct < maxOctaves; oct++) {
+      const octBase = startRoot + oct * 12;
+      if (octBase <= maxMidi) combined.push({ midi: octBase, direction: 'up' });
+      for (const [grace, target] of trillPairs) {
+        const gMidi = octBase + grace;
+        const tMidi = octBase + target;
+        if (tMidi <= maxMidi) {
+          combined.push({ midi: gMidi, direction: 'up' });
+          combined.push({ midi: tMidi, direction: 'up' });
+          combined.push({ midi: gMidi, direction: 'up' });
+          combined.push({ midi: tMidi, direction: 'up' });
+        }
+      }
+    }
+    const peak = startRoot + maxOctaves * 12;
+    if (peak <= maxMidi) combined.push({ midi: peak, direction: 'peak' });
+    for (let oct = maxOctaves - 1; oct >= 0; oct--) {
+      const octBase = startRoot + oct * 12;
+      for (const [grace, target] of [...trillPairs].reverse()) {
+        const gMidi = octBase + grace;
+        const tMidi = octBase + target;
+        if (tMidi <= maxMidi) {
+          combined.push({ midi: tMidi, direction: 'down' });
+          combined.push({ midi: gMidi, direction: 'down' });
+        }
+      }
+      if (octBase >= minMidi) combined.push({ midi: octBase, direction: 'down' });
+    }
+  } else if (patternId === 'modulation_sprint') {
+    const startCircleIdx = Math.max(0, CIRCLE_OF_FIFTHS_12_KEYS.indexOf(keyInfo.id));
+    const defaultSegKeys = [0, 3, 6, 9].map(
+      (offset) => CIRCLE_OF_FIFTHS_12_KEYS[(startCircleIdx + offset) % 12]
+    );
+    const segKeys = modulationKeys && modulationKeys.length > 0 ? modulationKeys : defaultSegKeys;
+    segKeys.forEach((segKey, segIdx) => {
+      const segInfo = CHROMATIC_12_KEYS.find((k) => k.id === segKey) ?? CHROMATIC_12_KEYS[0];
+      let segRoot = 60 + segInfo.semitone;
+      while (segRoot - 12 >= minMidi) segRoot -= 12;
+      while (segRoot < minMidi) segRoot += 12;
+      const motif = [0, 2, 4, 7];
+      motif.forEach((iv, mIdx) => {
+        const m = segRoot + iv;
+        if (m <= maxMidi) {
+          combined.push({
+            midi: m,
+            direction: segIdx === segKeys.length - 1 && mIdx === motif.length - 1 ? 'peak' : 'up',
+            segmentKeyId: segInfo.id,
+          });
+        }
+      });
+    });
+  } else if (patternId === 'thirds_seq' || patternId === 'fourths_seq' || patternId === 'sixths_seq') {
+    const seqStep = patternId === 'thirds_seq' ? 2 : patternId === 'fourths_seq' ? 3 : 5;
     const scaleNotes: number[] = [];
     for (let oct = 0; oct < maxOctaves; oct++) {
       for (const iv of [0, 2, 4, 5, 7, 9, 11]) {
@@ -345,32 +455,16 @@ export function buildChromaticScaleExercise(params: {
     if (startRoot + maxOctaves * 12 <= maxMidi) {
       scaleNotes.push(startRoot + maxOctaves * 12);
     }
-    for (let i = 0; i + 2 < scaleNotes.length; i++) {
+    for (let i = 0; i + seqStep < scaleNotes.length; i++) {
       combined.push({ midi: scaleNotes[i], direction: 'up' });
-      combined.push({ midi: scaleNotes[i + 2], direction: i + 2 === scaleNotes.length - 1 ? 'peak' : 'up' });
+      combined.push({
+        midi: scaleNotes[i + seqStep],
+        direction: i + seqStep === scaleNotes.length - 1 ? 'peak' : 'up',
+      });
     }
-    for (let i = scaleNotes.length - 1; i - 2 >= 0; i--) {
+    for (let i = scaleNotes.length - 1; i - seqStep >= 0; i--) {
       combined.push({ midi: scaleNotes[i], direction: 'down' });
-      combined.push({ midi: scaleNotes[i - 2], direction: 'down' });
-    }
-  } else if (patternId === 'fourths_seq') {
-    const scaleNotes: number[] = [];
-    for (let oct = 0; oct < maxOctaves; oct++) {
-      for (const iv of [0, 2, 4, 5, 7, 9, 11]) {
-        const m = startRoot + oct * 12 + iv;
-        if (m <= maxMidi) scaleNotes.push(m);
-      }
-    }
-    if (startRoot + maxOctaves * 12 <= maxMidi) {
-      scaleNotes.push(startRoot + maxOctaves * 12);
-    }
-    for (let i = 0; i + 3 < scaleNotes.length; i++) {
-      combined.push({ midi: scaleNotes[i], direction: 'up' });
-      combined.push({ midi: scaleNotes[i + 3], direction: i + 3 === scaleNotes.length - 1 ? 'peak' : 'up' });
-    }
-    for (let i = scaleNotes.length - 1; i - 3 >= 0; i--) {
-      combined.push({ midi: scaleNotes[i], direction: 'down' });
-      combined.push({ midi: scaleNotes[i - 3], direction: 'down' });
+      combined.push({ midi: scaleNotes[i - seqStep], direction: 'down' });
     }
   } else if (patternId === 'octaves_leap') {
     const degs = [0, 2, 4, 5, 7, 9, 11, 12];
@@ -405,13 +499,13 @@ export function buildChromaticScaleExercise(params: {
         if (m <= maxMidi) combined.push({ midi: m, direction: 'down' });
       }
     }
-  } else if (patternId === 'ii_v_i') {
-    // ii7 (2-4-6-1') -> V7 (5-7-2'-4') -> Imaj7 (1-3-5-7-1')
-    const iiV1Offsets = [
-      2, 5, 9, 12, // ii7
-      7, 11, 14, 17, // V7
-      0, 4, 7, 11, 12, // Imaj7
-    ];
+  } else if (patternId === 'ii_v_i' || patternId === 'ii_v_i_guide') {
+    // ii_v_i: ii7 (2-4-6-1') -> V7 (5-7-2'-4') -> Imaj7 (1-3-5-7-1')
+    // ii_v_i_guide: ii7(4-5-6-1') -> V7(7-5-2'-4') -> Imaj7(3'-1'-7-1') 导音半音解决
+    const iiV1Offsets =
+      patternId === 'ii_v_i_guide'
+        ? [5, 7, 9, 12, 11, 7, 14, 17, 16, 12, 11, 12]
+        : [2, 5, 9, 12, 7, 11, 14, 17, 0, 4, 7, 11, 12];
     for (const iv of iiV1Offsets) {
       const m = startRoot + iv;
       if (m <= maxMidi) {
@@ -466,7 +560,13 @@ export function buildChromaticScaleExercise(params: {
 
   const notes: ChromaticScaleNote[] = combined.map((item, idx) => {
     const candidates = midiMap.get(item.midi);
-    const picked = pickBestCandidate(candidates, prevHole, prevIsDraw, fingeringStrategy);
+    const override = fingeringOverrides?.[idx];
+    const overriddenCandidate =
+      override && candidates
+        ? candidates.find((c) => c.hole === override.hole && c.action === override.action)
+        : undefined;
+    const picked =
+      overriddenCandidate ?? pickBestCandidate(candidates, prevHole, prevIsDraw, fingeringStrategy);
     if (picked) {
       prevHole = picked.hole;
       prevIsDraw = isDrawAction(picked.action);
@@ -474,6 +574,16 @@ export function buildChromaticScaleExercise(params: {
     } else {
       missingCount++;
     }
+    const enharmonicOptions: ChromaticHoleOption[] | undefined =
+      candidates && candidates.length > 1
+        ? candidates.map((c) => ({
+            hole: c.hole,
+            holeLabel: c.holeLabel,
+            action: c.action,
+            actionLabel: formatActionShort(c.action),
+            usesSlide: c.usesSlide,
+          }))
+        : undefined;
     const alt =
       picked && candidates && candidates.length > 1
         ? candidates.find((c) => c.hole !== picked.hole || c.action !== picked.action)
@@ -489,6 +599,8 @@ export function buildChromaticScaleExercise(params: {
       usesSlide: picked?.usesSlide ?? false,
       direction: item.direction,
       enharmonicAlt: alt ? `可换 ${alt.holeLabel}孔${formatActionShort(alt.action)}` : undefined,
+      enharmonicOptions,
+      segmentKeyId: item.segmentKeyId,
     };
   });
 
@@ -565,6 +677,37 @@ export function pickChallengeKeys(
   return copy.slice(0, count);
 }
 
+/** 选出当前练习型下准确率最低的 N 个最弱调（不足 N 个已练调时由未练调补足） */
+export function selectWeakestKeys(
+  masteryMap: Record<string, { bestAccuracy: number; completions: number }>,
+  patternId: ChromaticPatternId,
+  count = 3
+): string[] {
+  const practiced = CHROMATIC_12_KEYS.filter(
+    (k) => (masteryMap[`${k.id}:${patternId}`]?.completions ?? 0) > 0
+  ).sort(
+    (a, b) =>
+      (masteryMap[`${a.id}:${patternId}`]?.bestAccuracy ?? 0) -
+      (masteryMap[`${b.id}:${patternId}`]?.bestAccuracy ?? 0)
+  );
+  const unpracticed = CHROMATIC_12_KEYS.filter(
+    (k) => (masteryMap[`${k.id}:${patternId}`]?.completions ?? 0) === 0
+  );
+  return [...practiced, ...unpracticed].slice(0, count).map((k) => k.id);
+}
+
+/** 评估严格节拍模式下音符命中相对拍点的延迟 (ms) */
+export function evaluateRhythmTiming(deltaMs: number): {
+  onBeat: boolean;
+  label: string;
+} {
+  const safe = Math.max(0, Math.round(deltaMs));
+  if (safe <= 120) {
+    return { onBeat: true, label: `准时 +${safe}ms` };
+  }
+  return { onBeat: false, label: `拖拍 +${safe}ms` };
+}
+
 /** 将半音阶练习序列导出为 FollowAlongPanel 可识别的简谱文本（按 4 拍一小节分组） */
 export function exportExerciseToJianpuText(
   notes: ChromaticScaleNote[],
@@ -622,12 +765,21 @@ const NOTE_NAMES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', '
 export function getChromaticChordForStep(
   keyId: string,
   patternId: ChromaticPatternId,
-  stepIdx: number
+  stepIdx: number,
+  segmentKeyId?: string
 ): { label: string; midis: number[] } {
-  const semi = CHROMATIC_12_KEYS.find((k) => k.id === keyId)?.semitone ?? 0;
+  const effectiveKey = segmentKeyId || keyId;
+  const semi = CHROMATIC_12_KEYS.find((k) => k.id === effectiveKey)?.semitone ?? 0;
   const rootMidi = 48 + semi; // C3 ~ B3 温暖中低音区
 
-  if (patternId === 'ii_v_i') {
+  if (patternId === 'modulation_sprint') {
+    return {
+      label: `${effectiveKey}maj7`,
+      midis: [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 11],
+    };
+  }
+
+  if (patternId === 'ii_v_i' || patternId === 'ii_v_i_guide') {
     if (stepIdx < 4) {
       const iiName = NOTE_NAMES_FLAT[(semi + 2) % 12];
       return {

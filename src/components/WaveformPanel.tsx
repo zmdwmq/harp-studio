@@ -1,5 +1,18 @@
 import React from 'react';
-import { FolderOpen, Play, Pause, Square, Repeat, Calculator, Compass, BookmarkPlus, X } from 'lucide-react';
+import {
+  FolderOpen,
+  Play,
+  Pause,
+  Square,
+  Repeat,
+  Calculator,
+  Compass,
+  BookmarkPlus,
+  X,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import { BackingTrackInfo } from '../audio/AudioEngine';
 import { BackingSectionMarker } from '../core/projectSerializer';
 import {
@@ -81,6 +94,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   const [harpPosition, setHarpPosition] = React.useState<number>(1);
   const [customMarkerLabel, setCustomMarkerLabel] = React.useState('');
   const [showKeyHelper, setShowKeyHelper] = React.useState(false);
+  const [showMixDrawer, setShowMixDrawer] = React.useState(false);
 
   const createMarker = (label: string) => {
     if (!track || !onAddSectionMarker) return;
@@ -316,76 +330,8 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
         )}
       </div>
 
-      {/* 段落标签轨道（Label Track：标记前奏/主歌/副歌，点击一键吸附 AB 循环与补录） */}
-      {!compact && track && onAddSectionMarker && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
-              <BookmarkPlus className="h-3.5 w-3.5" />
-              段落标签:
-            </span>
-            {sectionMarkers.length === 0 ? (
-              <span className="text-slate-500">
-                可设 A-B 区间或直接点右侧标签一键标记，点击标签可吸附循环/补录
-              </span>
-            ) : (
-              sectionMarkers.map((mk) => (
-                <span
-                  key={mk.id}
-                  className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 pl-2 pr-1 py-0.5 text-amber-200"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onApplySectionRange?.(mk.startSec, mk.endSec, mk.label)}
-                    className="hover:text-white font-medium"
-                    title="点击吸附 A-B 循环并跳转到该段落"
-                  >
-                    {mk.label} ({formatTime(mk.startSec)}–{formatTime(mk.endSec)})
-                  </button>
-                  {onDeleteSectionMarker && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSectionMarker(mk.id)}
-                      className="rounded p-0.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
-                    >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  )}
-                </span>
-              ))
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {['前奏', '主歌', '副歌', '间奏', 'Solo'].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => createMarker(preset)}
-                className="rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-300 hover:border-amber-400 hover:text-amber-200 transition"
-              >
-                +{preset}
-              </button>
-            ))}
-            <input
-              type="text"
-              value={customMarkerLabel}
-              onChange={(e) => setCustomMarkerLabel(e.target.value)}
-              placeholder="自定义..."
-              className="w-16 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-200 outline-none focus:border-amber-400"
-            />
-            <button
-              type="button"
-              onClick={() => createMarker(customMarkerLabel || '段落')}
-              className="rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/30"
-            >
-              标记
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 伴奏控制栏：播放 + AB循环 + 移调 + 变速 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 伴奏控制栏：播放 + AB循环 + 混音/段落展开开关 */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 p-1">
             <button
@@ -442,55 +388,81 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
           )}
         </div>
 
-        {/* 移调与变速（高级模式显示） */}
         {!compact && (
-          <div className="flex flex-wrap items-center gap-4 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 px-3 py-1.5">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400">{t.pitchShift}</span>
-              <input
-                type="range"
-                min={-12}
-                max={12}
-                step={1}
-                value={pitchSemitones}
-                onChange={(e) => onPitchChange(Number(e.target.value))}
-                className="w-24"
-              />
-              <button
-                type="button"
-                onClick={() => onPitchChange(0)}
-                title="点击复位为 0 半音"
-                className={`w-14 text-left font-mono text-xs transition ${
-                  pitchSemitones === 0 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
-                }`}
-              >
-                {pitchSemitones > 0 ? `+${pitchSemitones}` : pitchSemitones} {t.semitoneUnit}
-              </button>
-            </div>
+          <button
+            type="button"
+            onClick={() => setShowMixDrawer((v) => !v)}
+            title="展开/收起移调、变速、段落标签与调性换算"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+              showMixDrawer
+                ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
+                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>
+              {pitchSemitones === 0 ? '原调' : `${pitchSemitones > 0 ? '+' : ''}${pitchSemitones}半音`}
+              {' · '}
+              {tempoRate.toFixed(2)}x
+              {sectionMarkers.length > 0 ? ` · ${sectionMarkers.length}段落` : ''}
+            </span>
+            {showMixDrawer ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </button>
+        )}
+      </div>
 
-            <div className="h-3.5 w-px bg-white/[0.08]" />
+      {/* 进阶抽屉：移调变速 + 段落标签 + 调性换算 */}
+      {!compact && showMixDrawer && (
+        <div className="hs-fade-in mt-3 space-y-2.5 rounded-xl border border-[#283042] bg-[#0c0e14]/90 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">{t.pitchShift}</span>
+                <input
+                  type="range"
+                  min={-12}
+                  max={12}
+                  step={1}
+                  value={pitchSemitones}
+                  onChange={(e) => onPitchChange(Number(e.target.value))}
+                  className="w-24"
+                />
+                <button
+                  type="button"
+                  onClick={() => onPitchChange(0)}
+                  title="点击复位为 0 半音"
+                  className={`w-14 text-left font-mono text-xs transition ${
+                    pitchSemitones === 0 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
+                  }`}
+                >
+                  {pitchSemitones > 0 ? `+${pitchSemitones}` : pitchSemitones} {t.semitoneUnit}
+                </button>
+              </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400">{t.tempoRate}</span>
-              <input
-                type="range"
-                min={0.5}
-                max={1.5}
-                step={0.05}
-                value={tempoRate}
-                onChange={(e) => onTempoChange(Number(e.target.value))}
-                className="w-24"
-              />
-              <button
-                type="button"
-                onClick={() => onTempoChange(1)}
-                title="点击复位为 1.00x 原速"
-                className={`w-12 text-left font-mono text-xs transition ${
-                  tempoRate === 1 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
-                }`}
-              >
-                {tempoRate.toFixed(2)}x
-              </button>
+              <div className="h-3.5 w-px bg-white/[0.08]" />
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">{t.tempoRate}</span>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={1.5}
+                  step={0.05}
+                  value={tempoRate}
+                  onChange={(e) => onTempoChange(Number(e.target.value))}
+                  className="w-24"
+                />
+                <button
+                  type="button"
+                  onClick={() => onTempoChange(1)}
+                  title="点击复位为 1.00x 原速"
+                  className={`w-12 text-left font-mono text-xs transition ${
+                    tempoRate === 1 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
+                  }`}
+                >
+                  {tempoRate.toFixed(2)}x
+                </button>
+              </div>
             </div>
 
             <button
@@ -507,8 +479,75 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               <span>调性换算</span>
             </button>
           </div>
-        )}
-      </div>
+
+          {track && onAddSectionMarker && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  段落标签:
+                </span>
+                {sectionMarkers.length === 0 ? (
+                  <span className="text-slate-500">
+                    设 A-B 区间或点右侧标签一键标记，点击可吸附循环
+                  </span>
+                ) : (
+                  sectionMarkers.map((mk) => (
+                    <span
+                      key={mk.id}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 pl-2 pr-1 py-0.5 text-amber-200"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onApplySectionRange?.(mk.startSec, mk.endSec, mk.label)}
+                        className="hover:text-white font-medium"
+                        title="点击吸附 A-B 循环并跳转到该段落"
+                      >
+                        {mk.label} ({formatTime(mk.startSec)}–{formatTime(mk.endSec)})
+                      </button>
+                      {onDeleteSectionMarker && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSectionMarker(mk.id)}
+                          className="rounded p-0.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                    </span>
+                  ))
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {['前奏', '主歌', '副歌', '间奏', 'Solo'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => createMarker(preset)}
+                    className="rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-300 hover:border-amber-400 hover:text-amber-200 transition"
+                  >
+                    +{preset}
+                  </button>
+                ))}
+                <input
+                  type="text"
+                  value={customMarkerLabel}
+                  onChange={(e) => setCustomMarkerLabel(e.target.value)}
+                  placeholder="自定义..."
+                  className="w-16 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-200 outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => createMarker(customMarkerLabel || '段落')}
+                  className="rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/30"
+                >
+                  标记
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 初学者调性换算助手（高级模式按需展开） */}
       {!compact && showKeyHelper && (

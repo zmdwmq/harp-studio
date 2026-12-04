@@ -5,9 +5,6 @@ import {
   Square,
   ChevronDown,
   ChevronUp,
-  Edit3,
-  Download,
-  Upload,
   Maximize2,
   Minimize2,
   SlidersHorizontal,
@@ -23,14 +20,11 @@ import {
   HarmonicaType,
   PitchMatchResult,
 } from '../core/harmonicaMap';
-import { PluginTabSong, serializePluginToJson } from '../core/pluginSystem';
+import { PluginTabSong } from '../core/pluginSystem';
 import {
   PracticeReport,
   PracticeScorer,
-  TabNoteEvent,
   chordNameToMidiNotes,
-  findBestTransposeForTab,
-  formatMappedHoleLabel,
   getTabTotalBeats,
   isPitchMatchForNote,
   parseJianpuTab,
@@ -41,26 +35,13 @@ import { GuideMelodySynth } from '../audio/guideSynth';
 import { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { PracticeReportModal } from './PracticeReportModal';
 import { FollowAlongCustomEditor } from './FollowAlongCustomEditor';
-
-const PB_STORAGE_KEY = 'harpstudio_practice_pb_v1';
-
-interface PracticePbRecord {
-  bestScore: number;
-  bestGrade: 'S' | 'A' | 'B' | 'C';
-  playCount: number;
-  lastScores: number[];
-}
-
-function loadPracticePbMap(): Record<string, PracticePbRecord> {
-  try {
-    const raw = localStorage.getItem(PB_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, PracticePbRecord>) : {};
-  } catch {
-    return {};
-  }
-}
+import {
+  PB_STORAGE_KEY,
+  PracticePbRecord,
+  loadPracticePbMap,
+} from './followAlong/followAlongStorage';
+import { FollowAlongPracticeSettings } from './followAlong/FollowAlongPracticeSettings';
+import { FollowAlongNoteStream } from './followAlong/FollowAlongNoteStream';
 
 interface FollowAlongPanelProps {
   tabs: PluginTabSong[];
@@ -82,56 +63,8 @@ interface FollowAlongPanelProps {
   onStopBacking?: () => void;
   onSubtitleStateChange?: (subtitle: VideoJianpuSubtitle | undefined) => void;
   externalTabId?: string | null;
+  embedded?: boolean;
 }
-
-const JianpuGlyph: React.FC<{ note: TabNoteEvent; mode: 'fixed' | 'movable' }> = ({
-  note,
-  mode,
-}) => {
-  const parts = mode === 'fixed' ? note.fixedDo : note;
-  const acc = parts.accidental === 'b' ? '♭' : parts.accidental;
-  const absDots = Math.min(2, Math.abs(parts.octaveDiff));
-  const underLines = note.durationBeats <= 0.25 ? 2 : note.durationBeats <= 0.5 ? 1 : 0;
-  const isDotted =
-    Math.abs(note.durationBeats - 0.75) < 0.01 ||
-    Math.abs(note.durationBeats - 1.5) < 0.01 ||
-    Math.abs(note.durationBeats - 3) < 0.01;
-  const extDashes = note.durationBeats >= 2 ? Math.min(3, Math.floor(note.durationBeats) - 1) : 0;
-
-  const renderDots = (count: number) => (
-    <span className="flex flex-col items-center justify-center gap-[1.5px]">
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="block h-[2.5px] w-[2.5px] rounded-full bg-current" />
-      ))}
-    </span>
-  );
-  return (
-    <span className="inline-flex items-center font-sans text-sm font-bold leading-none">
-      {acc && <span className="mr-[0.5px] text-[0.72em] font-semibold leading-none">{acc}</span>}
-      <span className="inline-flex flex-col items-center leading-none">
-        <span className="flex h-[7px] items-end justify-center pb-[1px]">
-          {parts.octaveDiff > 0 ? renderDots(absDots) : null}
-        </span>
-        <span className="leading-none">{parts.degree}</span>
-        {underLines > 0 && (
-          <span className="mt-[1.5px] flex w-full flex-col gap-[1.5px]">
-            <span className="block h-[1px] w-full bg-current" />
-            {underLines === 2 && <span className="block h-[1px] w-full bg-current" />}
-          </span>
-        )}
-        <span className="flex h-[7px] items-start justify-center pt-[1px]">
-          {parts.octaveDiff < 0 ? renderDots(absDots) : null}
-        </span>
-      </span>
-      {isDotted && <span className="ml-[2px] text-[0.9em] leading-none">·</span>}
-      {extDashes > 0 && (
-        <span className="ml-1 text-[0.78em] font-medium tracking-tight opacity-80">
-          {'-'.repeat(extDashes)}
-        </span>
-      )}
-    </span>
-  );
-};
 
 export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   tabs,
@@ -153,14 +86,16 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   onStopBacking,
   onSubtitleStateChange,
   externalTabId,
+  embedded = false,
 }) => {
-  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
+  const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('harpstudio_follow_collapsed_v1') === '1';
     } catch {
       return false;
     }
   });
+  const collapsed = embedded ? false : collapsedState;
   const [importedSongs, setImportedSongs] = React.useState<PluginTabSong[]>(() => {
     try {
       const raw = localStorage.getItem('harpstudio_imported_jianpu_v1');
@@ -731,19 +666,28 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       className={
         theaterMode
           ? 'hs-titlebar-no-drag fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-[#0c0e14]/98 px-6 pb-6 pt-12 backdrop-blur-md'
-          : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
+          : embedded
+            ? 'p-2'
+            : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
       }
     >
       <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
-        >
-          {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-          <BookOpen className="h-4 w-4 text-emerald-400" />
-          <span>动态简谱跟吹 & 孔位映射（插件）</span>
-        </button>
+        {embedded && !theaterMode ? (
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+            <BookOpen className="h-4 w-4 text-emerald-400" />
+            <span>动态简谱跟吹 & 孔位映射</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
+          >
+            {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+            <BookOpen className="h-4 w-4 text-emerald-400" />
+            <span>动态简谱跟吹 & 孔位映射（插件）</span>
+          </button>
+        )}
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <select
@@ -898,358 +842,67 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       </div>
 
       {!collapsed && showPracticeSettings && (
-        <div className="hs-fade-in mb-2.5 space-y-2 rounded-xl border border-[#283042] bg-[#0c0e14]/80 px-3 py-2 text-[11px]">
-          <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.05] pb-2">
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => fileInputRef.current?.click()}
-              title="导入本地简谱 (.txt / .json / .mid)"
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 transition"
-            >
-              <Upload className="h-3 w-3" />
-              <span>导入简谱</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => setShowCustomEditor((v) => !v)}
-              title="编辑自定义简谱"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition disabled:opacity-50 ${
-                showCustomEditor
-                  ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                  : 'border-[#283042] bg-[#141821] text-slate-300 hover:text-sky-300'
-              }`}
-            >
-              <Edit3 className="h-3 w-3" />
-              <span>编谱</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={parsedNotes.length === 0}
-              onClick={() => {
-                const json = serializePluginToJson({
-                  id: `community.jianpu-${Date.now()}`,
-                  name: `${songTitle}（简谱曲谱包）`,
-                  version: '1.0.0',
-                  author: 'HarpStudio User',
-                  description: `导出的动态简谱练习曲：${songTitle}`,
-                  tabs: [
-                    {
-                      id: `tab_${Date.now()}`,
-                      title: songTitle,
-                      bpm,
-                      harmonicaType,
-                      key: songKey,
-                      notation: notationText,
-                    },
-                  ],
-                });
-                const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${songTitle.replace(/[^\w\u4e00-\u9fa5-]+/g, '_')}.harp-plugin.json`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 5000);
-                onStatusMessage(`已导出简谱插件包：${songTitle}.harp-plugin.json`);
-              }}
-              title="将当前简谱导出为 .harp-plugin.json 曲谱包分享"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 disabled:opacity-40 transition"
-            >
-              <Download className="h-3 w-3" />
-              <span>分享</span>
-            </button>
-
-            <div className="flex items-center gap-0.5 rounded-lg border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[11px]">
-              <button
-                type="button"
-                disabled={isPracticing || isCountingIn}
-                onClick={() => setTransposeSemis((s) => Math.max(-24, s - 12))}
-                title="整体降八度 (-12 半音)"
-                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-              >
-                -8va
-              </button>
-              <button
-                type="button"
-                disabled={isPracticing || isCountingIn}
-                onClick={() => setTransposeSemis((s) => Math.max(-24, s - 1))}
-                title="降 1 个半音"
-                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-              >
-                -1
-              </button>
-              <button
-                type="button"
-                disabled={isPracticing || isCountingIn}
-                onClick={() => setTransposeSemis(0)}
-                title="恢复原调 (0 半音)"
-                className={`rounded px-1.5 py-0.5 font-mono ${
-                  transposeSemis === 0 ? 'text-slate-300' : 'font-bold text-amber-300'
-                }`}
-              >
-                {transposeSemis === 0
-                  ? '原调'
-                  : `${transposeSemis > 0 ? '+' : ''}${transposeSemis}`}
-              </button>
-              <button
-                type="button"
-                disabled={isPracticing || isCountingIn}
-                onClick={() => setTransposeSemis((s) => Math.min(24, s + 1))}
-                title="升 1 个半音"
-                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-              >
-                +1
-              </button>
-              <button
-                type="button"
-                disabled={isPracticing || isCountingIn}
-                onClick={() => setTransposeSemis((s) => Math.min(24, s + 12))}
-                title="整体升八度 (+12 半音)"
-                className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
-              >
-                +8va
-              </button>
-              <button
-                type="button"
-                disabled={isPracticing || isCountingIn || parsedNotes.length === 0}
-                onClick={() => {
-                  const best = findBestTransposeForTab(
-                    notationText,
-                    harmonicaType,
-                    harpKey,
-                    diatonicTuning,
-                    chromaticTuning,
-                    customHolesC,
-                    songKey
-                  );
-                  setTransposeSemis(best.semitones);
-                  onStatusMessage(
-                    best.missingCount === 0
-                      ? `已自动适配至 ${best.semitones >= 0 ? '+' : ''}${best.semitones} 半音（全曲可吹，无缺音）`
-                      : `已适配至 ${best.semitones >= 0 ? '+' : ''}${best.semitones} 半音（仍缺 ${best.missingCount} 音）`
-                  );
-                }}
-                title="自动寻找当前口琴缺音最少的最佳调高/八度"
-                className={`ml-0.5 rounded px-1.5 py-0.5 font-medium transition disabled:opacity-40 ${
-                  parsedNotes.some((n) => !n.mapped)
-                    ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-                    : 'text-emerald-300/90 hover:bg-emerald-500/15'
-                }`}
-              >
-                适配
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-2 py-0.5 font-mono">
-            <span className="text-slate-400">BPM</span>
-            <input
-              type="number"
-              min={40}
-              max={180}
-              disabled={isPracticing || isCountingIn}
-              value={bpm}
-              onChange={(e) => setBpm(Math.max(40, Math.min(180, Number(e.target.value) || 80)))}
-              className="w-10 bg-transparent text-center text-sky-300 outline-none"
-            />
-          </div>
-
-          <select
-            disabled={isPracticing || isCountingIn}
-            value={speedRate}
-            onChange={(e) => setSpeedRate(Number(e.target.value) as 0.5 | 0.75 | 1 | 1.25)}
-            title="跟吹倍速（慢速攻克难点）"
-            className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-slate-200 disabled:opacity-50"
-          >
-            <option value={0.5}>0.5x 慢练</option>
-            <option value={0.75}>0.75x 慢速</option>
-            <option value={1}>1.0x 原速</option>
-            <option value={1.25}>1.25x 进阶</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setLayoutView((v) => (v === 'strip' ? 'multiline' : 'strip'))}
-            title="切换单行滚动或每4小节多行谱面视图"
-            className={`rounded border px-2 py-0.5 font-medium transition ${
-              layoutView === 'multiline'
-                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                : 'border-[#283042] bg-[#141821] text-slate-300 hover:border-sky-400'
-            }`}
-          >
-            {layoutView === 'multiline' ? '多行谱面' : '单行滚动'}
-          </button>
-
-          {loopRange && (
-            <>
-              <button
-                type="button"
-                disabled={isPracticing || isCountingIn}
-                onClick={() => {
-                  if (loopEnabled) {
-                    setLoopEnabled(false);
-                    setLoopRange(null);
-                  } else {
-                    setLoopEnabled(true);
-                  }
-                }}
-                title="切换/清除 A-B 片段循环（点击音符卡片可框选区间）"
-                className={`rounded border px-2 py-0.5 font-semibold transition disabled:opacity-50 ${
-                  loopEnabled
-                    ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
-                    : 'border-[#283042] bg-[#141821] text-slate-300 hover:border-amber-400'
-                }`}
-              >
-                {loopEnabled
-                  ? `A-B循环中 (${loopRange.startIdx + 1}-${loopRange.endIdx + 1})`
-                  : `开启循环 (${loopRange.startIdx + 1}-${loopRange.endIdx + 1})`}
-              </button>
-              {loopEnabled && !waitForNote && (
-                <label
-                  className="flex items-center gap-1 text-amber-300 cursor-pointer"
-                  title="A-B 循环每轮命中率 >= 85% 时自动提速 +5 BPM"
-                >
-                  <input
-                    type="checkbox"
-                    checked={autoRampBpm}
-                    disabled={isPracticing || isCountingIn}
-                    onChange={(e) => setAutoRampBpm(e.target.checked)}
-                    className="rounded"
-                  />
-                  渐进加速
-                </label>
-              )}
-            </>
-          )}
-
-          <label
-            className="flex items-center gap-1 text-slate-300 cursor-pointer"
-            title="新手慢练模式：只有吹出当前目标音后才自动跳到下一个音符"
-          >
-            <input
-              type="checkbox"
-              checked={waitForNote}
-              disabled={isPracticing || isCountingIn}
-              onChange={(e) => {
-                setWaitForNote(e.target.checked);
-                if (e.target.checked) setSyncBacking(false);
-              }}
-              className="rounded"
-            />
-            卡点等音
-          </label>
-
-          <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="非练习时点击音符卡片直接试听该音高">
-            <input
-              type="checkbox"
-              checked={auditionOnClick}
-              onChange={(e) => setAuditionOnClick(e.target.checked)}
-              className="rounded"
-            />
-            点音试听
-          </label>
-
-          <label
-            className="flex items-center gap-1 text-slate-300 cursor-pointer"
-            title="双手持琴快捷键 & 蓝牙翻页踏板：Space 启停 · R / PageDown 重练 · PageUp / ← / → 切歌"
-          >
-            <input
-              type="checkbox"
-              checked={pedalShortcutsEnabled}
-              onChange={(e) => setPedalShortcutsEnabled(e.target.checked)}
-              className="rounded"
-            />
-            踏板/快捷键
-          </label>
-
-          <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="开启后按简谱音高合成柔和旋律引导音">
-            <input
-              type="checkbox"
-              checked={guideSynthEnabled}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setGuideSynthEnabled(next);
-                if (!next) guideSynthRef.current?.stopAll();
-              }}
-              className="rounded"
-            />
-            示范音
-          </label>
-
-          {parsedNotes.some((n) => Boolean(n.chord)) && (
-            <label className="flex items-center gap-1 text-emerald-300 cursor-pointer" title="自动为简谱中的 [C] / [Am] 和弦记号合成柔和伴奏">
-              <input
-                type="checkbox"
-                checked={chordAccompEnabled}
-                onChange={(e) => setChordAccompEnabled(e.target.checked)}
-                className="rounded"
-              />
-              和弦伴奏
-            </label>
-          )}
-
-          {hasBackingTrack && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="与已导入的伴奏音轨同步播放与走谱">
-                <input
-                  type="checkbox"
-                  checked={syncBacking}
-                  disabled={isPracticing || isCountingIn}
-                  onChange={(e) => setSyncBacking(e.target.checked)}
-                  className="rounded"
-                />
-                伴奏同步
-              </label>
-              {syncBacking && (
-                <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 font-mono text-[10px]">
-                  <span className="text-slate-400">前奏</span>
-                  <input
-                    type="number"
-                    step={0.1}
-                    min={-10}
-                    max={60}
-                    disabled={isPracticing || isCountingIn}
-                    value={backingOffsetSec}
-                    onChange={(e) =>
-                      setBackingOffsetSec(
-                        Math.max(-10, Math.min(60, Number(e.target.value) || 0))
-                      )
-                    }
-                    title="伴奏前奏偏移秒数（例如伴奏前 3.2 秒是前奏，填入 3.2 即可在第 3.2 秒进入简谱第 1 拍）"
-                    className="w-11 bg-transparent text-center text-emerald-300 outline-none"
-                  />
-                  <span className="text-slate-500">s</span>
-                  <button
-                    type="button"
-                    disabled={isPracticing || isCountingIn}
-                    onClick={() => setBackingOffsetSec(Number(backingTimeSec.toFixed(1)))}
-                    title="将当前伴奏播放位置设为简谱第 1 拍起点"
-                    className="rounded bg-emerald-500/15 px-1 py-0.5 text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40"
-                  >
-                    对齐
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <label className="flex items-center gap-1 text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={useCountIn}
-              disabled={isPracticing || isCountingIn}
-              onChange={(e) => setUseCountIn(e.target.checked)}
-              className="rounded"
-            />
-            预备拍
-          </label>
-          </div>
-        </div>
+        <FollowAlongPracticeSettings
+          isPracticing={isPracticing}
+          isCountingIn={isCountingIn}
+          onTriggerImport={() => fileInputRef.current?.click()}
+          showCustomEditor={showCustomEditor}
+          onToggleCustomEditor={() => setShowCustomEditor((v) => !v)}
+          parsedNotes={parsedNotes}
+          songTitle={songTitle}
+          bpm={bpm}
+          onChangeBpm={setBpm}
+          harmonicaType={harmonicaType}
+          harpKey={harpKey}
+          diatonicTuning={diatonicTuning}
+          chromaticTuning={chromaticTuning}
+          customHolesC={customHolesC}
+          songKey={songKey}
+          notationText={notationText}
+          transposeSemis={transposeSemis}
+          onChangeTransposeSemis={setTransposeSemis}
+          speedRate={speedRate}
+          onChangeSpeedRate={setSpeedRate}
+          layoutView={layoutView}
+          onToggleLayoutView={() => setLayoutView((v) => (v === 'strip' ? 'multiline' : 'strip'))}
+          loopRange={loopRange}
+          loopEnabled={loopEnabled}
+          onToggleOrClearLoop={() => {
+            if (loopEnabled) {
+              setLoopEnabled(false);
+              setLoopRange(null);
+            } else {
+              setLoopEnabled(true);
+            }
+          }}
+          waitForNote={waitForNote}
+          onChangeWaitForNote={(v) => {
+            setWaitForNote(v);
+            if (v) setSyncBacking(false);
+          }}
+          autoRampBpm={autoRampBpm}
+          onChangeAutoRampBpm={setAutoRampBpm}
+          auditionOnClick={auditionOnClick}
+          onChangeAuditionOnClick={setAuditionOnClick}
+          pedalShortcutsEnabled={pedalShortcutsEnabled}
+          onChangePedalShortcutsEnabled={setPedalShortcutsEnabled}
+          guideSynthEnabled={guideSynthEnabled}
+          onChangeGuideSynthEnabled={(next) => {
+            setGuideSynthEnabled(next);
+            if (!next) guideSynthRef.current?.stopAll();
+          }}
+          chordAccompEnabled={chordAccompEnabled}
+          onChangeChordAccompEnabled={setChordAccompEnabled}
+          hasBackingTrack={hasBackingTrack}
+          syncBacking={syncBacking}
+          onChangeSyncBacking={setSyncBacking}
+          backingOffsetSec={backingOffsetSec}
+          onChangeBackingOffsetSec={setBackingOffsetSec}
+          backingTimeSec={backingTimeSec}
+          useCountIn={useCountIn}
+          onChangeUseCountIn={setUseCountIn}
+          onStatusMessage={onStatusMessage}
+        />
       )}
 
       {!collapsed && (
@@ -1289,191 +942,36 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           )}
 
           {/* 滚动动态简谱（主显示简谱 + 下方自动映射口琴孔位 + 小节线 + 实时命中标记 + 可选歌词） */}
-          <div
-            className={`flex items-stretch gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] ${
-              layoutView === 'multiline' ? 'flex-wrap overflow-y-auto max-h-[360px]' : 'overflow-x-auto'
-            } ${theaterMode ? 'p-5 py-8' : 'p-2.5'}`}
-          >
-            {parsedNotes.length === 0 ? (
-              <span className="text-xs text-slate-500">暂无有效音符，请检查简谱语法</span>
-            ) : (
-              parsedNotes.map((note, idx) => {
-                const isActive = idx === activeNoteIdx;
-                const isPassed = isPracticing && currentBeat >= note.startBeat + note.durationBeats;
-                const liveStatus = isPassed ? scorerRef.current.getNoteLiveStatus(idx) : 'pending';
-                const showMeasureStart =
-                  idx === 0 || parsedNotes[idx - 1].measureIndex !== note.measureIndex;
-                const fillPct = isActive
-                  ? Math.max(0, Math.min(100, ((currentBeat - note.startBeat) / note.durationBeats) * 100))
-                  : 0;
-                const inLoopRange =
-                  loopRange !== null && idx >= loopRange.startIdx && idx <= loopRange.endIdx;
-                const act = note.mapped?.action;
-                const colorClass = note.isRest
-                  ? isActive
-                    ? 'border-dashed border-amber-400 bg-amber-500/15 text-amber-200 scale-105'
-                    : 'border-dashed border-slate-600/70 bg-slate-800/35 text-slate-400'
-                  : !note.mapped
-                    ? isActive
-                      ? 'bg-rose-500 text-white border-rose-300'
-                      : 'bg-rose-500/10 text-rose-300 border-rose-500/30'
-                    : act === 'blow' || act === 'blow_bend' || act === 'slide_blow'
-                      ? isActive
-                        ? 'bg-sky-600 text-white border-sky-300 scale-105 shadow-[0_0_12px_rgba(56,189,248,0.5)]'
-                        : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                      : act === 'draw_bend'
-                        ? isActive
-                          ? 'bg-purple-600 text-white border-purple-300 scale-105 shadow-[0_0_12px_rgba(168,85,247,0.5)]'
-                          : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
-                        : isActive
-                          ? 'bg-orange-600 text-white border-orange-300 scale-105 shadow-[0_0_12px_rgba(249,115,22,0.5)]'
-                          : 'bg-orange-500/15 text-orange-300 border-orange-500/30';
-
-                return (
-                  <React.Fragment key={note.id}>
-                    {showMeasureStart && (
-                      <div
-                        className={`flex shrink-0 flex-col items-center justify-between border-l-2 border-slate-700/80 pl-1.5 pr-0.5 text-[9px] font-mono text-slate-500 ${
-                          layoutView === 'multiline' &&
-                          idx > 0 &&
-                          note.measureIndex % 4 === 0
-                            ? 'basis-full h-0 border-l-0 border-t border-slate-800/80 pt-1 mt-1'
-                            : ''
-                        }`}
-                      >
-                        <span>M{note.measureIndex + 1}</span>
-                      </div>
-                    )}
-                    <div
-                      ref={(el) => {
-                        notePillRefs.current[idx] = el;
-                      }}
-                      onClick={() => {
-                        if (isPracticing || isCountingIn) return;
-                        if (auditionOnClick && !note.isRest && note.targetMidi > 0) {
-                          guideSynthRef.current?.playNote(note.targetMidi, 0.35);
-                        }
-                        setLoopRange((prev) => {
-                          if (!prev || prev.startIdx !== prev.endIdx) {
-                            setLoopEnabled(false);
-                            return { startIdx: idx, endIdx: idx };
-                          }
-                          const startIdx = Math.min(prev.startIdx, idx);
-                          const endIdx = Math.max(prev.startIdx, idx);
-                          setLoopEnabled(true);
-                          return { startIdx, endIdx };
-                        });
-                      }}
-                      title="点击任意两个音符可框选 A-B 循环练习区间"
-                      style={{
-                        minWidth: `${Math.max(theaterMode ? 68 : 48, Math.round(note.durationBeats * (theaterMode ? 62 : 46)))}px`,
-                      }}
-                      className={`relative overflow-hidden flex shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border ${
-                        theaterMode ? 'px-3 py-3' : 'px-2 py-1.5'
-                      } transition-all ${colorClass} ${
-                        isActive ? 'ring-2 ring-white/40' : ''
-                      } ${
-                        inLoopRange ? 'ring-2 ring-amber-400/70' : ''
-                      } ${isPassed ? 'opacity-50' : ''}`}
-                    >
-                      {isActive && (
-                        <div
-                          className="pointer-events-none absolute inset-y-0 left-0 bg-white/25"
-                          style={{ width: `${fillPct}%` }}
-                        />
-                      )}
-                      {isActive && isPracticing && !note.isRest && match && (
-                        <span
-                          className={`absolute left-1 top-0.5 z-10 rounded px-1 text-[8px] font-bold leading-tight ${
-                            Math.abs(match.centsOffset) <= 20 &&
-                            match.hole === note.mapped?.hole
-                              ? 'bg-emerald-400/90 text-slate-950'
-                              : match.centsOffset > 0
-                                ? 'bg-amber-400/90 text-slate-950'
-                                : 'bg-sky-400/90 text-slate-950'
-                          }`}
-                        >
-                          {Math.abs(match.centsOffset) <= 20 && match.hole === note.mapped?.hole
-                            ? '✓'
-                            : match.centsOffset > 0
-                              ? '▲'
-                              : '▼'}
-                        </span>
-                      )}
-                      {liveStatus !== 'pending' && (
-                        <span
-                          className={`absolute right-1 top-0.5 z-10 text-[9px] font-bold ${
-                            liveStatus === 'hit' ? 'text-emerald-300' : 'text-rose-400'
-                          }`}
-                        >
-                          {liveStatus === 'hit' ? '✓' : '✗'}
-                        </span>
-                      )}
-                      <div className={`relative z-10 flex flex-col items-center ${theaterMode ? 'scale-125' : ''}`}>
-                        {note.chord && (
-                          <span className="mb-0.5 rounded bg-emerald-500/20 px-1 font-mono text-[9px] font-bold text-emerald-300">
-                            {note.chord}
-                          </span>
-                        )}
-                        <JianpuGlyph note={note} mode={notationMode} />
-                        <span className="mt-1 font-mono text-[10px] font-semibold opacity-85">
-                          {note.isRest
-                            ? note.durationBeats >= 1
-                              ? '换气 V'
-                              : '休止'
-                            : formatMappedHoleLabel(note.mapped)}
-                        </span>
-                        {note.technique && (
-                          <span className="mt-0.5 rounded bg-purple-500/20 px-1 text-[9px] font-medium text-purple-300">
-                            {note.technique === 'vibrato'
-                              ? '~ 震音'
-                              : note.technique === 'gliss'
-                                ? '↗ 滑音'
-                                : `+${note.secondaryDegree ?? ''} 双音`}
-                          </span>
-                        )}
-                        {note.lyric && (
-                          <span className="mt-0.5 text-[10px] text-slate-300/90">{note.lyric}</span>
-                        )}
-                      </div>
-                    </div>
-                  </React.Fragment>
-                );
-              })
-            )}
-          </div>
-
-          {theaterMode && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#283042] bg-[#141821] px-6 py-4">
-              <div>
-                <div className="text-xs text-slate-400">当前目标孔位</div>
-                <div className="mt-1 text-2xl font-extrabold text-sky-300">
-                  {activeNoteIdx >= 0 && parsedNotes[activeNoteIdx]
-                    ? formatMappedHoleLabel(parsedNotes[activeNoteIdx].mapped)
-                    : '准备就绪'}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-xs text-slate-400">实时吹奏检测</div>
-                <div className="mt-1 font-mono text-xl font-bold text-emerald-300">
-                  {match
-                    ? `${match.holeLabel}孔 · ${match.noteName} (${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset}¢)`
-                    : '等待吹奏...'}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {totalBeats > 0 && (
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0c0e14]">
-              <div
-                className="h-full bg-emerald-400 transition-all duration-75"
-                style={{
-                  width: `${Math.min(100, Math.round((currentBeat / totalBeats) * 100))}%`,
-                }}
-              />
-            </div>
-          )}
+          <FollowAlongNoteStream
+            parsedNotes={parsedNotes}
+            activeNoteIdx={activeNoteIdx}
+            isPracticing={isPracticing}
+            currentBeat={currentBeat}
+            totalBeats={totalBeats}
+            layoutView={layoutView}
+            theaterMode={theaterMode}
+            notationMode={notationMode}
+            loopRange={loopRange}
+            match={match}
+            getNoteLiveStatus={(idx) => scorerRef.current.getNoteLiveStatus(idx)}
+            notePillRefs={notePillRefs}
+            onClickNote={(note, idx) => {
+              if (isPracticing || isCountingIn) return;
+              if (auditionOnClick && !note.isRest && note.targetMidi > 0) {
+                guideSynthRef.current?.playNote(note.targetMidi, 0.35);
+              }
+              setLoopRange((prev) => {
+                if (!prev || prev.startIdx !== prev.endIdx) {
+                  setLoopEnabled(false);
+                  return { startIdx: idx, endIdx: idx };
+                }
+                const startIdx = Math.min(prev.startIdx, idx);
+                const endIdx = Math.max(prev.startIdx, idx);
+                setLoopEnabled(true);
+                return { startIdx, endIdx };
+              });
+            }}
+          />
         </div>
       )}
 

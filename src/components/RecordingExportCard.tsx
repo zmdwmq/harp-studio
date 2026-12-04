@@ -1,0 +1,400 @@
+import React from 'react';
+import { Circle, Download, FolderOpen, Play, Save, Square, Video, Volume2 } from 'lucide-react';
+import { isTauriRuntime } from '../adapters/platformAdapter';
+import { BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
+import { I18nDict } from '../core/i18n';
+
+interface RecordingExportCardProps {
+  t: I18nDict;
+  uiMode: 'simple' | 'advanced';
+  countInEnabled: boolean;
+  onChangeCountInEnabled: (v: boolean) => void;
+  recordWithBacking: boolean;
+  onChangeRecordWithBacking: (v: boolean) => void;
+  latencyCompensationMs: number;
+  onChangeLatencyCompensationMs: React.Dispatch<React.SetStateAction<number>>;
+  noiseGateEnabled: boolean;
+  onChangeNoiseGateEnabled: (v: boolean) => void;
+  noiseGateThresholdDb: number;
+  onChangeNoiseGateThresholdDb: (v: number) => void;
+  loudnessNormalize: boolean;
+  onChangeLoudnessNormalize: (v: boolean) => void;
+  isSamplingNoise: boolean;
+  hasNoiseProfile: boolean;
+  onCaptureNoiseProfile: () => void;
+  showRecSettings: boolean;
+  onToggleRecSettings: () => void;
+  isCalibrating: boolean;
+  onCalibrateLatency: () => void;
+  isRecording: boolean;
+  punchInPhase: 'idle' | 'preroll' | 'recording';
+  countInBeat: number | null;
+  metroBeats: number;
+  tracks: HarpTrackMeta[];
+  track: BackingTrackInfo | null;
+  onToggleRecord: () => void;
+  onPreviewMix: () => void;
+  onTogglePunchIn: () => void;
+  loopA: number;
+  loopB: number;
+  exportFormat: 'wav' | 'flac' | 'mp3' | 'video';
+  onChangeExportFormat: (fmt: 'wav' | 'flac' | 'mp3' | 'video') => void;
+  videoExportProgress: number | null;
+  onExportAudio: (fmt: 'wav' | 'flac' | 'mp3') => void;
+  onExportVideo: () => void;
+  backingVol: number;
+  onChangeBackingVol: (v: number) => void;
+  onOpenProject: () => void;
+  onSaveProject: () => void;
+}
+
+export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
+  t,
+  uiMode,
+  countInEnabled,
+  onChangeCountInEnabled,
+  recordWithBacking,
+  onChangeRecordWithBacking,
+  latencyCompensationMs,
+  onChangeLatencyCompensationMs,
+  noiseGateEnabled,
+  onChangeNoiseGateEnabled,
+  noiseGateThresholdDb,
+  onChangeNoiseGateThresholdDb,
+  loudnessNormalize,
+  onChangeLoudnessNormalize,
+  isSamplingNoise,
+  hasNoiseProfile,
+  onCaptureNoiseProfile,
+  showRecSettings,
+  onToggleRecSettings,
+  isCalibrating,
+  onCalibrateLatency,
+  isRecording,
+  punchInPhase,
+  countInBeat,
+  metroBeats,
+  tracks,
+  track,
+  onToggleRecord,
+  onPreviewMix,
+  onTogglePunchIn,
+  loopA,
+  loopB,
+  exportFormat,
+  onChangeExportFormat,
+  videoExportProgress,
+  onExportAudio,
+  onExportVideo,
+  backingVol,
+  onChangeBackingVol,
+  onOpenProject,
+  onSaveProject,
+}) => (
+  <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          {t.recExportTitle}
+        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={countInEnabled}
+              onChange={(e) => onChangeCountInEnabled(e.target.checked)}
+              className="rounded"
+            />
+            {t.countInLabel}
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={recordWithBacking}
+              onChange={(e) => onChangeRecordWithBacking(e.target.checked)}
+              className="rounded"
+            />
+            {t.syncBackingLabel}
+          </label>
+        </div>
+      </div>
+
+      {uiMode === 'advanced' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-[11px]">
+          <span className="font-mono text-slate-400">
+            校准 {latencyCompensationMs}ms · 降噪门{' '}
+            {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
+            <span className={loudnessNormalize ? 'text-emerald-400' : 'text-slate-500'}>
+              {loudnessNormalize ? '-14 LUFS' : '原响度'}
+            </span>
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onCaptureNoiseProfile}
+              disabled={isSamplingNoise || isRecording || punchInPhase !== 'idle'}
+              title="采样 1.2 秒纯环境底噪，用于多轨机架「降噪」按钮的频谱降噪"
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition disabled:opacity-40 ${
+                hasNoiseProfile
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                  : 'border-sky-500/30 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
+              }`}
+            >
+              {isSamplingNoise ? '采样中...' : hasNoiseProfile ? '底噪已采样 ✓' : '采样底噪'}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleRecSettings}
+              className="rounded-full border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400 hover:text-sky-300"
+            >
+              {showRecSettings ? '收起参数' : '校准/降噪参数'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showRecSettings && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+            <span className="text-slate-400">{t.latencyCalibrateLabel}:</span>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 font-mono text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => onChangeLatencyCompensationMs((v) => Math.max(-500, v - 5))}
+                  className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                >
+                  -5
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeLatencyCompensationMs(0)}
+                  title="点击归零"
+                  className="min-w-[44px] text-center text-sky-300"
+                >
+                  {latencyCompensationMs}ms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeLatencyCompensationMs((v) => Math.min(500, v + 5))}
+                  className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                >
+                  +5
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={onCalibrateLatency}
+                disabled={isCalibrating || isRecording || countInBeat !== null}
+                className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+              >
+                {isCalibrating ? t.calibratingBtn : t.calibrateBtn}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+            <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={noiseGateEnabled}
+                onChange={(e) => onChangeNoiseGateEnabled(e.target.checked)}
+                className="rounded"
+              />
+              <span>前端降噪门</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="range"
+                min={-60}
+                max={-25}
+                step={1}
+                value={noiseGateThresholdDb}
+                disabled={!noiseGateEnabled}
+                onChange={(e) => onChangeNoiseGateThresholdDb(Number(e.target.value))}
+                className="w-24 disabled:opacity-40"
+              />
+              <span className="min-w-[42px] text-right font-mono text-[11px] text-slate-400">
+                {noiseGateThresholdDb}dB
+              </span>
+            </div>
+          </div>
+
+          <label
+            className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs text-slate-300 cursor-pointer"
+            title="导出 WAV / MP3 / 视频前自动标准化至 -14 LUFS（-1dB 防削波），适配 B站/抖音/YouTube 响度"
+          >
+            <span className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={loudnessNormalize}
+                onChange={(e) => onChangeLoudnessNormalize(e.target.checked)}
+                className="rounded"
+              />
+              <span>导出响度标准化 (-14 LUFS · 防削波)</span>
+            </span>
+            <span className="font-mono text-[10px] text-emerald-400">
+              {loudnessNormalize ? 'ON' : 'OFF'}
+            </span>
+          </label>
+        </div>
+      )}
+
+      <div className="flex items-center gap-3">
+        <button
+          onClick={onToggleRecord}
+          disabled={punchInPhase !== 'idle'}
+          className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-45 ${
+            isRecording
+              ? 'bg-gradient-to-r from-rose-600 to-rose-500 text-white animate-pulse'
+              : countInBeat !== null
+                ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 animate-pulse'
+                : 'bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-400 hover:to-pink-400 shadow-[0_6px_20px_-4px_rgba(244,63,94,0.45)]'
+          }`}
+        >
+          {isRecording || countInBeat !== null ? (
+            <Square className="h-4 w-4 shrink-0" />
+          ) : (
+            <Circle className="h-4 w-4 shrink-0 fill-current" />
+          )}
+          {countInBeat !== null
+            ? `${t.countInBeatPrefix} ${countInBeat}/${metroBeats}`
+            : isRecording
+              ? t.stopRec
+              : tracks.length > 0
+                ? `${t.overdubPrefix} ${tracks.length + 1} ${t.overdubSuffix}`
+                : t.startRec}
+        </button>
+
+        <button
+          onClick={onPreviewMix}
+          disabled={tracks.length === 0 && !track}
+          title={tracks.length === 0 && !track ? '请先录音或导入音频后再试听混音' : '试听当前多轨混音效果'}
+          className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#283042] bg-[#1b202c] px-5 py-3 text-xs font-semibold text-slate-100 hover:bg-slate-700 active:scale-[0.98] disabled:opacity-40 transition"
+        >
+          <Play className="h-4 w-4 shrink-0" />
+          {t.previewMix}
+        </button>
+      </div>
+
+      {uiMode === 'advanced' && (track || tracks.length > 0) && (
+        <button
+          type="button"
+          onClick={onTogglePunchIn}
+          disabled={isRecording && punchInPhase === 'idle'}
+          title="先播放 A 点前 2 秒预滚，到达 A 点自动切入录音并在 B 点自动停止"
+          className={`w-full inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
+            punchInPhase === 'recording'
+              ? 'border-rose-500 bg-rose-500/20 text-rose-200 animate-pulse'
+              : punchInPhase === 'preroll'
+                ? 'border-amber-500 bg-amber-500/20 text-amber-200 animate-pulse'
+                : 'border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+          }`}
+        >
+          {punchInPhase === 'preroll'
+            ? `预滚倒计时 → ${loopA.toFixed(1)}s 自动切入（点击取消）`
+            : punchInPhase === 'recording'
+              ? `Punch-In 补录中 → ${loopB.toFixed(1)}s 自动停止（点击取消）`
+              : `A-B 局部补录 (${loopA.toFixed(1)}s - ${loopB.toFixed(1)}s · 2s 预滚)`}
+        </button>
+      )}
+
+      <div className="flex items-center gap-2">
+        <div className="flex flex-1 items-center rounded-xl border border-white/[0.08] bg-[#0c0e14] p-1 text-[11px]">
+          {(
+            [
+              { id: 'wav', label: 'WAV' },
+              ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
+              { id: 'mp3', label: 'MP3' },
+              { id: 'video', label: '720p视频' },
+            ] as { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[]
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChangeExportFormat(opt.id)}
+              className={`flex-1 rounded-lg py-1.5 font-semibold transition ${
+                exportFormat === opt.id
+                  ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (exportFormat === 'video') {
+              onExportVideo();
+            } else {
+              onExportAudio(exportFormat);
+            }
+          }}
+          disabled={
+            (tracks.length === 0 && !track) ||
+            (exportFormat !== 'video' && videoExportProgress !== null)
+          }
+          title={
+            tracks.length === 0 && !track
+              ? '请先录音或导入音频后再导出'
+              : exportFormat === 'video'
+                ? '导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）'
+                : `导出 ${exportFormat.toUpperCase()} 混音成品`
+          }
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
+            videoExportProgress !== null
+              ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 animate-pulse'
+              : 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-[0_6px_18px_-4px_rgba(16,185,129,0.45)] hover:from-emerald-400 hover:to-teal-300'
+          }`}
+        >
+          {exportFormat === 'video' ? (
+            <Video className="h-4 w-4 shrink-0" />
+          ) : (
+            <Download className="h-4 w-4 shrink-0" />
+          )}
+          {videoExportProgress !== null ? `${Math.round(videoExportProgress * 100)}%` : '导出成品'}
+        </button>
+      </div>
+    </div>
+
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#283042] pt-3">
+      <div className="flex flex-1 min-w-[160px] items-center gap-2">
+        <Volume2 className="h-3.5 w-3.5 text-slate-400" />
+        <span className="text-xs text-slate-400 whitespace-nowrap">{t.backingVol}</span>
+        <input
+          type="range"
+          min={0}
+          max={1.2}
+          step={0.05}
+          value={backingVol}
+          onChange={(e) => onChangeBackingVol(Number(e.target.value))}
+          className="w-full"
+        />
+        <span className="w-10 text-right font-mono text-xs text-slate-400">
+          {Math.round(backingVol * 100)}%
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button
+          onClick={onOpenProject}
+          className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-slate-500 transition"
+        >
+          <FolderOpen className="h-3.5 w-3.5 text-sky-400" />
+          {t.openProject}
+        </button>
+        <button
+          onClick={onSaveProject}
+          disabled={tracks.length === 0 && !track}
+          className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-sky-400 disabled:opacity-40 transition"
+        >
+          <Save className="h-3.5 w-3.5 text-emerald-400" />
+          {t.saveProject}
+        </button>
+      </div>
+    </div>
+  </div>
+);

@@ -302,21 +302,21 @@ export function formatMappedHoleLabel(mapped: MappedHoleTarget | null): string {
   if (!mapped) return '缺音';
   switch (mapped.action) {
     case 'blow':
-      return `↑${mapped.holeLabel}`;
+      return `${mapped.holeLabel}B`;
     case 'draw':
-      return `↓${mapped.holeLabel}`;
+      return `${mapped.holeLabel}D`;
     case 'slide_blow':
-      return `⇄↑${mapped.holeLabel}`;
+      return `${mapped.holeLabel}B · Slide`;
     case 'slide_draw':
-      return `⇄↓${mapped.holeLabel}`;
+      return `${mapped.holeLabel}D · Slide`;
     case 'draw_bend':
-      return `⤵${mapped.holeLabel}${"'".repeat(Math.max(1, mapped.bendDepth))}`;
+      return `${mapped.holeLabel}D${"'".repeat(Math.max(1, mapped.bendDepth))}`;
     case 'blow_bend':
-      return `⤴${mapped.holeLabel}${"'".repeat(Math.max(1, mapped.bendDepth))}`;
+      return `${mapped.holeLabel}B${"'".repeat(Math.max(1, mapped.bendDepth))}`;
     case 'overblow':
-      return `⚡↑${mapped.holeLabel}`;
+      return `${mapped.holeLabel}B⚡`;
     case 'overdraw':
-      return `⚡↓${mapped.holeLabel}`;
+      return `${mapped.holeLabel}D⚡`;
   }
 }
 

@@ -1,9 +1,33 @@
 /**
  * 高精度 Web Audio 前瞻节拍器（独立模块，带 UI 定时器清理）
+ * 支持：自定义每拍重音/静音、Gap Click 静音稳拍训练、自动阶梯提速、小节计数与架子鼓律动
  */
 
 export type MetronomeSound = 'electronic' | 'woodblock' | 'drumkit' | 'cowbell';
 export type MetronomeSubdivision = 'quarter' | 'eighth' | 'triplet' | 'sixteenth' | 'swing';
+export type BeatAccentLevel = 'accent' | 'secondary' | 'normal' | 'mute';
+
+export interface MetronomeTrainerConfig {
+  enabled: boolean;
+  targetBpm: number;
+  stepBpm: number;
+  everyBars: number;
+}
+
+export interface MetronomeBeatMeta {
+  barCount: number;
+  isGapMuted: boolean;
+  bpm: number;
+}
+
+export function getDefaultBeatPattern(beatsPerBar: number): BeatAccentLevel[] {
+  return Array.from({ length: beatsPerBar }, (_, idx) => {
+    if (idx === 0) return 'accent';
+    if (beatsPerBar === 6 && idx === 3) return 'secondary';
+    if (beatsPerBar === 12 && (idx === 3 || idx === 6 || idx === 9)) return 'secondary';
+    return 'normal';
+  });
+}
 
 export class Metronome {
   private timerId: number | null = null;
@@ -14,13 +38,23 @@ export class Metronome {
   private subdivision: MetronomeSubdivision = 'quarter';
   private sound: MetronomeSound = 'woodblock';
   private volume = 0.5;
+  private beatPattern: BeatAccentLevel[] = getDefaultBeatPattern(4);
+  private gapPlayBars = 0;
+  private gapMuteBars = 0;
+  private trainer: MetronomeTrainerConfig = {
+    enabled: false,
+    targetBpm: 140,
+    stepBpm: 5,
+    everyBars: 4,
+  };
   private nextNoteTime = 0;
   private currentBeat = 0;
   private subStep = 0;
+  private barCount = 0;
   private noiseBuffer: AudioBuffer | null = null;
-  private onBeatCallback: ((beat: number) => void) | null = null;
+  private onBeatCallback: ((beat: number, meta?: MetronomeBeatMeta) => void) | null = null;
 
-  setOnBeatCallback(cb: ((beat: number) => void) | null): void {
+  setOnBeatCallback(cb: ((beat: number, meta?: MetronomeBeatMeta) => void) | null): void {
     this.onBeatCallback = cb;
   }
 
@@ -33,13 +67,34 @@ export class Metronome {
       subdivision?: MetronomeSubdivision;
       sound?: MetronomeSound;
       volume?: number;
+      beatPattern?: BeatAccentLevel[];
+      gapPlayBars?: number;
+      gapMuteBars?: number;
+      trainer?: Partial<MetronomeTrainerConfig>;
     }
   ): void {
     if (opts.bpm !== undefined) this.bpm = Math.max(40, Math.min(220, opts.bpm));
-    if (opts.beatsPerBar !== undefined) {
+    if (opts.beatsPerBar !== undefined && opts.beatsPerBar !== this.beatsPerBar) {
       this.beatsPerBar = opts.beatsPerBar;
       this.currentBeat = 0;
       this.subStep = 0;
+      if (!opts.beatPattern) {
+        this.beatPattern = getDefaultBeatPattern(opts.beatsPerBar);
+      }
+    }
+    if (opts.beatPattern !== undefined) {
+      this.beatPattern = opts.beatPattern.slice(0, this.beatsPerBar);
+      while (this.beatPattern.length < this.beatsPerBar) {
+        this.beatPattern.push('normal');
+      }
+    }
+    if (opts.gapPlayBars !== undefined) this.gapPlayBars = Math.max(0, opts.gapPlayBars);
+    if (opts.gapMuteBars !== undefined) this.gapMuteBars = Math.max(0, opts.gapMuteBars);
+    if (opts.trainer !== undefined) {
+      this.trainer = {
+        ...this.trainer,
+        ...opts.trainer,
+      };
     }
     if (opts.subdivision !== undefined) {
       this.subdivision = opts.subdivision;
@@ -72,14 +127,20 @@ export class Metronome {
     }
   }
 
-  private getBeatStrength(beatIdx: number, subIdx: number): 'accent' | 'secondary' | 'normal' | 'sub' {
+  private getBeatStrength(
+    beatIdx: number,
+    subIdx: number
+  ): 'accent' | 'secondary' | 'normal' | 'sub' | 'mute' {
+    const level = this.beatPattern[beatIdx] ?? (beatIdx === 0 ? 'accent' : 'normal');
+    if (level === 'mute') return 'mute';
     if (subIdx > 0) return 'sub';
-    if (beatIdx === 0) return 'accent';
-    if (this.beatsPerBar === 6 && beatIdx === 3) return 'secondary';
-    if (this.beatsPerBar === 12 && (beatIdx === 3 || beatIdx === 6 || beatIdx === 9)) {
-      return 'secondary';
-    }
-    return 'normal';
+    return level;
+  }
+
+  private isBarGapMuted(barIdx: number): boolean {
+    if (this.gapMuteBars <= 0 || this.gapPlayBars <= 0) return false;
+    const cycle = this.gapPlayBars + this.gapMuteBars;
+    return barIdx % cycle >= this.gapPlayBars;
   }
 
   private start(ctx: AudioContext): void {
@@ -87,6 +148,7 @@ export class Metronome {
     this.enabled = true;
     this.currentBeat = 0;
     this.subStep = 0;
+    this.barCount = 0;
     this.nextNoteTime = ctx.currentTime + 0.04;
 
     this.timerId = window.setInterval(() => {
@@ -95,14 +157,26 @@ export class Metronome {
       while (this.nextNoteTime < ctx.currentTime + scheduleAhead) {
         const beatIndex = this.currentBeat;
         const subIndex = this.subStep;
+        const barIdx = this.barCount;
+        const gapMuted = this.isBarGapMuted(barIdx);
         const strength = this.getBeatStrength(beatIndex, subIndex);
-        this.scheduleClick(ctx, this.nextNoteTime, strength);
 
+        if (!gapMuted && strength !== 'mute') {
+          this.scheduleClick(ctx, this.nextNoteTime, strength);
+        }
+
+        const scheduledBpm = this.bpm;
         if (subIndex === 0) {
           const delayMs = Math.max(0, (this.nextNoteTime - ctx.currentTime) * 1000);
           const tid = window.setTimeout(() => {
             this.uiTimeoutIds.delete(tid);
-            if (this.enabled) this.onBeatCallback?.(beatIndex);
+            if (this.enabled) {
+              this.onBeatCallback?.(beatIndex, {
+                barCount: barIdx + 1,
+                isGapMuted: gapMuted,
+                bpm: scheduledBpm,
+              });
+            }
           }, delayMs);
           this.uiTimeoutIds.add(tid);
         }
@@ -115,6 +189,17 @@ export class Metronome {
         if (this.subStep >= stepDurations.length) {
           this.subStep = 0;
           this.currentBeat = (this.currentBeat + 1) % this.beatsPerBar;
+          if (this.currentBeat === 0) {
+            this.barCount += 1;
+            if (
+              this.trainer.enabled &&
+              this.trainer.everyBars > 0 &&
+              this.barCount % this.trainer.everyBars === 0 &&
+              this.bpm < this.trainer.targetBpm
+            ) {
+              this.bpm = Math.min(this.trainer.targetBpm, this.bpm + Math.max(1, this.trainer.stepBpm));
+            }
+          }
         }
       }
     }, 25);
@@ -130,7 +215,7 @@ export class Metronome {
       window.clearTimeout(tid);
     }
     this.uiTimeoutIds.clear();
-    this.onBeatCallback?.(-1);
+    this.onBeatCallback?.(-1, { barCount: 0, isGapMuted: false, bpm: this.bpm });
   }
 
   /** 播放一小节预备拍（Count-in），完成后触发 onComplete，返回取消函数 */
@@ -158,7 +243,7 @@ export class Metronome {
 
     for (let i = 0; i < beats; i++) {
       const beatTime = t0 + i * secPerBeat;
-      const strength = this.getBeatStrength(i, 0);
+      const strength = i === 0 ? 'accent' : 'normal';
       this.scheduleClick(ctx, beatTime, strength);
       const delayMs = Math.max(0, (beatTime - ctx.currentTime) * 1000);
       timeouts.push(
@@ -183,7 +268,7 @@ export class Metronome {
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (!this.noiseBuffer || this.noiseBuffer.sampleRate !== ctx.sampleRate) {
-      const len = Math.floor(ctx.sampleRate * 0.1);
+      const len = Math.floor(ctx.sampleRate * 0.12);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const ch = buf.getChannelData(0);
       for (let i = 0; i < len; i++) {
@@ -233,32 +318,62 @@ export class Metronome {
     }
 
     if (this.sound === 'drumkit') {
-      if (strength === 'accent' || strength === 'secondary') {
+      if (strength === 'accent') {
+        // 底鼓 Kick
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(strength === 'accent' ? 160 : 210, time);
-        osc.frequency.exponentialRampToValueAtTime(55, time + 0.06);
-        gain.gain.setValueAtTime(amp * 1.1, time);
-        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.075);
+        osc.frequency.setValueAtTime(155, time);
+        osc.frequency.exponentialRampToValueAtTime(48, time + 0.07);
+        gain.gain.setValueAtTime(amp * 1.2, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.085);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(time);
-        osc.stop(time + 0.08);
+        osc.stop(time + 0.09);
+      } else if (strength === 'secondary') {
+        // 军鼓 Snare（鼓体 + 响弦白噪）
+        const osc = ctx.createOscillator();
+        const bodyGain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(210, time);
+        osc.frequency.exponentialRampToValueAtTime(110, time + 0.045);
+        bodyGain.gain.setValueAtTime(amp * 0.65, time);
+        bodyGain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+        osc.connect(bodyGain);
+        bodyGain.connect(ctx.destination);
+        osc.start(time);
+        osc.stop(time + 0.065);
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = this.getNoiseBuffer(ctx);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2400, time);
+        bp.Q.value = 0.8;
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(amp * 0.8, time);
+        nGain.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+        noise.connect(bp);
+        bp.connect(nGain);
+        nGain.connect(ctx.destination);
+        noise.start(time);
+        noise.stop(time + 0.095);
       } else {
+        // 闭合踩镲 Closed Hi-Hat
         const noise = ctx.createBufferSource();
         noise.buffer = this.getNoiseBuffer(ctx);
         const hp = ctx.createBiquadFilter();
         hp.type = 'highpass';
-        hp.frequency.setValueAtTime(6500, time);
+        hp.frequency.setValueAtTime(6800, time);
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(amp * 0.75, time);
-        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+        gain.gain.setValueAtTime(amp * 0.72, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.042);
         noise.connect(hp);
         hp.connect(gain);
         gain.connect(ctx.destination);
         noise.start(time);
-        noise.stop(time + 0.05);
+        noise.stop(time + 0.048);
       }
       return;
     }
