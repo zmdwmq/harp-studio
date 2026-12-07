@@ -46,6 +46,16 @@ interface RecordingExportCardProps {
   onChangeBackingVol: (v: number) => void;
   onOpenProject: () => void;
   onSaveProject: () => void;
+  preRecordEnabled?: boolean;
+  onChangePreRecordEnabled?: (v: boolean) => void;
+  monitorEnabled?: boolean;
+  monitorVolume?: number;
+  onChangeMonitorVolume?: (v: number) => void;
+  isGainChecking?: boolean;
+  gainCheckHint?: string | null;
+  onRunGainCheck?: () => void;
+  isLoopTakeRecording?: boolean;
+  onToggleLoopTake?: () => void;
 }
 
 export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
@@ -90,6 +100,16 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onChangeBackingVol,
   onOpenProject,
   onSaveProject,
+  preRecordEnabled = false,
+  onChangePreRecordEnabled,
+  monitorEnabled = false,
+  monitorVolume = 1.0,
+  onChangeMonitorVolume,
+  isGainChecking = false,
+  gainCheckHint = null,
+  onRunGainCheck,
+  isLoopTakeRecording = false,
+  onToggleLoopTake,
 }) => (
   <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
     <div className="flex flex-col gap-3">
@@ -237,6 +257,64 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               {loudnessNormalize ? 'ON' : 'OFF'}
             </span>
           </label>
+
+          {onChangePreRecordEnabled && (
+            <label
+              className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs text-slate-300 cursor-pointer"
+              title="待机监听时持续保留最近 2 秒干声，按下录音时自动补回开头"
+            >
+              <span className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={preRecordEnabled}
+                  onChange={(e) => onChangePreRecordEnabled(e.target.checked)}
+                  className="rounded"
+                />
+                <span>2 秒预录缓冲 (Pre-record)</span>
+              </span>
+              <span className="font-mono text-[10px] text-sky-400">
+                {preRecordEnabled ? 'ON' : 'OFF'}
+              </span>
+            </label>
+          )}
+
+          {onRunGainCheck && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+              <span className="text-slate-400">
+                {gainCheckHint ? gainCheckHint : '试音定标 (3秒最大音量吹奏)'}
+              </span>
+              <button
+                type="button"
+                onClick={onRunGainCheck}
+                disabled={isGainChecking || isRecording || punchInPhase !== 'idle'}
+                className="rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition"
+              >
+                {isGainChecking ? '检测中(3s)...' : '试音定标'}
+              </button>
+            </div>
+          )}
+
+          {onChangeMonitorVolume && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+              <span className="text-slate-400">
+                Cue 监听音量 {monitorEnabled ? '' : '(耳返已关)'}
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={0}
+                  max={1.5}
+                  step={0.05}
+                  value={monitorVolume}
+                  onChange={(e) => onChangeMonitorVolume(Number(e.target.value))}
+                  className="w-24"
+                />
+                <span className="min-w-[38px] text-right font-mono text-[11px] text-slate-400">
+                  {Math.round(monitorVolume * 100)}%
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -278,25 +356,49 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       </div>
 
       {uiMode === 'advanced' && (track || tracks.length > 0) && (
-        <button
-          type="button"
-          onClick={onTogglePunchIn}
-          disabled={isRecording && punchInPhase === 'idle'}
-          title="先播放 A 点前 2 秒预滚，到达 A 点自动切入录音并在 B 点自动停止"
-          className={`w-full inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
-            punchInPhase === 'recording'
-              ? 'border-rose-500 bg-rose-500/20 text-rose-200 animate-pulse'
-              : punchInPhase === 'preroll'
-                ? 'border-amber-500 bg-amber-500/20 text-amber-200 animate-pulse'
-                : 'border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
-          }`}
-        >
-          {punchInPhase === 'preroll'
-            ? `预滚倒计时 → ${loopA.toFixed(1)}s 自动切入（点击取消）`
-            : punchInPhase === 'recording'
-              ? `Punch-In 补录中 → ${loopB.toFixed(1)}s 自动停止（点击取消）`
-              : `A-B 局部补录 (${loopA.toFixed(1)}s - ${loopB.toFixed(1)}s · 2s 预滚)`}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onTogglePunchIn}
+            disabled={(isRecording && punchInPhase === 'idle') || isLoopTakeRecording}
+            title="先播放 A 点前 2 秒预滚，到达 A 点自动切入录音并在 B 点自动停止"
+            className={`flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
+              punchInPhase === 'recording'
+                ? 'border-rose-500 bg-rose-500/20 text-rose-200 animate-pulse'
+                : punchInPhase === 'preroll'
+                  ? 'border-amber-500 bg-amber-500/20 text-amber-200 animate-pulse'
+                  : 'border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+            }`}
+          >
+            {punchInPhase === 'preroll'
+              ? `预滚倒计时 → ${loopA.toFixed(1)}s 自动切入（点击取消）`
+              : punchInPhase === 'recording'
+                ? `Punch-In 补录中 → ${loopB.toFixed(1)}s 自动停止（点击取消）`
+                : `A-B 局部补录 (${loopA.toFixed(1)}s - ${loopB.toFixed(1)}s)`}
+          </button>
+
+          {onToggleLoopTake && track && loopB > loopA + 0.5 && (
+            <button
+              type="button"
+              onClick={onToggleLoopTake}
+              disabled={(isRecording && !isLoopTakeRecording) || punchInPhase !== 'idle'}
+              title="AB 区间循环连续录制多遍，每遍自动保存为独立 Take 轨并静音前轨"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
+                isLoopTakeRecording
+                  ? 'border-rose-500 bg-rose-500/25 text-rose-200 animate-pulse'
+                  : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+              }`}
+            >
+              {isLoopTakeRecording ? '停止循环叠录' : '循环多遍叠录 (Loop Take)'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {isRecording && monitorEnabled && (
+        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200">
+          监听防串音提示：当前已开启软件耳返，请确认佩戴耳机录制，避免扬声器串音或啸叫。
+        </div>
       )}
 
       <div className="flex items-center gap-2">

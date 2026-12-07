@@ -30,9 +30,15 @@ export type ChromaticPatternId =
   | 'sixths_seq'
   | 'octaves_leap'
   | 'slide_trill'
-  | 'modulation_sprint';
+  | 'modulation_sprint'
+  | 'blues'
+  | 'bebop_dom'
+  | 'lydian_dom'
+  | 'altered'
+  | 'blues_12bar'
+  | 'rhythm_bridge';
 
-export type ChromaticRangeMode = '1oct' | '2oct' | 'full';
+export type ChromaticRangeMode = 'low_oct' | '1oct' | '2oct' | 'full';
 export type ChromaticFingeringStrategy = 'standard' | 'smooth_breath';
 export type ChromaticRhythmFeel = 'straight' | 'swing';
 
@@ -201,6 +207,42 @@ export const CHROMATIC_PATTERNS: ChromaticPatternMeta[] = [
     shortDesc: '4 调连续切换 · 即时反应',
     ascIntervals: [0, 2, 4, 7],
   },
+  {
+    id: 'blues',
+    name: '布鲁斯音阶 (Blues)',
+    shortDesc: '1 b3 4 #4 5 b7 蓝调色彩',
+    ascIntervals: [0, 3, 5, 6, 7, 10],
+  },
+  {
+    id: 'bebop_dom',
+    name: '比博普属七 (Bebop)',
+    shortDesc: '大七经过音 · 强拍落和弦音',
+    ascIntervals: [0, 2, 4, 5, 7, 9, 10, 11],
+  },
+  {
+    id: 'lydian_dom',
+    name: '利底亚属七 (Lydian b7)',
+    shortDesc: '升四降七 · 现代融合爵士色彩',
+    ascIntervals: [0, 2, 4, 6, 7, 9, 10],
+  },
+  {
+    id: 'altered',
+    name: '变化属七 (Altered)',
+    shortDesc: '旋律小调第7调式 · 张力解决',
+    ascIntervals: [0, 1, 3, 4, 6, 8, 10],
+  },
+  {
+    id: 'blues_12bar',
+    name: '12 小节布鲁斯模进',
+    shortDesc: 'I7 → IV7 → V7 和声骨干导音',
+    ascIntervals: [0, 4, 7, 10],
+  },
+  {
+    id: 'rhythm_bridge',
+    name: 'Rhythm 桥段 (III-VI-II-V)',
+    shortDesc: '四度圈属七连续转调解决',
+    ascIntervals: [0, 4, 7, 10],
+  },
 ];
 
 export const MATRIX_CORE_PATTERNS: ChromaticPatternId[] = [
@@ -236,6 +278,8 @@ export interface ChromaticExerciseResult {
   slideCount: number;
   slideRatio: number;
   missingCount: number;
+  breathReversals: number;
+  breathReversalIndices: number[];
 }
 
 interface CandidateHole {
@@ -376,13 +420,25 @@ export function buildChromaticScaleExercise(params: {
   const minMidi = allMidis[0] ?? 60;
   const maxMidi = allMidis[allMidis.length - 1] ?? 96;
 
-  // 找到落在本琴音域内的最低主音 MIDI
+  // 找到落在本琴音域内的起始主音 MIDI
   let startRoot = 60 + keyInfo.semitone; // C4 = 60
-  while (startRoot - 12 >= minMidi) startRoot -= 12;
-  while (startRoot < minMidi) startRoot += 12;
+  if (rangeMode === 'low_oct') {
+    while (startRoot - 12 >= minMidi) startRoot -= 12;
+    while (startRoot < minMidi) startRoot += 12;
+  } else {
+    // 非 low_oct 时，14/16 孔默认仍从 C4 附近中音主音起，避免低音区过低；全音域则覆盖最宽
+    if (rangeMode === 'full') {
+      while (startRoot - 12 >= minMidi) startRoot -= 12;
+    }
+    while (startRoot < minMidi) startRoot += 12;
+  }
 
   const maxOctaves =
-    rangeMode === '1oct' ? 1 : rangeMode === '2oct' ? 2 : Math.max(1, Math.floor((maxMidi - startRoot) / 12));
+    rangeMode === 'low_oct' || rangeMode === '1oct'
+      ? 1
+      : rangeMode === '2oct'
+        ? 2
+        : Math.max(1, Math.floor((maxMidi - startRoot) / 12));
 
   const combined: Array<{ midi: number; direction: 'up' | 'down' | 'peak'; segmentKeyId?: string }> = [];
 
@@ -499,6 +555,48 @@ export function buildChromaticScaleExercise(params: {
         if (m <= maxMidi) combined.push({ midi: m, direction: 'down' });
       }
     }
+  } else if (patternId === 'blues_12bar') {
+    // 12 小节布鲁斯骨干：I7 -> IV7 -> I7 -> V7 -> IV7 -> I7
+    const bars: Array<{ degOffset: number; labelKeyOffset: number }> = [
+      { degOffset: 0, labelKeyOffset: 0 },
+      { degOffset: 5, labelKeyOffset: 5 },
+      { degOffset: 0, labelKeyOffset: 0 },
+      { degOffset: 7, labelKeyOffset: 7 },
+      { degOffset: 5, labelKeyOffset: 5 },
+      { degOffset: 0, labelKeyOffset: 0 },
+    ];
+    bars.forEach((b, bIdx) => {
+      const segKeyName = NOTE_NAMES_FLAT[(keyInfo.semitone + b.labelKeyOffset) % 12];
+      [0, 4, 7, 10].forEach((iv, iIdx) => {
+        const m = startRoot + b.degOffset + iv;
+        if (m <= maxMidi) {
+          combined.push({
+            midi: m,
+            direction: bIdx === 3 && iIdx === 3 ? 'peak' : 'up',
+            segmentKeyId: segKeyName,
+          });
+        }
+      });
+    });
+  } else if (patternId === 'rhythm_bridge') {
+    // III7 -> VI7 -> II7 -> V7 四度圈连续属七转调（各走 1-3-5-b7）
+    const bridgeOffsets = [4, 9, 2, 7];
+    bridgeOffsets.forEach((off, bIdx) => {
+      const segSemi = (keyInfo.semitone + off) % 12;
+      const segKeyName = NOTE_NAMES_FLAT[segSemi];
+      let segRoot = 60 + segSemi;
+      while (segRoot < minMidi) segRoot += 12;
+      [0, 4, 7, 10].forEach((iv, iIdx) => {
+        const m = segRoot + iv;
+        if (m <= maxMidi) {
+          combined.push({
+            midi: m,
+            direction: bIdx === bridgeOffsets.length - 1 && iIdx === 3 ? 'peak' : 'up',
+            segmentKeyId: segKeyName,
+          });
+        }
+      });
+    });
   } else if (patternId === 'ii_v_i' || patternId === 'ii_v_i_guide') {
     // ii_v_i: ii7 (2-4-6-1') -> V7 (5-7-2'-4') -> Imaj7 (1-3-5-7-1')
     // ii_v_i_guide: ii7(4-5-6-1') -> V7(7-5-2'-4') -> Imaj7(3'-1'-7-1') 导音半音解决
@@ -606,6 +704,7 @@ export function buildChromaticScaleExercise(params: {
 
   const totalNotes = notes.length;
   const slideRatio = totalNotes > 0 ? Math.round((slideCount / totalNotes) * 100) : 0;
+  const { reversals: breathReversals, hotspotIndices: breathReversalIndices } = analyzeBreathFlow(notes);
 
   return {
     keyId: keyInfo.id,
@@ -616,7 +715,37 @@ export function buildChromaticScaleExercise(params: {
     slideCount,
     slideRatio,
     missingCount,
+    breathReversals,
+    breathReversalIndices,
   };
+}
+
+/** 统计吹吸换向次数，并标出连续高频反转的卡点索引 */
+export function analyzeBreathFlow(notes: ChromaticScaleNote[]): {
+  reversals: number;
+  hotspotIndices: number[];
+} {
+  let reversals = 0;
+  let streak = 0;
+  const hotspotIndices: number[] = [];
+  for (let i = 1; i < notes.length; i++) {
+    const prev = notes[i - 1]?.action;
+    const cur = notes[i]?.action;
+    if (!prev || !cur) {
+      streak = 0;
+      continue;
+    }
+    if (isDrawAction(prev) !== isDrawAction(cur)) {
+      reversals++;
+      streak++;
+      if (streak >= 3) {
+        hotspotIndices.push(i);
+      }
+    } else {
+      streak = 0;
+    }
+  }
+  return { reversals, hotspotIndices };
 }
 
 /** 实时音高是否命中当前半音阶目标音（允许 ±35 cents 容差） */
@@ -772,10 +901,21 @@ export function getChromaticChordForStep(
   const semi = CHROMATIC_12_KEYS.find((k) => k.id === effectiveKey)?.semitone ?? 0;
   const rootMidi = 48 + semi; // C3 ~ B3 温暖中低音区
 
-  if (patternId === 'modulation_sprint') {
+  if (patternId === 'modulation_sprint' || patternId === 'rhythm_bridge') {
+    const suffix = patternId === 'rhythm_bridge' ? '7' : 'maj7';
     return {
-      label: `${effectiveKey}maj7`,
-      midis: [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 11],
+      label: `${effectiveKey}${suffix}`,
+      midis:
+        patternId === 'rhythm_bridge'
+          ? [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 10]
+          : [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 11],
+    };
+  }
+
+  if (patternId === 'blues_12bar') {
+    return {
+      label: `${effectiveKey}7`,
+      midis: [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 10],
     };
   }
 
@@ -807,7 +947,14 @@ export function getChromaticChordForStep(
     patternId === 'minor_arp' ||
     patternId === 'dorian';
 
-  if (patternId === 'dom7_arp' || patternId === 'mixolydian') {
+  if (
+    patternId === 'dom7_arp' ||
+    patternId === 'mixolydian' ||
+    patternId === 'bebop_dom' ||
+    patternId === 'lydian_dom' ||
+    patternId === 'altered' ||
+    patternId === 'blues'
+  ) {
     return {
       label: `${keyId}7`,
       midis: [rootMidi, rootMidi + 4, rootMidi + 7, rootMidi + 10],
@@ -829,4 +976,298 @@ export function getChromaticChordForStep(
     label: `${keyId}maj`,
     midis: [rootMidi, rootMidi + 4, rootMidi + 7],
   };
+}
+
+const JIANPU_SEMITONE_MAP: Record<string, number> = {
+  '1': 0,
+  '#1': 1,
+  b2: 1,
+  '2': 2,
+  '#2': 3,
+  b3: 3,
+  '3': 4,
+  '4': 5,
+  '#4': 6,
+  b5: 6,
+  '5': 7,
+  '#5': 8,
+  b6: 8,
+  '6': 9,
+  '#6': 10,
+  b7: 10,
+  '7': 11,
+};
+
+/**
+ * 解析简谱数字乐句（如 "1 2 3 5 | b7 6 5 3" 或带高低音点 "'1" / ".5"）为半音偏移数组
+ */
+export function parseCustomLickOffsets(rawText: string): number[] {
+  const tokens = rawText
+    .replace(/[|,，;；]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const offsets: number[] = [];
+  for (const tok of tokens) {
+    let octShift = 0;
+    let body = tok.trim();
+    while (body.startsWith("'") || body.startsWith('^')) {
+      octShift += 12;
+      body = body.slice(1);
+    }
+    while (body.startsWith('.') || body.startsWith('_')) {
+      octShift -= 12;
+      body = body.slice(1);
+    }
+    while (body.endsWith("'")) {
+      octShift += 12;
+      body = body.slice(0, -1);
+    }
+    const base = JIANPU_SEMITONE_MAP[body];
+    if (base !== undefined) {
+      offsets.push(base + octShift);
+    }
+  }
+  return offsets;
+}
+
+/**
+ * 自定义乐句 12 调移调机：将用户输入的乐句自动映射到指定调性的最优半音阶孔位流
+ */
+export function buildCustomLickExercise(params: {
+  rawLick: string;
+  keyId: string;
+  harmonicaType: HarmonicaType;
+  harpKey: HarmonicaKey;
+  chromaticTuning?: ChromaticTuning;
+  customHolesC?: HarmonicaHole[];
+  fingeringStrategy?: ChromaticFingeringStrategy;
+  lowOctave?: boolean;
+}): ChromaticExerciseResult {
+  const {
+    rawLick,
+    keyId,
+    harmonicaType,
+    harpKey,
+    chromaticTuning = 'solo',
+    customHolesC,
+    fingeringStrategy = 'standard',
+    lowOctave = false,
+  } = params;
+
+  const keyInfo = CHROMATIC_12_KEYS.find((k) => k.id === keyId) ?? CHROMATIC_12_KEYS[0];
+  const effectiveType: HarmonicaType =
+    harmonicaType === 'chromatic12' ||
+    harmonicaType === 'chromatic14' ||
+    harmonicaType === 'chromatic16'
+      ? harmonicaType
+      : 'chromatic12';
+  const holes = getHarmonicaLayout(
+    effectiveType,
+    harpKey,
+    'richter',
+    chromaticTuning,
+    customHolesC
+  );
+  const midiMap = collectCandidatesByMidi(holes);
+  const allMidis = Array.from(midiMap.keys()).sort((a, b) => a - b);
+  const minMidi = allMidis[0] ?? 60;
+  const maxMidi = allMidis[allMidis.length - 1] ?? 96;
+
+  let startRoot = 60 + keyInfo.semitone;
+  if (lowOctave) {
+    while (startRoot - 12 >= minMidi) startRoot -= 12;
+  }
+  while (startRoot < minMidi) startRoot += 12;
+
+  const parsed = parseCustomLickOffsets(rawLick);
+  const offsets = parsed.length > 0 ? parsed : [0, 2, 4, 7, 9, 7, 4, 0];
+
+  let prevHole: number | null = null;
+  let prevIsDraw: boolean | null = null;
+  let slideCount = 0;
+  let missingCount = 0;
+
+  const notes: ChromaticScaleNote[] = offsets.map((off, idx) => {
+    let midi = startRoot + off;
+    while (midi > maxMidi) midi -= 12;
+    while (midi < minMidi) midi += 12;
+    const candidates = midiMap.get(midi);
+    const picked = pickBestCandidate(candidates, prevHole, prevIsDraw, fingeringStrategy);
+    if (picked) {
+      prevHole = picked.hole;
+      prevIsDraw = isDrawAction(picked.action);
+      if (picked.usesSlide) slideCount++;
+    } else {
+      missingCount++;
+    }
+    const enharmonicOptions: ChromaticHoleOption[] | undefined =
+      candidates && candidates.length > 1
+        ? candidates.map((c) => ({
+            hole: c.hole,
+            holeLabel: c.holeLabel,
+            action: c.action,
+            actionLabel: formatActionShort(c.action),
+            usesSlide: c.usesSlide,
+          }))
+        : undefined;
+    const alt =
+      picked && candidates && candidates.length > 1
+        ? candidates.find((c) => c.hole !== picked.hole || c.action !== picked.action)
+        : undefined;
+    const nextOff = offsets[idx + 1];
+    const direction: 'up' | 'down' | 'peak' =
+      nextOff === undefined ? 'peak' : nextOff >= off ? 'up' : 'down';
+    return {
+      index: idx,
+      midi,
+      noteName: midiToNoteName(midi),
+      hole: picked?.hole ?? null,
+      holeLabel: picked?.holeLabel ?? '?',
+      action: picked?.action ?? null,
+      actionLabel: picked ? formatActionShort(picked.action) : '缺音',
+      usesSlide: picked?.usesSlide ?? false,
+      direction,
+      enharmonicAlt: alt ? `可换 ${alt.holeLabel}孔${formatActionShort(alt.action)}` : undefined,
+      enharmonicOptions,
+    };
+  });
+
+  const totalNotes = notes.length;
+  const slideRatio = totalNotes > 0 ? Math.round((slideCount / totalNotes) * 100) : 0;
+  const { reversals: breathReversals, hotspotIndices: breathReversalIndices } = analyzeBreathFlow(notes);
+
+  return {
+    keyId: keyInfo.id,
+    patternId: 'major',
+    rangeMode: lowOctave ? 'low_oct' : '1oct',
+    notes,
+    totalNotes,
+    slideCount,
+    slideRatio,
+    missingCount,
+    breathReversals,
+    breathReversalIndices,
+  };
+}
+
+export interface GuideTonePrompt {
+  keyId: string;
+  chordLabel: string;
+  quality: 'maj7' | 'm7' | '7';
+  targetDegree: '3' | '7';
+  targetMidi: number;
+  targetNoteName: string;
+  chordMidis: number[];
+}
+
+/**
+ * 生成「听音辨调 / 和弦导音盲吹」随机题目（任意 12 调和弦 + 3音/7音目标）
+ */
+export function generateGuideTonePrompt(
+  preferredKeyId?: string,
+  keyPool?: string[]
+): GuideTonePrompt {
+  const pool =
+    keyPool && keyPool.length > 0
+      ? CHROMATIC_12_KEYS.filter((k) => keyPool.includes(k.id))
+      : CHROMATIC_12_KEYS;
+  const keyInfo =
+    (preferredKeyId
+      ? CHROMATIC_12_KEYS.find((k) => k.id === preferredKeyId)
+      : undefined) ??
+    pool[Math.floor(Math.random() * pool.length)] ??
+    CHROMATIC_12_KEYS[0];
+  const qualities: Array<'maj7' | 'm7' | '7'> = ['maj7', 'm7', '7'];
+  const quality = qualities[Math.floor(Math.random() * qualities.length)];
+  const targetDegree: '3' | '7' = Math.random() < 0.5 ? '3' : '7';
+
+  const rootMidi = 48 + keyInfo.semitone; // 和弦低音区
+  const thirdInterval = quality === 'm7' ? 3 : 4;
+  const seventhInterval = quality === 'maj7' ? 11 : 10;
+  const chordMidis = [
+    rootMidi,
+    rootMidi + thirdInterval,
+    rootMidi + 7,
+    rootMidi + seventhInterval,
+  ];
+
+  // 目标吹奏音放在中音 C4-B4 附近
+  const targetMidi =
+    60 +
+    ((keyInfo.semitone + (targetDegree === '3' ? thirdInterval : seventhInterval)) % 12);
+
+  return {
+    keyId: keyInfo.id,
+    chordLabel: `${keyInfo.id}${quality}`,
+    quality,
+    targetDegree,
+    targetMidi,
+    targetNoteName: midiToNoteName(targetMidi),
+    chordMidis,
+  };
+}
+
+/**
+ * 选出最久未复习的 N 个调性（按 lastPracticedAt 升序；若已练调不足则由未练调补足）
+ */
+export function selectStaleKeys(
+  masteryMap: Record<string, { completions: number; lastPracticedAt?: number }>,
+  patternId: ChromaticPatternId,
+  count = 3
+): string[] {
+  const practiced = CHROMATIC_12_KEYS.filter(
+    (k) => (masteryMap[`${k.id}:${patternId}`]?.completions ?? 0) > 0
+  ).sort(
+    (a, b) =>
+      (masteryMap[`${a.id}:${patternId}`]?.lastPracticedAt ?? 0) -
+      (masteryMap[`${b.id}:${patternId}`]?.lastPracticedAt ?? 0)
+  );
+  const picked = practiced.slice(0, count).map((k) => k.id);
+  if (picked.length < count) {
+    for (const k of CHROMATIC_12_KEYS) {
+      if (!picked.includes(k.id)) picked.push(k.id);
+      if (picked.length >= count) break;
+    }
+  }
+  return picked;
+}
+
+/**
+ * 生成一组 II-V 连续导音解决题（iim7 的 7 音 -> V7 的 3 音半音解决）
+ */
+export function generateIiVGuidePair(keyPool?: string[]): [GuideTonePrompt, GuideTonePrompt] {
+  const pool =
+    keyPool && keyPool.length > 0
+      ? CHROMATIC_12_KEYS.filter((k) => keyPool.includes(k.id))
+      : CHROMATIC_12_KEYS;
+  const targetKey = pool[Math.floor(Math.random() * pool.length)] ?? CHROMATIC_12_KEYS[0];
+  const iiSemi = (targetKey.semitone + 2) % 12;
+  const vSemi = (targetKey.semitone + 7) % 12;
+  const iiKey = CHROMATIC_12_KEYS.find((k) => k.semitone === iiSemi) ?? CHROMATIC_12_KEYS[2];
+  const vKey = CHROMATIC_12_KEYS.find((k) => k.semitone === vSemi) ?? CHROMATIC_12_KEYS[7];
+
+  const iiTargetMidi = 60 + ((iiSemi + 10) % 12);
+  const vTargetMidi = 60 + ((vSemi + 4) % 12);
+
+  return [
+    {
+      keyId: iiKey.id,
+      chordLabel: `${iiKey.id}m7`,
+      quality: 'm7',
+      targetDegree: '7',
+      targetMidi: iiTargetMidi,
+      targetNoteName: midiToNoteName(iiTargetMidi),
+      chordMidis: [48 + iiSemi, 48 + iiSemi + 3, 48 + iiSemi + 7, 48 + iiSemi + 10],
+    },
+    {
+      keyId: vKey.id,
+      chordLabel: `${vKey.id}7`,
+      quality: '7',
+      targetDegree: '3',
+      targetMidi: vTargetMidi,
+      targetNoteName: midiToNoteName(vTargetMidi),
+      chordMidis: [48 + vSemi, 48 + vSemi + 4, 48 + vSemi + 7, 48 + vSemi + 10],
+    },
+  ];
 }

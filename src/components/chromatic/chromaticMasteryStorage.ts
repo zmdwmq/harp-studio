@@ -7,6 +7,13 @@ import {
 
 export const MASTERY_STORAGE_KEY = 'harpstudio_chromatic_mastery_v1';
 export const TEMPLATES_STORAGE_KEY = 'harpstudio_chromatic_templates_v1';
+export const CUSTOM_LICKS_STORAGE_KEY = 'harpstudio_chromatic_licks_v1';
+
+export interface CustomLickPreset {
+  id: string;
+  label: string;
+  text: string;
+}
 
 export interface MasteryRecord {
   bestAccuracy: number;
@@ -87,6 +94,25 @@ export function loadChromaticTemplates(): ChromaticPracticeTemplate[] {
     return [...DEFAULT_CHROMATIC_TEMPLATES, ...custom];
   } catch {
     return DEFAULT_CHROMATIC_TEMPLATES;
+  }
+}
+
+export function loadCustomLicks(): CustomLickPreset[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_LICKS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CustomLickPreset[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomLicks(licks: CustomLickPreset[]): void {
+  try {
+    localStorage.setItem(CUSTOM_LICKS_STORAGE_KEY, JSON.stringify(licks));
+  } catch {
+    // ignore
   }
 }
 

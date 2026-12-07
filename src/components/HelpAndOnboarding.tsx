@@ -18,7 +18,7 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 动态简谱支持导入 .mid/.midi 文件、卡点等音、压音复盘曲线，以及 Space 启停 / R 重练 / 蓝牙踏板切歌！',
     '💡 开启「听音找孔 & 压音肌肉记忆训练」插件，可专项练习压音与推杆并生成弱项孔位准确率热力图。',
     '💡 录音前可先点「采样底噪」提取环境噪声；多轨机架支持「降噪」「修音(框选静音/裁剪/消咔哒)」「Pan声像」与 -14 LUFS 导出标准化！',
-    '💡 「半音阶 12 调」插件支持 12 调×音阶热力矩阵、点击卡片切换同音异孔、连续推杆轨迹线、Swing 律动、转调突击与日常套餐模板！',
+    '💡 「半音阶 12 调」现已支持 27 种音阶/布鲁斯/爵士模式、乐句 12 调移调机、和弦导音盲吹、16 孔倍低音专项、Walking Bass 伴奏与生疏调复习！',
     '💡 节拍器点击 LED 可自定义强/弱/静音拍，支持 Tap 测速、静音稳拍盲打、自动阶梯提速、2/4 反拍与同步伴奏倍速！',
     '💡 「实时扒谱」插件可把即兴吹奏实时转写为简谱与 B/D 孔位，并一键发送到动态简谱反复跟吹！',
     '💡 桌面端可直接将 MP3/WAV/FLAC 伴奏文件拖入窗口加载，点击口琴孔位或音阶卡片均可直接试听音高！',
@@ -38,7 +38,7 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 Follow-Along supports .mid/.midi import, Wait-for-Note mode, Pitch Replay curves, and Space/R/Bluetooth pedal shortcuts.',
     '💡 Try the Ear Training & Bend Muscle Memory plugin to drill bends/slides and track your per-hole accuracy heatmap.',
     '💡 Sample room noise before recording; the rack offers FFT Denoise, Waveform Edit (Silence/Trim/De-Click), Pan (L/C/R), and -14 LUFS export normalization!',
-    '💡 Chromatic 12-Key Mastery now features a 12-key matrix, tap-to-swap enharmonic fingerings, slide trails, Swing feel, modulation sprints & daily templates!',
+    '💡 Chromatic 12-Key now offers 27 patterns (Blues/Bebop/Rhythm), a 12-key Lick Transposer, Guide-Tone ear drills, 16-hole low-octave focus, Walking Bass & stale-key review!',
     '💡 Click Metronome LEDs to customize accents/mutes; try Tap Tempo, Gap Click mute bars, Speed Trainer auto-ramp, 2/4 backbeat & backing tempo sync!',
     '💡 Live Tab Transcriber turns your live harmonica playing into Jianpu & B/D hole tabs and sends them straight to Follow-Along!',
     '💡 Drag and drop MP3/WAV/FLAC files anywhere onto the desktop window to load a backing track, or click any hole/note card to audition its pitch!',
@@ -58,7 +58,7 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 動的譜面は .mid/.midi 読込、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応しています。',
     '💡 「聴音・ベンド記憶トレーニング」プラグインで弱点ホールの命中率ヒートマップを確認できます。',
     '💡 「ノイズ採取」後のFFTノイズ除去、波形範囲のミュート/トリム/クリック除去、L/Rパン、-14 LUFS書き出しに対応！',
-    '💡 「クロマチック12キー基礎」は12キー×音階マトリクス、異名同音運指切替、連続スライド線、Swing、転調訓練＆マイテンプレートに対応！',
+    '💡 「クロマチック12キー基礎」は27種パターン、フレーズ12キー移調機、ガイドトーン盲吹き、16穴低音域特化、Walking Bass伴奏＆復習機能を搭載！',
     '💡 メトロノームLEDクリックで強弱/ミュート設定可能！Tap計測、ミュート小節練習、自動ステップ加速、2/4バックビート＆伴奏速度同期も搭載！',
     '💡 「リアルタイム採譜」プラグインで演奏を即座に数字譜・B/D穴番号へ文字起こしし、動的譜面へ送信できます！',
     '💡 デスクトップ版はMP3/WAV/FLACをウィンドウへドラッグ＆ドロップで伴奏読込でき、ホールや音符カードをクリックして試聴できます！',
@@ -312,17 +312,17 @@ export const HelpModal: React.FC<{
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
               {isEn
-                ? '4. Latency Calibration, Count-in & Video Export'
+                ? '4. Studio Recording, Calibration & Video Export'
                 : isJa
-                  ? '4. 遅延補正・カウントイン・動画書き出し'
-                  : '四、录音延迟校准、预备拍与一键出片'}
+                  ? '4. 録音強化・遅延補正・動画書き出し'
+                  : '四、专业录音、延迟校准、预录与一键出片'}
             </h3>
             <p>
               {isEn
-                ? 'Enable 1-bar Count-in for hands-ready recording. Click "Auto Calibrate" to measure speaker-to-mic loopback latency so overdubs align automatically, or use A-B Punch-In (2s pre-roll) to fix a single bar. Click "Video" to render a 720p WebM video (automatically overlays scrolling Jianpu & lyrics when Follow-Along is active).'
+                ? 'Select input channels (Ch1/Ch2/Mix) and WASAPI buffer size (128/256/512) in Settings. Use "Gain Check (3s)" to verify mic headroom, toggle "2s Pre-record" to catch missed starts, and enable non-destructive Noise Gate. Enable Count-in or "Auto Calibrate" to align overdubs, use "A-B Punch-In" to fix a single phrase, or run "Loop Take" to record multiple passes automatically. Recorded tracks display a live waveform strip and save your hole/bend pitch trajectory. Click "Video" to render a 720p WebM video.'
                 : isJa
-                  ? '「カウントイン (1小節)」や「自動補正」で重ね録りを自動整列でき、「A-Bパンチイン」で失敗した小節だけを再録音できます。「動画」ボタンで720p動画を書き出し、動的譜面表示中はカラオケ字幕も自動合成されます。'
-                  : '勾选「预备拍 (1小节)」与「一键校准」可自动对齐叠录延迟；高级模式支持「A-B 局部补录」（先播 A 点前 2 秒预滚，到点自动切入并在 B 点停止）。点击「视频」可一键导出带动态孔位高亮的 720p WebM 视频（加载动态简谱时自动叠加滚动简谱与歌词字幕）。'}
+                  ? '「設定」で入力チャンネル（Ch1/Ch2/Mix）とWASAPIバッファ（128/256/512）を選択できます。「音量チェック(3s)」で適正入力を確認し、「2秒プリレコード」や非破壊ノイズゲートも利用可能。カウントイン・自動遅延補正・A-Bパンチインに加え、A-B区間の連続「ループTake録音」、リアルタイム録音波形、演奏孔位置の軌跡保存、720p WebM動画書き出しに対応しています。'
+                  : '在右上角「全局设置」可切换声卡输入通道（Ch1/Ch2/Mix）与 WASAPI 缓冲帧数（128/256/512）。录音面板支持「3秒试音定标」、「2秒预录缓冲」、非破坏性降噪门与 Cue 监听音量调节；勾选「预备拍」与「一键校准」可自动对齐叠录延迟，高级模式支持「A-B 局部补录」与「循环多遍叠录 (Loop Take)」，录音时显示实时波形并自动保存吹奏孔位轨迹至工程。点击「720p视频」可一键出片。'}
             </p>
           </section>
 
@@ -370,10 +370,10 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Open "Chromatic 12-Key" to practice 21 patterns (Major/Minor, 3rds/4ths/6ths/Octaves, Jazz ii-V-I, Slide Trills, Modulation Sprint) across all 12 keys with a 12×6 Mastery Matrix, tap-to-swap enharmonic fingerings, slide-hold trails, Swing & metronome pulse, live slide hints, post-run mistake review, best BPM tracking, daily templates, and "Send to Follow-Along". On desktop, drag & drop audio files anywhere to load backing tracks, and click any hole to audition its pitch.'
+                ? 'Open "Chromatic 12-Key" to practice 27 patterns (Major/Minor, Blues, Bebop, Lydian b7, Altered, 12-Bar Blues, Rhythm Bridge, ii-V-I, Slide Trills, Modulation Sprint) across all 12 keys—including 14/16-hole Low-Octave focus, 4-beat count-in, Walking Bass + Comping backing, breath-reversal alerts, a custom Jianpu Lick Transposer (supports \'/./b/#), Guide-Tone ear drills, and stale-key review. Press F for Focus Stage or ? for keyboard shortcuts.'
                 : isJa
-                  ? '「クロマチック12キー」では全12キーで21種のパターン（音階・音程跳躍・ii-V-I・スライド装飾音・転調訓練）を練習可能。12×6マトリクス、音符クリックによる異名同音運指切替、連続スライド線、Swing拍・メトロノームパルス、ミス復習、最高BPM記録、マイテンプレート保存、動的譜面への送信に対応しています。'
-                  : '在「半音阶 12 调」选项卡中，可练习全部 12 个调的 21 种音型（大/小调、三/四/六/八度模进、爵士 ii-V-I 与导音解决、推杆装饰滑奏、4 调转调视奏突击）；支持 12 调 × 6 核心音阶热力矩阵、点击卡片切换同音异孔指法、连续推杆轨迹连线、Straight/Swing 律动与节拍器脉冲、练后推杆错题复盘、单调最高 BPM 记录、日常练习模板收藏及一键「去跟吹」。桌面端支持拖入音频加载伴奏，点击琴孔或卡片即可试听。'}
+                  ? '「クロマチック12キー」では全12キーで27種のパターン（ブルース・ビバップ・リディアンb7・オルタード・12小節ブルース・Rhythmブリッジ等）を練習可能。14/16穴の倍低音域特化、4拍カウントイン、Walking Bass伴奏、呼吸反転ヒント、カスタム数字譜フレーズ移調機（\'/./b/#対応）、和音ガイドトーン盲吹き、未復習キー抽出に対応。Fキーで集中ステージ、?キーでショートカット一覧を開けます。'
+                  : '在「半音阶 12 调」选项卡中，可练习全部 12 个调的 27 种音型（含 Blues、Bebop、Lydian b7、Altered、12 小节布鲁斯、Rhythm 桥段、ii-V-I、推杆滑奏、4 调转调突击）；支持 14/16 孔「倍低音」专项、4 拍预备拍、Walking Bass + Comping 伴奏、吹吸反转卡点标示与一键顺滑、自定义简谱乐句 12 调移调机（支持 \' 高音 / . 低音 / b / #）直接开练或 12 调滚练、和弦 3/7 导音盲吹训练、以及超过 7 天未练的「复习生疏 3 调」。按 F 可切换专注舞台，按 ? 可查看全部快捷键。'}
             </p>
           </section>
 

@@ -14,9 +14,14 @@ import {
   Square,
   Copy,
   X,
+  Maximize2,
+  Minimize2,
+  Keyboard,
+  Sparkles,
 } from 'lucide-react';
 import { invokeTauriCommand, isTauriRuntime } from '../adapters/platformAdapter';
 import { AudioInputDevice, AudioOutputDevice, MeterAndPitchFrame } from '../audio/AudioEngine';
+import { InputChannelMode } from '../audio/recorderWorklet';
 import {
   ChromaticTuning,
   DiatonicTuning,
@@ -75,7 +80,16 @@ interface HeaderBarProps {
   midiDeviceCount?: number;
   audioBackend?: 'webaudio' | 'wasapi';
   onChangeAudioBackend?: (backend: 'webaudio' | 'wasapi') => void;
+  inputChannelMode?: InputChannelMode;
+  onChangeInputChannelMode?: (mode: InputChannelMode) => void;
+  wasapiBufferFrames?: number;
+  onChangeWasapiBufferFrames?: (frames: number) => void;
   onOpenHelp: () => void;
+  focusStage?: boolean;
+  onToggleFocusStage?: () => void;
+  reducedMotion?: boolean;
+  onToggleReducedMotion?: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
@@ -115,7 +129,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   midiDeviceCount = 0,
   audioBackend = 'webaudio',
   onChangeAudioBackend,
+  inputChannelMode = 'ch1',
+  onChangeInputChannelMode,
+  wasapiBufferFrames = 0,
+  onChangeWasapiBufferFrames,
   onOpenHelp,
+  focusStage = false,
+  onToggleFocusStage,
+  reducedMotion = false,
+  onToggleReducedMotion,
+  onOpenShortcuts,
 }) => {
   const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | null>(null);
   const [prefsAlign, setPrefsAlign] = React.useState<'left' | 'right'>('right');
@@ -415,6 +438,22 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
       {/* 右侧：快捷功能图标与音频/偏好设置弹窗 */}
       <div className="flex flex-wrap items-center gap-1.5">
+        {onToggleFocusStage && (
+          <button
+            type="button"
+            onClick={onToggleFocusStage}
+            title={focusStage ? '退出专注舞台模式 (F)' : '专注练琴舞台：隐藏右侧台并压缩伴奏条 (F)'}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs transition ${
+              focusStage
+                ? 'border-sky-400 bg-sky-500/20 text-sky-300'
+                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400 hover:text-sky-300'
+            }`}
+          >
+            {focusStage ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+            <span className="hidden 2xl:inline">{focusStage ? '退出专注' : '专注舞台'}</span>
+          </button>
+        )}
+
         <button
           onClick={onOpenPlugins}
           title={t.pluginsBtn}
@@ -527,6 +566,37 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 </label>
               )}
 
+              {isTauri && audioBackend === 'wasapi' && onChangeWasapiBufferFrames && (
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-400">WASAPI 缓冲帧数 (低延迟调节)</span>
+                  <select
+                    value={wasapiBufferFrames}
+                    onChange={(e) => onChangeWasapiBufferFrames(Number(e.target.value))}
+                    className="w-full rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-200"
+                  >
+                    <option value={0}>系统默认 (最稳)</option>
+                    <option value={512}>512 samples (~10.7ms)</option>
+                    <option value={256}>256 samples (~5.3ms)</option>
+                    <option value={128}>128 samples (~2.7ms 超低延迟)</option>
+                  </select>
+                </label>
+              )}
+
+              {onChangeInputChannelMode && (
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-400">声卡输入通道</span>
+                  <select
+                    value={inputChannelMode}
+                    onChange={(e) => onChangeInputChannelMode(e.target.value as InputChannelMode)}
+                    className="w-full rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-xs text-slate-200"
+                  >
+                    <option value="ch1">通道 1 (左声道 / 单声道默认)</option>
+                    <option value="ch2">通道 2 (右声道 / 双口声卡 Input 2)</option>
+                    <option value="mix">立体声混合 (Ch1 + Ch2 平均)</option>
+                  </select>
+                </label>
+              )}
+
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <label className="block space-y-1">
                   <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
@@ -583,6 +653,43 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   {midiDeviceCount > 0 ? `已连 ${midiDeviceCount} 台` : '配置'}
                 </span>
               </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                {onToggleReducedMotion && (
+                  <button
+                    type="button"
+                    onClick={onToggleReducedMotion}
+                    className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] transition ${
+                      reducedMotion
+                        ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                        : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Sparkles className="h-3 w-3" />
+                      减弱动效
+                    </span>
+                    <span>{reducedMotion ? '开' : '关'}</span>
+                  </button>
+                )}
+
+                {onOpenShortcuts && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onOpenShortcuts();
+                    }}
+                    className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Keyboard className="h-3 w-3 text-sky-400" />
+                      快捷键
+                    </span>
+                    <kbd className="rounded bg-slate-800 px-1 font-mono text-[10px] text-slate-300">?</kbd>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

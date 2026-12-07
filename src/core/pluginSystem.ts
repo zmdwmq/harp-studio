@@ -40,7 +40,7 @@ export interface PluginMetronomePreset {
   bpm: number;
   beatsPerBar: number;
   subdivision: 'quarter' | 'eighth' | 'triplet' | 'sixteenth' | 'swing';
-  sound?: 'electronic' | 'woodblock' | 'drumkit' | 'cowbell';
+  sound?: 'electronic' | 'woodblock' | 'drumkit' | 'cowbell' | 'shaker' | 'voice';
 }
 
 export interface PluginAction {

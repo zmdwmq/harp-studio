@@ -30,7 +30,7 @@ import {
 import { NoiseGateProcessor } from '../core/noiseGate';
 import { encodeWav } from '../core/wavEncoder';
 import { encodeMp3 } from '../core/mp3Encoder';
-import { HarpProjectFile } from '../core/projectSerializer';
+import { HarpProjectFile, RecordedPitchPoint } from '../core/projectSerializer';
 import {
   computeWaveformPeaks,
   deserializeEngineProject,
@@ -50,6 +50,9 @@ import {
   wasapiListOutputDevices,
   wasapiPlayTestTone,
   wasapiPollMeterFrame,
+  wasapiSetBufferFrames,
+  wasapiSetInputChannelMode,
+  wasapiSetPreRecordEnabled,
   wasapiStartCapture,
   wasapiStartRecording,
   wasapiStopCapture,
@@ -59,13 +62,22 @@ import {
   BeatAccentLevel,
   Metronome,
   MetronomeBeatMeta,
+  MetronomeGroovePattern,
+  MetronomePolyrhythm,
   MetronomeSound,
   MetronomeSubdivision,
   MetronomeTrainerConfig,
   getDefaultBeatPattern,
 } from './Metronome';
-import { applyTrackFadeEnvelope, renderOfflineMix } from './mixRenderer';
-import { createRecorderWorkletNode, ensureRecorderWorklet } from './recorderWorklet';
+import { estimateBpmFromPcm } from '../core/metronomePresets';
+import { applyNoiseGateToBuffer, applyTrackFadeEnvelope, renderOfflineMix } from './mixRenderer';
+import {
+  InputChannelMode,
+  createRecorderWorkletNode,
+  ensureRecorderWorklet,
+  flushRecorderWorklet,
+  setRecorderChannelMode,
+} from './recorderWorklet';
 import {
   createPitchShifterNode,
   ensurePitchShifterWorklet,
@@ -76,6 +88,8 @@ export { getDefaultBeatPattern };
 export type {
   BeatAccentLevel,
   MetronomeBeatMeta,
+  MetronomeGroovePattern,
+  MetronomePolyrhythm,
   MetronomeSound,
   MetronomeSubdivision,
   MetronomeTrainerConfig,
@@ -123,6 +137,7 @@ export interface HarpTrackMeta {
   fadeOutMs: number;
   durationSec: number;
   peaks: number[];
+  pitchTrack?: RecordedPitchPoint[];
 }
 
 interface InternalHarpTrack extends HarpTrackMeta {
@@ -171,12 +186,22 @@ export class AudioEngine {
   );
   private activePreset: DspPreset = { ...BUILTIN_DSP_PRESETS.bright_folk };
   private monitorEnabled = false;
+  private monitorVolume = 1.0;
   private backingVolume = 0.75;
   private tempoRate = 1.0;
   private pitchSemitones = 0;
   private loopEnabled = false;
   private loopA = 0;
   private loopB = 0;
+
+  private preRecordEnabled = false;
+  private preRecordChunks: Float32Array[] = [];
+  private preRecordTotalSamples = 0;
+  private recordingStartPerfMs = 0;
+  private lastPitchLogPerfMs = 0;
+  private recordedPitchFrames: RecordedPitchPoint[] = [];
+  private liveRecordingPeaks: number[] = [];
+  private wasapiBufferFrames = 0;
 
   // 口琴识别配置
   private harmonicaType: HarmonicaType = 'diatonic10';
@@ -190,6 +215,7 @@ export class AudioEngine {
   private noiseProfile: Float32Array | null = null;
   private exportLoudnessNormalize = true;
   private audioBackend: 'webaudio' | 'wasapi' = 'webaudio';
+  private inputChannelMode: InputChannelMode = 'ch1';
   private wasapiPollTimer: number | null = null;
   private latestWasapiFrame: NativeMeterFrame | null = null;
 
@@ -302,6 +328,24 @@ export class AudioEngine {
     return this.audioBackend;
   }
 
+  setInputChannelMode(mode: InputChannelMode): void {
+    this.inputChannelMode = mode;
+    if (
+      this.recorderNode &&
+      typeof AudioWorkletNode !== 'undefined' &&
+      this.recorderNode instanceof AudioWorkletNode
+    ) {
+      setRecorderChannelMode(this.recorderNode, mode);
+    }
+    if (isTauriRuntime()) {
+      void wasapiSetInputChannelMode(mode);
+    }
+  }
+
+  getInputChannelMode(): InputChannelMode {
+    return this.inputChannelMode;
+  }
+
   async startMic(deviceId?: string): Promise<void> {
     this.stopMic();
     const ctx = this.ensureContext();
@@ -309,6 +353,9 @@ export class AudioEngine {
       await ctx.resume();
     }
     if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      await wasapiSetInputChannelMode(this.inputChannelMode);
+      await wasapiSetBufferFrames(this.wasapiBufferFrames);
+      await wasapiSetPreRecordEnabled(this.preRecordEnabled);
       await wasapiStartCapture(deviceId);
       this.wasapiPollTimer = window.setInterval(() => {
         void wasapiPollMeterFrame()
@@ -337,33 +384,62 @@ export class AudioEngine {
     this.analyser.fftSize = 2048;
 
     this.monitorGain = ctx.createGain();
-    this.monitorGain.gain.value = this.monitorEnabled ? 1.0 : 0;
+    this.monitorGain.gain.value = this.monitorEnabled ? this.monitorVolume : 0;
 
     this.dspHandle = createDspChain(ctx, this.activePreset);
 
     const silentGain = ctx.createGain();
     silentGain.gain.value = 0;
 
+    const pushPreRecordChunk = (samples: Float32Array) => {
+      if (!this.preRecordEnabled) return;
+      this.preRecordChunks.push(samples);
+      this.preRecordTotalSamples += samples.length;
+      const maxSamples = Math.floor(ctx.sampleRate * 2.1);
+      while (this.preRecordTotalSamples > maxSamples && this.preRecordChunks.length > 0) {
+        const dropped = this.preRecordChunks.shift();
+        if (dropped) this.preRecordTotalSamples -= dropped.length;
+      }
+    };
+
     const workletRec = workletReady
-      ? createRecorderWorkletNode(ctx, (samples) => {
-          if (this.isCalibrating) {
-            this.calibratingChunks.push(samples);
-          } else if (this.isRecording) {
-            this.recordedChunks.push(this.noiseGate.process(samples, ctx.sampleRate));
-          }
-        })
+      ? createRecorderWorkletNode(
+          ctx,
+          (samples) => {
+            if (this.isCalibrating) {
+              this.calibratingChunks.push(samples);
+            } else if (this.isRecording) {
+              // 仅采集纯干声 PCM，降噪门在播放/导出阶段非破坏性应用
+              this.recordedChunks.push(samples);
+            } else {
+              pushPreRecordChunk(samples);
+            }
+          },
+          this.inputChannelMode
+        )
       : null;
 
     if (workletRec) {
       this.recorderNode = workletRec;
     } else {
-      const legacyNode = ctx.createScriptProcessor(2048, 1, 1);
+      const legacyNode = ctx.createScriptProcessor(2048, 2, 1);
       legacyNode.onaudioprocess = (e) => {
+        const ch0 = e.inputBuffer.getChannelData(0);
+        const ch1 = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : ch0;
+        const out = new Float32Array(ch0.length);
+        if (this.inputChannelMode === 'ch2') {
+          out.set(ch1);
+        } else if (this.inputChannelMode === 'mix' && e.inputBuffer.numberOfChannels > 1) {
+          for (let i = 0; i < ch0.length; i++) out[i] = 0.5 * (ch0[i] + ch1[i]);
+        } else {
+          out.set(ch0);
+        }
         if (this.isCalibrating) {
-          this.calibratingChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+          this.calibratingChunks.push(out);
         } else if (this.isRecording) {
-          const raw = new Float32Array(e.inputBuffer.getChannelData(0));
-          this.recordedChunks.push(this.noiseGate.process(raw, ctx.sampleRate));
+          this.recordedChunks.push(out);
+        } else {
+          pushPreRecordChunk(out);
         }
       };
       this.recorderNode = legacyNode;
@@ -426,8 +502,48 @@ export class AudioEngine {
   setMonitorEnabled(enabled: boolean): void {
     this.monitorEnabled = enabled;
     if (this.monitorGain) {
-      this.monitorGain.gain.value = enabled ? 1.0 : 0;
+      this.monitorGain.gain.value = enabled ? this.monitorVolume : 0;
     }
+  }
+
+  setMonitorVolume(vol: number): void {
+    this.monitorVolume = Math.max(0, Math.min(1.5, vol));
+    if (this.monitorGain && this.monitorEnabled) {
+      this.monitorGain.gain.value = this.monitorVolume;
+    }
+  }
+
+  getMonitorVolume(): number {
+    return this.monitorVolume;
+  }
+
+  setPreRecordEnabled(enabled: boolean): void {
+    this.preRecordEnabled = enabled;
+    if (!enabled) {
+      this.preRecordChunks = [];
+      this.preRecordTotalSamples = 0;
+    }
+    if (isTauriRuntime()) {
+      void wasapiSetPreRecordEnabled(enabled);
+    }
+  }
+
+  getPreRecordEnabled(): boolean {
+    return this.preRecordEnabled;
+  }
+
+  async setWasapiBufferFrames(frames: number, activeDeviceId?: string): Promise<void> {
+    this.wasapiBufferFrames = frames;
+    if (isTauriRuntime()) {
+      await wasapiSetBufferFrames(frames);
+      if (this.audioBackend === 'wasapi' && this.wasapiPollTimer !== null) {
+        await this.startMic(activeDeviceId);
+      }
+    }
+  }
+
+  getLiveRecordingPeaks(): number[] {
+    return this.liveRecordingPeaks;
   }
 
   setHarmonicaConfig(
@@ -464,12 +580,38 @@ export class AudioEngine {
     subdivision?: MetronomeSubdivision;
     sound?: MetronomeSound;
     volume?: number;
+    pan?: number;
+    forceMute?: boolean;
     beatPattern?: BeatAccentLevel[];
     gapPlayBars?: number;
     gapMuteBars?: number;
+    randomDropRate?: number;
+    swingRatio?: number;
+    subVolumeRatio?: number;
+    groovePattern?: MetronomeGroovePattern;
+    customGrooveMask?: number[];
+    polyrhythm?: MetronomePolyrhythm;
     trainer?: Partial<MetronomeTrainerConfig>;
   }): void {
     this.metronome.configure(() => this.ensureContext(), opts);
+  }
+
+  resyncMetronomeBeatOne(offsetMs = 0): void {
+    this.metronome.resyncBeatOne(() => this.ensureContext(), offsetMs);
+  }
+
+  nudgeMetronomeMs(deltaMs: number): void {
+    this.metronome.nudgeMs(() => this.ensureContext(), deltaMs);
+  }
+
+  playMetronomeGoalChime(): void {
+    this.metronome.playGoalChime(() => this.ensureContext());
+  }
+
+  estimateBackingBpm(): number | null {
+    if (!this.backingBuffer) return null;
+    const ch = this.backingBuffer.getChannelData(0);
+    return estimateBpmFromPcm(ch, this.backingBuffer.sampleRate);
   }
 
   setLatencyCompensationMs(ms: number): void {
@@ -506,10 +648,11 @@ export class AudioEngine {
     latencyMs?: number;
     reason?: 'no_mic' | 'no_signal';
   }> {
-    if (!this.micStream || !this.ctx) {
+    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
+    if (!useWasapi && (!this.micStream || !this.ctx)) {
       return { ok: false, reason: 'no_mic' };
     }
-    const ctx = this.ctx;
+    const ctx = this.ensureContext();
     if (ctx.state === 'suspended') {
       await ctx.resume();
     }
@@ -518,6 +661,18 @@ export class AudioEngine {
     this.isCalibrating = true;
     const t0 = ctx.currentTime + 0.18;
     const clickOffsetsSec = [0, 0.42, 0.84];
+
+    if (useWasapi) {
+      try {
+        await wasapiStartRecording();
+      } catch {
+        this.isCalibrating = false;
+        return { ok: false, reason: 'no_mic' };
+      }
+    }
+
+    let merged: Float32Array;
+    let sr = ctx.sampleRate;
 
     try {
       for (const dt of clickOffsetsSec) {
@@ -539,18 +694,29 @@ export class AudioEngine {
       this.isCalibrating = false;
     }
 
-    const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
-    if (totalLen === 0) return { ok: false, reason: 'no_signal' };
-
-    const merged = new Float32Array(totalLen);
-    let pos = 0;
-    for (const chunk of this.calibratingChunks) {
-      merged.set(chunk, pos);
-      pos += chunk.length;
+    if (useWasapi) {
+      try {
+        const payload = await wasapiStopRecording();
+        if (!payload.samples.length || payload.sampleRate <= 0) {
+          return { ok: false, reason: 'no_signal' };
+        }
+        merged = new Float32Array(payload.samples);
+        sr = payload.sampleRate;
+      } catch {
+        return { ok: false, reason: 'no_signal' };
+      }
+    } else {
+      const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
+      if (totalLen === 0) return { ok: false, reason: 'no_signal' };
+      merged = new Float32Array(totalLen);
+      let pos = 0;
+      for (const chunk of this.calibratingChunks) {
+        merged.set(chunk, pos);
+        pos += chunk.length;
+      }
+      this.calibratingChunks = [];
     }
-    this.calibratingChunks = [];
 
-    const sr = ctx.sampleRate;
     const noiseSamples = Math.min(merged.length, Math.floor(sr * 0.12));
     let noisePeak = 0;
     for (let i = 0; i < noiseSamples; i++) {
@@ -697,7 +863,12 @@ export class AudioEngine {
         if (bufOffset >= track.buffer.duration) continue;
 
         const tSrc = ctx.createBufferSource();
-        tSrc.buffer = track.buffer;
+        tSrc.buffer = applyNoiseGateToBuffer(
+          ctx,
+          track.buffer,
+          this.noiseGate.isEnabled(),
+          this.noiseGate.getThresholdDb()
+        );
         const dsp = createDspChain(ctx, this.getPresetById(track.presetId));
         const tGain = ctx.createGain();
         const startAt = ctx.currentTime + whenOffset;
@@ -778,6 +949,15 @@ export class AudioEngine {
   startRecording(withPlayAlong: boolean): void {
     this.ensureContext();
     this.recordedChunks = [];
+    if (this.preRecordEnabled && this.preRecordChunks.length > 0) {
+      this.recordedChunks.push(...this.preRecordChunks);
+      this.preRecordChunks = [];
+      this.preRecordTotalSamples = 0;
+    }
+    this.recordedPitchFrames = [];
+    this.liveRecordingPeaks = [];
+    this.recordingStartPerfMs = performance.now();
+    this.lastPitchLogPerfMs = 0;
     this.noiseGate.reset();
     this.recordingWithPlayAlong = withPlayAlong;
     this.isRecording = true;
@@ -793,8 +973,19 @@ export class AudioEngine {
     if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
       this.isRecording = false;
       this.stopPlayback(true);
-      const list = await this.stopNativeWasapiRecordingAndAddTrack();
+      const list = await this.stopNativeWasapiRecordingAndAddTrack(
+        undefined,
+        this.recordingWithPlayAlong
+      );
       return list && list.length > 0 ? list[list.length - 1] : null;
+    }
+    if (
+      this.recorderNode &&
+      typeof AudioWorkletNode !== 'undefined' &&
+      this.recorderNode instanceof AudioWorkletNode
+    ) {
+      flushRecorderWorklet(this.recorderNode);
+      await new Promise((r) => window.setTimeout(r, 25));
     }
     return this.stopRecording();
   }
@@ -835,6 +1026,7 @@ export class AudioEngine {
       durationSec: buf.duration,
       peaks: computeWaveformPeaks(buf, 80),
       buffer: buf,
+      pitchTrack: this.recordedPitchFrames.length > 0 ? [...this.recordedPitchFrames] : undefined,
     };
     this.tracks.push(newTrack);
     return this.toMeta(newTrack);
@@ -854,6 +1046,7 @@ export class AudioEngine {
       fadeOutMs: t.fadeOutMs,
       durationSec: t.durationSec,
       peaks: t.peaks,
+      pitchTrack: t.pitchTrack,
     };
   }
 
@@ -952,24 +1145,42 @@ export class AudioEngine {
     return this.exportLoudnessNormalize;
   }
 
-  /** 采样 1.2 秒纯环境底噪用于后续频谱降噪 */
+  /** 采样 1.2 秒纯环境底噪用于后续频谱降噪（同时兼容 WebAudio 与 WASAPI） */
   async captureNoiseProfile(durationMs = 1200): Promise<{ ok: boolean }> {
-    if (!this.micStream || this.isRecording || this.isCalibrating) {
+    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
+    if ((!useWasapi && !this.micStream) || this.isRecording || this.isCalibrating) {
       return { ok: false };
     }
-    this.calibratingChunks = [];
-    this.isCalibrating = true;
-    await new Promise((r) => window.setTimeout(r, durationMs));
-    this.isCalibrating = false;
+    let merged: Float32Array;
+    if (useWasapi) {
+      this.isCalibrating = true;
+      try {
+        await wasapiStartRecording();
+        await new Promise((r) => window.setTimeout(r, durationMs));
+        const payload = await wasapiStopRecording();
+        if (payload.samples.length < 1024) return { ok: false };
+        merged = new Float32Array(payload.samples);
+      } catch {
+        return { ok: false };
+      } finally {
+        this.isCalibrating = false;
+      }
+    } else {
+      this.calibratingChunks = [];
+      this.isCalibrating = true;
+      await new Promise((r) => window.setTimeout(r, durationMs));
+      this.isCalibrating = false;
 
-    const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
-    if (totalLen < 1024) return { ok: false };
+      const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
+      if (totalLen < 1024) return { ok: false };
 
-    const merged = new Float32Array(totalLen);
-    let offset = 0;
-    for (const c of this.calibratingChunks) {
-      merged.set(c, offset);
-      offset += c.length;
+      merged = new Float32Array(totalLen);
+      let offset = 0;
+      for (const c of this.calibratingChunks) {
+        merged.set(c, offset);
+        offset += c.length;
+      }
+      this.calibratingChunks = [];
     }
     if (isTauriRuntime()) {
       try {
@@ -1246,7 +1457,7 @@ export class AudioEngine {
     return { tracks: this.getTracks(), splitCount: segments.length };
   }
 
-  /** Punch-In 局部补录：预滚播放 -> 到达 A 点自动切入录音 -> 到达 B 点自动停止并对齐 */
+  /** Punch-In 局部补录：预滚播放 -> 到达 A 点自动切入录音 -> 到达 B 点自动停止、精确裁剪并对齐 */
   startPunchInRecording(
     preRollSec: number,
     punchASec: number,
@@ -1260,7 +1471,10 @@ export class AudioEngine {
     const startSec = Math.max(0, safeA - Math.max(0, preRollSec));
     const rate = Math.max(0.25, this.tempoRate);
     const preRollMs = ((safeA - startSec) / rate) * 1000;
-    const punchDurMs = ((safeB - safeA) / rate) * 1000;
+    const targetPunchSec = (safeB - safeA) / rate;
+    const punchDurMs = targetPunchSec * 1000;
+    const postRollSafetyMs = 120;
+    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
 
     const prevLoop = this.loopEnabled;
     if (prevLoop) {
@@ -1284,26 +1498,57 @@ export class AudioEngine {
       this.recordedChunks = [];
       this.noiseGate.reset();
       this.isRecording = true;
+      if (useWasapi) {
+        void wasapiStartRecording();
+      }
       onPhaseChange('recording');
 
       stopTimer = window.setTimeout(() => {
-        if (canceled) return;
-        const meta = this.stopRecording();
-        if (meta) {
-          const created = this.tracks.find((t) => t.id === meta.id);
-          if (created) {
-            created.name = `补录 ${safeA.toFixed(1)}s-${safeB.toFixed(1)}s`;
-            created.offsetMs = Math.round(safeA * 1000) - this.latencyCompensationMs;
-            created.fadeInMs = 25;
-            created.fadeOutMs = 35;
+        void (async () => {
+          if (canceled) return;
+          let meta: HarpTrackMeta | null = null;
+          if (useWasapi) {
+            this.isRecording = false;
+            this.stopPlayback(true);
+            const list = await this.stopNativeWasapiRecordingAndAddTrack(undefined, true);
+            meta = list && list.length > 0 ? list[list.length - 1] : null;
+          } else {
+            if (
+              this.recorderNode &&
+              typeof AudioWorkletNode !== 'undefined' &&
+              this.recorderNode instanceof AudioWorkletNode
+            ) {
+              flushRecorderWorklet(this.recorderNode);
+              await new Promise((r) => window.setTimeout(r, 25));
+            }
+            meta = this.stopRecording();
           }
-        }
-        if (prevLoop) {
-          this.setLoop(true, this.loopA, this.loopB);
-        }
-        onPhaseChange('done');
-        onAutoStop(meta ? this.getTracks().find((t) => t.id === meta.id) ?? meta : null);
-      }, punchDurMs);
+
+          if (meta) {
+            const created = this.tracks.find((t) => t.id === meta!.id);
+            if (created) {
+              // 按精确目标时长裁剪掉 post-roll 安全余量
+              const maxSamples = Math.max(1, Math.round(targetPunchSec * created.buffer.sampleRate));
+              if (created.buffer.length > maxSamples) {
+                const trimmed = ctx.createBuffer(1, maxSamples, created.buffer.sampleRate);
+                trimmed.copyToChannel(created.buffer.getChannelData(0).subarray(0, maxSamples), 0);
+                created.buffer = trimmed;
+                created.durationSec = trimmed.duration;
+                created.peaks = computeWaveformPeaks(trimmed, 80);
+              }
+              created.name = `补录 ${safeA.toFixed(1)}s-${safeB.toFixed(1)}s`;
+              created.offsetMs = Math.round(safeA * 1000) - this.latencyCompensationMs;
+              created.fadeInMs = 25;
+              created.fadeOutMs = 35;
+            }
+          }
+          if (prevLoop) {
+            this.setLoop(true, this.loopA, this.loopB);
+          }
+          onPhaseChange('done');
+          onAutoStop(meta ? this.getTracks().find((t) => t.id === meta!.id) ?? meta : null);
+        })();
+      }, punchDurMs + postRollSafetyMs);
     };
 
     if (preRollMs <= 15) {
@@ -1312,13 +1557,15 @@ export class AudioEngine {
       preTimer = window.setTimeout(beginPunchRecord, preRollMs);
     }
 
-    void ctx;
     return {
       cancel: () => {
         canceled = true;
         if (preTimer !== null) window.clearTimeout(preTimer);
         if (stopTimer !== null) window.clearTimeout(stopTimer);
         this.isRecording = false;
+        if (useWasapi) {
+          void wasapiStopRecording().catch(() => {});
+        }
         this.stopPlayback(true);
         if (prevLoop) {
           this.setLoop(true, this.loopA, this.loopB);
@@ -1379,6 +1626,13 @@ export class AudioEngine {
     rawFreq: number | null,
     confidence: number
   ): MeterAndPitchFrame {
+    if (this.isRecording) {
+      this.liveRecordingPeaks.push(peak);
+      if (this.liveRecordingPeaks.length > 2400) {
+        this.liveRecordingPeaks.shift();
+      }
+    }
+
     if (rawFreq === null || confidence < 0.78) {
       this.smoothedPitchHz = null;
       return {
@@ -1409,6 +1663,19 @@ export class AudioEngine {
     );
     const tuner = detectChromaticNote(this.smoothedPitchHz, this.a4Hz);
 
+    if (this.isRecording && match) {
+      const now = performance.now();
+      if (now - this.lastPitchLogPerfMs >= 65) {
+        this.lastPitchLogPerfMs = now;
+        this.recordedPitchFrames.push({
+          tSec: Number(((now - this.recordingStartPerfMs) / 1000).toFixed(2)),
+          holeLabel: match.holeLabel,
+          cents: Math.round(match.centsOffset),
+          isBend: match.action.includes('bend') || match.action.includes('over'),
+        });
+      }
+    }
+
     return {
       rms,
       peak,
@@ -1417,6 +1684,196 @@ export class AudioEngine {
       confidence,
       match,
       tuner,
+    };
+  }
+
+  /** 3 秒试音定标向导：检测最大吹奏动态是否过载或过小 */
+  async runGainCheck(durationMs = 3000): Promise<{
+    ok: boolean;
+    peakDbfs: number;
+    rmsDbfs: number;
+    status: 'too_hot' | 'optimal' | 'too_quiet' | 'no_signal';
+  }> {
+    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
+    if ((!useWasapi && !this.micStream) || this.isRecording || this.isCalibrating) {
+      return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
+    }
+    let merged: Float32Array;
+    if (useWasapi) {
+      this.isCalibrating = true;
+      try {
+        await wasapiStartRecording();
+        await new Promise((r) => window.setTimeout(r, durationMs));
+        const payload = await wasapiStopRecording();
+        if (payload.samples.length === 0) {
+          return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
+        }
+        merged = new Float32Array(payload.samples);
+      } catch {
+        return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
+      } finally {
+        this.isCalibrating = false;
+      }
+    } else {
+      this.calibratingChunks = [];
+      this.isCalibrating = true;
+      await new Promise((r) => window.setTimeout(r, durationMs));
+      this.isCalibrating = false;
+      const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
+      if (totalLen === 0) {
+        return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
+      }
+      merged = new Float32Array(totalLen);
+      let pos = 0;
+      for (const c of this.calibratingChunks) {
+        merged.set(c, pos);
+        pos += c.length;
+      }
+      this.calibratingChunks = [];
+    }
+
+    let peak = 0;
+    let sumSq = 0;
+    for (let i = 0; i < merged.length; i++) {
+      const av = Math.abs(merged[i]);
+      if (av > peak) peak = av;
+      sumSq += av * av;
+    }
+    const rms = Math.sqrt(sumSq / Math.max(1, merged.length));
+    const peakDbfs = peak > 1e-6 ? 20 * Math.log10(peak) : -96;
+    const rmsDbfs = rms > 1e-6 ? 20 * Math.log10(rms) : -96;
+    let status: 'too_hot' | 'optimal' | 'too_quiet' | 'no_signal' = 'optimal';
+    if (peak < 0.002) {
+      status = 'no_signal';
+    } else if (peakDbfs >= -1.5) {
+      status = 'too_hot';
+    } else if (peakDbfs < -18) {
+      status = 'too_quiet';
+    }
+    return {
+      ok: status !== 'no_signal',
+      peakDbfs: Number(peakDbfs.toFixed(1)),
+      rmsDbfs: Number(rmsDbfs.toFixed(1)),
+      status,
+    };
+  }
+
+  /** AB 循环多遍叠录（Loop Take Lanes）：每遍循环结束自动切分并静音旧 Take，方便后续 Comping */
+  startLoopTakeRecording(
+    onTakeAdded: (tracks: HarpTrackMeta[], takeNumber: number) => void
+  ): { stop: () => Promise<HarpTrackMeta | null> } {
+    const ctx = this.ensureContext();
+    const a = Math.max(0, this.loopA);
+    const b = Math.max(a + 0.5, this.loopB);
+    const rate = Math.max(0.25, this.tempoRate);
+    const spanMs = ((b - a) / rate) * 1000;
+    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
+
+    this.setLoop(true, a, b);
+    this.recordedChunks = [];
+    this.recordedPitchFrames = [];
+    this.liveRecordingPeaks = [];
+    this.recordingStartPerfMs = performance.now();
+    this.lastPitchLogPerfMs = 0;
+    this.recordingWithPlayAlong = true;
+    this.isRecording = true;
+
+    if (useWasapi) {
+      void wasapiStartRecording();
+    }
+    this.startPlayback(a, true);
+
+    let takeIdx = 1;
+    let stopped = false;
+    const createdIds: string[] = [];
+
+    const finalizeCurrentTake = async (restartNext: boolean) => {
+      let buf: AudioBuffer | null = null;
+      if (useWasapi) {
+        const payload = await wasapiStopRecording().catch(() => null);
+        if (restartNext && !stopped) {
+          void wasapiStartRecording();
+        }
+        if (payload && payload.samples.length > 0 && payload.sampleRate > 0) {
+          buf = ctx.createBuffer(1, payload.samples.length, payload.sampleRate);
+          buf.copyToChannel(new Float32Array(payload.samples), 0);
+        }
+      } else {
+        const chunks = this.recordedChunks;
+        this.recordedChunks = [];
+        const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+        if (totalLen > 0) {
+          const merged = new Float32Array(totalLen);
+          let off = 0;
+          for (const c of chunks) {
+            merged.set(c, off);
+            off += c.length;
+          }
+          buf = ctx.createBuffer(1, totalLen, ctx.sampleRate);
+          buf.copyToChannel(merged, 0);
+        }
+      }
+
+      const pitchSnap = [...this.recordedPitchFrames];
+      this.recordedPitchFrames = [];
+      this.recordingStartPerfMs = performance.now();
+      this.lastPitchLogPerfMs = 0;
+      if (restartNext) {
+        this.liveRecordingPeaks = [];
+      }
+
+      if (!buf) return null;
+      for (const prevId of createdIds) {
+        const prev = this.tracks.find((t) => t.id === prevId);
+        if (prev) prev.muted = true;
+      }
+
+      const seq = this.trackSeq++;
+      const currentTake = takeIdx++;
+      const newTrack: InternalHarpTrack = {
+        id: `track-${Date.now()}-${seq}`,
+        name: `Take ${currentTake} (${a.toFixed(1)}-${b.toFixed(1)}s)`,
+        presetId: this.activePreset.id,
+        volume: 1.0,
+        muted: restartNext,
+        solo: false,
+        offsetMs: Math.round(a * 1000) - this.latencyCompensationMs,
+        fadeInMs: 20,
+        fadeOutMs: 30,
+        durationSec: buf.duration,
+        peaks: computeWaveformPeaks(buf, 80),
+        buffer: buf,
+        pitchTrack: pitchSnap.length > 0 ? pitchSnap : undefined,
+      };
+      this.tracks.push(newTrack);
+      createdIds.push(newTrack.id);
+      onTakeAdded(this.getTracks(), currentTake);
+      return this.toMeta(newTrack);
+    };
+
+    const timer = window.setInterval(() => {
+      if (stopped) return;
+      void finalizeCurrentTake(true);
+    }, spanMs);
+
+    return {
+      stop: async () => {
+        if (stopped) return null;
+        stopped = true;
+        window.clearInterval(timer);
+        this.isRecording = false;
+        this.stopPlayback(true);
+        if (
+          !useWasapi &&
+          this.recorderNode &&
+          typeof AudioWorkletNode !== 'undefined' &&
+          this.recorderNode instanceof AudioWorkletNode
+        ) {
+          flushRecorderWorklet(this.recorderNode);
+          await new Promise((r) => window.setTimeout(r, 25));
+        }
+        return finalizeCurrentTake(false);
+      },
     };
   }
 
@@ -1429,6 +1886,10 @@ export class AudioEngine {
       pitchSemitones: this.pitchSemitones,
       audibleTracks: this.getAudibleTracks(),
       resolvePreset: (id) => this.getPresetById(id),
+      noiseGate: {
+        enabled: this.noiseGate.isEnabled(),
+        thresholdDb: this.noiseGate.getThresholdDb(),
+      },
     });
     if (rendered && !onlyTracks && this.exportLoudnessNormalize) {
       const ch0 = rendered.getChannelData(0);
@@ -1585,7 +2046,10 @@ export class AudioEngine {
     await wasapiStartRecording();
   }
 
-  async stopNativeWasapiRecordingAndAddTrack(name?: string): Promise<HarpTrackMeta[] | null> {
+  async stopNativeWasapiRecordingAndAddTrack(
+    name?: string,
+    withPlayAlong = false
+  ): Promise<HarpTrackMeta[] | null> {
     if (!isTauriRuntime()) return null;
     const payload = await wasapiStopRecording();
     if (!payload.samples.length || payload.sampleRate <= 0) return null;
@@ -1593,6 +2057,8 @@ export class AudioEngine {
     const buf = ctx.createBuffer(1, payload.samples.length, payload.sampleRate);
     buf.copyToChannel(new Float32Array(payload.samples), 0);
     const seq = this.trackSeq++;
+    const autoOffsetMs =
+      withPlayAlong && this.latencyCompensationMs !== 0 ? -this.latencyCompensationMs : 0;
     this.tracks.push({
       id: `track_${Date.now()}_${seq}`,
       name: name ?? `WASAPI 干声轨 #${seq}`,
@@ -1600,12 +2066,13 @@ export class AudioEngine {
       volume: 1.0,
       muted: false,
       solo: false,
-      offsetMs: 0,
-      fadeInMs: 0,
-      fadeOutMs: 0,
+      offsetMs: autoOffsetMs,
+      fadeInMs: 15,
+      fadeOutMs: 30,
       durationSec: buf.duration,
       peaks: computeWaveformPeaks(buf, 80),
       buffer: buf,
+      pitchTrack: this.recordedPitchFrames.length > 0 ? [...this.recordedPitchFrames] : undefined,
     });
     return this.getTracks();
   }

@@ -9,6 +9,13 @@ export interface BackingSectionMarker {
   endSec: number;
 }
 
+export interface RecordedPitchPoint {
+  tSec: number;
+  holeLabel: string;
+  cents: number;
+  isBend: boolean;
+}
+
 export interface SerializedTrack {
   id: string;
   name: string;
@@ -21,6 +28,7 @@ export interface SerializedTrack {
   fadeOutMs?: number;
   durationSec: number;
   wavBase64: string;
+  pitchTrack?: RecordedPitchPoint[];
 }
 
 export interface HarpProjectFile {

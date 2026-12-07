@@ -311,6 +311,21 @@ fn audio_play_test_tone(engine: State<'_, WasapiEngine>) -> Result<(), String> {
     engine.play_test_tone()
 }
 
+#[tauri::command]
+fn audio_set_input_channel_mode(engine: State<'_, WasapiEngine>, mode: String) {
+    engine.set_input_channel_mode(&mode);
+}
+
+#[tauri::command]
+fn audio_set_buffer_frames(engine: State<'_, WasapiEngine>, frames: u32) {
+    engine.set_buffer_frames(frames);
+}
+
+#[tauri::command]
+fn audio_set_pre_record_enabled(engine: State<'_, WasapiEngine>, enabled: bool) {
+    engine.set_pre_record_enabled(enabled);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -339,6 +354,9 @@ pub fn run() {
             audio_stop_recording,
             audio_poll_meter_frame,
             audio_play_test_tone,
+            audio_set_input_channel_mode,
+            audio_set_buffer_frames,
+            audio_set_pre_record_enabled,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

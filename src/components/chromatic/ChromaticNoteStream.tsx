@@ -29,6 +29,8 @@ interface ChromaticNoteStreamProps {
   onSelectFingering: (stepIdx: number, hole: number, action: BreathAction) => void;
   onResetFingerings: () => void;
   slideMistakes: SlideMistakeItem[];
+  breathReversalIndices?: number[];
+  streamLayout?: 'strip' | 'wrap';
   onPreviewNote: (midi: number) => void;
 }
 
@@ -45,8 +47,11 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
   onSelectFingering,
   onResetFingerings,
   slideMistakes,
+  breathReversalIndices = [],
+  streamLayout = 'strip',
   onPreviewNote,
 }) => {
+  const reversalSet = React.useMemo(() => new Set(breathReversalIndices), [breathReversalIndices]);
   const [inspectIdx, setInspectIdx] = React.useState<number | null>(null);
   const inspectedNote =
     inspectIdx !== null && !isPracticing ? notes[inspectIdx] : undefined;
@@ -54,7 +59,11 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
+      <div
+        className={`flex items-center gap-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] p-3 ${
+          streamLayout === 'wrap' ? 'flex-wrap' : 'overflow-x-auto scroll-smooth'
+        }`}
+      >
         {notes.map((n, idx) => {
           const isActive = isPracticing && idx === stepIdx;
           const isDone = isPracticing && idx < stepIdx;
@@ -132,7 +141,9 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                 title={`${n.noteName} · ${n.holeLabel}${isDraw ? 'D' : 'B'}${n.usesSlide ? '（推杆）' : ''}${n.enharmonicAlt ? `（${n.enharmonicAlt}，点击可切换指法）` : ''}（点击试听）`}
                 className={`relative flex h-[76px] w-[54px] shrink-0 flex-col items-center justify-between rounded-lg border px-1 py-1.5 active:scale-95 transition ${
                   isActive
-                    ? 'scale-105 border-teal-400 bg-teal-500/25 text-slate-100 ring-2 ring-teal-400/50 shadow-[0_0_16px_rgba(20,184,166,0.45)]'
+                    ? `scale-105 border-teal-400 bg-teal-500/25 text-slate-100 ring-2 ring-teal-400/50 shadow-[0_0_16px_rgba(20,184,166,0.45)] ${
+                        n.usesSlide ? 'hs-slide-shimmer' : ''
+                      }`
                     : isInspected
                       ? 'border-amber-400 bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/50'
                       : isDone
@@ -145,7 +156,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                 }`}
               >
                 <div className="relative flex h-3.5 w-full items-center justify-center">
-                  {n.usesSlide && prevUsesSlide && (
+                  {streamLayout === 'strip' && n.usesSlide && prevUsesSlide && (
                     <span className="absolute -left-2.5 top-1/2 h-[2px] w-3 -translate-y-1/2 bg-teal-400/80" />
                   )}
                   {n.usesSlide && (
@@ -153,7 +164,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                       Slide
                     </span>
                   )}
-                  {n.usesSlide && nextUsesSlide && (
+                  {streamLayout === 'strip' && n.usesSlide && nextUsesSlide && (
                     <span className="absolute -right-2.5 top-1/2 h-[2px] w-3 -translate-y-1/2 bg-teal-400/80" />
                   )}
                 </div>
@@ -185,6 +196,14 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                   <span className="font-mono text-[8px] leading-none text-slate-400">{n.noteName}</span>
                 )}
                 {isDone && <Award className="absolute right-1 top-1 h-2.5 w-2.5 text-emerald-400" />}
+                {!isDone && reversalSet.has(idx) && (
+                  <span
+                    className="absolute bottom-0.5 right-1 text-[8px] font-bold text-amber-400/90"
+                    title="连续吹吸反转卡点，可尝试顺滑换气或切换同音异孔"
+                  >
+                    ⇄
+                  </span>
+                )}
               </button>
             </React.Fragment>
           );

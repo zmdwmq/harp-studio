@@ -875,3 +875,148 @@ describe('chromaticScales chord drone helper', () => {
     expect(getChromaticChordForStep('C', 'modulation_sprint', 4, mod.notes[4].segmentKeyId).label).toBe('Ebmaj7');
   });
 });
+
+import {
+  buildCustomLickExercise,
+  generateGuideTonePrompt,
+  generateIiVGuidePair,
+  parseCustomLickOffsets,
+  selectStaleKeys,
+} from '../chromaticScales';
+
+describe('chromaticScales v0.49+ jazz/blues, 16-hole low_oct, custom lick & ear guide tones', () => {
+  it('supports 16-hole low_oct C3 bass range and new jazz/blues patterns', () => {
+    const low16 = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'major',
+      rangeMode: 'low_oct',
+      harmonicaType: 'chromatic16',
+      harpKey: 'C',
+    });
+    expect(low16.notes[0].midi).toBe(48); // C3
+    expect(low16.breathReversals).toBeGreaterThanOrEqual(0);
+
+    const blues12 = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'blues_12bar',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(blues12.totalNotes).toBe(24);
+    expect(blues12.notes[4].segmentKeyId).toBe('F');
+    expect(getChromaticChordForStep('C', 'blues_12bar', 4, blues12.notes[4].segmentKeyId).label).toBe('F7');
+
+    const bridge = buildChromaticScaleExercise({
+      keyId: 'C',
+      patternId: 'rhythm_bridge',
+      rangeMode: '1oct',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(bridge.totalNotes).toBe(16);
+    expect(bridge.notes[0].segmentKeyId).toBe('E');
+  });
+
+  it('transposes custom jianpu licks across all 12 keys and generates guide tone prompts', () => {
+    expect(parseCustomLickOffsets("1 b3 4 #4 '1")).toEqual([0, 3, 5, 6, 12]);
+    const ebLick = buildCustomLickExercise({
+      rawLick: '1 2 3 5',
+      keyId: 'Eb',
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+    });
+    expect(ebLick.totalNotes).toBe(4);
+    expect(ebLick.notes[0].midi % 12).toBe(3); // Eb
+
+    const prompt = generateGuideTonePrompt('Ab');
+    expect(prompt.keyId).toBe('Ab');
+    expect(['3', '7']).toContain(prompt.targetDegree);
+    expect(prompt.chordMidis.length).toBe(4);
+
+    const stale = selectStaleKeys(
+      {
+        'C:major': { completions: 2, lastPracticedAt: 1000 },
+        'G:major': { completions: 1, lastPracticedAt: 5000 },
+        'F:major': { completions: 1, lastPracticedAt: 200 },
+      },
+      'major',
+      3
+    );
+    expect(stale).toEqual(['F', 'C', 'G']);
+
+    const pair = generateIiVGuidePair(['C']);
+    expect(pair[0].chordLabel).toBe('Dm7');
+    expect(pair[0].targetDegree).toBe('7');
+    expect(pair[1].chordLabel).toBe('G7');
+    expect(pair[1].targetDegree).toBe('3');
+  });
+});
+
+import { getDefaultBeatPattern } from '../../audio/Metronome';
+import {
+  BLUES_12_BAR_CHORDS,
+  DEFAULT_METRONOME_PREFS,
+  DEFAULT_SECTION_MAP,
+  PRACTICE_ROUTINES,
+  computeBeatTimingOffsetMs,
+  estimateBpmFromPcm,
+  getBluesBarChord,
+  incrementTodayMetroBars,
+  loadMetronomePrefs,
+  loadTodayMetroStats,
+  resolveSectionAtBar,
+} from '../metronomePresets';
+
+describe('metronomePresets & compound time helpers', () => {
+  it('computes 12-bar blues chord cycle and 9/8 default accent pattern', () => {
+    expect(BLUES_12_BAR_CHORDS.length).toBe(12);
+    expect(getBluesBarChord(1)).toEqual({ barInCycle: 1, chord: 'I' });
+    expect(getBluesBarChord(5)).toEqual({ barInCycle: 5, chord: 'IV' });
+    expect(getBluesBarChord(9)).toEqual({ barInCycle: 9, chord: 'V' });
+    expect(getBluesBarChord(13)).toEqual({ barInCycle: 1, chord: 'I' });
+
+    const pat9 = getDefaultBeatPattern(9);
+    expect(pat9.length).toBe(9);
+    expect(pat9[0]).toBe('accent');
+    expect(pat9[3]).toBe('secondary');
+    expect(pat9[6]).toBe('secondary');
+
+    const prefs = loadMetronomePrefs();
+    expect(prefs.bpm).toBe(DEFAULT_METRONOME_PREFS.bpm);
+    expect(prefs.swingRatio).toBeCloseTo(0.667, 2);
+  });
+
+  it('computes signed beat timing offset and estimates BPM from click train', () => {
+    // 100 BPM => 600ms per beat
+    expect(computeBeatTimingOffsetMs(1020, 1000, 600)).toBe(20);
+    expect(computeBeatTimingOffsetMs(1585, 1000, 600)).toBe(-15);
+    expect(PRACTICE_ROUTINES.length).toBeGreaterThanOrEqual(3);
+
+    // 120 BPM click train at 8000 Hz for 6 seconds (every 0.5s = 4000 samples)
+    const sr = 8000;
+    const pcm = new Float32Array(sr * 6);
+    for (let beat = 0; beat < 12; beat++) {
+      const start = beat * (sr / 2);
+      for (let k = 0; k < 200; k++) {
+        pcm[start + k] = Math.exp(-k / 40);
+      }
+    }
+    const detected = estimateBpmFromPcm(pcm, sr);
+    expect(detected).not.toBeNull();
+    expect(Math.abs((detected ?? 0) - 120)).toBeLessThanOrEqual(2);
+
+    const s1 = resolveSectionAtBar(1, DEFAULT_SECTION_MAP);
+    expect(s1?.index).toBe(0);
+    expect(s1?.barInSection).toBe(1);
+    const s5 = resolveSectionAtBar(5, DEFAULT_SECTION_MAP);
+    expect(s5?.index).toBe(1);
+    expect(s5?.barInSection).toBe(1);
+    const s9 = resolveSectionAtBar(9, DEFAULT_SECTION_MAP);
+    expect(s9?.index).toBe(0);
+
+    const before = loadTodayMetroStats().bars;
+    const after = incrementTodayMetroBars().bars;
+    expect(after).toBe(before + 1);
+  });
+});

@@ -135,3 +135,18 @@ export async function wasapiPollMeterFrame(): Promise<NativeMeterFrame> {
 export async function wasapiPlayTestTone(): Promise<void> {
   await invoke<void>('audio_play_test_tone');
 }
+
+export async function wasapiSetInputChannelMode(mode: 'ch1' | 'ch2' | 'mix'): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('audio_set_input_channel_mode', { mode });
+}
+
+export async function wasapiSetBufferFrames(frames: number): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('audio_set_buffer_frames', { frames });
+}
+
+export async function wasapiSetPreRecordEnabled(enabled: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('audio_set_pre_record_enabled', { enabled });
+}

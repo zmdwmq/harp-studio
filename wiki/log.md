@@ -1,470 +1,7 @@
-# 项目变更日志 (Log)
+﻿# 项目变更日志 (Log)
 
-## [2026-11-26] init | 项目立项、规划与 LLM-Wiki 初始化
-- 完成 Windows 平台口琴录音软件可行性评估与本机开发环境检测（已具备 Node.js / npm / Git；暂无 Rust / MSVC / CMake / FFmpeg）。
-- 创建项目根目录 `harp-studio`，建立 `AGENTS.md` 维护规范与 `raw/`、`wiki/` 三层知识库结构。
-- 输出核心规划文档：项目章程、M0-M3 路线图、音频引擎与数据流设计、口琴声学与压音映射领域文档，以及 ADR-001 技术栈决策。
-- 当前状态：**M0（规划与建库）已完成，准备进入 M1（MVP 工程初始化）**。
+> 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
-## [2026-11-26] update | 扩展口琴类型支持（十孔 + 半音阶 + 复音口琴）
-- 更新 `domain/harmonica-acoustics.md`：补充复音口琴双簧片拍频震音的声学特性与录音/音高检测注意事项。
-- 更新 `domain/pitch-and-bending.md`：新增半音阶（12/16 孔 Solo Tuning + Slide 推杆指示）与复音口琴（24 孔东方标准排列 + 帧间平滑）映射方案。
-- 更新 `domain/dsp-presets.md` 与 `overview/roadmap.md`：将三类口琴纳入 M2 预设与音高可视化范围。
-
-## [2026-11-26] update | 增加面向移动端（Android / iOS / 鸿蒙）的跨平台解耦架构
-- 新增 `decisions/adr-002-cross-platform-decoupling.md`：确立 `src/core/`（零平台依赖纯 TS）+ `src/adapters/`（平台能力抽象）的分层规范，明确未来向 Capacitor（Android/iOS）与 ArkWeb/OHAudio（HarmonyOS）的迁移路径。
-- 同步更新 `architecture/tech-stack.md`、`overview/roadmap.md` 与 `index.md`。
-
-## [2026-11-26] update | 纳入 macOS 桌面端支持
-- 更新 `decisions/adr-002-cross-platform-decoupling.md` 与 `overview/project-charter.md`：明确 Electron + Web Audio 架构可直接覆盖 macOS（CoreAudio 低延迟优势，需配置麦克风权限描述），与 Windows 同步支持。
-
-## [2026-11-26] update | 纳入 Linux 桌面端支持
-- 更新 `decisions/adr-002-cross-platform-decoupling.md`、`overview/project-charter.md` 与 `index.md`：将 Linux（PipeWire / PulseAudio，`.AppImage` / `.deb` 打包）纳入桌面端全平台覆盖范围。
-
-## [2026-11-26] update | 确认 UI 风格与硬件工作流规格，启动 M1
-- 新增 `overview/ui-spec.md`：确定暗色专业工作站风、一体化工作台布局、桌面声卡（如 AG06mk2）硬件监听优先策略（软件耳返默认关闭）。
-- M1 优先交付：伴奏导入与升降调/变速/AB循环 + 防爆音录音与音色预设 + 导出 WAV/MP3。
-
-## [2026-11-26] build | 完成 M1+M2 核心原型工程搭建与首次编译通过
-- 初始化 Electron + Vite + React + TypeScript + Tailwind 工程骨架。
-- 实现零平台依赖纯 TS 核心层（`src/core/`）：十孔/半音阶/复音口琴孔位映射、YIN 音高与音分检测、4 套口琴专属 DSP 预设、16-bit WAV 编码器。
-- 实现 `AudioEngine` 与暗色一体化工作台 UI：支持伴奏波形、AB 循环、移调/变速、干声录制、实时孔位高亮、离线混音导出 WAV。
-
-## [2026-11-26] update | 补全 14/16 孔半音阶与 10 孔全 12 调性支持
-- 更新 `src/core/harmonicaMap.ts`、`src/components/HarmonicaVisualizer.tsx`、`src/App.tsx`：新增 14 孔（G3 起音）与 16 孔（C3 起音）半音阶口琴映射，以及全部 12 个调性（G/Ab/A/Bb/B/C/Db/D/Eb/E/F/F#）。
-- 同步更新 `wiki/domain/pitch-and-bending.md`。
-
-## [2026-11-26] fix | 修正 24 孔复音口琴标准音高排列
-- 修复 `src/core/harmonicaMap.ts` 中 `TREMOLO_24_C` 的音高序列：改为东方标准 24 孔复音排列（1 孔 G3 起音，奇吹 `G3/C4/E4/G4...`、偶吸 `B3/D4/F4/A4/B4...`）。
-- 修复 `buildChromaticC` 最高音孔吸气音高：12/14/16 孔半音阶最后一孔吸气改为 `D7`（推杆 `D#7`），匹配标准 C4–D7 / C3–D7 音域。
-- 更新 `HarmonicaVisualizer.tsx`：半音阶琴格图谱补全推杆升半音音名显示（推杆吹/推杆吸），并在检测到推杆音时实时高亮对应音名。
-
-## [2026-11-26] feat | 图谱新增「简谱 / 音名」一键切换开关
-- `src/core/harmonicaMap.ts` 新增 `midiToJianpuParts`：按口琴首调简谱规则转换（十孔第4孔吹为中音1，半音阶与复音以基准C4为中音1），支持高低音点与半音阶升降号。
-- `src/components/HarmonicaVisualizer.tsx` 新增 `简谱 / 音名` 切换按钮（默认简谱，更贴合国内业余爱好者读谱习惯）。
-
-## [2026-11-26] update | 规范 14/16 孔半音阶口琴倍低音区孔号表示
-- 14 孔半音阶孔号改为 `•3, •4` + `1–12`；16 孔半音阶孔号改为 `•1, •2, •3, •4` + `1–12`，与真琴琴身刻字及主流半音阶谱面一致。
-
-## [2026-11-26] feat | 新增多轨叠录（Overdubbing）与独立分轨混音
-- 升级 `src/audio/AudioEngine.ts`：由单轨改为 `HarpTrack[]` 多轨管理，支持在播放伴奏与已有未静音音轨的同时叠录新轨；支持每轨独立音色预设、音量、静音（M）、独奏（S）、删除与离线多轨混音导出 WAV。
-- 新增 `src/components/TrackListPanel.tsx` 并集成至 `src/App.tsx`。
-
-## [2026-11-26] feat | 导出新增 320kbps MP3 格式支持
-- 引入 `@breezystack/lamejs`，新增纯 TS `src/core/mp3Encoder.ts`（跨平台零原生依赖）。
-- 抽离 `AudioEngine.renderMixToAudioBuffer()` 共用离线混音渲染逻辑，新增 `exportMixMp3()`；主界面与桌面端保存对话框支持 WAV 与 MP3 一键导出。
-
-## [2026-11-26] feat | 新增音色自定义调音台与专属模版保存
-- 扩展 `src/core/dspPresets.ts` 与 `src/audio/AudioEngine.ts`：支持自定义预设注册、实时无爆音参数调节（低切/高切/三段EQ/压缩比/电子管过载/空间混响）。
-- 新增 `src/components/PresetPanel.tsx`，并在 `App.tsx` 与 `TrackListPanel.tsx` 中打通自定义模版的持久化保存、删除与多轨独立选用。
-
-## [2026-11-26] feat | 追加调琴专用高精度频率监测模式
-- `src/core/harmonicaMap.ts` 支持 `A4` 基准频率配置（440/442/443/444 Hz），新增 `detectChromaticNote` 十二平均律高精度音分计算。
-- `src/components/HarmonicaVisualizer.tsx` 新增「练琴孔位 / 调琴频率监测」切换：提供实测/目标频率（精确到 0.01 Hz）、`±0.1 cents` 标尺与簧片锉修方向提示。
-
-## [2026-11-26] feat | 新增多主题切换（跟随系统 / 暗色 / 亮色 / 复古电子管）
-- `src/index.css` 与 `src/App.tsx` 引入 CSS 变量主题系统：默认「跟随系统」，支持一键切换「暗色工作站」「极简亮色」「复古电子管」并持久化保存。
-
-## [2026-11-26] feat | 新增高精度 Web Audio 练琴节拍器
-- `src/audio/AudioEngine.ts` 新增基于 `AudioContext.currentTime` 前瞻调度的节拍器引擎（强弱拍音色区分，独立输出不混入导出成品）。
-- 新增 `src/components/MetronomeBar.tsx`：支持 40–220 BPM、Tap 测速、`4/4, 3/4, 2/4, 6/8` 拍号、拍点指示灯与独立音量。
-
-## [2026-11-26] feat | 丰富节拍器拍号、节奏细分与 4 种合成音色
-- 扩展 `AudioEngine.ts` 与 `MetronomeBar.tsx`：拍号扩充至 `4/4, 3/4, 2/4, 6/8, 12/8(布鲁斯), 5/4, 7/8`，新增 5 种节奏型（四分/八分/三连音/十六分/摇摆 Shuffle），以及 4 种音色（木鱼敲击、电子滴答、架子鼓踩镲、金属牛铃）。
-
-## [2026-11-26] feat | 优化 UI 空间留白并新增「简洁模式 / 高级模式」切换
-- `src/App.tsx`、`WaveformPanel.tsx`、`PresetPanel.tsx` 支持 `simple / advanced` 双模式持久化切换：简洁模式聚焦伴奏播放、琴格显示、一键预设与录音导出，留白更舒展；高级模式展开 AB 循环、移调变速、节拍器、多轨叠录与 8 参数调音台。
-
-## [2026-11-26] feat | 新增初学者伴奏移调调性换算助手
-- `src/core/harmonicaMap.ts` 新增 `calculateBackingTransposeSemitones`：根据伴奏原调、手里口琴调性与把位（1把位直吹 / 十孔2把位布鲁斯）自动计算最短半音移调数（`-6 ~ +6`）。
-- `src/components/WaveformPanel.tsx` 新增一键调性换算栏。
-
-## [2026-11-26] update | 十孔口琴把位换算扩展至全 12 把位
-- `src/core/harmonicaMap.ts` 与 `src/components/WaveformPanel.tsx` 支持十孔口琴 1~12 全把位（按五度圈 `+7*(pos-1) mod 12` 换算）。
-
-## [2026-11-26] feat | 多轨叠录机架支持导入本地音频文件
-- `AudioEngine.ts` 新增 `importTrackFromFile()`，支持将本地 MP3/WAV/FLAC/OGG/M4A 等音频文件解码并直接加入多轨机架（默认 `dry` 预设，可独立调音色、音量、M/S 与混音导出）。
-- `TrackListPanel.tsx` 与 `App.tsx` 新增「导入音轨文件」入口。
-
-## [2026-11-26] feat | 新增多语言支持（简体中文 / English / 日本語）
-- 新增纯 TS 词典 `src/core/i18n.ts`，覆盖主界面、波形伴奏区、节拍器、练琴/调琴舞台、多轨机架与自定义音色调音台。
-- 顶部工作栏新增语言切换下拉框，自动持久化保存。
-
-## [2026-11-26] feat | 新增长辈大字模式（针对老花眼与中老年用户优化）
-- `src/index.css`、`HarmonicaVisualizer.tsx` 与 `App.tsx` 新增长辈大字模式（`简洁 | 长辈大字 | 高级`）：全局放大字号（19px 基准）、加粗按钮与滑块热区、多排折行展示 16/24 孔大字号琴格。
-
-## [2026-11-26] revert | 移除长辈大字模式，恢复「简洁 / 高级」双模式
-- 按用户反馈移除 `elder` 模式相关样式与布局切换，恢复上一版简洁/高级双模式。
-
-## [2026-11-26] feat | 新增 .harpproj 工程文件保存与还原打开
-- 新增 `src/core/projectSerializer.ts`：自包含打包伴奏音频、多轨干声、移调/变速/AB循环参数、口琴配置与自定义音色模版。
-- 扩展 `electron/main.ts`、`platformAdapter.ts`、`AudioEngine.ts` 与 `App.tsx`，支持保存与重新打开 `.harpproj` 工程继续编辑与叠录。
-
-## [2026-11-26] feat | 新增帮助文档、初次使用引导与底部滚动小提示
-- 新增 `src/components/HelpAndOnboarding.tsx`：包含中/英/日三语「新手 4 步引导弹窗（首次启动自动弹出，可从帮助重播）」、「使用帮助与常见问题弹窗」以及底部状态栏「定时滚动小提示」。
-
-## [2026-11-26] build | 配置 electron-builder 并打包 Windows 绿色版
-- 在 `package.json` 新增 `dist:win` 脚本与 `portable` / `dir` 目标配置，输出免安装单文件 `HarpStudio-Portable-0.1.0.exe` 与 `release/win-unpacked` 绿色目录。
-
-## [2026-11-26] fix | 修复代码审查高优先级问题（独立移调变速、播放结束同步、麦克风切换重连）
-- 新增 `src/audio/pitchShifterWorklet.ts`：实现立体声颗粒移调 `AudioWorklet`，将伴奏 `playbackRate`（变速）与 `pitchFactor`（移调）彻底解耦，实时播放与离线 WAV/MP3 导出均生效。
-- 修复 `AudioEngine.ts` 与 `App.tsx`：新增 `onPlaybackEndedCallback` 同步自然播放结束后的按钮状态；在麦克风开启状态下切换输入设备时自动重连。
-
-## [2026-11-26] refactor | 第二轮修复：模块拆分、AudioWorklet 录音与全量状态多语言
-- 拆分 `src/audio/DspChain.ts`、`src/audio/Metronome.ts`（含 UI 定时器统一清理）与 `src/components/HeaderBar.tsx`，大幅降低 `AudioEngine.ts` 与 `App.tsx` 复杂度。
-- 新增 `src/audio/recorderWorklet.ts`：优先使用 `AudioWorkletNode` 采集干声 PCM，替代已废弃的 `ScriptProcessorNode`。
-- 补全 `src/core/i18n.ts` 状态栏消息的中/英/日三语翻译。
-
-## [2026-11-26] test | 完成低优先级改进：.harpproj Gzip 压缩与核心算法单元测试
-- `src/core/projectSerializer.ts`、`electron/main.ts`、`platformAdapter.ts`、`App.tsx`：接入零依赖原生 `CompressionStream('gzip')` 压缩工程文件，并自动兼容读取旧版明文 JSON 工程。
-- 引入 `vitest` 并新增 `src/core/__tests__/core.test.ts`，覆盖口琴孔位映射、12 把位换算、YIN 音高检测、WAV 编码与工程压缩往返校验。
-
-## [2026-11-26] feat | 吸收竞品 HarpMaster 3 项特色功能
-- 扩展 `harmonicaMap.ts`、`HeaderBar.tsx`、`HarmonicaVisualizer.tsx`：新增十孔特殊调弦（Paddy Richter / Country / Natural Minor）、4 个低音调（Low C/D/Eb/F）与超吹/超吸（Overblow/Overdraw）识别。
-- 新增 `BluesJamEngine.ts` 与 `BluesJamBar.tsx`：内置 Web Audio 12 小节布鲁斯即兴伴奏器（Walking 贝斯 + 属七和弦 + Shuffle 鼓点 + 实时小节格子高亮）。
-- 新增 `CircleOfFifthsModal.tsx`：交互式五度圈 12 把位速查圆盘。
-
-## [2026-11-26] remove | 移除 12 小节布鲁斯即兴伴奏器
-- 按用户反馈删除 `BluesJamEngine.ts` 与 `BluesJamBar.tsx`，保持高级模式界面精简聚焦。
-
-## [2026-11-26] feat | 十孔口琴新增 Melody Maker (MM) 调音
-- `harmonicaMap.ts`、`HeaderBar.tsx` 与 `core.test.ts` 新增 `melody_maker` 调音支持（3孔吹升高大二度，5孔与9孔吸升高半音）。
-
-## [2026-11-26] feat | 半音阶口琴新增 C6 调音
-- `harmonicaMap.ts`、`AudioEngine.ts`、`HeaderBar.tsx`、`HarmonicaVisualizer.tsx` 与 `core.test.ts` 新增半音阶 `C6` 调音（吹气 C-E-G-A，吸气 D-F-G-B，支持 12/14/16 孔）。
-
-## [2026-11-26] fix | 按龙登杰 C6 官方音阶图修正半音阶 C6 排列
-- 修正 `harmonicaMap.ts` 与 `core.test.ts`：吹气 `1 3 5 6`（C-E-G-A），吸气 `2 4 6 7`（D-F-A-B），第 12 孔吹高八度 `1`（C7）、吸 `7`（B6）/ 推杆 `2`（D7）。
-
-## [2026-11-26] fix | 修复半音阶推杆音识别时标题栏转行跳动问题
-- 优化 `HarmonicaVisualizer.tsx` 头部音高读数与音分条的固定宽度与 `whitespace-nowrap` 布局，并固定推杆子标签的 `px-1` 占位，消除推杆音高亮时的布局抖动。
-
-## [2026-11-26] feat | 新增「标准音高 / 口琴音高 (-8va)」显示切换开关
-- `HarmonicaVisualizer.tsx` 与 `i18n.ts` 新增 `标准音高 | 口琴音高` 切换：保留底层真实声学频率识别不变，支持将图谱音名与简谱八度按口琴记谱习惯降低一个八度（-12 半音）显示。
-
-## [2026-11-26] chore | 底部状态栏居中显示版本号（v0.11）并确立迭代递增规范
-- 新增 `src/core/version.ts`（`v0.11`），同步更新 `package.json`（`0.11.0`）与 `AGENTS.md`（每迭代一次加 `0.01`）。
-- 更新 `src/App.tsx` 底部状态栏为三栏布局，居中显示 `HarpStudio v0.11`。
-
-## [2026-11-26] ui | 替换为标准简谱音符排版（v0.12）
-- 升级 `HarmonicaVisualizer.tsx` 中的 `NoteOrJianpu`：采用标准简谱排版（`#` / `♭` 上标靠左，高/低音点纵向叠加并精准居中于数字 `1–7` 正上方/正下方）。
-- 版本号递增至 `v0.12`（`0.12.0`）。
-
-## [2026-11-26] fix | 修复口琴琴格孔位上下不对齐问题（v0.13）
-- 将 `HarmonicaVisualizer.tsx` 单孔卡片改为三行等高网格（`grid-rows-[1fr_auto_1fr]`），确保所有孔号方框绝对水平对齐，不再因高低音点数量不同而上下错位。
-- 版本号递增至 `v0.13`（`0.13.0`）。
-
-## [2026-11-26] fix | 固定简谱高低音点占位高度，实现所有音符数字水平对齐（v0.14）
-- 更新 `HarmonicaVisualizer.tsx` 中的 `NoteOrJianpu`：为数字上下方统一预留 `8px` 固定高度点位槽，使所有吹气/吸气音符数字严格保持在同一水平基线上。
-- 版本号递增至 `v0.14`（`0.14.0`）。
-
-## [2026-11-26] feat | 实时音准与孔位舞台支持折叠收起（v0.15）
-- `HarmonicaVisualizer.tsx` 与 `i18n.ts` 新增舞台折叠开关（状态持久化至本地），收起后仍保留顶部实时音高与音分条，方便专注录音。
-- 版本号递增至 `v0.15`（`0.15.0`）。
-
-## [2026-11-26] feat | 开放「一切皆插件」扩展架构与插件管理中心（v0.16）
-- 新增 `src/core/pluginSystem.ts`：定义 `HarpStudioPlugin` 接口、`PluginManager` 注册中心、音高/录音钩子、音色/调弦/动作扩展点与动态 JS 插件加载器；内置「爵士抒情音色扩展包」与「练琴准音率统计器」两款示例插件。
-- 新增 `src/components/PluginManagerModal.tsx` 并集成至 `HeaderBar.tsx` / `App.tsx`，支持启用/禁用、查看详情及编写/安装自定义 JS 插件。
-- 补充 `pluginSystem` 单元测试，版本号递增至 `v0.16`（`0.16.0`）。
-
-## [2026-11-26] feat | 多轨叠录机架支持折叠收起（v0.17）
-- 更新 `TrackListPanel.tsx`：标题栏新增折叠开关（状态持久化至本地），收起后仍保留轨道数统计与「导入音轨文件」按钮。
-- 版本号递增至 `v0.17`（`0.17.0`）。
-
-## [2026-11-26] feat | 开放插件主题扩展接口并内置「赛博 / 森林」主题包（v0.18）
-- `pluginSystem.ts`、`index.css`、`HeaderBar.tsx` 与 `App.tsx` 新增 `themes?: PluginTheme[]` 扩展点，支持动态注入 CSS 变量主题并实时切换。
-- 内置 `BUILTIN_THEME_PACK_PLUGIN`（赛博霓虹 & 森林墨绿），补充单元测试，版本号递增至 `v0.18`（`0.18.0`）。
-
-## [2026-11-27] feat | 录音延迟一键校准、预备拍与单轨时间偏移微调（v0.19）
-- `AudioEngine.ts`、`Metronome.ts` 与 `projectSerializer.ts`：新增单轨时间偏移 `offsetMs`（实时播放、离线混音与 `.harpproj` 存档同步支持）、声卡往返延迟脉冲测算 `measureLoopbackLatencyMs()`（叠录自动补偿）及 1 小节预备拍 `scheduleCountIn()`。
-- `TrackListPanel.tsx`、`App.tsx` 与 `i18n.ts`：多轨机架新增 `-5ms / +5ms` 偏移微调与归零按钮；录音面板新增「预备拍 (1小节)」开关与「延迟补偿 + 一键校准」向导。
-- 版本号递增至 `v0.19`（`0.19.0`），并更新 `wiki/overview/roadmap.md`。
-
-## [2026-11-27] ui | 绘制矢量应用图标并配置 Electron / Windows exe 图标（v0.20）
-- 新增矢量图标 `build/icon.svg`、`public/icon.svg` 及多尺寸 Windows 图标 `build/icon.ico` / `build/icon.png`。
-- 配置 `package.json`（`build.win.icon`）、`electron/main.ts`（窗口图标）与 `index.html`（网页 Favicon）。
-- 版本号递增至 `v0.20`（`0.20.0`）。
-
-## [2026-11-27] feat | 一键出片：导出带动态口琴孔位动画的 720p 视频（v0.21）
-- 新增 `src/audio/VideoExporter.ts`：基于 Canvas 720p + WebAudio + `MediaRecorder`（VP9/VP8 + Opus）合成 `.webm` 视频，渲染曲名/调性标题、44 段动态音频波形、口琴实时音高孔位高亮动画与进度水印。
-- `AudioEngine.ts` 新增 `renderMixAndHarpBuffers()`，分离口琴纯轨用于无伴奏干扰的精准音高追踪。
-- `App.tsx` 与 `i18n.ts` 新增「视频」导出按钮、实时进度百分比与一键取消支持；版本号递增至 `v0.21`（`0.21.0`）。
-
-## [2026-11-27] feat | 实时音高轨迹图与把位/布鲁斯音阶高亮（v0.22）
-- `harmonicaMap.ts`：新增 `calculatePositionFromSongKey()`（五度圈把位计算）、`getScalePitchClasses()` 与 `getHoleScaleMatches()`（支持布鲁斯音阶、大调五声与自然小调）。
-- `HarmonicaVisualizer.tsx`：舞台新增曲目调性与把位自动计算、孔位音阶高亮（含主音标点与压音音阶 `压` 徽标），以及 140 帧实时滚动音高轨迹图（方便练压音与颤音稳定性）。
-- 补充 `core.test.ts` 把位与音阶单元测试，版本号递增至 `v0.22`（`0.22.0`）。
-
-## [2026-11-27] ui | 优化录音与混音导出面板按钮两行布局（v0.23）
-- 调整 `App.tsx` 中录音与导出按钮组为两行：第一行放置「开始录音」与「试听成品」（`whitespace-nowrap` 防折行），第二行以 `grid-cols-3` 等宽排列 `WAV`、`MP3`、`视频` 三个导出按钮。
-- 版本号递增至 `v0.23`（`0.23.0`）。
-
-## [2026-11-27] feat | MIDI 与蓝牙脚踏开关支持（v0.24）
-- 新增 `src/core/pedalController.ts` 与 `src/components/PedalConfigModal.tsx`：同时支持 Web MIDI 踏板（CC / NoteOn / ProgramChange）与蓝牙/USB 翻谱脚踏板（模拟按键），支持一键学习绑定「开始/停止录音」「播放/暂停」「AB 循环」「切换音色预设」四项高频操作。
-- `HeaderBar.tsx` 与 `App.tsx`：新增「脚踏」入口（连接 MIDI 设备时亮绿点）、全局快捷键与 Web MIDI 监听（带 260ms 防抖与输入框保护）。
-- 补充 `core.test.ts` 脚踏解析与匹配单元测试，版本号递增至 `v0.24`（`0.24.0`）。
-
-## [2026-11-27] feat | 零代码 JSON 插件导入导出、社区插件自动扫描与 CI（v0.25）
-- `pluginSystem.ts`、`PluginManagerModal.tsx` 与 `App.tsx`：新增 `parseJsonPlugin()` 与 `serializePluginToJson()`，插件中心支持直接导入/导出 `.harp-plugin.json`（含主题、调弦、音色预设）并持久化至本地。
-- 新增 `src/plugins/index.ts` 与 `src/plugins/community/`：通过 `import.meta.glob` 自动扫描注册社区插件，无需修改 `App.tsx`。
-- 新增 `.github/workflows/ci.yml`（自动校验 `typecheck` / `test` / `build`）与 `.github/PULL_REQUEST_TEMPLATE.md`。
-- 补充 `core.test.ts` JSON 插件解析/序列化单元测试，版本号递增至 `v0.25`（`0.25.0`）。
-
-## [2026-11-27] fix | 修复 P1 代码审查项：接通插件自定义调弦与补充脚本安全提示（v0.26）
-- `harmonicaMap.ts`、`AudioEngine.ts`、`VideoExporter.ts`、`HeaderBar.tsx`、`HarmonicaVisualizer.tsx` 与 `App.tsx`：全链路接通 `PluginTuningExtension`（`customHolesC`），支持在顶部调弦下拉框直接选用插件提供的自定义调弦，并自动按当前口琴调性移调及参与实时音高匹配与视频导出。
-- `PluginManagerModal.tsx`：在自定义 JS 脚本编辑器上方补充安全风险提示，引导普通用户优先使用零代码 JSON 插件。
-- 补充 `core.test.ts` 自定义调弦移调与匹配测试，版本号递增至 `v0.26`（`0.26.0`）。
-
-## [2026-11-27] refactor | 修复 P2 代码审查项：插件钩子异常隔离与自定义 Hook 拆分（v0.27）
-- `pluginSystem.ts`：`emitPitch()` 与 `emitRecordingComplete()` 为每个插件回调添加 `try/catch` 异常隔离，防止单个插件报错中断实时音频检测循环。
-- 新增 `src/hooks/usePluginSystem.ts` 与 `src/hooks/usePedalController.ts`，将插件注册/持久化与 MIDI/蓝牙脚踏监听逻辑从 `App.tsx` 抽离，显著降低主组件复杂度。
-- 补充 `core.test.ts` 插件钩子异常隔离单元测试，版本号递增至 `v0.27`（`0.27.0`）。
-
-## [2026-11-27] polish | 修复 P3 代码审查项：视频导出跟随主题/多语言并接入原生保存框（v0.28）
-- `VideoExporter.ts` 与 `App.tsx`：导出 720p 视频画面支持跟随当前主题配色（内置深/浅/复古与插件主题）及中/英/日多语言提示。
-- `electron/main.ts`、`electron/preload.ts`、`platformAdapter.ts` 与 `App.tsx`：`saveAudioFile` 扩展支持 `'webm'` 格式，Electron 桌面端导出视频可直接使用系统原生保存对话框选择目录。
-- 版本号递增至 `v0.28`（`0.28.0`）。
-
-## [2026-11-27] docs | 补全 wiki 专题架构与领域文档
-- 新增 `wiki/architecture/plugin-system.md` 与 `wiki/architecture/video-and-pedal.md`，完整归档插件扩展架构（v0.16/v0.18/v0.25–v0.27）、720p 一键出片视频导出（v0.21/v0.28）与 MIDI/蓝牙脚踏控制（v0.24）。
-- 更新 `wiki/domain/pitch-and-bending.md`（补充把位计算、音阶高亮与实时音高轨迹图）及 `wiki/index.md` 全局索引。
-
-## [2026-11-27] docs | 补全程序内置新手引导、帮助弹窗与底部小贴士（v0.29）
-- 更新 `src/components/HelpAndOnboarding.tsx`（中/英/日三语）：补全「标准/口琴高八度切换、把位与布鲁斯音阶高亮、实时音高轨迹图、可折叠舞台/多轨机架、预备拍与延迟校准、单轨 ±5ms 微调、720p 一键出片视频导出、MIDI/蓝牙脚踏控制与零代码 JSON 插件」等全部新功能说明。
-- 版本号递增至 `v0.29`（`0.29.0`）。
-
-## [2026-11-27] feat | 录音降噪与音频精修：前端噪声门与单轨淡入淡出（v0.30）
-- 新增 `src/core/noiseGate.ts`（`NoiseGateProcessor`）：在录音前端平滑过滤呼吸、风扇与环境底噪，支持开关与 `-60dB ~ -25dB` 阈值调节。
-- `AudioEngine.ts`、`projectSerializer.ts` 与 `TrackListPanel.tsx`：新增单轨 `fadeInMs` / `fadeOutMs` 淡入淡出包络（新录轨默认 `15ms / 30ms` 消除起音/收尾咔哒声，机架支持一键循环切换 `0~300ms`），实时试听、离线 WAV/MP3/视频导出及 `.harpproj` 存档全链路生效。
-- 补充 `core.test.ts` 噪声门阈值衰减与放行单元测试，版本号递增至 `v0.30`（`0.30.0`）。
-
-## [2026-11-27] feat | 安卓移动端 4-Tab 工作台与 Capacitor Android 工程初始化（v0.31）
-- 初始化 Capacitor Android 原生工程（`capacitor.config.ts`、`android/`、`AndroidManifest.xml` 补充 `RECORD_AUDIO` 与 `MODIFY_AUDIO_SETTINGS` 权限），并新增 `.github/workflows/android-apk.yml` 实现云端自动构建 Debug APK。
-- 新增 `src/components/MobileLayout.tsx`：提供顶部精简栏（口琴/调性底部选择器、电平条、开麦、桌面端切换）、底部 4-Tab 导航（舞台 / 录音 / 音色 / 更多）、大号圆形拇指录音键及全屏预备拍大字倒计时浮层。
-- 更新 `HarmonicaVisualizer.tsx`、`HeaderBar.tsx` 与 `App.tsx`：窄屏或原生安卓端自动切换移动布局（支持手动切换桌面/移动视图），超过 10 孔口琴自动启用横向滑动视口并居中跟随高亮当前吹奏孔位。
-- 版本号递增至 `v0.31`（`0.31.0`）。
-
-## [2026-11-27] chore | 确立安卓版独立版本号规范（从 v0.10 起步）
-- `src/core/version.ts` 新增 `ANDROID_APP_VERSION = 'v0.10'`，与桌面/Web 端 `APP_VERSION`（`v0.31`）独立迭代。
-- `android/app/build.gradle` 设置 `versionCode 10`、`versionName "0.10"`；`MobileLayout.tsx` 底部显示 `HarpStudio Android v0.10`。
-
-## [2026-11-27] ui | 强化浅色/深色全主题下口琴孔位吹奏高亮提示（桌面 v0.32 / 安卓 v0.11）
-- 修复 `HarmonicaVisualizer.tsx` 在浅色/复古/插件主题下因 `bg-[#181d28]` 与 `bg-[#0c0e14]` 被 `index.css` 的 `!important` 覆盖导致孔位高亮背景失效的问题。
-- 吹奏高亮时为当前孔位添加 2px 醒目边框、外发光、微放大（`scale-[1.04]`）、实心孔号底色、实心吹/吸音符胶囊与顶部方向徽标（`↑ 吹` / `↓ 吸` / `⤵ 压` / `⚡ 超` / `⇄ 推`），同步更新至桌面端（`v0.32`）与安卓端（`v0.11`）。
-
-## [2026-11-27] feat | 插件化动态跟吹曲谱与练琴得分报告（桌面 v0.33 / 安卓 v0.12）
-- 新增 `src/core/tabParser.ts`：孔位简谱解析器（`4 -4 5(2) | -3'(1.5)`）与 `PracticeScorer` 实时命中判定及 S/A/B/C 打分引擎。
-- `pluginSystem.ts` 与 `usePluginSystem.ts`：新增 `tabs?: PluginTabSong[]` 扩展点（同步支持 `.harp-plugin.json` 曲谱包导入导出），并内置可开关插件 `BUILTIN_FOLLOW_ALONG_PLUGIN`（含《欢乐颂》《小星星》《布鲁斯压音练习》）。
-- 新增 `src/components/FollowAlongPanel.tsx` 并接入 `HarmonicaVisualizer.tsx`、`App.tsx` 与 `MobileLayout.tsx`：支持选曲/自定义编谱、BPM 与预备拍、滚动谱面、舞台目标孔位虚线引导、练琴得分报告与一键导出 PNG 打卡图。
-- 补充 `core.test.ts` 曲谱解析与评分单元测试，版本号更新为桌面 `v0.33` / 安卓 `v0.12`。
-
-## [2026-11-27] feat | 升级为标准动态简谱跟吹，支持简谱导入与跨口琴自动孔位映射（桌面 v0.34 / 安卓 v0.13）
-- `harmonicaMap.ts` 与 `tabParser.ts`：新增 `jianpuToMidi()`、`mapMidiToHarmonicaTarget()` 与 `parseJianpuTab()`，支持标准简谱（`1–7`、升降 `#/b`、低音 `,` / 高音 `'`、拍数 `(N)`、休止 `0`），按当前口琴类型、调性与调弦实时自动映射到对应孔位与吹/吸/推杆/压音动作。
-- `FollowAlongPanel.tsx` 与 `pluginSystem.ts`：滚动谱面主显示标准简谱排版（带高低音点与升降号），下方显示实时映射孔位；新增「导入简谱（`.txt / .json`）」功能并持久化至本地。
-- 更新 `core.test.ts` 十孔与半音阶简谱映射测试，版本号更新为桌面 `v0.34` / 安卓 `v0.13`。
-
-## [2026-11-27] feat | 将节拍器模块插件化（builtin.metronome v1.0.0）
-- `src/core/pluginSystem.ts` 与 `src/hooks/usePluginSystem.ts`：新增 `PluginMetronomePreset` 扩展点、`PluginManager.getEnabledMetronomePresets()` 及内置可开关插件 `BUILTIN_METRONOME_PLUGIN`（`builtin.metronome` v1.0.0，内置 12/8 布鲁斯 Shuffle、4/4 芝加哥摇摆、6/8 民谣摇曳三组节奏预设，同步支持 `.harp-plugin.json` 导入导出）。
-- `src/components/MetronomeBar.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：桌面端（高级模式）与移动端均受 `metronomePluginEnabled` 控制显隐，关闭插件时自动停止节拍器发声，同时保留底层 `AudioEngine` 预备拍时钟以保障录音/跟吹预备拍正常运作。
-- `src/core/__tests__/core.test.ts`：补充 `builtin.metronome` 开关与 `getEnabledMetronomePresets()` 单元测试；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-27] chore | 递增主程序版本号（桌面 v0.35 / 安卓 v0.14）
-- 同步更新 `src/core/version.ts`、`package.json` 及 `harp-studio-android` 的 `package.json`、`android/app/build.gradle`（`versionCode 14`、`versionName "0.14"`）。
-
-## [2026-11-27] feat | 新增 macOS 桌面版打包配置与 GitHub Actions 自动构建（v0.35）
-- 新增 `build/entitlements.mac.plist`（启用 `com.apple.security.device.audio-input` 麦克风录音权限与 JIT/Hardened Runtime 支持）。
-- `package.json` 新增 `dist:mac` 脚本及 `build.mac` / `build.dmg` 配置（支持 Apple Silicon `arm64` 与 Intel `x64`，输出 `HarpStudio-${version}-${arch}.dmg`，与桌面 Windows 版统一为 `v0.35` / `0.35.0`）。
-- `electron/main.ts` 补充 macOS 首次启动麦克风权限请求（`systemPreferences.askForMediaAccess('microphone')`）。
-- 新增 `.github/workflows/mac-dmg.yml`：支持手动触发或推送 `v*` 标签时在 `macos-latest` 自动构建 `.dmg` / `.zip` 并附带至 GitHub Release。
-
-## [2026-11-27] feat | 将多轨叠录机架插件化（builtin.multitrack-rack v1.0.0）
-- `src/core/pluginSystem.ts` 与 `src/hooks/usePluginSystem.ts`：新增内置可开关插件 `BUILTIN_MULTITRACK_RACK_PLUGIN`（`builtin.multitrack-rack` `v1.0.0`），并暴露 `multitrackRackPluginEnabled`。
-- `src/App.tsx` 与 `src/components/MobileLayout.tsx`：桌面端（高级模式）与移动端均受 `multitrackRackPluginEnabled` 控制 `<TrackListPanel>` 显隐；停用仅隐藏面板，不清空底层 `AudioEngine` 已录制的音轨数据，单轨录制、试听与导出正常运作。
-- `src/core/__tests__/core.test.ts`：补充 `builtin.multitrack-rack` 开关单元测试；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-27] build | 优化 Windows 打包形式为 NSIS 安装包 + 绿色解压 ZIP（v0.35）
-- `package.json`：`build.win.target` 由 `["portable", "dir"]` 调整为 `["nsis", "zip"]`，新增 `nsis` 配置（支持自定义安装路径，产出 `HarpStudio-Setup-${version}.exe` 与绿色解压即用 `.zip`），消除单文件自解压带来的冷启动延迟与杀软重复扫描问题。
-- 同步更新三语 `README.md` / `README.en.md` / `README.ja.md` 下载说明。
-
-## [2026-11-30] refactor | 修复 P0 审查问题（非空断言、App.tsx Hook 拆分与 AudioEngine 解耦）
-- `src/core/tabParser.ts`：消除 `PracticeScorer.recordFrame()` 中的 `match!` 非空断言，改为显式空值保护。
-- 新增 `src/hooks/useAppPreferences.ts` 与 `src/hooks/useProjectAndExport.ts`：从 `src/App.tsx` 抽离界面偏好/主题/多语言持久化逻辑与工程读写/音视频导出逻辑，大幅精简 `App.tsx` 体积并稳定回调引用。
-- 新增 `src/audio/mixRenderer.ts` 并更新 `src/audio/AudioEngine.ts`：抽离离线混音渲染器 `renderOfflineMix()` 与淡入淡出包络工具函数，同时为 `AudioEngine` 增加 `AudioEngineState`（`idle | ready | recording | error`）状态机、`getState()`、`getLastError()` 及 `ensureContext()` 异常捕获。
-
-## [2026-11-30] refactor | 修复 P1 审查问题（清理旧包、扩充单元测试与 UI 组件拆分）
-- 清理 `release/` 目录下 10 个已废弃的旧版 `HarpStudio-Portable-*.exe` 构建产物（释放约 820MB 空间）。
-- 新增 `src/core/__tests__/modules.test.ts`：补充 `NoiseGateProcessor`、`encodeWav`、`projectSerializer` 与 `pluginSystem` JSON 边界校验单元测试。
-- 新增 `src/components/MobileMoreTab.tsx` 精简 `MobileLayout.tsx`，并将 `HarmonicaVisualizer.tsx` 中的孔位高亮逻辑抽离为纯函数 `computeHoleHighlightStyle()`。
-
-## [2026-11-30] chore | 修复 P2 审查问题（安全审计、依赖锁版、分包优化与模块警告消除）
-- 通过官方源执行 `npm audit --registry https://registry.npmjs.org --omit=dev`，确认运行时依赖 0 漏洞。
-- 三端 `package.json` 补充 `author` 元数据，并将桌面端（Win/Mac）`electron` 版本锁定为 `33.4.11`。
-- 三端将 `postcss.config.js` 重命名为 CommonJS 格式 `postcss.config.cjs`，消除构建与测试时的 `MODULE_TYPELESS_PACKAGE_JSON` 警告。
-- 三端 `vite.config.ts` 配置 `manualChunks`（独立拆分 `react` 与 `icons`），消除 Vite 500kB chunk 体积告警。
-- 核查确认 `capacitor.config.ts` 仍被主仓 `.github/workflows/android-apk.yml` 引用，故予以保留以保障工作流兼容。
-
-## [2026-11-30] chore | 发布三端新版本（桌面 Win/Mac v0.36 / 安卓 v0.15）
-- 汇集 P0/P1/P2 全面审查重构与质量提升：消除 `tabParser.ts` 非空断言、拆分 `useAppPreferences` / `useProjectAndExport` / `mixRenderer` / `MobileMoreTab`、新增 `AudioEngine` 状态机与 `modules.test.ts`（总计 26 项单元测试全部通过）、锁定 `electron@33.4.11` 并优化 Vite 分包消除全部构建警告。
-- 版本号递增至桌面端 `v0.36`（`0.36.0`）与安卓端 `v0.15`（`0.15.0`，`versionCode 15`）。
-
-## [2026-11-30] chore | 统一全端版本号规范（Win / Mac / Android 统一为 v0.36）
-- 不再区分桌面端与移动端独立版本号：`src/core/version.ts` 中 `ANDROID_APP_VERSION` 直接引用 `APP_VERSION`（`v0.36`）。
-- 同步更新 `harp-studio-android/package.json`（`0.36.0`）与 `android/app/build.gradle`（`versionCode 36`、`versionName "0.36"`）。
-
-## [2026-11-30] feat | 持久化内置插件开关状态并支持停用自动回退
-- `src/hooks/usePluginSystem.ts`：新增 `harpstudio_builtin_plugin_states_v1` 持久化存储，启动时恢复内置与社区插件的启用/停用偏好，不再每次重启重置。
-- `src/hooks/useAppPreferences.ts` 与 `src/App.tsx`：停用或卸载当前正在使用的主题、DSP 音色或调弦插件时，自动平滑回退至系统主题 / 清亮民谣预设 / 标准调弦，防止界面样式或下拉选项失效。
-
-## [2026-11-30] ui | 打磨插件中心卡片能力标签与内置插件 JSON 模板导出
-- `src/components/PluginManagerModal.tsx`：新增 `getPluginCapabilityTags()`，为每个插件展示贡献能力标签（音色 / 主题 / 调弦 / 简谱 / 节拍预设 / 快捷动作 / 音高钩子 / 工作台模块）。
-- 补全 `tabs` 与 `metronomePresets` 的 `.harp-plugin.json` 导出支持，内置插件亦支持一键「导出模板」供二次创作。
-
-## [2026-11-30] feat | 升级节拍器插件预设与激活态高亮（builtin.metronome v1.1.0）
-- `src/core/pluginSystem.ts`：`BUILTIN_METRONOME_PLUGIN` 升级至 `v1.1.0`，新增 `4/4 民谣标准`（90 BPM）、`3/4 华尔兹`（108 BPM）、`4/4 放克切分`（100 BPM），共计 6 组口琴常用节奏预设。
-- `src/components/MetronomeBar.tsx`：支持自动识别并高亮当前激活的节奏预设（手动修改 BPM/拍号/细分/音色后自动恢复未选中状态）；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-30] feat | 升级准音率统计插件支持易跑偏孔位分析（builtin.pitch-accuracy-tracker v1.1.0）
-- `src/core/pluginSystem.ts`：`createAccuracyTrackerPlugin()` 升级至 `v1.1.0`，新增分孔位/吹吸动作音分偏差统计与 `weakestHoles`（Top3 易跑偏孔位及平均音分偏差），并在状态栏报告中直接展示。
-- `src/core/__tests__/modules.test.ts`：补充 `createAccuracyTrackerPlugin` 易跑偏孔位统计与重置单元测试；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-30] fix | 修复深色模式下节拍器预设下拉菜单白底浅黄字对比度异常
-- `src/index.css`：为各主题补充 `color-scheme`（暗色/复古/插件主题为 `dark`，亮色为 `light`），并统一 `select option` 使用 `--hs-panel` 背景与 `--hs-text` 前景色。
-- `src/components/MetronomeBar.tsx`：为节拍预设 `<option>` 显式指定高对比度底色与文字颜色，解决 Windows Electron/Chromium 原生下拉弹出白底看不清的问题。
-
-## [2026-11-30] docs | 同步更新 wiki 架构文档以匹配当前代码实现
-- 更新 `wiki/architecture/plugin-system.md`：补全 `tabs`、`metronomePresets` 两类扩展点、6 个内置可开关插件矩阵、开关持久化与停用自动回退机制说明。
-- 更新 `wiki/architecture/tech-stack.md`：将「规划目录」更新为当前实际代码结构（`src/hooks/`、`mixRenderer.ts`、`MobileMoreTab.tsx`、27 项单元测试及 Win/Mac/Android 统一 `v0.36` 三端体系）。
-
-## [2026-11-30] chore | 发布全端 v0.37（插件能力全面打磨与深色模式修复）
-- 统一递增 Windows / macOS / Android 全端版本号至 `v0.37`（`0.37.0`，安卓 `versionCode 37`）。
-- 汇总发布插件打磨内容（开关状态持久化、停用自动回退、`builtin.metronome` `v1.1.0`、`builtin.pitch-accuracy-tracker` `v1.1.0`、插件中心能力标签与内置模板导出）、深色模式下拉菜单修复及 `wiki/` 架构文档同步。
-
-## [2026-11-30] feat | 借鉴 BBQE 升级动态简谱跟吹插件（builtin.follow-along-practice v1.1.0）
-- `src/components/FollowAlongPanel.tsx` 与 `src/core/tabParser.ts`：
-  - 新增 **卡拉OK式音符内部扫光进度**（按音符时值从左到右实时填充 `0% → 100%`）。
-  - 升级 `JianpuGlyph` **标准简谱节奏排版**：支持八分/十六分单双减时线、附点（`·`）与长音增时线（`-`）。
-  - 新增 **0.5x / 0.75x / 1.0x / 1.25x 倍速跟吹**、**点击音符框选 A-B 片段循环** 与 **一键升降八度（`-8va / 原调 / +8va`）移调映射**。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.1.0`；`core.test.ts` 补充移调映射单元测试；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-30] feat | 完成 BBQE 动态简谱第二阶段升级（builtin.follow-along-practice v1.2.0）
-- 新增 `src/audio/guideSynth.ts`（`GuideMelodySynth`）：基于 Web Audio 三角波+平滑包络合成柔和示范旋律引导音，跟吹时支持实时开关。
-- `src/components/FollowAlongPanel.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：新增「伴奏同步」开关，开启后跟吹开始/结束自动联动已导入伴奏的播放与时间轴进度。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.2.0`；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-30] feat | 扩充内置简谱示范曲库并支持简谱包分享导出（builtin.follow-along-practice v1.3.0）
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.3.0`，新增《送别》《茉莉花》《卡农主题》3 首示范简谱，共计 6 首覆盖十孔、半音阶与 24 孔复音。
-- `src/components/FollowAlongPanel.tsx`：新增「分享」按钮，支持将当前/自编简谱一键导出为 `.harp-plugin.json` 曲谱包；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-30] feat | 完成 BBQE 动态简谱第三阶段升级（builtin.follow-along-practice v1.4.0）
-- `src/core/tabParser.ts`：保留 `|` 小节分割信息（`measureIndex`），新增 `PracticeScorer.getNoteLiveStatus()` 实时返回 `hit | miss | pending`。
-- `src/components/FollowAlongPanel.tsx`：新增竖向小节线与 `M1/M2` 小节号、已吹音符右上角实时 `✓/✗` 命中标记，以及一键全屏「沉浸跟吹」舞台模式（放大简谱 + 底部大字目标孔位与实时吹奏音分看板）。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.4.0`；`core.test.ts` 补充小节索引与实时命中状态测试；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-30] feat | 增强动态简谱移调灵活性（±1 半音、±24 跨度与一键音域适配，builtin.follow-along-practice v1.5.0）
-- `src/core/tabParser.ts`：新增 `findBestTransposeForTab()`，自动评估 `-24 ~ +24` 半音候选移调，优先挑选缺音最少、压音最少且最接近原调的移调方案。
-- `src/components/FollowAlongPanel.tsx`：移调工具栏新增 `-1 / +1` 逐半音微调与一键「适配」按钮（存在缺音时高亮提醒）。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.5.0`；`core.test.ts` 补充 `findBestTransposeForTab` 单元测试。
-
-## [2026-11-30] feat | 动态简谱支持口琴调性、曲谱调性与移调联动的固定调简谱显示（builtin.follow-along-practice v1.6.0）
-- `src/core/tabParser.ts`：新增 `songKey` 参数与 `fixedDo`（`1=C` 固定调简谱）字段，`parseJianpuTab()` 与 `findBestTransposeForTab()` 基于「曲谱原调 `songKey` + 移调半音 `transposeSemitones`」计算真实音高并同步映射到当前口琴调性（`harpKey`）。
-- `src/components/FollowAlongPanel.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：新增「口琴调性选择」「曲谱调性（`谱 1=?`）选择」与「固定调 / 首调」切换（默认固定调），调整移调或曲谱调性时动态谱实时更新为正确的固定调简谱及对应孔位。
-- `src/core/pluginSystem.ts`：`PluginTabSong` 新增可选 `key?: HarmonicaKey`，`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.6.0`；`core.test.ts` 补充固定调转换与移调联动测试。
-
-## [2026-11-30] feat | 新增「卡点等音」新手模式与休止符/换气可视化（builtin.follow-along-practice v1.7.0）
-- `src/core/tabParser.ts`：新增休止符事件（`isRest: true`），抽离共用命中判定 `isPitchMatchForNote()`，并在 `PracticeScorer.buildReport()` 中自动跳过休止符，确保停顿不扣分。
-- `src/components/FollowAlongPanel.tsx`：新增「卡点等音」模式开关（吹对目标音稳定 4 帧后自动推进下一音，遇休止符自动计时跨过），并在动态简谱上渲染虚线休止符卡片与 `换气 V` 提示。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.7.0`；`core.test.ts` 同步覆盖休止符解析与非惩罚评分测试。
-
-## [2026-11-30] feat | 新增多行谱面/歌词、点音试听与单曲历史最佳记录（builtin.follow-along-practice v1.8.0）
-- `src/core/tabParser.ts`：支持简谱音符后缀 `[歌词]` 解析（如 `1[一] 2[二]`）并在谱面卡片下方渲染。
-- `src/components/FollowAlongPanel.tsx`：
-  - 新增「单行滚动 / 多行谱面」视图切换（每 4 小节自动换行）。
-  - 新增「点音试听」开关（默认开启，非练习状态下点击音符即可试听对应实际音高）。
-  - 新增 `harpstudio_practice_pb_v1` 单曲历史最佳成绩（PB）、累计练习次数与近 5 次分数趋势展示。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.8.0`；`core.test.ts` 补充歌词解析测试。
-
-## [2026-11-30] feat | 完善动态简谱导入导出调性、自编曲谱保存/删除与固定调报告（builtin.follow-along-practice v1.9.0）
-- `src/core/tabParser.ts`：新增 `parseJianpuTextMeta()`（导入 `.txt` 简谱时自动识别 `1=G` 调号与 `BPM=96`），并更新 `PracticeScorer.buildReport()` 支持按 `fixed | movable` 模式输出对应「重点练习建议」。
-- `src/components/FollowAlongPanel.tsx`：分享导出 `.harp-plugin.json` 补全 `key: songKey`；编谱区新增「保存到曲库」与自建/导入曲目「删除」按钮，形成完整曲库增删闭环。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.9.0`；`core.test.ts` 补充 `parseJianpuTextMeta` 单元测试。
-
-## [2026-11-30] feat | 新增伴奏前奏偏移对齐与动态谱工具栏分组收纳（builtin.follow-along-practice v1.10.0）
-- `src/components/FollowAlongPanel.tsx`：伴奏同步新增「前奏偏移 (s)」微调与一键「对齐」当前播放位置按钮，解决带前奏伴奏抢拍问题；将辅助参数（BPM/倍速/多行/卡点/试听/示范音/伴奏偏移/预备拍）收纳至可折叠二级工具条，手机与窄屏布局更清爽。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.10.0`；仅更新插件版本号，不递增主程序版本号。
-
-## [2026-11-30] feat | 新增渐进加速、和弦伴奏合成与口琴技巧记号（builtin.follow-along-practice v1.11.0）
-- `src/core/tabParser.ts` & `src/audio/guideSynth.ts`：支持独立和弦记号（`[C]` / `[Am]` / `[G7]`）与 `chordNameToMidiNotes()` + `playChord()` 自动和弦伴奏合成；支持震音（`5~`）、滑音（`/6` 或 `3/6`）与双音（`3+5`）技巧记号解析与渲染。
-- `src/components/FollowAlongPanel.tsx`：A-B 循环新增「渐进加速」开关（单轮命中率 >= 85% 自动提速 +5 BPM），新增「和弦伴奏」开关与和弦/技巧卡片徽章。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.11.0`；`core.test.ts` 补充和弦与技巧解析单元测试。
-
-## [2026-11-30] feat | 新增 .mid / .midi 文件直接导入转动态简谱（builtin.follow-along-practice v1.12.0）
-- 新增 `src/core/midiParser.ts`（`midiBytesToJianpu`）：纯 TypeScript 零依赖解析 SMF Format 0/1 标准 MIDI 文件，自动提取主旋律音轨、过滤打击乐、提取速度 BPM、量化节拍与休止并转换为标准动态简谱文本。
-- `src/components/FollowAlongPanel.tsx`：「导入简谱」支持直接选择 `.mid` / `.midi` 文件导入。
-- `src/core/pluginSystem.ts`：`BUILTIN_FOLLOW_ALONG_PLUGIN` 升级至 `v1.12.0`；`src/core/__tests__/modules.test.ts` 补充 SMF MIDI 解析单元测试。
-
-## [2026-11-30] feat | 落地五项差异化核心功能（伴奏测调、压音曲线复盘、720p 简谱字幕、在线仓库、踏板快捷键）
-- 新增 `src/core/keyDetector.ts`（`detectBackingKey`）：基于 Goertzel 色度特征与 Krumhansl-Schmuckler 轮廓的纯前端伴奏自动测调，导入伴奏后在 `WaveformPanel` 推荐 1 把位 / 2 把位口琴调性并支持一键同步。
-- 升级 `src/core/tabParser.ts`（`PracticeScorer.buildReport().pitchCurve`）与 `src/components/FollowAlongPanel.tsx`：跟吹报告新增「目标音高台阶线 vs 实吹音高轨迹」SVG 复盘对比图。
-- 升级 `src/audio/VideoExporter.ts`、`src/hooks/useProjectAndExport.ts` 与 `src/App.tsx`：720p 导出视频支持在底部自动叠加卡拉OK滚动简谱与歌词字幕。
-- 升级 `src/core/pluginSystem.ts`（`parsePluginCatalogJson`、`BUILTIN_FOLLOW_ALONG_PLUGIN` 升至 `v1.13.0`）与 `src/components/PluginManagerModal.tsx`：支持 `.harp-plugin.json` 直链与在线仓库 `index.json` 一键拉取安装。
-- 升级 `src/components/FollowAlongPanel.tsx`：新增双手持琴快捷键（`Space` 启停、`R` 重练）与蓝牙翻页踏板（`PageDown`/`PageUp`/`←`/`→`）联动；`modules.test.ts` 补充相应单元测试。
-
-## [2026-11-30] feat | 新增 Punch-In 局部补录、一键智能母带润色与多段 Take 自动切片
-- 新增 `src/core/audioAnalysis.ts`：`analyzeTrackForMastering()` 自动分析干声峰值、动态范围、低频轰鸣与高频刺耳能量，生成专属母带预设；`detectAudioTakes()` 按静音停顿自动切分多遍吹奏 Take。
-- 升级 `src/audio/AudioEngine.ts`：新增 `smartMasterTrack()`、`splitTrackIntoTakes()` 与 `startPunchInRecording()`（2s 预滚播放 → A 点自动切入录音 → B 点自动停止并按延迟补偿对齐）。
-- 升级 `src/components/TrackListPanel.tsx` 与 `src/App.tsx`：多轨机架新增「母带」「切Take」快捷操作，录音区新增「A-B 局部补录」入口；`modules.test.ts` 补充母带分析与 Take 切分单元测试。
-
-## [2026-11-30] feat | 新增「听音找孔 & 压音肌肉记忆训练」内置插件并发布全端 v0.38
-- 新增 `src/core/earTraining.ts` 与 `src/components/EarTrainingPanel.tsx`：支持压音/推杆专项、基础单音听辨与二音短句记忆三种闯关模式，实时检测吹奏命中与压音准度，并持久化生成各孔位准确率热力图。
-- 升级 `src/core/pluginSystem.ts` 与 `src/hooks/usePluginSystem.ts`：注册可开关内置插件 `BUILTIN_EAR_TRAINING_PLUGIN`（`builtin.ear-training v1.0.0`），并将 `BUILTIN_MULTITRACK_RACK_PLUGIN` 升级至 `v1.1.0`。
-- 统一递增 Windows / macOS / Android 全端版本号至 `v0.38`（`0.38.0`，安卓 `versionCode 38`）；`modules.test.ts` 补充听音训练单元测试。
-
-## [2026-11-30] fix | 修复全面审查发现的 4 项 P1 边界与三端一致性问题
-- `src/components/MobileLayout.tsx` & `src/App.tsx`：对齐移动端多轨「母带」「切Take」、`EarTrainingPanel` 听音训练与 `FollowAlongPanel` 视频简谱字幕联动。
-- `src/components/FollowAlongPanel.tsx`：全局快捷键/踏板监听排除打开的模态弹窗（插件中心/帮助/得分报告等），防止弹窗期间误触。
-- `src/App.tsx`：`punchInPhase !== 'idle'` 时禁用主录音按钮并拦截 `handleToggleRecord`，防止局部补录预滚期间冲突。
-- `src/components/PluginManagerModal.tsx` & `src/components/EarTrainingPanel.tsx`：限制在线插件仅允许 `http://` / `https://` 协议；清理听音训练二音短句定时器防止快速切题串音。
-
-## [2026-11-30] refactor | 完成 P2 组件拆分（抽离练琴得分报告弹窗与自编简谱编辑器）
-- 新增 `src/components/PracticeReportModal.tsx` 与 `src/components/FollowAlongCustomEditor.tsx`：从 `FollowAlongPanel.tsx` 中抽离打卡成绩单 Canvas 渲染、SVG 音高复盘曲线弹窗与自编简谱编辑器，精简主面板约 320 行代码。
-
-## [2026-11-30] docs | 更新三语使用帮助、新手引导与滚动小提示至 v0.38
-- 更新 `src/components/HelpAndOnboarding.tsx`：补充伴奏智能测调、Punch-In A-B 局部补录、720p 视频动态简谱字幕、在线插件仓库、动态简谱跟吹（`.mid` 导入/压音曲线/踏板快捷键）、听音找孔训练及多轨「母带」「切Take」的中/英/日三语说明。
-
-## [2026-11-30] feat | 全面升级后期效果器链与多轨混音（Delay、三模式混响、声像 Pan、A/B 对比）
-- 升级 `src/core/dspPresets.ts` 与 `src/audio/DspChain.ts`：正式接通带低通阻尼的 `DelayNode` 延迟反馈环路（芝加哥布鲁斯默认 95ms Slapback 回声），新增混响 `preDelayMs` 预延迟、高频阻尼滤波与 `plate / hall / spring` 三种脉冲空间模型。
-- 升级 `src/audio/AudioEngine.ts`、`src/audio/mixRenderer.ts` 与 `src/components/TrackListPanel.tsx`：多轨机架新增单轨左右声像 `Pan (L/C/R)` 控制，实时播放与离线 WAV/MP3 混音同步生效。
-- 升级 `src/components/PresetPanel.tsx`：新增「A/B 对比」干湿旁路（Bypass）一键切换，并在调音台开放混响空间、混响预延迟、延迟回声与延迟反馈参数调节。
-
-## [2026-11-30] chore | 发布全端 v0.39（后期效果器链与多轨声像混音升级）
-- 统一递增 Windows / macOS / Android 全端版本号至 `v0.39`（`0.39.0`，安卓 `versionCode 39`），同步将 `builtin.multitrack-rack` 升至 `v1.2.0`、`builtin.jazz-ballad-pack` 升至 `v1.1.0`。
-
-## [2026-11-30] feat | 借鉴 Audacity 新增采样级 FFT 频谱降噪与导出 -14 LUFS 响度标准化
-- 新增 `src/core/spectralNoiseReduction.ts`：纯前端基-2 FFT 频谱降噪（`estimateNoiseProfile`、`estimateNoiseProfileAuto`、`applySpectralNoiseReduction`），支持 1.2s 环境底噪采样与单轨 STFT 频域平滑扣除。
-- 新增 `src/core/loudnessNormalizer.ts`：`measureIntegratedLufs` 与 `normalizeAudioChannelsToLufs`（-14 LUFS 标准化 + -1dB 软限幅防削波）。
-- 升级 `src/audio/AudioEngine.ts`、`src/components/TrackListPanel.tsx`、`src/components/MobileLayout.tsx` 与 `src/App.tsx`：新增「采样底噪」按钮、多轨「降噪」按钮与「导出响度标准化 (-14 LUFS)」开关；`modules.test.ts` 补充对应单元测试。
-
-## [2026-11-30] feat | 新增单轨波形框选修音、De-Clicker 消咔哒并发布全端 v0.40
-- 新增 `src/core/audioEditing.ts`：`silenceAudioRegion`（选区静音）、`trimAudioRegion`（选区裁剪）与 `removeClicksDeClicker`（瞬态咔哒/口水音消除）。
-- 升级 `src/audio/AudioEngine.ts`、`src/components/TrackListPanel.tsx`、`src/components/MobileLayout.tsx` 与 `src/App.tsx`：多轨机架新增「修音」波形拖拽框选条（支持选区静音、保留选区裁剪与一键「消咔哒」），`builtin.multitrack-rack` 升至 `v1.3.0`。
-- 同步更新 `src/components/HelpAndOnboarding.tsx` 三语帮助与小提示，全端递增至 `v0.40`（`0.40.0`，安卓 `versionCode 40`）；`modules.test.ts` 补充相应单元测试。
-
-## [2026-11-30] feat | 借鉴 Audacity Label Track 新增伴奏「段落标签」与一键吸附 AB 循环/补录
-- 升级 `src/core/projectSerializer.ts` 与 `src/hooks/useProjectAndExport.ts`：新增 `BackingSectionMarker` 模型并支持 `.harpproj` 工程往返保存与恢复。
-- 升级 `src/components/WaveformPanel.tsx`、`src/App.tsx` 与 `src/components/MobileLayout.tsx`：支持在波形上方标记「前奏 / 主歌 / 副歌 / 间奏 / Solo / 自定义」段落标签，点击标签即可一键将 A-B 循环与 Punch-In 补录区间吸附到该段落并跳转播放；`modules.test.ts` 补充工程往返单元测试。
-
-## [2026-11-30] chore | 发布全端 v0.41（伴奏段落标签与一键吸附循环/补录）
-- 统一递增 Windows / macOS / Android 全端版本号至 `v0.41`（`0.41.0`，安卓 `versionCode 41`）。
-
-## [2026-11-30] ci | 补全全端 GitHub Actions 自动打包与 Release 发布流水线
-- 新增 `.github/workflows/win-release.yml`：推送 `v*` 标签后云端自动执行 `typecheck / test / build / electron-builder --win` 并上传 `.exe` 与 `.zip` 至 GitHub Release。
-- 升级 `harp-studio-android/.github/workflows/android-apk.yml`：自动构建并命名 `HarpStudio-Android-<tag>.apk`，推送 `v*` 标签后自动挂载至 GitHub Release；同步优化 `mac-dmg.yml` 自动生成 Release 说明。
-
-## [2026-11-30] fix | 强化桌面端音频输出唤醒与新增输出设备切换 / 试音功能
-- `electron/main.ts`（Win/Mac）：新增 `app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')`，避免 `AudioContext` 挂起导致 Windows 音量合成器会话置灰锁定。
-- `src/audio/AudioEngine.ts`、`src/components/HeaderBar.tsx` 与 `src/App.tsx`：新增 `listOutputDevices()`、`setOutputDevice()`（`setSinkId`）与 `playTestTone()`，顶部栏新增输出设备下拉选择与「试音」按钮，并在 `startMic()` 中显式 `await ctx.resume()`。
-
-## [2026-11-30] chore | 发布全端 v0.42（音频输出唤醒、设备切换与试音功能）
 ## [2026-12-02] ui | 完成桌面端 UI 美化改版（Phase 1 + Phase 2）
 - 升级 `src/index.css`：引入细微玻璃高光描边（`rgba(255,255,255,0.08)`）、渐变暗色工作台卡片层次与全局自定义发光滑块样式。
 - 重构 `src/components/HeaderBar.tsx`：将多组原生下拉框收纳为居中的「口琴配置胶囊」与右侧「设备/偏好」弹出面板，顶部瘦身为单行专业音频工作站工具栏。
@@ -780,3 +317,67 @@
 
 ## [2026-12-04] release | 版本升级至 v0.48.0 并准备 GitHub Release
 - 同步升级 [package.json](file:///f:/google/harp-studio/package.json)、[tauri.conf.json](file:///f:/google/harp-studio/src-tauri/tauri.conf.json)、[Cargo.toml](file:///f:/google/harp-studio/src-tauri/Cargo.toml) 与 [version.ts](file:///f:/google/harp-studio/src/core/version.ts) 至 `0.48.0` / `v0.48`。
+
+## [2026-12-07] style | UI 系统级全面优化（专注舞台、可调分栏、微状态底栏、快捷键与仪表动效）
+- [index.css](file:///f:/google/harp-studio/src/index.css) & [useAppPreferences.ts](file:///f:/google/harp-studio/src/hooks/useAppPreferences.ts)：补充语义化表面/高亮变量与更多暗色表面多主题映射；新增 `.hs-note-hit-pulse`、`.hs-slide-shimmer`、`.hs-beat-led-pop` 仪表级微动效，并支持 `reducedMotion` / `prefers-reduced-motion` 减弱动效。
+- [App.tsx](file:///f:/google/harp-studio/src/App.tsx)、[HeaderBar.tsx](file:///f:/google/harp-studio/src/components/HeaderBar.tsx)、[WaveformPanel.tsx](file:///f:/google/harp-studio/src/components/WaveformPanel.tsx)：新增「专注舞台模式 (`focusStage`)」（隐藏右栏并将伴奏区压缩为单行迷你播放条）、桌面端可拖拽分栏手柄与右栏一键折叠/展开、顶栏与全局设置「减弱动效 / 快捷键」入口。
+- [ShortcutsModal.tsx](file:///f:/google/harp-studio/src/components/ShortcutsModal.tsx) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：新增 `?` 键唤起的键盘快捷键速查浮层（支持 `Space` / `M` / `F` / `R` / `?` / `Esc`），并将底栏 `footer` 升级为可交互微状态栏（WASAPI/WebAudio 切换、耳返开关、脚踏状态、快捷键入口）。
+- [MetronomeBar.tsx](file:///f:/google/harp-studio/src/components/MetronomeBar.tsx)、[ChromaticNoteStream.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticNoteStream.tsx)、[FollowAlongNoteStream.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongNoteStream.tsx)：新增节拍器顶部小节进度条与 LED 脉冲、音符流平滑滚动、推杆青绿微流光与准音命中脉冲，并优化窄屏滑块宽度适配。
+- 同步更新 [ui-spec.md](file:///f:/google/harp-studio/wiki/overview/ui-spec.md)；验证 `npm run typecheck`、`npm test`（57/57 通过）、`npm run build:web` 全部通过。
+
+## [2026-12-07] fix | 修复窗口模式下节拍器因 overflow-hidden 被 Flex 压缩裁剪的问题
+- [MetronomeBar.tsx](file:///f:/google/harp-studio/src/components/MetronomeBar.tsx)、[WaveformPanel.tsx](file:///f:/google/harp-studio/src/components/WaveformPanel.tsx) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：为 `MetronomeBar`、`WaveformPanel` 及左右主滚动画布的直接子元素统一添加 `shrink-0`（`[&>*]:shrink-0`），彻底防止 `overflow-hidden` 导致 `min-height` 归零后被 `flex-col` 容器垂直压扁。
+
+## [2026-12-07] feat | 半音阶 12 调插件二期深化（爵士/布鲁斯、16 孔倍低音、乐句移调机、Walking Bass 与盲吹反应）
+- [chromaticScales.ts](file:///f:/google/harp-studio/src/core/chromaticScales.ts)：新增 `blues`、`bebop_dom`、`lydian_dom`、`altered`、`blues_12bar` 与 `rhythm_bridge` 共 6 种进阶模式（总计 27 种）；新增 `low_oct`（14/16 孔倍低音 C3–B3 专项）、`analyzeBreathFlow` 吹吸反转密度统计、`parseCustomLickOffsets` / `buildCustomLickExercise`（自定义乐句 12 调移调机）以及 `generateGuideTonePrompt`（和弦 3/7 导音盲吹出题）。
+- [chordDroneSynth.ts](file:///f:/google/harp-studio/src/audio/chordDroneSynth.ts)：升级支持 `startJazzBacking` / `updateJazzChord`（Walking Bass 4 拍低音线 + 2/4 拍电钢 Comping，适配直拍与 Swing 律动）。
+- [ChromaticLickDrawer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticLickDrawer.tsx) & [ChromaticEarTrainer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticEarTrainer.tsx)：新增独立 UI 子模块，支持自定义简谱乐句按五度圈/半音滚调并送入简谱跟吹，以及不看孔位的和弦 3/7 导音盲吹反应训练。
+- [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx) & [ChromaticSettingsDrawer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticSettingsDrawer.tsx)：集成三态和声伴奏切换（关 / 底音 / Walking Bass）、倍低音选项、吹吸反转计数、练后推杆音准均值对比与两个新训练抽屉。
+- [modules.test.ts](file:///f:/google/harp-studio/src/core/__tests__/modules.test.ts) & [practice-plugins.md](file:///f:/google/harp-studio/wiki/architecture/practice-plugins.md)：新增核心算法单元测试（总计 59 项全过）并同步架构文档。
+
+## [2026-12-07] feat | 半音阶 12 调插件体验闭环补齐（Lick 滚练、预备拍、卡点标示、生疏复习与三语帮助同步）
+- [ChromaticLickDrawer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticLickDrawer.tsx) & [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx)：新增「用此乐句开练」与「12 调滚练」，支持直接在半音阶主舞台用自定义简谱乐句进行麦克风判分与 12 调连续切换。
+- [ChromaticNoteStream.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticNoteStream.tsx) & [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx)：在音符卡片上标示连续吹吸反转卡点 `⇄`，并提供「一键顺滑指法」快捷切换；自动节拍模式新增「4 拍预备拍」缓冲与倒数提示。
+- [chromaticScales.ts](file:///f:/google/harp-studio/src/core/chromaticScales.ts) & [ChromaticKeyGrid.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticKeyGrid.tsx)：新增 `selectStaleKeys` 与超过 7 天未练调性的生疏提醒点，顶栏新增「复习生疏 3 调」按钮。
+- [ChromaticEarTrainer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticEarTrainer.tsx)：新增「常用 5 调 / 全 12 调」难度池与「II-V 连续导音解决」抢答模式（`generateIiVGuidePair`）。
+- [HelpAndOnboarding.tsx](file:///f:/google/harp-studio/src/components/HelpAndOnboarding.tsx)：同步更新中/英/日三语帮助与提示条，补齐二期功能、专注舞台 (`F`) 与快捷键 (`?`) 说明。
+
+## [2026-12-07] polish | 半音阶 12 调插件精细化打磨（顶栏收拢、Lick收藏与隔离、防连跳、平铺视图）
+- [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx)：将 4 项挑战与马拉松收拢为「智能挑战 ▾」下拉菜单并清理重复按钮；增加 `activeCustomLick` 统计隔离（不污染正规音阶矩阵）与 `←` / `→` 方向键快速切调。
+- [chromaticMasteryStorage.ts](file:///f:/google/harp-studio/src/components/chromatic/chromaticMasteryStorage.ts) & [ChromaticLickDrawer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticLickDrawer.tsx)：新增自定义乐句 `localStorage` 收藏/删除功能（`harpstudio_chromatic_licks_v1`）。
+- [ChromaticEarTrainer.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticEarTrainer.tsx)：新增切题 380ms 冷却防抖与同音名释放锁，消除长音连跳误判。
+- [ChromaticNoteStream.tsx](file:///f:/google/harp-studio/src/components/chromatic/ChromaticNoteStream.tsx)：新增「单行滚动 / 多行平铺」布局切换，长音阶与 12 小节布鲁斯无需横向拖拽即可全览。
+
+## [2026-12-07] feat | 节拍器插件全面升级（随机掉拍、Swing 摇摆度、金字塔提速、人声/沙锤、视觉摆与 Tempo 总线）
+- [Metronome.ts](file:///f:/google/harp-studio/src/audio/Metronome.ts) & [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts)：新增 `shaker`（沙锤）与 `voice`（合成人声数拍）音色；新增连续可调 `swingRatio`（50%–75%）、`subVolumeRatio` 细分拍独立音量比例、`randomDropRate` 随机掉拍、阶梯提速 `pyramid` 金字塔往返模式与达标提示音、`subStep` 细分拍脉冲回调以及 `resyncBeatOne` 一键对齐第 1 拍。
+- [metronomePresets.ts](file:///f:/google/harp-studio/src/core/metronomePresets.ts) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：新增节拍器参数 `localStorage` 持久化、个人预设保存/删除、12 小节布鲁斯进行辅助函数、`Shift+M` 静音切换与 `[`/`]` ±5 BPM 快捷键，以及向 [StudioExtensionCard.tsx](file:///f:/google/harp-studio/src/components/StudioExtensionCard.tsx)（[FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) / [ChromaticMasteryPanel.tsx](file:///f:/google/harp-studio/src/components/ChromaticMasteryPanel.tsx)）下发 BPM/Swing 的 Tempo Bus。
+- [MetronomeBar.tsx](file:///f:/google/harp-studio/src/components/MetronomeBar.tsx)、[ShortcutsModal.tsx](file:///f:/google/harp-studio/src/components/ShortcutsModal.tsx) & [i18n.ts](file:///f:/google/harp-studio/src/core/i18n.ts)：新增 `9/8` 拍号、6/8/9/8/12/8 复合拍 3 拍分组间距、细分拍脉冲灯、点击 BPM 直接输入、`÷2`/`×2` 倍速按钮、高对比度「视觉节拍摆（防漏音）」、12 小节 Blues 实时进行徽标与中/英/日三语新音色词条。
+- [modules.test.ts](file:///f:/google/harp-studio/src/core/__tests__/modules.test.ts)：新增 `metronomePresets` 与复合拍工具函数单元测试。
+
+## [2026-12-07] feat | 节拍器插件二期深度打磨（节奏教练、伴奏测速、切分/复合节奏、练后小结与极简胶囊）
+- [Metronome.ts](file:///f:/google/harp-studio/src/audio/Metronome.ts) & [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts)：新增 4 种切分律动（`train_beat` / `bo_diddley` / `clave_3_2` / `bossa_nova`）、复合节奏（`3:2` / `4:3`）、`nudgeMs` ±10ms 推拉微调、`playGoalChime` 达标提示音、`beatPerfMs` 拍点时间戳与 `estimateBackingBpm` 伴奏自动测速。
+- [metronomePresets.ts](file:///f:/google/harp-studio/src/core/metronomePresets.ts) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：新增 `estimateBpmFromPcm`、`computeBeatTimingOffsetMs`、`PRACTICE_ROUTINES` 练习编排，以及基于麦克风能量包络突增的「抢拍/拖拍节奏教练」与「跟随伴奏起停」联动。
+- [MetronomeBar.tsx](file:///f:/google/harp-studio/src/components/MetronomeBar.tsx)：新增专注舞台模式 (`F`) 极简胶囊视图、实时毫秒偏差游标与稳拍率显示、计时达标练后小结条、伴奏测速与 ±10ms 微调按钮。
+- [modules.test.ts](file:///f:/google/harp-studio/src/core/__tests__/modules.test.ts)：新增 `computeBeatTimingOffsetMs` 与 `estimateBpmFromPcm` 单元测试（61 项全过）。
+
+## [2026-12-07] polish | 节拍器三期精细化打磨（三分区抽屉、16 步自定义音序器、AB 锁拍、多段速度表与胶囊优化）
+- [Metronome.ts](file:///f:/google/harp-studio/src/audio/Metronome.ts) & [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts)：新增 `custom` 自定义 16 步切分律动（`customGrooveMask`）及 `resyncBeatOne` 首拍偏移量参数（`offsetMs`）。
+- [metronomePresets.ts](file:///f:/google/harp-studio/src/core/metronomePresets.ts) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：新增多段曲式速度编排（`resolveSectionAtBar` / `sectionMap`）、AB 循环/拖拽自动锁拍（`abLockEnabled` + `beat1OffsetMs`）、以及节奏教练平均偏差与最近 8 拍记录。
+- [MetronomeBar.tsx](file:///f:/google/harp-studio/src/components/MetronomeBar.tsx)：优化收起态极简胶囊辨识度（`Timer` 图标 + `节拍器` 标题 + 拍号音色标签 + 快速 BPM/Tap）；将训练拓展抽屉重构为「律动与音型」「稳拍与编排」「伴奏与教练」三分区标签页，并新增交互式 16 步音序网格、多段速度编辑器与 8 拍偏差柱状图。
+- [modules.test.ts](file:///f:/google/harp-studio/src/core/__tests__/modules.test.ts)：补充 `resolveSectionAtBar` 单元测试（61 项全过）。
+
+## [2026-12-07] feat | 节拍器四期专业化增强（声像分离 L/C/R、分段拍号与静音、今日统计与一键重置）
+- [Metronome.ts](file:///f:/google/harp-studio/src/audio/Metronome.ts) & [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts)：新增 `StereoPannerNode` 声像输出路由（`pan: -1..1`）、`forceMute` 分段强制静音支持，以及 `voice` 人声数拍对 5–12 拍的音高与共振峰区分。
+- [metronomePresets.ts](file:///f:/google/harp-studio/src/core/metronomePresets.ts) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：新增 `pan` 持久化、分段 `muted` 控制、`loadTodayMetroStats` / `incrementTodayMetroBars` 今日小节累计统计，以及 `handleResetMetronomePrefs` 一键恢复默认。
+- [MetronomeBar.tsx](file:///f:/google/harp-studio/src/components/MetronomeBar.tsx)：抽屉新增「声像 L/C/R」分离切换、分段拍号与静音开关、今日累计小节显示与「重置」按钮。
+
+## [2026-12-07] perf | 录音底层管线优化（AudioWorklet 聚合、Rust 无锁 SPSC、WASAPI 闭环与通道选择）
+- [recorderWorklet.ts](file:///f:/google/harp-studio/src/audio/recorderWorklet.ts)：`DryRecorderProcessor` 升级为 2048 采样点聚合 + `Transferable` 零拷贝发送，支持 `flush` 尾帧与 `ch1 / ch2 / mix` 声卡输入通道选择。
+- [engine.rs](file:///f:/google/harp-studio/src-tauri/src/audio/engine.rs)、[lib.rs](file:///f:/google/harp-studio/src-tauri/src/lib.rs) & [tauriDspBridge.ts](file:///f:/google/harp-studio/src/adapters/tauriDspBridge.ts)：`WasapiEngine` 引入无锁单生产者单消费者环形缓冲 `SpscRing`（音频回调零锁零分配写入，后台线程 8ms 排空），并暴露 `audio_set_input_channel_mode`。
+- [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts) & [mixRenderer.ts](file:///f:/google/harp-studio/src/audio/mixRenderer.ts)：打通 WASAPI 模式下的延迟补偿偏移、环回校准、底噪采样与 A-B Punch-In 精确裁剪闭环；将前端 `NoiseGateProcessor` 改为回放/导出阶段非破坏性处理（`applyNoiseGateToBuffer`），保留纯原始干声。
+- [HeaderBar.tsx](file:///f:/google/harp-studio/src/components/HeaderBar.tsx) & [App.tsx](file:///f:/google/harp-studio/src/App.tsx)：全局设置新增「声卡输入通道（Ch1 / Ch2 / Mix）」持久化选择器。
+
+## [2026-12-07] feat | 进阶录音工作流全量落地（实时波形、Loop Take、低延迟缓冲、定标与预录）
+- [engine.rs](file:///f:/google/harp-studio/src-tauri/src/audio/engine.rs)、[lib.rs](file:///f:/google/harp-studio/src-tauri/src/lib.rs) & [HeaderBar.tsx](file:///f:/google/harp-studio/src/components/HeaderBar.tsx)：支持 WASAPI `BufferSize::Fixed`（`128 / 256 / 512` 帧与默认）切换及 Rust 端 2 秒 `pre_buffer` 预录缓冲。
+- [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts)、[projectSerializer.ts](file:///f:/google/harp-studio/src/core/projectSerializer.ts) & [audioEngineProjectIO.ts](file:///f:/google/harp-studio/src/audio/audioEngineProjectIO.ts)：新增实时录音峰值采集、AB 循环多遍叠录 `startLoopTakeRecording`、3 秒试音定标 `runGainCheck`、WebAudio 2 秒预录缓冲、Cue 监听音量 `setMonitorVolume`，以及音轨吹奏孔位轨迹 `RecordedPitchPoint[]` 随 `.harpproj` 持久化。
+- [WaveformPanel.tsx](file:///f:/google/harp-studio/src/components/WaveformPanel.tsx)、[RecordingExportCard.tsx](file:///f:/google/harp-studio/src/components/RecordingExportCard.tsx) & [TrackListPanel.tsx](file:///f:/google/harp-studio/src/components/TrackListPanel.tsx)：新增实时录音波形条、Loop Take 按钮、试音定标与 2s 预录开关、Cue 监听音量滑块与防串音提示，以及多轨抽屉「吹奏孔位轨迹」展示。

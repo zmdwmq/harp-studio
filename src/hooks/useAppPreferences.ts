@@ -7,6 +7,10 @@ const THEME_STORAGE_KEY = 'harpstudio_theme_v1';
 const UI_MODE_STORAGE_KEY = 'harpstudio_ui_mode_v1';
 const LOCALE_STORAGE_KEY = 'harpstudio_locale_v1';
 const ONBOARDED_STORAGE_KEY = 'harpstudio_onboarded_v1';
+const REDUCED_MOTION_STORAGE_KEY = 'harpstudio_reduced_motion_v1';
+const FOCUS_STAGE_STORAGE_KEY = 'harpstudio_focus_stage_v1';
+const RIGHT_RAIL_COLLAPSED_STORAGE_KEY = 'harpstudio_right_rail_collapsed_v1';
+const SPLIT_RATIO_STORAGE_KEY = 'harpstudio_split_ratio_v1';
 
 const THEME_CSS_VARS = [
   '--hs-bg',
@@ -49,6 +53,14 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   t: I18nDict;
   showOnboarding: boolean;
   setShowOnboarding: React.Dispatch<React.SetStateAction<boolean>>;
+  reducedMotion: boolean;
+  setReducedMotion: React.Dispatch<React.SetStateAction<boolean>>;
+  focusStage: boolean;
+  setFocusStage: React.Dispatch<React.SetStateAction<boolean>>;
+  rightRailCollapsed: boolean;
+  setRightRailCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
+  splitRatio: number;
+  setSplitRatio: React.Dispatch<React.SetStateAction<number>>;
 } {
   const [uiMode, setUiMode] = React.useState<UiMode>(() => {
     try {
@@ -67,6 +79,69 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
       return false;
     }
   });
+  const [reducedMotion, setReducedMotion] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem(REDUCED_MOTION_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [focusStage, setFocusStage] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem(FOCUS_STAGE_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [rightRailCollapsed, setRightRailCollapsed] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem(RIGHT_RAIL_COLLAPSED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [splitRatio, setSplitRatio] = React.useState<number>(() => {
+    try {
+      const raw = Number(localStorage.getItem(SPLIT_RATIO_STORAGE_KEY));
+      if (Number.isFinite(raw) && raw >= 0.48 && raw <= 0.78) return raw;
+    } catch {
+      // ignore
+    }
+    return 0.62;
+  });
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, reducedMotion ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    document.documentElement.setAttribute('data-reduced-motion', reducedMotion ? 'true' : 'false');
+  }, [reducedMotion]);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(FOCUS_STAGE_STORAGE_KEY, focusStage ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [focusStage]);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(RIGHT_RAIL_COLLAPSED_STORAGE_KEY, rightRailCollapsed ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [rightRailCollapsed]);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(SPLIT_RATIO_STORAGE_KEY, String(splitRatio));
+    } catch {
+      // ignore
+    }
+  }, [splitRatio]);
 
   React.useEffect(() => {
     try {
@@ -147,5 +222,13 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
     t: TRANSLATIONS[locale],
     showOnboarding,
     setShowOnboarding,
+    reducedMotion,
+    setReducedMotion,
+    focusStage,
+    setFocusStage,
+    rightRailCollapsed,
+    setRightRailCollapsed,
+    splitRatio,
+    setSplitRatio,
   };
 }

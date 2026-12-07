@@ -22,12 +22,14 @@ interface ChromaticSettingsDrawerProps {
   onChangeRhythmFeel: (feel: ChromaticRhythmFeel) => void;
   metronomeEnabled: boolean;
   onChangeMetronomeEnabled: (enabled: boolean) => void;
+  countInEnabled: boolean;
+  onChangeCountInEnabled: (enabled: boolean) => void;
   autoRampBpm: boolean;
   onChangeAutoRampBpm: (ramp: boolean) => void;
   guideAudio: boolean;
   onChangeGuideAudio: (guide: boolean) => void;
-  chordDroneEnabled: boolean;
-  onToggleChordDrone: () => void;
+  backingMode: 'off' | 'drone' | 'jazz';
+  onCycleBackingMode: () => void;
   activeChordLabel: string;
   canSendToFollowAlong: boolean;
   onSendToFollow: () => void;
@@ -51,12 +53,14 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
   onChangeRhythmFeel,
   metronomeEnabled,
   onChangeMetronomeEnabled,
+  countInEnabled,
+  onChangeCountInEnabled,
   autoRampBpm,
   onChangeAutoRampBpm,
   guideAudio,
   onChangeGuideAudio,
-  chordDroneEnabled,
-  onToggleChordDrone,
+  backingMode,
+  onCycleBackingMode,
   activeChordLabel,
   canSendToFollowAlong,
   onSendToFollow,
@@ -67,6 +71,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
     <div className="inline-flex rounded-lg border border-[#283042] bg-[#0c0e14] p-0.5 text-[11px]">
       {(
         [
+          { id: 'low_oct', label: '倍低音' },
           { id: '1oct', label: '1八度' },
           { id: '2oct', label: '2八度' },
           { id: 'full', label: '全音域' },
@@ -197,6 +202,16 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
           />
           节拍器脉冲
         </label>
+        <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="自动节拍开始前先给 4 拍预备拍缓冲">
+          <input
+            type="checkbox"
+            checked={countInEnabled}
+            disabled={isPracticing}
+            onChange={(e) => onChangeCountInEnabled(e.target.checked)}
+            className="rounded"
+          />
+          4拍预备拍
+        </label>
         <label
           className="flex items-center gap-1 text-slate-300 cursor-pointer"
           title="每次通关后自动提速 +5 BPM"
@@ -225,15 +240,21 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
 
     <button
       type="button"
-      onClick={onToggleChordDrone}
-      title="开启柔和和弦持续底音（练 ii-V-I 时随进度实时切换 ii7 → V7 → Imaj7 和弦）"
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold active:scale-95 transition ${
-        chordDroneEnabled
+      onClick={onCycleBackingMode}
+      title="点击切换和声伴奏：关 → 持续音 (Drone) → Walking Bass 爵士律动伴奏"
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold active:scale-95 transition ${
+        backingMode !== 'off'
           ? 'border-violet-400/50 bg-violet-500/20 text-violet-300 shadow-[0_0_10px_rgba(139,92,246,0.25)]'
           : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
       }`}
     >
-      <span>和弦底音: {activeChordLabel}</span>
+      <span>
+        {backingMode === 'jazz'
+          ? `Walking Bass: ${activeChordLabel}`
+          : backingMode === 'drone'
+            ? `和弦底音: ${activeChordLabel}`
+            : `和声伴奏: 关`}
+      </span>
     </button>
 
     {canSendToFollowAlong && (

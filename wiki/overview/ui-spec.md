@@ -31,3 +31,14 @@
 ## 5. 移动端 20:9 全面屏规范 (`MobileLayout`)
 - **安全区适配**：`viewport-fit=cover` + `env(safe-area-inset-top/bottom)` 避开挖孔与手势条（注：Android/macOS 仓库目前冻结于 `v0.45`，Windows Tauri 2 为当前主力）。
 - **单手拇指热区**：在「舞台」与「录音」页底部 4-Tab Dock 上方提供悬浮快捷控制条，配合圆角 Bottom Sheet 抽屉与移动端浮动 Toast。
+
+## 6. 桌面端工作台效率与仪表级反馈（`v0.48+` UI 体验升级）
+- **专注舞台模式 (`focusStage`) & 可调分栏**：
+  - 顶栏右侧提供「专注舞台」按钮（快捷键 `F`），一键隐藏右侧控制台并将 `WaveformPanel` 收拢为单行迷你播放条，释放垂直视野；
+  - 桌面端双栏支持鼠标拖拽调节左右比例（`0.48`–`0.76`，双击重置默认）与一键折叠/展开右侧控制台。
+- **可交互微状态底栏 (`footer`) & 快捷键速查 (`ShortcutsModal`)**：
+  - 底栏集成可直接点击的 `WASAPI/WebAudio` 切换胶囊、耳返监听开关胶囊、MIDI 脚踏状态入口与快捷键速查按钮（`?` 键唤起）；
+  - 全局支持 `Space`（播停）、`M`（节拍器）、`F`（专注舞台）、`R`（录音）、`?`（快捷键面板）、`Esc`（关闭弹窗），并在输入控件聚焦时自动屏蔽。
+- **乐器仪表级动效与减弱动态开关 (`reducedMotion`)**：
+  - 节拍器顶部增加小节拍进度条与 LED 脉冲衰减（`.hs-beat-led-pop`）；简谱与半音阶音符流支持平滑滚动、推杆微流光（`.hs-slide-shimmer`）与准音命中脉冲（`.hs-note-hit-pulse`）；
+  - 全局设置提供「减弱动效」开关并与系统 `prefers-reduced-motion` 联动。

@@ -1,5 +1,13 @@
 import React from 'react';
-import { Download } from 'lucide-react';
+import {
+  Cpu,
+  Download,
+  Footprints,
+  Headphones,
+  Keyboard,
+  PanelRightClose,
+  PanelRightOpen,
+} from 'lucide-react';
 import {
   AudioEngine,
   AudioInputDevice,
@@ -8,19 +16,37 @@ import {
   BeatAccentLevel,
   HarpTrackMeta,
   MeterAndPitchFrame,
+  MetronomeGroovePattern,
+  MetronomePolyrhythm,
   MetronomeSound,
   MetronomeSubdivision,
   MetronomeTrainerConfig,
   getDefaultBeatPattern,
 } from './audio/AudioEngine';
+import { InputChannelMode } from './audio/recorderWorklet';
 import type { VideoJianpuSubtitle } from './audio/VideoExporter';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
 import { TRANSLATIONS } from './core/i18n';
 import { APP_VERSION } from './core/version';
+import { useRecordingStudio } from './hooks/useRecordingStudio';
+import {
+  CustomMetronomePreset,
+  DEFAULT_METRONOME_PREFS,
+  MetronomeSectionItem,
+  PracticeRoutinePreset,
+  computeBeatTimingOffsetMs,
+  incrementTodayMetroBars,
+  loadCustomMetronomePresets,
+  loadMetronomePrefs,
+  loadTodayMetroStats,
+  resolveSectionAtBar,
+  saveCustomMetronomePresets,
+  saveMetronomePrefs,
+} from './core/metronomePresets';
 import type { PluginHostContext, PluginMetronomePreset } from './core/pluginSystem';
 import type { BackingSectionMarker } from './core/projectSerializer';
-import { platformAdapter } from './adapters/platformAdapter';
+import { isTauriRuntime, platformAdapter } from './adapters/platformAdapter';
 import { HeaderBar } from './components/HeaderBar';
 import { WaveformPanel } from './components/WaveformPanel';
 import { HarmonicaVisualizer } from './components/HarmonicaVisualizer';
@@ -31,6 +57,7 @@ import { HelpModal, OnboardingModal, ScrollingTipsTicker } from './components/He
 import { CircleOfFifthsModal } from './components/CircleOfFifthsModal';
 import { PluginManagerModal } from './components/PluginManagerModal';
 import { PedalConfigModal } from './components/PedalConfigModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
 import { RecordingExportCard } from './components/RecordingExportCard';
 import type { PluginTabSong } from './core/pluginSystem';
@@ -64,6 +91,8 @@ export default function App() {
   const [showCircleOfFifths, setShowCircleOfFifths] = React.useState(false);
   const [showPlugins, setShowPlugins] = React.useState(false);
   const [showPedal, setShowPedal] = React.useState(false);
+  const [showShortcuts, setShowShortcuts] = React.useState(false);
+  const splitContainerRef = React.useRef<HTMLDivElement | null>(null);
 
   const [devices, setDevices] = React.useState<AudioInputDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = React.useState<string>('');
@@ -96,31 +125,316 @@ export default function App() {
   const [loopA, setLoopA] = React.useState(0);
   const [loopB, setLoopB] = React.useState(0);
 
+  const initialMetroPrefs = React.useMemo(() => loadMetronomePrefs(), []);
   const [metroEnabled, setMetroEnabled] = React.useState(false);
-  const [metroBpm, setMetroBpm] = React.useState(90);
-  const [metroBeats, setMetroBeats] = React.useState(4);
-  const [metroSubdivision, setMetroSubdivision] = React.useState<MetronomeSubdivision>('quarter');
-  const [metroSound, setMetroSound] = React.useState<MetronomeSound>('woodblock');
-  const [metroVol, setMetroVol] = React.useState(0.5);
+  const [metroBpm, setMetroBpm] = React.useState(initialMetroPrefs.bpm);
+  const [metroBeats, setMetroBeats] = React.useState(initialMetroPrefs.beatsPerBar);
+  const [metroSubdivision, setMetroSubdivision] = React.useState<MetronomeSubdivision>(
+    initialMetroPrefs.subdivision
+  );
+  const [metroSound, setMetroSound] = React.useState<MetronomeSound>(initialMetroPrefs.sound);
+  const [metroVol, setMetroVol] = React.useState(initialMetroPrefs.volume);
+  const [metroPan, setMetroPan] = React.useState(initialMetroPrefs.pan);
+  const [todayMetroBars, setTodayMetroBars] = React.useState<number>(
+    () => loadTodayMetroStats().bars
+  );
+  const lastCountedBarRef = React.useRef<number>(0);
+  const preMuteMetroVolRef = React.useRef(initialMetroPrefs.volume > 0 ? initialMetroPrefs.volume : 0.5);
   const [currentBeat, setCurrentBeat] = React.useState(-1);
+  const [metroSubStep, setMetroSubStep] = React.useState(0);
+  const [metroSubStepsPerBeat, setMetroSubStepsPerBeat] = React.useState(1);
   const [metroBarCount, setMetroBarCount] = React.useState(0);
   const [metroIsGapMuted, setMetroIsGapMuted] = React.useState(false);
-  const [metroBeatPattern, setMetroBeatPattern] = React.useState<BeatAccentLevel[]>(() =>
-    getDefaultBeatPattern(4)
+  const [metroIsRandomMuted, setMetroIsRandomMuted] = React.useState(false);
+  const [metroBeatPattern, setMetroBeatPattern] = React.useState<BeatAccentLevel[]>(
+    initialMetroPrefs.beatPattern
   );
-  const [metroGapPlayBars, setMetroGapPlayBars] = React.useState(0);
-  const [metroGapMuteBars, setMetroGapMuteBars] = React.useState(0);
-  const [metroTrainer, setMetroTrainer] = React.useState<MetronomeTrainerConfig>({
-    enabled: false,
-    targetBpm: 140,
-    stepBpm: 5,
-    everyBars: 4,
-  });
+  const [metroGapPlayBars, setMetroGapPlayBars] = React.useState(initialMetroPrefs.gapPlayBars);
+  const [metroGapMuteBars, setMetroGapMuteBars] = React.useState(initialMetroPrefs.gapMuteBars);
+  const [metroRandomDropRate, setMetroRandomDropRate] = React.useState(
+    initialMetroPrefs.randomDropRate
+  );
+  const [metroSwingRatio, setMetroSwingRatio] = React.useState(initialMetroPrefs.swingRatio);
+  const [metroSubVolumeRatio, setMetroSubVolumeRatio] = React.useState(
+    initialMetroPrefs.subVolumeRatio
+  );
+  const [metroTrainer, setMetroTrainer] = React.useState<MetronomeTrainerConfig>(
+    initialMetroPrefs.trainer
+  );
+  const [metroBlues12Bar, setMetroBlues12Bar] = React.useState(initialMetroPrefs.blues12Bar);
+  const [metroVisualPendulum, setMetroVisualPendulum] = React.useState(
+    initialMetroPrefs.visualPendulum
+  );
+  const [metroGoalMinutes, setMetroGoalMinutes] = React.useState(initialMetroPrefs.goalMinutes);
+  const [metroGroovePattern, setMetroGroovePattern] = React.useState<MetronomeGroovePattern>(
+    initialMetroPrefs.groovePattern
+  );
+  const [metroCustomGrooveMask, setMetroCustomGrooveMask] = React.useState<number[]>(
+    initialMetroPrefs.customGrooveMask
+  );
+  const [metroPolyrhythm, setMetroPolyrhythm] = React.useState<MetronomePolyrhythm>(
+    initialMetroPrefs.polyrhythm
+  );
+  const [metroRhythmCoachEnabled, setMetroRhythmCoachEnabled] = React.useState(
+    initialMetroPrefs.rhythmCoachEnabled
+  );
+  const [metroFollowBackingPlay, setMetroFollowBackingPlay] = React.useState(
+    initialMetroPrefs.followBackingPlay
+  );
+  const [metroAbLockEnabled, setMetroAbLockEnabled] = React.useState(
+    initialMetroPrefs.abLockEnabled
+  );
+  const [metroBeat1OffsetMs, setMetroBeat1OffsetMs] = React.useState(
+    initialMetroPrefs.beat1OffsetMs
+  );
+  const [metroSectionMapEnabled, setMetroSectionMapEnabled] = React.useState(
+    initialMetroPrefs.sectionMapEnabled
+  );
+  const [metroSectionMap, setMetroSectionMap] = React.useState<MetronomeSectionItem[]>(
+    initialMetroPrefs.sectionMap
+  );
+  const prevPlayTimeRef = React.useRef<number>(0);
+  const lastSectionIdRef = React.useRef<string | null>(null);
+  const lastBeatPerfMsRef = React.useRef<number>(0);
+  const prevCoachRmsRef = React.useRef<number>(0);
+  const lastCoachOnsetMsRef = React.useRef<number>(0);
+  const [rhythmCoachStats, setRhythmCoachStats] = React.useState<{
+    lastOffsetMs: number | null;
+    hitCount: number;
+    onTimeCount: number;
+    sumOffsetMs: number;
+    recentOffsets: number[];
+  }>({ lastOffsetMs: null, hitCount: 0, onTimeCount: 0, sumOffsetMs: 0, recentOffsets: [] });
+  const [customMetroPresets, setCustomMetroPresets] = React.useState<CustomMetronomePreset[]>(() =>
+    loadCustomMetronomePresets()
+  );
+  const [syncedTempoBus, setSyncedTempoBus] = React.useState<{
+    bpm: number;
+    isSwing: boolean;
+    nonce: number;
+  } | null>(null);
+
+  React.useEffect(() => {
+    saveMetronomePrefs({
+      bpm: metroBpm,
+      beatsPerBar: metroBeats,
+      subdivision: metroSubdivision,
+      sound: metroSound,
+      volume: metroVol,
+      pan: metroPan,
+      beatPattern: metroBeatPattern,
+      gapPlayBars: metroGapPlayBars,
+      gapMuteBars: metroGapMuteBars,
+      randomDropRate: metroRandomDropRate,
+      swingRatio: metroSwingRatio,
+      subVolumeRatio: metroSubVolumeRatio,
+      trainer: metroTrainer,
+      groovePattern: metroGroovePattern,
+      customGrooveMask: metroCustomGrooveMask,
+      polyrhythm: metroPolyrhythm,
+      rhythmCoachEnabled: metroRhythmCoachEnabled,
+      followBackingPlay: metroFollowBackingPlay,
+      abLockEnabled: metroAbLockEnabled,
+      beat1OffsetMs: metroBeat1OffsetMs,
+      sectionMapEnabled: metroSectionMapEnabled,
+      sectionMap: metroSectionMap,
+      blues12Bar: metroBlues12Bar,
+      visualPendulum: metroVisualPendulum,
+      goalMinutes: metroGoalMinutes,
+    });
+  }, [
+    metroBpm,
+    metroBeats,
+    metroSubdivision,
+    metroSound,
+    metroVol,
+    metroPan,
+    metroBeatPattern,
+    metroGapPlayBars,
+    metroGapMuteBars,
+    metroRandomDropRate,
+    metroSwingRatio,
+    metroSubVolumeRatio,
+    metroTrainer,
+    metroGroovePattern,
+    metroCustomGrooveMask,
+    metroPolyrhythm,
+    metroRhythmCoachEnabled,
+    metroFollowBackingPlay,
+    metroAbLockEnabled,
+    metroBeat1OffsetMs,
+    metroSectionMapEnabled,
+    metroSectionMap,
+    metroBlues12Bar,
+    metroVisualPendulum,
+    metroGoalMinutes,
+  ]);
 
   const [statusMsg, setStatusMsg] = React.useState<string>(() => TRANSLATIONS[loadLocalePreference()].statusReady);
   const [toastVisible, setToastVisible] = React.useState(false);
   const toastInitRef = React.useRef(false);
   const [isDraggingAudio, setIsDraggingAudio] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!metroRhythmCoachEnabled || !metroEnabled || !micActive) {
+      prevCoachRmsRef.current = meter.rms;
+      return;
+    }
+    const prevRms = prevCoachRmsRef.current;
+    prevCoachRmsRef.current = meter.rms;
+    const now = performance.now();
+    const isOnset =
+      meter.rms > 0.025 &&
+      meter.rms > prevRms * 1.45 &&
+      now - lastCoachOnsetMsRef.current > 140 &&
+      lastBeatPerfMsRef.current > 0;
+    if (isOnset) {
+      lastCoachOnsetMsRef.current = now;
+      const beatIntervalMs = 60000 / Math.max(40, metroBpm);
+      const offsetMs = computeBeatTimingOffsetMs(now, lastBeatPerfMsRef.current, beatIntervalMs);
+      setRhythmCoachStats((prev) => ({
+        lastOffsetMs: offsetMs,
+        hitCount: prev.hitCount + 1,
+        onTimeCount: prev.onTimeCount + (Math.abs(offsetMs) <= 25 ? 1 : 0),
+        sumOffsetMs: prev.sumOffsetMs + offsetMs,
+        recentOffsets: [...prev.recentOffsets.slice(-7), offsetMs],
+      }));
+    }
+  }, [meter.rms, metroRhythmCoachEnabled, metroEnabled, micActive, metroBpm]);
+
+  React.useEffect(() => {
+    if (!metroEnabled) {
+      setRhythmCoachStats({
+        lastOffsetMs: null,
+        hitCount: 0,
+        onTimeCount: 0,
+        sumOffsetMs: 0,
+        recentOffsets: [],
+      });
+      lastSectionIdRef.current = null;
+      lastCountedBarRef.current = 0;
+      engine.setMetronomeConfig({ forceMute: false });
+    }
+  }, [metroEnabled, engine]);
+
+  React.useEffect(() => {
+    if (metroEnabled && metroBarCount > 0 && metroBarCount !== lastCountedBarRef.current) {
+      lastCountedBarRef.current = metroBarCount;
+      setTodayMetroBars(incrementTodayMetroBars().bars);
+    }
+  }, [metroEnabled, metroBarCount]);
+
+  // 多段曲式小节编排自动切速与静音
+  React.useEffect(() => {
+    if (!metroSectionMapEnabled || !metroEnabled || metroBarCount <= 0) {
+      engine.setMetronomeConfig({ forceMute: false });
+      return;
+    }
+    const resolved = resolveSectionAtBar(metroBarCount, metroSectionMap);
+    if (!resolved) return;
+    const key = `${resolved.index}:${resolved.section.id}`;
+    if (lastSectionIdRef.current !== key) {
+      lastSectionIdRef.current = key;
+      const targetBpm = Math.max(40, Math.min(220, resolved.section.bpm));
+      if (targetBpm !== metroBpm) {
+        setMetroBpm(targetBpm);
+        engine.setMetronomeConfig({ bpm: targetBpm });
+      }
+      if (resolved.section.beatsPerBar && resolved.section.beatsPerBar !== metroBeats) {
+        const nextPat = getDefaultBeatPattern(resolved.section.beatsPerBar);
+        setMetroBeats(resolved.section.beatsPerBar);
+        setMetroBeatPattern(nextPat);
+        engine.setMetronomeConfig({
+          beatsPerBar: resolved.section.beatsPerBar,
+          beatPattern: nextPat,
+        });
+      }
+      engine.setMetronomeConfig({ forceMute: Boolean(resolved.section.muted) });
+    }
+  }, [metroSectionMapEnabled, metroEnabled, metroBarCount, metroSectionMap, metroBpm, metroBeats, engine]);
+
+  const handleResetMetronomePrefs = React.useCallback(() => {
+    const d = DEFAULT_METRONOME_PREFS;
+    setMetroBpm(d.bpm);
+    setMetroBeats(d.beatsPerBar);
+    setMetroSubdivision(d.subdivision);
+    setMetroSound(d.sound);
+    setMetroVol(d.volume);
+    setMetroPan(d.pan);
+    setMetroBeatPattern([...d.beatPattern]);
+    setMetroGapPlayBars(d.gapPlayBars);
+    setMetroGapMuteBars(d.gapMuteBars);
+    setMetroRandomDropRate(d.randomDropRate);
+    setMetroSwingRatio(d.swingRatio);
+    setMetroSubVolumeRatio(d.subVolumeRatio);
+    setMetroTrainer({ ...d.trainer });
+    setMetroGroovePattern(d.groovePattern);
+    setMetroCustomGrooveMask([...d.customGrooveMask]);
+    setMetroPolyrhythm(d.polyrhythm);
+    setMetroRhythmCoachEnabled(d.rhythmCoachEnabled);
+    setMetroFollowBackingPlay(d.followBackingPlay);
+    setMetroAbLockEnabled(d.abLockEnabled);
+    setMetroBeat1OffsetMs(d.beat1OffsetMs);
+    setMetroSectionMapEnabled(d.sectionMapEnabled);
+    setMetroSectionMap(d.sectionMap.map((s) => ({ ...s })));
+    setMetroBlues12Bar(d.blues12Bar);
+    setMetroVisualPendulum(d.visualPendulum);
+    setMetroGoalMinutes(d.goalMinutes);
+    engine.setMetronomeConfig({
+      bpm: d.bpm,
+      beatsPerBar: d.beatsPerBar,
+      subdivision: d.subdivision,
+      sound: d.sound,
+      volume: d.volume,
+      pan: d.pan,
+      forceMute: false,
+      beatPattern: [...d.beatPattern],
+      gapPlayBars: d.gapPlayBars,
+      gapMuteBars: d.gapMuteBars,
+      randomDropRate: d.randomDropRate,
+      swingRatio: d.swingRatio,
+      subVolumeRatio: d.subVolumeRatio,
+      groovePattern: d.groovePattern,
+      customGrooveMask: [...d.customGrooveMask],
+      polyrhythm: d.polyrhythm,
+      trainer: { ...d.trainer },
+    });
+    setStatusMsg('节拍器已恢复默认设置');
+  }, [engine]);
+
+  const handleApplyPracticeRoutine = React.useCallback(
+    (routine: PracticeRoutinePreset) => {
+      const nextPattern = getDefaultBeatPattern(routine.beatsPerBar);
+      setMetroBpm(routine.bpm);
+      setMetroBeats(routine.beatsPerBar);
+      setMetroSubdivision(routine.subdivision);
+      setMetroSound(routine.sound);
+      setMetroBeatPattern(nextPattern);
+      setMetroGapPlayBars(routine.gapPlayBars);
+      setMetroGapMuteBars(routine.gapMuteBars);
+      setMetroRandomDropRate(routine.randomDropRate);
+      setMetroBlues12Bar(routine.blues12Bar);
+      setMetroGoalMinutes(routine.goalMinutes);
+      setMetroTrainer(routine.trainer);
+      setMetroGroovePattern('none');
+      setMetroPolyrhythm('off');
+      engine.setMetronomeConfig({
+        bpm: routine.bpm,
+        beatsPerBar: routine.beatsPerBar,
+        subdivision: routine.subdivision,
+        sound: routine.sound,
+        beatPattern: nextPattern,
+        gapPlayBars: routine.gapPlayBars,
+        gapMuteBars: routine.gapMuteBars,
+        randomDropRate: routine.randomDropRate,
+        groovePattern: 'none',
+        polyrhythm: 'off',
+        trainer: routine.trainer,
+      });
+      setStatusMsg(`✓ 已加载训练编排「${routine.name}」`);
+    },
+    [engine]
+  );
 
   React.useEffect(() => {
     if (!toastInitRef.current) {
@@ -164,6 +478,14 @@ export default function App() {
     t,
     showOnboarding,
     setShowOnboarding,
+    reducedMotion,
+    setReducedMotion,
+    focusStage,
+    setFocusStage,
+    rightRailCollapsed,
+    setRightRailCollapsed,
+    splitRatio,
+    setSplitRatio,
   } = useAppPreferences(pluginThemes);
 
   React.useEffect(() => {
@@ -174,26 +496,88 @@ export default function App() {
   }, [metronomePluginEnabled, metroEnabled, engine]);
 
   const handleApplyMetronomePreset = React.useCallback(
-    (preset: PluginMetronomePreset) => {
+    (preset: PluginMetronomePreset | CustomMetronomePreset) => {
       setMetroBpm(preset.bpm);
       setMetroBeats(preset.beatsPerBar);
       setMetroSubdivision(preset.subdivision);
       if (preset.sound) {
         setMetroSound(preset.sound);
       }
-    const nextPattern = getDefaultBeatPattern(preset.beatsPerBar);
+      const customBeatPattern =
+        'beatPattern' in preset &&
+        Array.isArray(preset.beatPattern) &&
+        preset.beatPattern.length === preset.beatsPerBar
+          ? preset.beatPattern
+          : null;
+      const nextPattern = customBeatPattern ?? getDefaultBeatPattern(preset.beatsPerBar);
       setMetroBeatPattern(nextPattern);
+      const nextSwing =
+        'swingRatio' in preset && typeof preset.swingRatio === 'number'
+          ? preset.swingRatio
+          : metroSwingRatio;
+      if ('swingRatio' in preset && typeof preset.swingRatio === 'number') {
+        setMetroSwingRatio(preset.swingRatio);
+      }
+      const nextGroove =
+        'groovePattern' in preset && preset.groovePattern ? preset.groovePattern : 'none';
+      const nextCustomMask =
+        'customGrooveMask' in preset &&
+        Array.isArray(preset.customGrooveMask) &&
+        preset.customGrooveMask.length === 16
+          ? preset.customGrooveMask
+          : metroCustomGrooveMask;
+      setMetroGroovePattern(nextGroove);
+      setMetroCustomGrooveMask(nextCustomMask);
       engine.setMetronomeConfig({
         bpm: preset.bpm,
         beatsPerBar: preset.beatsPerBar,
         subdivision: preset.subdivision,
         beatPattern: nextPattern,
+        swingRatio: nextSwing,
+        groovePattern: nextGroove,
+        customGrooveMask: nextCustomMask,
         ...(preset.sound ? { sound: preset.sound } : {}),
       });
       setStatusMsg(`已应用节拍预设：${preset.name} (${preset.bpm} BPM)`);
     },
-    [engine]
+    [engine, metroSwingRatio, metroCustomGrooveMask]
   );
+
+  const handleSaveCustomMetronomePreset = React.useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const nextPreset: CustomMetronomePreset = {
+        id: `custom_metro_${Date.now()}`,
+        name: trimmed,
+        bpm: metroBpm,
+        beatsPerBar: metroBeats,
+        subdivision: metroSubdivision,
+        sound: metroSound,
+        beatPattern: [...metroBeatPattern],
+        swingRatio: metroSwingRatio,
+        groovePattern: metroGroovePattern,
+        customGrooveMask: [...metroCustomGrooveMask],
+        isCustom: true,
+      };
+      setCustomMetroPresets((prev) => {
+        const next = [nextPreset, ...prev];
+        saveCustomMetronomePresets(next);
+        return next;
+      });
+      setStatusMsg(`✓ 已保存个人节拍预设「${trimmed}」`);
+    },
+    [metroBpm, metroBeats, metroSubdivision, metroSound, metroBeatPattern, metroSwingRatio, metroGroovePattern, metroCustomGrooveMask]
+  );
+
+  const handleDeleteCustomMetronomePreset = React.useCallback((id: string) => {
+    setCustomMetroPresets((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      saveCustomMetronomePresets(next);
+      return next;
+    });
+    setStatusMsg('已删除自定义节拍预设');
+  }, []);
 
   const [customPresets, setCustomPresets] = React.useState<DspPreset[]>(() => loadCustomPresets());
   const [selectedPluginTuningId, setSelectedPluginTuningId] = React.useState<string | null>(null);
@@ -242,21 +626,28 @@ export default function App() {
     }
   }, [allPresets, presetId, engine]);
   const [isRecording, setIsRecording] = React.useState(false);
-  const [recordWithBacking, setRecordWithBacking] = React.useState(true);
-  const [countInEnabled, setCountInEnabled] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_countin_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [countInBeat, setCountInBeat] = React.useState<number | null>(null);
-  const [punchInPhase, setPunchInPhase] = React.useState<'idle' | 'preroll' | 'recording'>('idle');
-  const cancelPunchInRef = React.useRef<(() => void) | null>(null);
-  const [isSamplingNoise, setIsSamplingNoise] = React.useState(false);
-  const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
+  const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
+  const ensureMicRef = React.useRef<() => Promise<void>>(async () => {});
   const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
   const [audioBackend, setAudioBackend] = React.useState<'webaudio' | 'wasapi'>('webaudio');
+  const [inputChannelMode, setInputChannelMode] = React.useState<InputChannelMode>(() => {
+    try {
+      const saved = localStorage.getItem('harpstudio_input_ch_v1');
+      if (saved === 'ch1' || saved === 'ch2' || saved === 'mix') return saved;
+    } catch {
+      // ignore
+    }
+    return 'ch1';
+  });
+  const [wasapiBufferFrames, setWasapiBufferFrames] = React.useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('harpstudio_wasapi_buf_v1'));
+      if ([0, 128, 256, 512].includes(saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return 0;
+  });
   const [exportFormat, setExportFormat] = React.useState<'wav' | 'flac' | 'mp3' | 'video'>('wav');
   const [showRecSettings, setShowRecSettings] = React.useState(false);
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
@@ -291,64 +682,72 @@ export default function App() {
       // ignore
     }
   };
-  const cancelCountInRef = React.useRef<(() => void) | null>(null);
-  const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem('harpstudio_latency_ms_v1'));
-      return Number.isFinite(saved) ? Math.max(-500, Math.min(500, Math.round(saved))) : 0;
-    } catch {
-      return 0;
-    }
-  });
-  const [isCalibrating, setIsCalibrating] = React.useState(false);
-  const [noiseGateEnabled, setNoiseGateEnabled] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_noisegate_enabled_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [noiseGateThresholdDb, setNoiseGateThresholdDb] = React.useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem('harpstudio_noisegate_db_v1'));
-      return Number.isFinite(saved) ? Math.max(-60, Math.min(-25, Math.round(saved))) : -45;
-    } catch {
-      return -45;
-    }
-  });
-  const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const [backingVol, setBackingVol] = React.useState(0.75);
   const [followAlongTargetCue, setFollowAlongTargetCue] = React.useState<{
     hole: number;
     action: BreathAction;
   } | null>(null);
 
-  React.useEffect(() => {
-    engine.setLatencyCompensationMs(latencyCompensationMs);
-    try {
-      localStorage.setItem('harpstudio_latency_ms_v1', String(latencyCompensationMs));
-    } catch {
-      // ignore
-    }
-  }, [engine, latencyCompensationMs]);
+  const {
+    recordWithBacking,
+    setRecordWithBacking,
+    countInEnabled,
+    setCountInEnabled,
+    countInBeat,
+    punchInPhase,
+    isSamplingNoise,
+    hasNoiseProfile,
+    preRecordEnabled,
+    setPreRecordEnabled,
+    monitorVolume,
+    setMonitorVolume,
+    isGainChecking,
+    gainCheckHint,
+    isLoopTakeRecording,
+    liveRecordingPeaks,
+    syncLiveRecordingPeaks,
+    latencyCompensationMs,
+    setLatencyCompensationMs,
+    isCalibrating,
+    noiseGateEnabled,
+    setNoiseGateEnabled,
+    noiseGateThresholdDb,
+    setNoiseGateThresholdDb,
+    handleToggleRecord,
+    handleTogglePunchIn,
+    handleRunGainCheck,
+    handleToggleLoopTake,
+    handleCaptureNoiseProfile,
+    handleCalibrateLatency,
+  } = useRecordingStudio({
+    engine,
+    t,
+    micActive,
+    onEnsureMicActive: () => ensureMicRef.current(),
+    isRecording,
+    setIsRecording,
+    setIsPlaying,
+    track,
+    tracks,
+    setTracks,
+    loopA,
+    loopB,
+    metroBpm,
+    metroBeats,
+    metroSound,
+    metroVol,
+    onRecordingComplete: (dur, name) => pluginManager.emitRecordingComplete(dur, name),
+    setStatusMsg,
+  });
 
   React.useEffect(() => {
-    engine.setNoiseGateConfig(noiseGateEnabled, noiseGateThresholdDb);
+    engine.setInputChannelMode(inputChannelMode);
     try {
-      localStorage.setItem('harpstudio_noisegate_enabled_v1', noiseGateEnabled ? '1' : '0');
-      localStorage.setItem('harpstudio_noisegate_db_v1', String(noiseGateThresholdDb));
+      localStorage.setItem('harpstudio_input_ch_v1', inputChannelMode);
     } catch {
       // ignore
     }
-  }, [engine, noiseGateEnabled, noiseGateThresholdDb]);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem('harpstudio_countin_v1', countInEnabled ? '1' : '0');
-    } catch {
-      // ignore
-    }
-  }, [countInEnabled]);
+  }, [engine, inputChannelMode]);
 
   React.useEffect(() => {
     engine.registerCustomPresets([...pluginPresets, ...customPresets]);
@@ -363,9 +762,21 @@ export default function App() {
     engine.setOnBeatCallback((beat, meta) => {
       setCurrentBeat(beat);
       if (meta) {
+        if ((meta.subStep ?? 0) === 0 && typeof meta.beatPerfMs === 'number') {
+          lastBeatPerfMsRef.current = meta.beatPerfMs;
+        }
         setMetroBarCount(meta.barCount);
         setMetroIsGapMuted(meta.isGapMuted);
+        setMetroIsRandomMuted(Boolean(meta.isRandomMuted));
+        setMetroSubStep(meta.subStep ?? 0);
+        setMetroSubStepsPerBeat(meta.subStepsPerBeat ?? 1);
         setMetroBpm((prev) => (prev !== meta.bpm ? meta.bpm : prev));
+        if (meta.trainerReached) {
+          setStatusMsg(`✓ 阶梯提速已达目标 ${meta.bpm} BPM！`);
+        }
+      } else if (beat < 0) {
+        setMetroSubStep(0);
+        setMetroIsRandomMuted(false);
       }
     });
     engine.setOnPlaybackEndedCallback(() => {
@@ -385,7 +796,6 @@ export default function App() {
       });
     });
     return () => {
-      cancelCountInRef.current?.();
       cancelVideoExportRef.current?.();
       engine.setMetronomeConfig({ enabled: false });
       engine.setOnBeatCallback(null);
@@ -403,13 +813,27 @@ export default function App() {
         pluginManager.emitPitch(frame.match, frame.pitchHz);
       }
       if (isPlaying || isRecording) {
-        setCurrentTimeSec(engine.getCurrentPlayTimeSec());
+        const nextSec = engine.getCurrentPlayTimeSec();
+        if (
+          isPlaying &&
+          loopEnabled &&
+          metroAbLockEnabled &&
+          metroEnabled &&
+          prevPlayTimeRef.current - nextSec > 0.25
+        ) {
+          engine.resyncMetronomeBeatOne(metroBeat1OffsetMs);
+        }
+        prevPlayTimeRef.current = nextSec;
+        setCurrentTimeSec(nextSec);
+        if (isRecording) {
+          syncLiveRecordingPeaks();
+        }
       }
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [engine, pluginManager, micActive, isPlaying, isRecording]);
+  }, [engine, pluginManager, micActive, isPlaying, isRecording, loopEnabled, metroAbLockEnabled, metroEnabled, metroBeat1OffsetMs, syncLiveRecordingPeaks]);
 
   const handleToggleMic = async () => {
     if (micActive) {
@@ -425,6 +849,9 @@ export default function App() {
         setStatusMsg(`${t.status.micError}${String(err)}`);
       }
     }
+  };
+  ensureMicRef.current = async () => {
+    if (!micActive) await handleToggleMic();
   };
 
   const handleSelectDevice = async (nextId: string) => {
@@ -474,9 +901,34 @@ export default function App() {
     if (isPlaying) {
       engine.stopPlayback(false);
       setIsPlaying(false);
+      if (metroFollowBackingPlay && metroEnabled) {
+        setMetroEnabled(false);
+        engine.setMetronomeConfig({ enabled: false });
+      }
     } else {
       engine.startPlayback(currentTimeSec, false);
       setIsPlaying(true);
+      if (metroFollowBackingPlay && metronomePluginEnabled) {
+        setMetroEnabled(true);
+        engine.setMetronomeConfig({
+          enabled: true,
+          bpm: metroBpm,
+          beatsPerBar: metroBeats,
+          subdivision: metroSubdivision,
+          sound: metroSound,
+          volume: metroVol,
+          beatPattern: metroBeatPattern,
+          gapPlayBars: metroGapPlayBars,
+          gapMuteBars: metroGapMuteBars,
+          randomDropRate: metroRandomDropRate,
+          swingRatio: metroSwingRatio,
+          subVolumeRatio: metroSubVolumeRatio,
+          groovePattern: metroGroovePattern,
+          customGrooveMask: metroCustomGrooveMask,
+          polyrhythm: metroPolyrhythm,
+          trainer: metroTrainer,
+        });
+      }
     }
   };
 
@@ -484,6 +936,10 @@ export default function App() {
     engine.stopPlayback(true);
     setIsPlaying(false);
     setCurrentTimeSec(0);
+    if (metroFollowBackingPlay && metroEnabled) {
+      setMetroEnabled(false);
+      engine.setMetronomeConfig({ enabled: false });
+    }
   };
 
   const handleSelectPreset = (p: DspPreset) => {
@@ -524,119 +980,6 @@ export default function App() {
     setStatusMsg(t.status.templateDeleted);
   };
 
-  const handleToggleRecord = async () => {
-    if (punchInPhase !== 'idle') {
-      setStatusMsg('正在进行 A-B 局部补录，请先完成或取消当前补录');
-      return;
-    }
-    if (countInBeat !== null) {
-      cancelCountInRef.current?.();
-      cancelCountInRef.current = null;
-      setCountInBeat(null);
-      setStatusMsg('已取消预备拍');
-      return;
-    }
-
-    if (!micActive) {
-      await handleToggleMic();
-    }
-    if (isRecording) {
-      const created = await engine.stopRecordingAuto();
-      setIsRecording(false);
-      setIsPlaying(false);
-      setTracks(engine.getTracks());
-      if (created) {
-        pluginManager.emitRecordingComplete(created.durationSec, created.name);
-      }
-      setStatusMsg(
-        created
-          ? `${t.status.recAdded}${created.name} (${created.durationSec.toFixed(1)}s)`
-          : t.status.recEmpty
-      );
-    } else {
-      const beginActualRecording = () => {
-        engine.startRecording(recordWithBacking);
-        setIsRecording(true);
-        if (recordWithBacking && (track || tracks.length > 0)) setIsPlaying(true);
-        setStatusMsg(tracks.length > 0 ? t.status.recOverdubbing : t.status.recFirst);
-      };
-
-      if (countInEnabled) {
-        setCountInBeat(1);
-        setStatusMsg(`${t.countInBeatPrefix} 1/${metroBeats}...`);
-        cancelCountInRef.current = engine.startCountIn(
-          {
-            bpm: metroBpm,
-            beatsPerBar: metroBeats,
-            sound: metroSound,
-            volume: metroVol,
-          },
-          (beatIdx, total) => {
-            const num = beatIdx + 1;
-            setCountInBeat(num);
-            setStatusMsg(`${t.countInBeatPrefix} ${num}/${total}...`);
-          },
-          () => {
-            cancelCountInRef.current = null;
-            setCountInBeat(null);
-            beginActualRecording();
-          }
-        );
-      } else {
-        beginActualRecording();
-      }
-    }
-  };
-
-  const handleTogglePunchIn = async () => {
-    if (punchInPhase !== 'idle') {
-      cancelPunchInRef.current?.();
-      cancelPunchInRef.current = null;
-      setPunchInPhase('idle');
-      setIsRecording(false);
-      setIsPlaying(false);
-      setStatusMsg('已取消局部补录');
-      return;
-    }
-    if (loopB <= loopA + 0.3) {
-      setStatusMsg('请先在波形区设置 A 点与 B 点（B > A + 0.3s），再使用 A-B 局部补录');
-      return;
-    }
-    if (!micActive) {
-      await handleToggleMic();
-    }
-    cancelPunchInRef.current = engine.startPunchInRecording(
-      2.0,
-      loopA,
-      loopB,
-      (phase) => {
-        if (phase === 'preroll') {
-          setPunchInPhase('preroll');
-          setIsPlaying(true);
-          setIsRecording(false);
-          setStatusMsg(`局部补录预滚中（2s 后在 ${loopA.toFixed(1)}s 自动切入录音）...`);
-        } else if (phase === 'recording') {
-          setPunchInPhase('recording');
-          setIsRecording(true);
-          setStatusMsg(`局部补录中（${loopA.toFixed(1)}s → ${loopB.toFixed(1)}s）...`);
-        } else {
-          setPunchInPhase('idle');
-          setIsRecording(false);
-          setIsPlaying(false);
-          cancelPunchInRef.current = null;
-        }
-      },
-      (created) => {
-        setTracks(engine.getTracks());
-        if (created) {
-          setStatusMsg(`已完成局部补录：${created.name}（已对齐至 ${loopA.toFixed(1)}s）`);
-        } else {
-          setStatusMsg('局部补录未采集到有效音频');
-        }
-      }
-    ).cancel;
-  };
-
   const handleSmartMasterTrack = (trackId: string) => {
     const res = engine.smartMasterTrack(trackId);
     if (!res) return;
@@ -662,23 +1005,6 @@ export default function App() {
     }
     setTracks(res.tracks);
     setStatusMsg(`✂️ 已自动切分为 ${res.splitCount} 个 Take 片段（已默认开启 Take 1 试听对比）`);
-  };
-
-  const handleCaptureNoiseProfile = async () => {
-    if (isSamplingNoise || isRecording || punchInPhase !== 'idle') return;
-    if (!micActive) {
-      await handleToggleMic();
-    }
-    setIsSamplingNoise(true);
-    setStatusMsg('请保持安静 1.2 秒，正在采样环境底噪频谱...');
-    const res = await engine.captureNoiseProfile(1200);
-    setIsSamplingNoise(false);
-    if (res.ok) {
-      setHasNoiseProfile(true);
-      setStatusMsg('✓ 环境底噪轮廓采样完成！可在多轨机架对任意音轨点击「降噪」');
-    } else {
-      setStatusMsg('底噪采样失败，请确认麦克风已正常开启');
-    }
   };
 
   const handleDenoiseTrack = async (trackId: string) => {
@@ -765,10 +1091,44 @@ export default function App() {
     setStatusMsg('↪ 已重做音轨编辑');
   }, [engine]);
 
+  const handleStartSplitDrag = React.useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const container = splitContainerRef.current;
+      if (!container) return;
+      const onMove = (ev: MouseEvent) => {
+        const rect = container.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const ratio = (ev.clientX - rect.left) / rect.width;
+        setSplitRatio(Math.max(0.48, Math.min(0.76, Number(ratio.toFixed(3)))));
+      };
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        document.body.style.cursor = '';
+      };
+      document.body.style.cursor = 'col-resize';
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    },
+    [setSplitRatio]
+  );
+
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      const tag = target?.tagName;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag ?? '') || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (showShortcuts) setShowShortcuts(false);
+        else if (showHelp) setShowHelp(false);
+        else if (showCircleOfFifths) setShowCircleOfFifths(false);
+        else if (showPlugins) setShowPlugins(false);
+        else if (showPedal) setShowPedal(false);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
           if (engine.canUndo()) {
@@ -781,31 +1141,107 @@ export default function App() {
             handleRedoTrackEdit();
           }
         }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
+        e.preventDefault();
+        setShowShortcuts((v) => !v);
+        return;
+      }
+      const anyModalOpen =
+        showHelp || showCircleOfFifths || showPlugins || showPedal || showShortcuts || showOnboarding;
+      if (anyModalOpen) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'f') {
+        e.preventDefault();
+        setFocusStage((v) => {
+          const next = !v;
+          setStatusMsg(next ? '已进入专注练琴舞台模式 (按 F 退出)' : '已恢复双栏工作台布局');
+          return next;
+        });
+      } else if (lower === 'm' && e.shiftKey && metronomePluginEnabled) {
+        e.preventDefault();
+        if (metroVol > 0.01) {
+          preMuteMetroVolRef.current = metroVol;
+          setMetroVol(0);
+          engine.setMetronomeConfig({ volume: 0 });
+          setStatusMsg('节拍器已静音（视觉拍点保持运行）');
+        } else {
+          const restored = preMuteMetroVolRef.current > 0.01 ? preMuteMetroVolRef.current : 0.5;
+          setMetroVol(restored);
+          engine.setMetronomeConfig({ volume: restored });
+          setStatusMsg(`节拍器音量已恢复 (${Math.round(restored * 100)}%)`);
+        }
+      } else if (lower === 'm' && metronomePluginEnabled) {
+        e.preventDefault();
+        const next = !metroEnabled;
+        setMetroEnabled(next);
+        engine.setMetronomeConfig({
+          enabled: next,
+          bpm: metroBpm,
+          beatsPerBar: metroBeats,
+          subdivision: metroSubdivision,
+          sound: metroSound,
+          volume: metroVol,
+          beatPattern: metroBeatPattern,
+          gapPlayBars: metroGapPlayBars,
+          gapMuteBars: metroGapMuteBars,
+          randomDropRate: metroRandomDropRate,
+          swingRatio: metroSwingRatio,
+          subVolumeRatio: metroSubVolumeRatio,
+          groovePattern: metroGroovePattern,
+          customGrooveMask: metroCustomGrooveMask,
+          polyrhythm: metroPolyrhythm,
+          trainer: metroTrainer,
+        });
+        setStatusMsg(next ? `节拍器已开启 (${metroBpm} BPM)` : '节拍器已关闭');
+      } else if ((e.key === '[' || e.key === ']') && metronomePluginEnabled) {
+        e.preventDefault();
+        const delta = e.key === '[' ? -5 : 5;
+        const nextBpm = Math.max(40, Math.min(220, metroBpm + delta));
+        setMetroBpm(nextBpm);
+        engine.setMetronomeConfig({ bpm: nextBpm });
+        setStatusMsg(`节拍器速度：${nextBpm} BPM`);
+      } else if (lower === 'r') {
+        e.preventDefault();
+        void handleToggleRecord();
+      } else if (e.code === 'Space' && tag !== 'BUTTON' && track) {
+        e.preventDefault();
+        handleTogglePlay();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [engine, handleUndoTrackEdit, handleRedoTrackEdit]);
-
-  const handleCalibrateLatency = async () => {
-    if (isCalibrating || isRecording) return;
-    if (!micActive) {
-      await handleToggleMic();
-    }
-    setIsCalibrating(true);
-    setStatusMsg('正在发出校准脉冲，请保持环境安静并打开扬声器...');
-    try {
-      const res = await engine.measureLoopbackLatencyMs();
-      if (res.ok && res.latencyMs !== undefined) {
-        setLatencyCompensationMs(res.latencyMs);
-        setStatusMsg(`校准完成：测得往返延迟 ${res.latencyMs} ms，后续叠录将自动对齐`);
-      } else {
-        setStatusMsg('未检测到扬声器回环脉冲（若戴耳机请使用下方 -5/+5 手动微调延迟）');
-      }
-    } finally {
-      setIsCalibrating(false);
-    }
-  };
+  }, [
+    engine,
+    handleUndoTrackEdit,
+    handleRedoTrackEdit,
+    showHelp,
+    showCircleOfFifths,
+    showPlugins,
+    showPedal,
+    showShortcuts,
+    showOnboarding,
+    setFocusStage,
+    metronomePluginEnabled,
+    metroEnabled,
+    metroBpm,
+    metroBeats,
+    metroSubdivision,
+    metroSound,
+    metroVol,
+    metroPan,
+    metroBeatPattern,
+    metroGapPlayBars,
+    metroGapMuteBars,
+    metroRandomDropRate,
+    metroSwingRatio,
+    metroSubVolumeRatio,
+    metroTrainer,
+    track,
+  ]);
 
   const handlePreviewMix = () => {
     if (tracks.length === 0 && !track) return;
@@ -1033,16 +1469,66 @@ export default function App() {
               : '已切换回 WebAudio 实时效果链引擎'
           );
         }}
+        inputChannelMode={inputChannelMode}
+        onChangeInputChannelMode={setInputChannelMode}
+        wasapiBufferFrames={wasapiBufferFrames}
+        onChangeWasapiBufferFrames={(frames) => {
+          setWasapiBufferFrames(frames);
+          try {
+            localStorage.setItem('harpstudio_wasapi_buf_v1', String(frames));
+          } catch {
+            // ignore
+          }
+          void engine.setWasapiBufferFrames(frames, selectedDeviceId || undefined);
+        }}
         onOpenHelp={() => setShowHelp(true)}
+        focusStage={focusStage}
+        onToggleFocusStage={() => {
+          setFocusStage((v) => {
+            const next = !v;
+            setStatusMsg(next ? '已进入专注练琴舞台模式 (按 F 退出)' : '已恢复双栏工作台布局');
+            return next;
+          });
+        }}
+        reducedMotion={reducedMotion}
+        onToggleReducedMotion={() => {
+          setReducedMotion((v) => {
+            const next = !v;
+            setStatusMsg(next ? '已开启减弱动态效果' : '已恢复完整仪表动效');
+            return next;
+          });
+        }}
+        onOpenShortcuts={() => setShowShortcuts(true)}
       />
 
-      <main className="mx-auto min-h-0 w-full max-w-[1920px] flex-1 overflow-y-auto px-5 py-3.5 xl:overflow-hidden">
-        <div className="grid grid-cols-1 gap-4 xl:h-full xl:grid-cols-[minmax(0,1.65fr)_minmax(390px,1fr)] xl:items-stretch">
+      <main className="mx-auto min-h-0 w-full max-w-[1920px] flex-1 overflow-y-auto px-4 py-3 xl:overflow-hidden xl:px-5">
+        <div
+          ref={splitContainerRef}
+          style={
+            !focusStage && !rightRailCollapsed
+              ? ({
+                  '--hs-split-left': `${splitRatio}fr`,
+                  '--hs-split-right': `${(1 - splitRatio).toFixed(3)}fr`,
+                } as React.CSSProperties)
+              : undefined
+          }
+          className={
+            focusStage
+              ? 'mx-auto flex h-full max-w-[1520px] flex-col'
+              : rightRailCollapsed
+                ? 'grid grid-cols-1 gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_auto] xl:items-stretch'
+                : 'grid grid-cols-1 gap-3.5 xl:h-full xl:gap-0 xl:grid-cols-[minmax(0,var(--hs-split-left,0.62fr))_12px_minmax(360px,var(--hs-split-right,0.38fr))] xl:items-stretch'
+          }
+        >
           {/* 左主舞台：伴奏波形 + 口琴实时孔位/音准 + 节拍器 + 练琴扩展面板 */}
-          <div className="flex min-w-0 flex-col gap-3.5 xl:h-full xl:overflow-y-auto xl:pr-1">
+          <div className="flex min-w-0 flex-col gap-3 [&>*]:shrink-0 xl:h-full xl:overflow-y-auto xl:pr-1">
         <WaveformPanel
           t={t}
           compact={uiMode !== 'advanced'}
+          focusStage={focusStage}
+          onToggleFocusStage={() => setFocusStage(false)}
+          isRecording={isRecording}
+          liveRecordingPeaks={liveRecordingPeaks}
           harpType={harpType}
           harpKey={harpKey}
           track={track}
@@ -1058,7 +1544,13 @@ export default function App() {
           onStop={handleStopPlay}
           onSeek={(sec) => {
             setCurrentTimeSec(sec);
-            if (isPlaying) engine.startPlayback(sec, false);
+            prevPlayTimeRef.current = sec;
+            if (isPlaying) {
+              engine.startPlayback(sec, false);
+              if (metroAbLockEnabled && metroEnabled) {
+                engine.resyncMetronomeBeatOne(metroBeat1OffsetMs);
+              }
+            }
           }}
           onTempoChange={(tp) => {
             setTempoRate(tp);
@@ -1107,17 +1599,44 @@ export default function App() {
             subdivision={metroSubdivision}
             sound={metroSound}
             volume={metroVol}
+            pan={metroPan}
+            todayBars={todayMetroBars}
             currentBeat={currentBeat}
+            subStep={metroSubStep}
+            subStepsPerBeat={metroSubStepsPerBeat}
             barCount={metroBarCount}
             isGapMuted={metroIsGapMuted}
+            isRandomMuted={metroIsRandomMuted}
             beatPattern={metroBeatPattern}
             gapPlayBars={metroGapPlayBars}
             gapMuteBars={metroGapMuteBars}
+            randomDropRate={metroRandomDropRate}
+            swingRatio={metroSwingRatio}
+            subVolumeRatio={metroSubVolumeRatio}
             trainer={metroTrainer}
+            groovePattern={metroGroovePattern}
+            customGrooveMask={metroCustomGrooveMask}
+            polyrhythm={metroPolyrhythm}
+            rhythmCoachEnabled={metroRhythmCoachEnabled}
+            rhythmCoachStats={rhythmCoachStats}
+            followBackingPlay={metroFollowBackingPlay}
+            abLockEnabled={metroAbLockEnabled}
+            beat1OffsetMs={metroBeat1OffsetMs}
+            sectionMapEnabled={metroSectionMapEnabled}
+            sectionMap={metroSectionMap}
+            hasBackingTrack={Boolean(track)}
+            focusStage={focusStage}
+            micActive={micActive}
+            blues12Bar={metroBlues12Bar}
+            visualPendulum={metroVisualPendulum}
+            goalMinutes={metroGoalMinutes}
             countInEnabled={countInEnabled}
             tempoRate={tempoRate}
-            presets={pluginMetronomePresets}
+            presets={[...customMetroPresets, ...pluginMetronomePresets]}
             onApplyPreset={handleApplyMetronomePreset}
+            onApplyRoutine={handleApplyPracticeRoutine}
+            onSaveCustomPreset={handleSaveCustomMetronomePreset}
+            onDeleteCustomPreset={handleDeleteCustomMetronomePreset}
             onToggle={() => {
               const next = !metroEnabled;
               setMetroEnabled(next);
@@ -1128,11 +1647,46 @@ export default function App() {
                 subdivision: metroSubdivision,
                 sound: metroSound,
                 volume: metroVol,
+                pan: metroPan,
                 beatPattern: metroBeatPattern,
                 gapPlayBars: metroGapPlayBars,
                 gapMuteBars: metroGapMuteBars,
+                randomDropRate: metroRandomDropRate,
+                swingRatio: metroSwingRatio,
+                subVolumeRatio: metroSubVolumeRatio,
+                groovePattern: metroGroovePattern,
+                customGrooveMask: metroCustomGrooveMask,
+                polyrhythm: metroPolyrhythm,
                 trainer: metroTrainer,
               });
+            }}
+            onResyncBeatOne={() => {
+              engine.resyncMetronomeBeatOne(metroBeat1OffsetMs);
+              setStatusMsg('节拍器已对齐第 1 拍');
+            }}
+            onNudgeMs={(deltaMs) => {
+              engine.nudgeMetronomeMs(deltaMs);
+              setStatusMsg(`节拍器已微调 ${deltaMs > 0 ? `+${deltaMs}` : deltaMs}ms`);
+            }}
+            onDetectBackingBpm={() => {
+              const est = engine.estimateBackingBpm();
+              if (!est) {
+                setStatusMsg('无法从当前伴奏中识别稳定节拍（请尝试 Tap 手动测速）');
+                return;
+              }
+              const adjusted = Math.max(40, Math.min(220, Math.round(est * tempoRate)));
+              setMetroBpm(adjusted);
+              engine.setMetronomeConfig({ bpm: adjusted });
+              setStatusMsg(`✓ 伴奏自动测速：原速 ${est} BPM → 当前 ${adjusted} BPM`);
+            }}
+            onPlayGoalChime={() => engine.playMetronomeGoalChime()}
+            onBroadcastTempoSync={() => {
+              setSyncedTempoBus((prev) => ({
+                bpm: metroBpm,
+                isSwing: metroSubdivision === 'swing',
+                nonce: (prev?.nonce ?? 0) + 1,
+              }));
+              setStatusMsg(`已将 ${metroBpm} BPM${metroSubdivision === 'swing' ? ' (Swing)' : ''} 同步下发至练琴插件`);
             }}
             onChangeBpm={(b) => {
               setMetroBpm(b);
@@ -1153,9 +1707,15 @@ export default function App() {
               engine.setMetronomeConfig({ sound: s });
             }}
             onChangeVolume={(v) => {
+              if (v > 0.01) preMuteMetroVolRef.current = v;
               setMetroVol(v);
               engine.setMetronomeConfig({ volume: v });
             }}
+            onChangePan={(panVal) => {
+              setMetroPan(panVal);
+              engine.setMetronomeConfig({ pan: panVal });
+            }}
+            onResetPrefs={handleResetMetronomePrefs}
             onChangeBeatPattern={(pattern) => {
               setMetroBeatPattern(pattern);
               engine.setMetronomeConfig({ beatPattern: pattern });
@@ -1165,11 +1725,51 @@ export default function App() {
               setMetroGapMuteBars(muteBars);
               engine.setMetronomeConfig({ gapPlayBars: playBars, gapMuteBars: muteBars });
             }}
+            onChangeRandomDropRate={(rate) => {
+              setMetroRandomDropRate(rate);
+              engine.setMetronomeConfig({ randomDropRate: rate });
+            }}
+            onChangeSwingRatio={(ratio) => {
+              setMetroSwingRatio(ratio);
+              engine.setMetronomeConfig({ swingRatio: ratio });
+            }}
+            onChangeSubVolumeRatio={(ratio) => {
+              setMetroSubVolumeRatio(ratio);
+              engine.setMetronomeConfig({ subVolumeRatio: ratio });
+            }}
             onChangeTrainer={(patch) => {
               const next = { ...metroTrainer, ...patch };
               setMetroTrainer(next);
               engine.setMetronomeConfig({ trainer: next });
             }}
+            onChangeGroovePattern={(groove) => {
+              setMetroGroovePattern(groove);
+              engine.setMetronomeConfig({ groovePattern: groove });
+            }}
+            onChangeCustomGrooveMask={(mask) => {
+              setMetroCustomGrooveMask(mask);
+              setMetroGroovePattern('custom');
+              engine.setMetronomeConfig({ groovePattern: 'custom', customGrooveMask: mask });
+            }}
+            onChangePolyrhythm={(poly) => {
+              setMetroPolyrhythm(poly);
+              engine.setMetronomeConfig({ polyrhythm: poly });
+            }}
+            onToggleRhythmCoach={() => {
+              setMetroRhythmCoachEnabled((v) => {
+                const next = !v;
+                if (next && !micActive) void handleToggleMic();
+                return next;
+              });
+            }}
+            onToggleFollowBackingPlay={() => setMetroFollowBackingPlay((v) => !v)}
+            onToggleAbLock={() => setMetroAbLockEnabled((v) => !v)}
+            onChangeBeat1OffsetMs={(ms) => setMetroBeat1OffsetMs(ms)}
+            onToggleSectionMap={() => setMetroSectionMapEnabled((v) => !v)}
+            onChangeSectionMap={(sections) => setMetroSectionMap(sections)}
+            onToggleBlues12Bar={() => setMetroBlues12Bar((v) => !v)}
+            onToggleVisualPendulum={() => setMetroVisualPendulum((v) => !v)}
+            onChangeGoalMinutes={setMetroGoalMinutes}
             onToggleCountIn={() => setCountInEnabled((v) => !v)}
             onSyncTempoRate={() => {
               const synced = Math.max(40, Math.min(220, Math.round(metroBpm * tempoRate)));
@@ -1242,6 +1842,7 @@ export default function App() {
           onSubtitleStateChange={(sub) => {
             videoJianpuSubtitleRef.current = sub;
           }}
+          syncedTempo={syncedTempoBus}
         />
 
         {/* 插件快捷工具条（当已启用插件提供动作按钮时显示） */}
@@ -1261,8 +1862,46 @@ export default function App() {
         )}
           </div>
 
+          {/* 可拖拽分栏手柄与右栏折叠开关（仅桌面端非专注模式显示） */}
+          {!focusStage && !rightRailCollapsed && (
+            <div
+              onMouseDown={handleStartSplitDrag}
+              onDoubleClick={() => setSplitRatio(0.62)}
+              title="左右拖动调整分栏宽度；双击重置默认比例"
+              className="group relative hidden cursor-col-resize items-center justify-center xl:flex"
+            >
+              <div className="h-16 w-1 rounded-full bg-[#283042] transition group-hover:h-28 group-hover:bg-sky-400/80" />
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => setRightRailCollapsed(true)}
+                title="收起右侧控制台"
+                className="absolute top-2 flex h-6 w-5 items-center justify-center rounded-md border border-[#283042] bg-[#141821] text-slate-400 opacity-0 shadow transition hover:border-sky-400 hover:text-sky-300 group-hover:opacity-100"
+              >
+                <PanelRightClose className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+
+          {!focusStage && rightRailCollapsed && (
+            <div className="hidden xl:flex xl:flex-col xl:items-center xl:pt-1">
+              <button
+                type="button"
+                onClick={() => setRightRailCollapsed(false)}
+                title="展开右侧控制台（音色 / 多轨 / 导出）"
+                className="flex flex-col items-center gap-1.5 rounded-xl border border-[#283042] bg-[#141821] px-1.5 py-3 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+              >
+                <PanelRightOpen className="h-4 w-4 text-sky-400" />
+                <span className="writing-mode-vertical text-[10px] tracking-wider" style={{ writingMode: 'vertical-rl' }}>
+                  控制台
+                </span>
+              </button>
+            </div>
+          )}
+
           {/* 右侧停靠控制台：音色预设 → 多轨叠录机架 → 录音导出 */}
-          <aside className="flex min-w-0 flex-col gap-3.5 xl:h-full xl:overflow-y-auto xl:pr-1">
+          {!focusStage && !rightRailCollapsed && (
+          <aside className="flex min-w-0 flex-col gap-3.5 [&>*]:shrink-0 xl:h-full xl:overflow-y-auto xl:pl-1 xl:pr-1">
           <PresetPanel
             t={t}
             compact={uiMode !== 'advanced'}
@@ -1348,17 +1987,106 @@ export default function App() {
             }}
             onOpenProject={handleOpenProject}
             onSaveProject={handleSaveProject}
+            preRecordEnabled={preRecordEnabled}
+            onChangePreRecordEnabled={setPreRecordEnabled}
+            monitorEnabled={monitorEnabled}
+            monitorVolume={monitorVolume}
+            onChangeMonitorVolume={(v) => {
+              setMonitorVolume(v);
+              engine.setMonitorVolume(v);
+            }}
+            isGainChecking={isGainChecking}
+            gainCheckHint={gainCheckHint}
+            onRunGainCheck={() => void handleRunGainCheck()}
+            isLoopTakeRecording={isLoopTakeRecording}
+            onToggleLoopTake={() => void handleToggleLoopTake()}
           />
           </aside>
+          )}
         </div>
       </main>
 
-      <footer className="grid shrink-0 grid-cols-1 items-center gap-2 border-t border-[#283042] bg-[#141821] px-5 py-2 text-xs text-slate-400 md:grid-cols-3">
-        <span className="truncate">{statusMsg}</span>
-        <span className="text-center font-mono text-[11px] font-semibold text-slate-400">
-          HarpStudio {APP_VERSION}
-        </span>
-        <div className="flex md:justify-end">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#283042] bg-[#141821] px-5 py-1.5 text-xs text-slate-400">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/80" />
+          <span className="truncate">{statusMsg}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isTauriRuntime() && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = audioBackend === 'wasapi' ? 'webaudio' : 'wasapi';
+                setAudioBackend(next);
+                engine.setAudioBackend(next);
+                if (micActive) void engine.startMic(selectedDeviceId || undefined);
+                setStatusMsg(
+                  next === 'wasapi'
+                    ? '✓ 已切换为原生 WASAPI (cpal) 低延迟采集引擎'
+                    : '已切换回 WebAudio 实时效果链引擎'
+                );
+              }}
+              title="点击切换音频采集引擎"
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                audioBackend === 'wasapi'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                  : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:border-sky-400 hover:text-slate-200'
+              }`}
+            >
+              <Cpu className="h-3 w-3" />
+              {audioBackend === 'wasapi' ? 'WASAPI' : 'WebAudio'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !monitorEnabled;
+              setMonitorEnabled(next);
+              engine.setMonitorEnabled(next);
+            }}
+            title={t.monitorTip}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+              monitorEnabled
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:border-sky-400 hover:text-slate-200'
+            }`}
+          >
+            <Headphones className="h-3 w-3" />
+            {monitorEnabled ? '耳返开' : '耳返关'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPedal(true)}
+            title="MIDI / 蓝牙脚踏开关映射"
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+              midiDevices.length > 0
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:border-sky-400 hover:text-slate-200'
+            }`}
+          >
+            <Footprints className="h-3 w-3" />
+            {midiDevices.length > 0 ? `脚踏 ${midiDevices.length}` : '脚踏'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowShortcuts(true)}
+            title="键盘快捷键速查 (?)"
+            className="inline-flex items-center gap-1 rounded-md border border-[#283042] bg-[#0c0e14] px-2 py-0.5 text-[10px] font-medium text-slate-400 hover:border-sky-400 hover:text-sky-300 transition"
+          >
+            <Keyboard className="h-3 w-3" />
+            <span>?</span>
+          </button>
+
+          <span className="px-1 font-mono text-[11px] font-semibold text-slate-400">
+            HarpStudio {APP_VERSION}
+          </span>
+        </div>
+
+        <div className="hidden lg:flex lg:justify-end">
           <ScrollingTipsTicker locale={locale} />
         </div>
       </footer>
@@ -1418,6 +2146,8 @@ export default function App() {
         midiSupported={midiSupported}
         midiDevices={midiDevices}
       />
+
+      <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
 
       {toastVisible && (
         <div className="hs-fade-in fixed bottom-11 right-5 z-40 flex max-w-sm items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#141821]/95 px-4 py-2 text-xs text-slate-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.75)] backdrop-blur-md">

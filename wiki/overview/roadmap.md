@@ -26,3 +26,7 @@
 - [x] 四大核心练习与扒谱插件：`FollowAlongPanel`（动态简谱跟吹）、`ChromaticMasteryPanel`（半音阶 12 调 + 21 种音型 + 热力矩阵 + 同音异孔 + 推杆轨迹 + Swing + 日常模板）、`EarTrainingPanel`（听音压音热力图）、`LiveTabTranscriberPanel`（实时扒谱）
 - [x] 拓展版节拍器：可点击 LED 重音矩阵、2/4 反拍、Gap Click 静音稳拍、自动阶梯提速、Tap 测速与伴奏倍速同步
 - [x] 核心大文件模块化拆分（`chromatic/`、`followAlong/`、`StudioExtensionCard`、`RecordingExportCard`、`audioEngineProjectIO`）与三语帮助文档同步
+
+## M5：专业录音管线深化与工作流打磨（已完成 ✅，2026-12-07）
+- [x] 底层录音管线优化：AudioWorklet 2048 帧 `Transferable` 聚合与 `flush`、Rust WASAPI 无锁 `SpscRing` 采集、非破坏性降噪门、WASAPI 延迟校准/补偿/Punch-In 闭环、`Ch1/Ch2/Mix` 多通道输入选择
+- [x] 进阶录音特性：实时滚动录音波形条、AB 循环多遍叠录（Loop Take Lanes）、WASAPI 缓冲帧数调节（128/256/512）、3 秒试音定标（Gain Check）、2 秒预录缓冲（Pre-record）、吹奏孔位轨迹随轨保存与 Cue 监听音量/防串音提醒

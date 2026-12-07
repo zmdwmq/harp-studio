@@ -64,6 +64,7 @@ interface FollowAlongPanelProps {
   onSubtitleStateChange?: (subtitle: VideoJianpuSubtitle | undefined) => void;
   externalTabId?: string | null;
   embedded?: boolean;
+  syncedTempo?: { bpm: number; isSwing: boolean; nonce: number } | null;
 }
 
 export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
@@ -87,6 +88,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   onSubtitleStateChange,
   externalTabId,
   embedded = false,
+  syncedTempo,
 }) => {
   const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -114,6 +116,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [customTitle, setCustomTitle] = React.useState<string>('我的自编简谱');
   const [showCustomEditor, setShowCustomEditor] = React.useState(false);
   const [bpm, setBpm] = React.useState<number>(() => allSongs[0]?.bpm ?? 84);
+  React.useEffect(() => {
+    if (!syncedTempo) return;
+    setBpm(Math.max(40, Math.min(220, syncedTempo.bpm)));
+  }, [syncedTempo?.nonce]);
   const [speedRate, setSpeedRate] = React.useState<0.5 | 0.75 | 1 | 1.25>(1);
   const [songKey, setSongKey] = React.useState<HarmonicaKey>(() => allSongs[0]?.key ?? 'C');
 

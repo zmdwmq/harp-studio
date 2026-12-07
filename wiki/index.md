@@ -26,4 +26,5 @@
 - [adr-003-windows-tauri-rust.md](decisions/adr-003-windows-tauri-rust.md) — 聚焦 Windows 单端 · Tauri 2 + Rust 后端重构（Route B，2026-12-03）
 
 ## 📜 日志 (`log.md`)
-- [log.md](log.md) — 项目全生命周期变更日志（只增不减）
+- [log.md](log.md) — 项目全生命周期变更日志（2026-12 起）
+- [archive/log-2026-11.md](archive/log-2026-11.md) — 早期历史变更日志归档（2026-11）

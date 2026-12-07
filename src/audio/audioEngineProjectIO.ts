@@ -3,6 +3,7 @@ import { HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import { detectBackingKey } from '../core/keyDetector';
 import {
   HarpProjectFile,
+  RecordedPitchPoint,
   audioBufferToWavBase64,
   base64ToArrayBuffer,
 } from '../core/projectSerializer';
@@ -20,6 +21,7 @@ export interface ProjectTrackSnapshot {
   durationSec: number;
   peaks: number[];
   buffer: AudioBuffer;
+  pitchTrack?: RecordedPitchPoint[];
 }
 
 /** 计算波形缩略图峰值数组 */
@@ -87,6 +89,7 @@ export function serializeEngineProject(params: {
       fadeOutMs: t.fadeOutMs,
       durationSec: t.durationSec,
       wavBase64: audioBufferToWavBase64(t.buffer),
+      pitchTrack: t.pitchTrack,
     })),
     customPresets: params.customPresets,
   };
@@ -150,6 +153,7 @@ export async function deserializeEngineProject(
       durationSec: decoded.duration,
       peaks: computeWaveformPeaks(decoded, 80),
       buffer: decoded,
+      pitchTrack: st.pitchTrack,
     });
   }
 

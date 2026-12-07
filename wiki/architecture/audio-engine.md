@@ -51,3 +51,17 @@
   - `ChordDroneSynth` 提供低通滤波温和三角/正弦和弦 Pad，支持在 `ii-V-I` 与转调突击中随步实时切换根音与和弦属性。
 - **工程序列化拆分 (`audioEngineProjectIO.ts`)**：
   - 将 `AudioEngine` 中的 `.harpproj` 工程导出/导入与波形峰值计算抽离为独立纯函数模块，降低主引擎文件复杂度。
+
+## 5. 录音管线深化与专业录棚特性（2026-12-07 更新）
+
+- **高吞吐、低抖动双后端采集**：
+  - **WebAudio (`src/audio/recorderWorklet.ts`)**：`DryRecorderProcessor` 内部按 2048 采样点聚合分块并通过 `Transferable` 零拷贝传回主线程（降低 GC 与通信开销），停止时自动 `flush` 尾帧；支持 `ch1` / `ch2` / `mix` 多通道声卡输入切换。
+  - **WASAPI Rust (`src-tauri/src/audio/engine.rs`)**：`WasapiEngine` 采用无锁单生产者单消费者环形缓冲 `SpscRing`（`131072` 采样点），音频回调线程零锁零分配写入，由后台线程每 8ms 排空；支持 `cpal::BufferSize::Fixed`（`128 / 256 / 512` 帧或系统默认）与 `ch1 / ch2 / mix` 通道选择。
+  - **WASAPI 闭环对齐**：WASAPI 后端已完整打通伴奏同步录音 `-latencyCompensationMs` 偏移补偿、一键环回延迟校准、1.2s 环境底噪采样与 A-B Punch-In 局部补录（含 `120ms` post-roll 精确采样裁剪）。
+- **非破坏性降噪门与录音辅助**：
+  - 干声轨始终保存 100% 原始 PCM；`NoiseGateProcessor` 通过 `applyNoiseGateToBuffer` 在回放与离线混音导出时非破坏性应用，支持事后随时调参或旁路。
+  - **2 秒预录缓冲 (`Pre-record`)**：待机监听时在 WebAudio / Rust 后端均循环保留最近 2 秒干声，按下录音自动补回开头。
+  - **3 秒试音定标 (`Gain Check`)**：测量最大吹奏峰值（`peakDbfs` / `rmsDbfs`），提示过载风险、电平偏低或健康状态。
+  - **AB 循环多遍叠录 (`Loop Take Lanes`)**：`startLoopTakeRecording` 在 AB 区间内自动连续录制 `Take 1 / Take 2 / ...` 并静音旧 Take，配合多轨 Comping 合成最佳片段。
+  - **实时录音波形与吹奏孔位轨迹 (`pitchTrack`)**：录音时在 `WaveformPanel` 下方实时渲染滚动波形条与削波告警；同时记录时间轴孔位/压音/音分包络并随 `.harpproj` 持久化，可在 `TrackListPanel` 精修抽屉中复盘。
+  - **Cue 监听与防串音提示**：支持独立调节软件耳返 Cue 音量（`0% - 150%`），并在开启耳返录音时提示佩戴耳机防止声学串音。

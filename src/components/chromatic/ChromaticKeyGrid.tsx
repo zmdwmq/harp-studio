@@ -24,6 +24,11 @@ export const ChromaticKeyGrid: React.FC<ChromaticKeyGridProps> = ({
       const rec = masteryMap[`${k.id}:${patternId}`];
       const done = (rec?.completions ?? 0) > 0;
       const acc = rec?.bestAccuracy ?? 0;
+      const staleDays =
+        done && rec?.lastPracticedAt
+          ? Math.floor((Date.now() - rec.lastPracticedAt) / 86400000)
+          : 0;
+      const isStale = staleDays >= 7;
       const heatBarClass = !rec
         ? 'bg-white/[0.08]'
         : acc >= 90
@@ -38,7 +43,7 @@ export const ChromaticKeyGrid: React.FC<ChromaticKeyGridProps> = ({
           disabled={isPracticing}
           title={
             rec
-              ? `${k.id} 调：最高准确率 ${acc}%${rec.bestBpm ? ` · 最高 ${rec.bestBpm} BPM` : ''}（通关 ${rec.completions} 次）`
+              ? `${k.id} 调：最高准确率 ${acc}%${rec.bestBpm ? ` · 最高 ${rec.bestBpm} BPM` : ''}（通关 ${rec.completions} 次${isStale ? ` · 已 ${staleDays} 天未复习` : ''}）`
               : `${k.id} 调：尚未练习`
           }
           onClick={() => onSelectKey(k.id)}
@@ -50,6 +55,12 @@ export const ChromaticKeyGrid: React.FC<ChromaticKeyGridProps> = ({
                 : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400/50'
           }`}
         >
+          {isStale && (
+            <span
+              className="absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400"
+              title={`已 ${staleDays} 天未复习`}
+            />
+          )}
           {rec?.bestBpm && (
             <span className="absolute right-1 top-0.5 text-[8px] font-normal text-sky-300/80">
               {rec.bestBpm}

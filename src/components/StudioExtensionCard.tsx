@@ -46,6 +46,7 @@ interface StudioExtensionCardProps {
   onStatusMessage: (msg: string) => void;
   onSendChromaticToFollow: (tab: PluginTabSong) => void;
   onSubtitleStateChange: (sub: VideoJianpuSubtitle | undefined) => void;
+  syncedTempo?: { bpm: number; isSwing: boolean; nonce: number } | null;
 }
 
 export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
@@ -84,6 +85,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   onStatusMessage,
   onSendChromaticToFollow,
   onSubtitleStateChange,
+  syncedTempo,
 }) => {
   if (
     uiMode !== 'advanced' ||
@@ -230,6 +232,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                   if (isPlaying) onStopPlay();
                 }}
                 onSubtitleStateChange={onSubtitleStateChange}
+                syncedTempo={syncedTempo}
               />
             )}
 
@@ -237,6 +240,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
             (studioDockTab === 'chromatic' || studioDockTab === 'all') && (
               <ChromaticMasteryPanel
                 embedded={studioDockTab !== 'all'}
+                syncedTempo={syncedTempo}
                 harmonicaType={harpType}
                 harpKey={harpKey}
                 chromaticTuning={chromaticTuning}

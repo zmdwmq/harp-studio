@@ -36,7 +36,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
 }) => (
   <>
     <div
-      className={`flex items-stretch gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] ${
+      className={`flex items-stretch gap-2 scroll-smooth rounded-lg border border-[#283042] bg-[#0c0e14] ${
         layoutView === 'multiline' ? 'flex-wrap overflow-y-auto max-h-[360px]' : 'overflow-x-auto'
       } ${theaterMode ? 'p-5 py-8' : 'p-2.5'}`}
     >
@@ -107,6 +107,8 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                 className={`relative overflow-hidden flex shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border ${
                   theaterMode ? 'px-3 py-3' : 'px-2 py-1.5'
                 } transition-all ${colorClass} ${isActive ? 'ring-2 ring-white/40' : ''} ${
+                  isActive && isSlide ? 'hs-slide-shimmer' : ''
+                } ${liveStatus === 'hit' ? 'hs-note-hit-pulse' : ''} ${
                   inLoopRange ? 'ring-2 ring-amber-400/70' : ''
                 } ${isPassed ? 'opacity-50' : ''}`}
               >

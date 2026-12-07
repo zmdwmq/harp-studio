@@ -1,4 +1,5 @@
 import { DspPreset, DspPresetId } from '../core/dspPresets';
+import { NoiseGateProcessor } from '../core/noiseGate';
 import { createDspChain } from './DspChain';
 import { createPitchShifterNode, ensurePitchShifterWorklet } from './pitchShifterWorklet';
 
@@ -20,6 +21,26 @@ export interface OfflineMixParams {
   pitchSemitones: number;
   audibleTracks: OfflineMixTrackInput[];
   resolvePreset: (id: DspPresetId) => DspPreset;
+  noiseGate?: { enabled: boolean; thresholdDb: number };
+}
+
+/** 非破坏性噪声门处理：返回经过噪声门处理的 AudioBuffer 副本（不修改原干声） */
+export function applyNoiseGateToBuffer(
+  ctx: BaseAudioContext,
+  source: AudioBuffer,
+  enabled: boolean,
+  thresholdDb: number
+): AudioBuffer {
+  if (!enabled) return source;
+  const out = ctx.createBuffer(source.numberOfChannels, source.length, source.sampleRate);
+  for (let ch = 0; ch < source.numberOfChannels; ch++) {
+    const gate = new NoiseGateProcessor();
+    gate.configure(true, thresholdDb);
+    gate.reset();
+    const gated = gate.process(source.getChannelData(ch), source.sampleRate);
+    out.copyToChannel(new Float32Array(gated), ch);
+  }
+  return out;
 }
 
 /** 为单轨 GainNode 应用首尾淡入淡出包络（消除起音/收尾咔哒声） */
@@ -99,7 +120,12 @@ export async function renderOfflineMix(params: OfflineMixParams): Promise<AudioB
     if (bufOffset >= track.buffer.duration) continue;
 
     const rSrc = offline.createBufferSource();
-    rSrc.buffer = track.buffer;
+    rSrc.buffer = applyNoiseGateToBuffer(
+      offline,
+      track.buffer,
+      params.noiseGate?.enabled ?? false,
+      params.noiseGate?.thresholdDb ?? -45
+    );
     const dsp = createDspChain(offline, resolvePreset(track.presetId));
     const rGain = offline.createGain();
     const playDur = track.buffer.duration - bufOffset;

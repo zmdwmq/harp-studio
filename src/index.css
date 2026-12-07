@@ -8,11 +8,19 @@
   --hs-bg: #080b11;
   --hs-panel: #101520;
   --hs-card: #161c2b;
+  --hs-surface-1: #0c1018;
+  --hs-surface-2: #141821;
+  --hs-surface-3: #1b202c;
   --hs-border: rgba(255, 255, 255, 0.08);
+  --hs-border-strong: rgba(255, 255, 255, 0.14);
   --hs-text: #f1f5f9;
   --hs-text-sub: #cbd5e1;
   --hs-muted: #94a3b8;
   --hs-accent: #38bdf8;
+  --hs-blow: #38bdf8;
+  --hs-draw: #fb923c;
+  --hs-slide: #2dd4bf;
+  --hs-radius-panel: 0.75rem;
 }
 
 [data-theme='light'] {
@@ -20,11 +28,18 @@
   --hs-bg: #f1f5f9;
   --hs-panel: #ffffff;
   --hs-card: #f8fafc;
+  --hs-surface-1: #e2e8f0;
+  --hs-surface-2: #ffffff;
+  --hs-surface-3: #f1f5f9;
   --hs-border: #cbd5e1;
+  --hs-border-strong: #94a3b8;
   --hs-text: #0f172a;
   --hs-text-sub: #334155;
   --hs-muted: #64748b;
   --hs-accent: #0284c7;
+  --hs-blow: #0284c7;
+  --hs-draw: #ea580c;
+  --hs-slide: #0d9488;
 }
 
 [data-theme='vintage'] {
@@ -32,11 +47,18 @@
   --hs-bg: #120e0a;
   --hs-panel: #1b150f;
   --hs-card: #261d15;
+  --hs-surface-1: #16110c;
+  --hs-surface-2: #1b150f;
+  --hs-surface-3: #2a2017;
   --hs-border: #443322;
+  --hs-border-strong: rgba(245, 158, 11, 0.32);
   --hs-text: #fef3c7;
   --hs-text-sub: #fde68a;
   --hs-muted: #b89b78;
   --hs-accent: #f59e0b;
+  --hs-blow: #38bdf8;
+  --hs-draw: #f59e0b;
+  --hs-slide: #2dd4bf;
 }
 
 [data-theme='plugin'] {
@@ -399,4 +421,89 @@ div.rounded-xl.border {
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.8),
     0 6px 18px -10px rgba(15, 23, 42, 0.12);
+}
+
+/* 乐器仪表级微动效：音符命中脉冲、推杆微流光、节拍重音衰减 */
+@keyframes hs-note-hit {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 18px 4px rgba(52, 211, 153, 0.18);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+}
+
+@keyframes hs-slide-shimmer {
+  0%, 100% {
+    border-color: rgba(45, 212, 191, 0.5);
+    box-shadow: 0 0 10px rgba(45, 212, 191, 0.18);
+  }
+  50% {
+    border-color: rgba(45, 212, 191, 0.9);
+    box-shadow: 0 0 18px rgba(45, 212, 191, 0.38);
+  }
+}
+
+@keyframes hs-beat-led-pop {
+  0% {
+    transform: scale(1.16);
+    filter: brightness(1.25);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.hs-note-hit-pulse {
+  animation: hs-note-hit 0.55s ease-out;
+}
+
+.hs-slide-shimmer {
+  animation: hs-slide-shimmer 1.8s ease-in-out infinite;
+}
+
+.hs-beat-led-pop {
+  animation: hs-beat-led-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 兼容更多常见深色表面色在亮色/复古主题下的统一映射 */
+[data-theme='light'] .bg-\[\#111622\],
+[data-theme='light'] .bg-\[\#0d111a\],
+[data-theme='light'] .bg-\[\#161b26\] {
+  background-color: var(--hs-card) !important;
+}
+
+[data-theme='vintage'] .bg-\[\#111622\],
+[data-theme='vintage'] .bg-\[\#0d111a\],
+[data-theme='vintage'] .bg-\[\#161b26\] {
+  background-color: var(--hs-card) !important;
+}
+
+/* 减弱动态效果支持 */
+@media (prefers-reduced-motion: reduce) {
+  .hs-hole-active-blow,
+  .hs-hole-active-draw,
+  .hs-fade-in,
+  .hs-note-hit-pulse,
+  .hs-slide-shimmer,
+  .hs-beat-led-pop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+[data-reduced-motion='true'] .hs-hole-active-blow,
+[data-reduced-motion='true'] .hs-hole-active-draw,
+[data-reduced-motion='true'] .hs-fade-in,
+[data-reduced-motion='true'] .hs-note-hit-pulse,
+[data-reduced-motion='true'] .hs-slide-shimmer,
+[data-reduced-motion='true'] .hs-beat-led-pop,
+[data-reduced-motion='true'] * {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }

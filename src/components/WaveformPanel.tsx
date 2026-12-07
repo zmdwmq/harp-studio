@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   ChevronUp,
+  Minimize2,
 } from 'lucide-react';
 import { BackingTrackInfo } from '../audio/AudioEngine';
 import { BackingSectionMarker } from '../core/projectSerializer';
@@ -53,6 +54,10 @@ interface WaveformPanelProps {
   onAddSectionMarker?: (marker: BackingSectionMarker) => void;
   onDeleteSectionMarker?: (id: string) => void;
   onApplySectionRange?: (startSec: number, endSec: number, label: string) => void;
+  focusStage?: boolean;
+  onToggleFocusStage?: () => void;
+  isRecording?: boolean;
+  liveRecordingPeaks?: number[];
 }
 
 function formatTime(sec: number): string {
@@ -89,6 +94,10 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   onAddSectionMarker,
   onDeleteSectionMarker,
   onApplySectionRange,
+  focusStage = false,
+  onToggleFocusStage,
+  isRecording = false,
+  liveRecordingPeaks = [],
 }) => {
   const [songKeyIdx, setSongKeyIdx] = React.useState(0);
   const [harpPosition, setHarpPosition] = React.useState<number>(1);
@@ -201,8 +210,72 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
     }
   }, [track, progressPct]);
 
+  if (focusStage) {
+    return (
+      <section className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#283042] bg-[#141821] px-3.5 py-2 shadow-lg">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            onClick={onImportTrack}
+            title={t.importBacking}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-sky-500/15 px-2.5 py-1 text-xs font-medium text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition"
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{t.importBacking}</span>
+          </button>
+          <span className="truncate text-xs font-medium text-slate-200 max-w-[180px]">
+            {track ? track.name : t.noBacking}
+          </span>
+        </div>
+
+        <div className="flex min-w-[180px] flex-1 items-center gap-2">
+          <button
+            onClick={onTogglePlay}
+            disabled={!track}
+            title="播放 / 暂停 (Space)"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-40 transition"
+          >
+            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            onClick={onStop}
+            disabled={!track}
+            title="停止"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400 disabled:opacity-40 transition"
+          >
+            <Square className="h-3 w-3" />
+          </button>
+          <div
+            onClick={handleWaveClick}
+            className="relative h-2 flex-1 cursor-pointer overflow-hidden rounded-full bg-slate-800/80"
+            title="点击跳转进度"
+          >
+            <div
+              className="h-full rounded-full bg-sky-400 transition-[width] duration-75"
+              style={{ width: `${Math.max(0, Math.min(100, progressPct))}%` }}
+            />
+          </div>
+          <span className="shrink-0 font-mono text-[11px] text-slate-400">
+            {formatTime(currentTimeSec)} / {track ? formatTime(track.durationSec) : '00:00'}
+          </span>
+        </div>
+
+        {onToggleFocusStage && (
+          <button
+            type="button"
+            onClick={onToggleFocusStage}
+            title="退出专注舞台模式"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 transition"
+          >
+            <Minimize2 className="h-3 w-3" />
+            <span>退出专注</span>
+          </button>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
+    <section className="shrink-0 rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
@@ -329,6 +402,30 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
           </div>
         )}
       </div>
+
+      {isRecording && liveRecordingPeaks.length > 0 && (
+        <div className="mb-3 rounded-lg border border-rose-500/35 bg-rose-950/20 px-2.5 py-1.5">
+          <div className="mb-1 flex items-center justify-between text-[10px]">
+            <span className="font-semibold text-rose-300">实时录音波形 (Live Take)</span>
+            <span className="font-mono text-rose-200/80">
+              {liveRecordingPeaks[liveRecordingPeaks.length - 1] >= 0.96 ? '接近削波!' : '采集正常'}
+            </span>
+          </div>
+          <div className="flex h-8 items-center gap-[1.5px] overflow-hidden">
+            {liveRecordingPeaks.slice(-140).map((pk, idx) => {
+              const pct = Math.max(8, Math.min(100, Math.round(pk * 100)));
+              const hot = pk >= 0.96;
+              return (
+                <div
+                  key={idx}
+                  className={`flex-1 rounded-full ${hot ? 'bg-amber-400' : 'bg-rose-400/85'}`}
+                  style={{ height: `${pct}%` }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 伴奏控制栏：播放 + AB循环 + 混音/段落展开开关 */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">

@@ -432,6 +432,29 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
               {/* 可展开的「精修」抽屉（声像/偏移/淡入淡出 + 后期处理 + 波形框选） */}
               {editingTrackId === t.id && (
                 <div className="hs-fade-in w-full mt-1 rounded-lg border border-white/[0.08] bg-[#0c0e14] p-2.5 space-y-2">
+                  {t.pitchTrack && t.pitchTrack.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.05] pb-1.5 text-[10px]">
+                      <span className="font-semibold text-sky-300">吹奏孔位轨迹:</span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {t.pitchTrack
+                          .filter((pt, i, arr) => i === 0 || pt.holeLabel !== arr[i - 1].holeLabel)
+                          .slice(0, 18)
+                          .map((pt, idx) => (
+                            <span
+                              key={`${pt.tSec}-${idx}`}
+                              title={`${pt.tSec}s · ${pt.cents > 0 ? `+${pt.cents}` : pt.cents} cents`}
+                              className={`rounded px-1.5 py-0.5 font-mono ${
+                                pt.isBend
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-sky-500/15 text-sky-200'
+                              }`}
+                            >
+                              {pt.holeLabel}
+                            </span>
+                          ))}
+                      </div>
+                    </div>
+                  )}
                   {/* 第一排：声像 Pan + 时间偏移 + 首尾淡入淡出 */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.05] pb-2">
                     <div className="flex flex-wrap items-center gap-2">
