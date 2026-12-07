@@ -56,6 +56,7 @@ import { MetronomeBar } from './components/MetronomeBar';
 import { HelpModal, OnboardingModal, ScrollingTipsTicker } from './components/HelpAndOnboarding';
 import { CircleOfFifthsModal } from './components/CircleOfFifthsModal';
 import { PluginManagerModal } from './components/PluginManagerModal';
+import { AccuracyTrackerModal } from './components/AccuracyTrackerModal';
 import { PedalConfigModal } from './components/PedalConfigModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
@@ -447,8 +448,12 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [statusMsg]);
 
+  const [, setAccuracyDashboardTick] = React.useState(0);
   const {
     pluginManager,
+    accuracyTracker,
+    showAccuracyDashboard,
+    setShowAccuracyDashboard,
     pluginEntries,
     pluginPresets,
     pluginThemes,
@@ -764,6 +769,9 @@ export default function App() {
       if (meta) {
         if ((meta.subStep ?? 0) === 0 && typeof meta.beatPerfMs === 'number') {
           lastBeatPerfMsRef.current = meta.beatPerfMs;
+        }
+        if (beat >= 0 && (meta.subStep ?? 0) === 0) {
+          pluginManager.emitBeat(beat + 1, meta.barCount + 1, meta.bpm);
         }
         setMetroBarCount(meta.barCount);
         setMetroIsGapMuted(meta.isGapMuted);
@@ -2133,6 +2141,25 @@ export default function App() {
           onExportJsonPlugin={handleExportJsonPlugin}
           onUninstallPlugin={handleUninstallPlugin}
           onClose={() => setShowPlugins(false)}
+        />
+      )}
+
+      {showAccuracyDashboard && accuracyTracker && (
+        <AccuracyTrackerModal
+          stats={accuracyTracker.getStats()}
+          history={accuracyTracker.getHistory()}
+          holeStats={accuracyTracker.getAllHoleStats()}
+          onResetToday={() => {
+            accuracyTracker.reset();
+            setAccuracyDashboardTick((t) => t + 1);
+            setStatusMsg('[准音统计插件] 已重置今日统计');
+          }}
+          onClearHistory={() => {
+            accuracyTracker.clearHistory();
+            setAccuracyDashboardTick((t) => t + 1);
+            setStatusMsg('[准音统计插件] 已清空全部历史打卡与孔位诊断记录');
+          }}
+          onClose={() => setShowAccuracyDashboard(false)}
         />
       )}
 

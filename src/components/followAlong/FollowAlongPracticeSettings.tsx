@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Edit3, Upload } from 'lucide-react';
+import { Camera, Download, Edit3, Upload } from 'lucide-react';
 import {
   ChromaticTuning,
   DiatonicTuning,
@@ -14,6 +14,7 @@ interface FollowAlongPracticeSettingsProps {
   isPracticing: boolean;
   isCountingIn: boolean;
   onTriggerImport: () => void;
+  onOpenImageImport: () => void;
   showCustomEditor: boolean;
   onToggleCustomEditor: () => void;
   parsedNotes: TabNoteEvent[];
@@ -36,6 +37,7 @@ interface FollowAlongPracticeSettingsProps {
   loopRange: { startIdx: number; endIdx: number } | null;
   loopEnabled: boolean;
   onToggleOrClearLoop: () => void;
+  onSelectMeasureRange: (startMeasure: number, endMeasure: number) => void;
   waitForNote: boolean;
   onChangeWaitForNote: (v: boolean) => void;
   autoRampBpm: boolean;
@@ -63,6 +65,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
   isPracticing,
   isCountingIn,
   onTriggerImport,
+  onOpenImageImport,
   showCustomEditor,
   onToggleCustomEditor,
   parsedNotes,
@@ -85,6 +88,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
   loopRange,
   loopEnabled,
   onToggleOrClearLoop,
+  onSelectMeasureRange,
   waitForNote,
   onChangeWaitForNote,
   autoRampBpm,
@@ -108,6 +112,26 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
   onStatusMessage,
 }) => {
   const locked = isPracticing || isCountingIn;
+  const measureCount = React.useMemo(() => {
+    if (parsedNotes.length === 0) return 0;
+    let maxM = 0;
+    for (const n of parsedNotes) {
+      if (n.measureIndex > maxM) maxM = n.measureIndex;
+    }
+    return maxM + 1;
+  }, [parsedNotes]);
+  const [barStart, setBarStart] = React.useState(0);
+  const [barEnd, setBarEnd] = React.useState(0);
+
+  React.useEffect(() => {
+    if (loopRange && parsedNotes[loopRange.startIdx] && parsedNotes[loopRange.endIdx]) {
+      setBarStart(parsedNotes[loopRange.startIdx].measureIndex);
+      setBarEnd(parsedNotes[loopRange.endIdx].measureIndex);
+    } else {
+      setBarStart(0);
+      setBarEnd(Math.max(0, Math.min(3, measureCount - 1)));
+    }
+  }, [loopRange, measureCount, parsedNotes]);
 
   return (
     <div className="hs-fade-in mb-2.5 space-y-2 rounded-xl border border-[#283042] bg-[#0c0e14]/80 px-3 py-2 text-[11px]">
@@ -121,6 +145,17 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
         >
           <Upload className="h-3 w-3" />
           <span>导入简谱</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={locked}
+          onClick={onOpenImageImport}
+          title="从本地图片 / Ctrl+V 截图识别简谱"
+          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-50 transition"
+        >
+          <Camera className="h-3 w-3" />
+          <span>图片识谱</span>
         </button>
 
         <button
@@ -297,13 +332,59 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           {layoutView === 'multiline' ? '多行谱面' : '单行滚动'}
         </button>
 
+        {measureCount > 1 && (
+          <div
+            className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-300"
+            title="按小节区间框选 A-B 循环（也可直接点击下方谱面中的 M1/M2 小节号）"
+          >
+            <span className="text-slate-400">小节</span>
+            <select
+              disabled={locked}
+              value={barStart}
+              onChange={(e) => {
+                const s = Number(e.target.value);
+                const endVal = Math.max(s, barEnd);
+                setBarStart(s);
+                setBarEnd(endVal);
+                onSelectMeasureRange(s, endVal);
+              }}
+              className="bg-transparent font-mono text-amber-300 outline-none disabled:opacity-50"
+            >
+              {Array.from({ length: measureCount }, (_, i) => (
+                <option key={i} value={i} className="bg-[#141821]">
+                  M{i + 1}
+                </option>
+              ))}
+            </select>
+            <span className="text-slate-500">~</span>
+            <select
+              disabled={locked}
+              value={barEnd}
+              onChange={(e) => {
+                const endVal = Number(e.target.value);
+                const s = Math.min(barStart, endVal);
+                setBarStart(s);
+                setBarEnd(endVal);
+                onSelectMeasureRange(s, endVal);
+              }}
+              className="bg-transparent font-mono text-amber-300 outline-none disabled:opacity-50"
+            >
+              {Array.from({ length: measureCount }, (_, i) => (
+                <option key={i} value={i} className="bg-[#141821]">
+                  M{i + 1}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {loopRange && (
           <>
             <button
               type="button"
               disabled={locked}
               onClick={onToggleOrClearLoop}
-              title="切换/清除 A-B 片段循环（点击音符卡片可框选区间）"
+              title="切换/清除 A-B 片段循环（点击音符卡片或小节号可框选区间）"
               className={`rounded border px-2 py-0.5 font-semibold transition disabled:opacity-50 ${
                 loopEnabled
                   ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
@@ -317,7 +398,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             {loopEnabled && !waitForNote && (
               <label
                 className="flex items-center gap-1 text-amber-300 cursor-pointer"
-                title="A-B 循环每轮命中率 >= 85% 时自动提速 +5 BPM"
+                title="A-B 循环连续 2 遍达到 90 分时自动提速 +5 BPM"
               >
                 <input
                   type="checkbox"
@@ -326,7 +407,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
                   onChange={(e) => onChangeAutoRampBpm(e.target.checked)}
                   className="rounded"
                 />
-                渐进加速
+                自动提速
               </label>
             )}
           </>

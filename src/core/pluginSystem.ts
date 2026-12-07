@@ -77,6 +77,8 @@ export interface HarpStudioPlugin {
   actions?: PluginAction[];
   /** 实时音高识别钩子 */
   onPitchDetected?: (match: PitchMatchResult | null, freqHz: number | null) => void;
+  /** 节拍器主拍钩子（beat 与 bar 均为从 1 开始的计数） */
+  onBeat?: (beat: number, bar: number, bpm: number) => void;
   /** 录音完成钩子 */
   onRecordingComplete?: (durationSec: number, trackName: string) => void;
 }
@@ -165,6 +167,16 @@ export class PluginManager {
         p.onPitchDetected?.(match, freqHz);
       } catch {
         // 隔离单个插件异常，避免中断实时音频检测循环
+      }
+    }
+  }
+
+  emitBeat(beat: number, bar: number, bpm: number): void {
+    for (const p of this.getEnabledPlugins()) {
+      try {
+        p.onBeat?.(beat, bar, bpm);
+      } catch {
+        // 隔离单个插件异常，避免影响节拍器调度
       }
     }
   }
@@ -296,8 +308,37 @@ export interface WeakHoleStat {
   avgAbsCents: number;
 }
 
-/** 内置示例插件 2：练琴准音率实时统计插件 */
-export function createAccuracyTrackerPlugin(): {
+export interface HoleDiagnosticStat {
+  key: string;
+  label: string;
+  frames: number;
+  avgCents: number;
+  avgAbsCents: number;
+  inTunePct: number;
+}
+
+export interface AccuracyDailyRecord {
+  date: string;
+  totalFrames: number;
+  inTuneFrames: number;
+  accuracyPct: number;
+}
+
+const ACCURACY_HISTORY_STORAGE_KEY = 'harpstudio_accuracy_history_v1';
+
+function getTodayDateKey(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** 内置示例插件 2：练琴准音率实时统计与调琴诊断插件 */
+export function createAccuracyTrackerPlugin(options?: {
+  onOpenDashboard?: () => void;
+  storageKey?: string;
+}): {
   plugin: HarpStudioPlugin;
   getStats: () => {
     totalFrames: number;
@@ -305,14 +346,69 @@ export function createAccuracyTrackerPlugin(): {
     accuracyPct: number;
     weakestHoles: WeakHoleStat[];
   };
+  getAllHoleStats: () => HoleDiagnosticStat[];
+  getHistory: () => AccuracyDailyRecord[];
+  clearHistory: () => void;
   reset: () => void;
 } {
+  const storageKey = options?.storageKey ?? ACCURACY_HISTORY_STORAGE_KEY;
   let totalFrames = 0;
   let inTuneFrames = 0;
+  let framesSinceSave = 0;
+  let history: AccuracyDailyRecord[] = [];
   const holeMap = new Map<
     string,
-    { label: string; frames: number; absCentsSum: number; signedCentsSum: number }
+    { label: string; frames: number; inTuneFrames: number; absCentsSum: number; signedCentsSum: number }
   >();
+
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(storageKey) : null;
+    if (raw) {
+      const parsed = JSON.parse(raw) as {
+        history?: AccuracyDailyRecord[];
+        holes?: Record<string, { label: string; frames: number; inTuneFrames: number; absCentsSum: number; signedCentsSum: number }>;
+      };
+      if (Array.isArray(parsed.history)) {
+        history = parsed.history.slice(-30);
+        const today = getTodayDateKey();
+        const todayRec = history.find((h) => h.date === today);
+        if (todayRec) {
+          totalFrames = todayRec.totalFrames;
+          inTuneFrames = todayRec.inTuneFrames;
+        }
+      }
+      if (parsed.holes && typeof parsed.holes === 'object') {
+        for (const [k, v] of Object.entries(parsed.holes)) {
+          if (v && typeof v.frames === 'number') {
+            holeMap.set(k, v);
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  const persistState = () => {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const today = getTodayDateKey();
+      const pct = totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0;
+      const others = history.filter((h) => h.date !== today);
+      if (totalFrames > 0) {
+        history = [...others, { date: today, totalFrames, inTuneFrames, accuracyPct: pct }].slice(-30);
+      } else {
+        history = others;
+      }
+      const holesObj: Record<string, unknown> = {};
+      for (const [k, v] of holeMap.entries()) {
+        holesObj[k] = v;
+      }
+      localStorage.setItem(storageKey, JSON.stringify({ history, holes: holesObj }));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const getWeakestHoles = (limit = 3): WeakHoleStat[] =>
     Array.from(holeMap.values())
@@ -326,32 +422,68 @@ export function createAccuracyTrackerPlugin(): {
       .sort((a, b) => b.avgAbsCents - a.avgAbsCents)
       .slice(0, limit);
 
+  const getAllHoleStats = (): HoleDiagnosticStat[] =>
+    Array.from(holeMap.entries())
+      .filter(([, h]) => h.frames >= 2)
+      .map(([key, h]) => ({
+        key,
+        label: h.label,
+        frames: h.frames,
+        avgCents: Math.round(h.signedCentsSum / h.frames),
+        avgAbsCents: Math.round(h.absCentsSum / h.frames),
+        inTunePct: Math.round((h.inTuneFrames / h.frames) * 100),
+      }))
+      .sort((a, b) => b.avgAbsCents - a.avgAbsCents);
+
   const plugin: HarpStudioPlugin = {
     id: 'builtin.pitch-accuracy-tracker',
     name: '练琴准音率统计器',
-    version: '1.1.0',
+    version: '1.2.0',
     author: 'HarpStudio Official',
-    description: '实时统计本次吹奏的准音命中率（±10¢ 内），并定位最易跑偏的 Top3 孔位与平均音分偏差',
+    description: '实时统计准音命中率（±10¢ 内），持久化跨天打卡趋势并定位长期偏高/偏低孔位（辅助调琴诊断）',
     isBuiltin: true,
     onPitchDetected(match) {
       if (!match) return;
       totalFrames++;
-      if (Math.abs(match.centsOffset) <= 10) {
+      const inTune = Math.abs(match.centsOffset) <= 10;
+      if (inTune) {
         inTuneFrames++;
       }
       const key = `${match.holeLabel || match.hole}_${match.action}`;
       const label = `${match.holeLabel || match.hole}孔${ACTION_SHORT_LABELS[match.action] ?? match.action}`;
-      const prev = holeMap.get(key) ?? { label, frames: 0, absCentsSum: 0, signedCentsSum: 0 };
+      const prev = holeMap.get(key) ?? {
+        label,
+        frames: 0,
+        inTuneFrames: 0,
+        absCentsSum: 0,
+        signedCentsSum: 0,
+      };
       prev.frames++;
+      if (inTune) prev.inTuneFrames++;
       prev.absCentsSum += Math.abs(match.centsOffset);
       prev.signedCentsSum += match.centsOffset;
       holeMap.set(key, prev);
+
+      framesSinceSave++;
+      if (framesSinceSave >= 15) {
+        framesSinceSave = 0;
+        persistState();
+      }
     },
     actions: [
+      {
+        id: 'dashboard',
+        label: '准音仪表盘',
+        onTrigger() {
+          persistState();
+          options?.onOpenDashboard?.();
+        },
+      },
       {
         id: 'report',
         label: '查看本次准音率',
         onTrigger(host) {
+          persistState();
           const pct = totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0;
           const weakest = getWeakestHoles(3);
           const weakText =
@@ -361,7 +493,7 @@ export function createAccuracyTrackerPlugin(): {
                   .join(' · ')}`
               : '';
           host.setStatusMessage(
-            `[准音统计插件] 有效检测 ${totalFrames} 次，准音率：${pct}%（±10¢ 内）${weakText}`
+            `[准音统计插件] 今日有效检测 ${totalFrames} 次，准音率：${pct}%（±10¢ 内）${weakText}`
           );
         },
       },
@@ -372,6 +504,7 @@ export function createAccuracyTrackerPlugin(): {
           totalFrames = 0;
           inTuneFrames = 0;
           holeMap.clear();
+          persistState();
           host.setStatusMessage('[准音统计插件] 已清零重新统计');
         },
       },
@@ -386,10 +519,20 @@ export function createAccuracyTrackerPlugin(): {
       accuracyPct: totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0,
       weakestHoles: getWeakestHoles(3),
     }),
+    getAllHoleStats,
+    getHistory: () => [...history],
+    clearHistory: () => {
+      totalFrames = 0;
+      inTuneFrames = 0;
+      history = [];
+      holeMap.clear();
+      persistState();
+    },
     reset: () => {
       totalFrames = 0;
       inTuneFrames = 0;
       holeMap.clear();
+      persistState();
     },
   };
 }

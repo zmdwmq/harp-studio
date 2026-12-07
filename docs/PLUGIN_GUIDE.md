@@ -20,8 +20,8 @@ HarpStudio 采用面向扩展的插件架构，所有插件通过 [src/core/plug
    - `targetType` 需为合法的 `HarmonicaType`（`'diatonic10' | 'chromatic12' | 'chromatic14' | 'chromatic16' | 'tremolo24'`）。
 3. **音色预设（`presets?: DspPreset[]`）**
    - `id` 不可与内置预设（`dry`、`bright_folk`、`warm_chromatic`、`chicago_blues`）冲突，建议带插件前缀（如 `alice_vintage_mic`）。
-4. **快捷动作与钩子（`actions` / `onPitchDetected` / `onRecordingComplete`）**
-   - **性能红线**：`onPitchDetected` 在实时音频检测期间高频触发，**禁止**在其中执行耗时同步计算、频繁写入 `localStorage` 或阻塞主线程。
+4. **快捷动作与钩子（`actions` / `onPitchDetected` / `onBeat` / `onRecordingComplete`）**
+   - **性能红线**：`onPitchDetected` 在实时音频检测期间高频触发，`onBeat(beat, bar, bpm)` 在节拍器主拍触发，**禁止**在其中执行耗时同步计算、频繁写入 `localStorage` 或阻塞主线程。
    - **安全红线**：禁止在未声明的情况下发起外部网络请求、修改全局原型或篡改非本插件的状态。
 
 ---

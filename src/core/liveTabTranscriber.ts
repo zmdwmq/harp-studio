@@ -1,4 +1,5 @@
 import {
+  BreathAction,
   ChromaticTuning,
   DiatonicTuning,
   HarmonicaHole,
@@ -7,8 +8,11 @@ import {
   PitchMatchResult,
   getHarmonicaLayout,
   mapMidiToHarmonicaTarget,
+  midiToHz,
   midiToJianpuParts,
+  midiToNoteName,
 } from './harmonicaMap';
+import type { RecordedPitchPoint } from './projectSerializer';
 import { TabNoteEvent } from './tabParser';
 
 export interface TranscribedNoteEvent {
@@ -168,21 +172,219 @@ export class LiveTabTranscriberSession {
   }
 }
 
+export type QuantizeGrid = 'raw' | '1/4' | '1/8' | '1/16' | 'triplet';
+
+function getGridBeats(grid: QuantizeGrid): number {
+  switch (grid) {
+    case '1/4':
+      return 1;
+    case '1/8':
+      return 0.5;
+    case '1/16':
+      return 0.25;
+    case 'triplet':
+      return 1 / 3;
+    case 'raw':
+      return 0;
+  }
+}
+
+/** 颤音去抖 + 节拍网格量化 */
+export function smoothAndQuantizeEvents(
+  events: TranscribedNoteEvent[],
+  bpm = 100,
+  grid: QuantizeGrid = '1/8',
+  minNoteMs = 90
+): TranscribedNoteEvent[] {
+  if (events.length === 0) return [];
+  const minSec = Math.max(0.03, minNoteMs / 1000);
+
+  // 1. 过滤夹在同音中间的极短颤音/换气毛刺，并合并相邻同音
+  const cleaned: TranscribedNoteEvent[] = [];
+  for (let i = 0; i < events.length; i++) {
+    const cur = { ...events[i] };
+    const prev = cleaned[cleaned.length - 1];
+    const next = events[i + 1];
+
+    if (
+      prev &&
+      next &&
+      prev.targetMidi === next.targetMidi &&
+      cur.targetMidi !== prev.targetMidi &&
+      cur.durationSec < minSec
+    ) {
+      // 吞并短碎杂音，延长前音到衔接处
+      prev.durationSec = Number(
+        Math.max(prev.durationSec, cur.startSec + cur.durationSec - prev.startSec).toFixed(2)
+      );
+      continue;
+    }
+
+    if (
+      prev &&
+      prev.targetMidi === cur.targetMidi &&
+      cur.startSec - (prev.startSec + prev.durationSec) <= 0.08
+    ) {
+      const totalDur = cur.startSec + cur.durationSec - prev.startSec;
+      const wPrev = Math.max(0.01, prev.durationSec);
+      const wCur = Math.max(0.01, cur.durationSec);
+      prev.avgCentsOffset = Math.round(
+        (prev.avgCentsOffset * wPrev + cur.avgCentsOffset * wCur) / (wPrev + wCur)
+      );
+      prev.durationSec = Number(totalDur.toFixed(2));
+      continue;
+    }
+
+    cleaned.push(cur);
+  }
+
+  if (grid === 'raw') return cleaned;
+
+  const beatSec = 60 / Math.max(40, bpm);
+  const stepBeats = getGridBeats(grid);
+  const stepSec = beatSec * stepBeats;
+
+  return cleaned.map((ev) => {
+    const qStart = Math.round(ev.startSec / stepSec) * stepSec;
+    const qDur = Math.max(stepSec, Math.round(ev.durationSec / stepSec) * stepSec);
+    return {
+      ...ev,
+      startSec: Number(qStart.toFixed(2)),
+      durationSec: Number(qDur.toFixed(2)),
+    };
+  });
+}
+
+/** 从工程已保存的音轨 pitchTrack 帧直接还原复盘音符序列 */
+export function transcribePitchTrackToEvents(
+  points: RecordedPitchPoint[],
+  harmonicaType: HarmonicaType,
+  harmonicaKey: HarmonicaKey,
+  diatonicTuning: DiatonicTuning = 'richter',
+  chromaticTuning: ChromaticTuning = 'solo',
+  customHolesC?: HarmonicaHole[]
+): TranscribedNoteEvent[] {
+  if (!points || points.length === 0) return [];
+  const layout = getHarmonicaLayout(
+    harmonicaType,
+    harmonicaKey,
+    diatonicTuning,
+    chromaticTuning,
+    customHolesC
+  );
+  const session = new LiveTabTranscriberSession();
+
+  for (const pt of points) {
+    let targetMidi = pt.targetMidi;
+    let action: BreathAction = pt.action ?? (pt.isBend ? 'draw_bend' : 'blow');
+    let holeNum = Number(pt.holeLabel) || 1;
+
+    if (typeof targetMidi !== 'number') {
+      const found = layout.find((h) => h.holeLabel === pt.holeLabel);
+      if (!found) continue;
+      holeNum = found.hole;
+      if (pt.isBend && found.drawBendMidis && found.drawBendMidis.length > 0) {
+        targetMidi = found.drawBendMidis[0];
+        action = 'draw_bend';
+      } else if (found.blowMidi >= 0) {
+        targetMidi = found.blowMidi;
+        action = 'blow';
+      } else if (found.drawMidi >= 0) {
+        targetMidi = found.drawMidi;
+        action = 'draw';
+      } else {
+        continue;
+      }
+    } else {
+      const mapped = mapMidiToHarmonicaTarget(targetMidi, layout);
+      if (mapped) {
+        holeNum = mapped.hole;
+        if (!pt.action) action = mapped.action;
+      }
+    }
+
+    const match: PitchMatchResult = {
+      hole: holeNum,
+      holeLabel: pt.holeLabel,
+      action,
+      noteName: midiToNoteName(targetMidi),
+      targetMidi,
+      targetHz: midiToHz(targetMidi),
+      centsOffset: pt.cents,
+    };
+    session.pushFrame(match, pt.tSec, harmonicaKey, harmonicaType);
+  }
+
+  const lastSec = points[points.length - 1]?.tSec ?? 0;
+  return session.finalize(lastSec + 0.08);
+}
+
+/** 交互式微调单个转录音符的半音音高并重新映射口琴孔位 */
+export function transposeTranscribedEvent(
+  ev: TranscribedNoteEvent,
+  deltaSemitones: number,
+  harmonicaType: HarmonicaType,
+  harmonicaKey: HarmonicaKey,
+  diatonicTuning: DiatonicTuning = 'richter',
+  chromaticTuning: ChromaticTuning = 'solo',
+  customHolesC?: HarmonicaHole[]
+): TranscribedNoteEvent {
+  const nextMidi = Math.max(36, Math.min(108, ev.targetMidi + deltaSemitones));
+  const layout = getHarmonicaLayout(
+    harmonicaType,
+    harmonicaKey,
+    diatonicTuning,
+    chromaticTuning,
+    customHolesC
+  );
+  const mapped = mapMidiToHarmonicaTarget(nextMidi, layout);
+  const nextBdCode = mapped
+    ? formatBdCode({
+        hole: mapped.hole,
+        holeLabel: mapped.holeLabel,
+        action: mapped.action,
+        noteName: midiToNoteName(nextMidi),
+        targetMidi: nextMidi,
+        targetHz: midiToHz(nextMidi),
+        centsOffset: 0,
+      })
+    : ev.bdCode;
+
+  return {
+    ...ev,
+    targetMidi: nextMidi,
+    noteName: midiToNoteName(nextMidi),
+    holeLabel: mapped?.holeLabel ?? ev.holeLabel,
+    bdCode: nextBdCode,
+    jianpuToken: formatJianpuToken(nextMidi, harmonicaKey, harmonicaType),
+  };
+}
+
 export function transcribeEventsToNotation(
   events: TranscribedNoteEvent[],
-  bpm = 100
+  bpm = 100,
+  grid: QuantizeGrid = '1/8'
 ): string {
   if (events.length === 0) return '';
   const beatSec = 60 / Math.max(40, bpm);
+  const stepBeats = grid === 'raw' ? 0.5 : getGridBeats(grid);
   const tokens: string[] = [];
   let beatAcc = 0;
 
   for (const ev of events) {
-    const beats = Math.max(0.5, Math.min(4, Math.round((ev.durationSec / beatSec) * 2) / 2));
-    const suffix = beats >= 2 ? ' -'.repeat(Math.floor(beats) - 1) : '';
-    tokens.push(`${ev.jianpuToken}${suffix}`);
+    const rawBeats = ev.durationSec / beatSec;
+    const snapped = Math.max(
+      stepBeats,
+      Math.min(4, Math.round(rawBeats / stepBeats) * stepBeats)
+    );
+    const beats = Number(snapped.toFixed(2));
+    let tokenText = ev.jianpuToken;
+    if (Math.abs(beats - 1) > 0.05) {
+      tokenText = `${ev.jianpuToken}(${beats})`;
+    }
+    tokens.push(tokenText);
     beatAcc += beats;
-    if (beatAcc >= 4) {
+    if (beatAcc >= 3.95) {
       tokens.push('|');
       beatAcc = 0;
     }

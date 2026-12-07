@@ -15,12 +15,12 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 录完后点「视频」按钮可一键导出 720p 动态口琴孔位动画视频（加载动态简谱时自动叠加滚动简谱与歌词字幕）！',
     '💡 点顶部「插件」可切换扩展主题/调弦/音色，也支持在线仓库/URL 一键安装或导入导出 .harp-plugin.json！',
     '💡 导入伴奏后会自动测调并推荐 1/2 把位口琴调性；多轨机架支持一键「母带」润色、「切Take」与「A-B 局部补录」。',
-    '💡 动态简谱支持导入 .mid/.midi 文件、卡点等音、压音复盘曲线，以及 Space 启停 / R 重练 / 蓝牙踏板切歌！',
-    '💡 开启「听音找孔 & 压音肌肉记忆训练」插件，可专项练习压音与推杆并生成弱项孔位准确率热力图。',
+    '💡 动态简谱支持导入 .mid/.midi 文件、点击小节框选 A-B 循环（连 2 遍≥90分提速）、练后抢拍/拖拍与音分复盘叠加，以及 Space/R/踏板控制！',
+    '💡 开启「听音找孔 & 压音肌肉记忆」插件，支持压音阶梯靶心 (±22¢ 稳音充能)、布鲁斯音程听辨与「只练薄弱孔」；顶部插件栏可打开「准音仪表盘」辅助调琴！',
     '💡 录音前可先点「采样底噪」提取环境噪声；多轨机架支持「降噪」「修音(框选静音/裁剪/消咔哒)」「Pan声像」与 -14 LUFS 导出标准化！',
     '💡 「半音阶 12 调」现已支持 27 种音阶/布鲁斯/爵士模式、乐句 12 调移调机、和弦导音盲吹、16 孔倍低音专项、Walking Bass 伴奏与生疏调复习！',
     '💡 节拍器点击 LED 可自定义强/弱/静音拍，支持 Tap 测速、静音稳拍盲打、自动阶梯提速、2/4 反拍与同步伴奏倍速！',
-    '💡 「实时扒谱」插件可把即兴吹奏实时转写为简谱与 B/D 孔位，并一键发送到动态简谱反复跟吹！',
+    '💡 「实时扒谱」支持从已录音轨直读音高轨迹、1/4~1/16/三连音节拍量化、单音半音微调/合并/删误判，并一键发送至动态简谱跟吹！',
     '💡 桌面端可直接将 MP3/WAV/FLAC 伴奏文件拖入窗口加载，点击口琴孔位或音阶卡片均可直接试听音高！',
   ],
   en: [
@@ -35,12 +35,12 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 Click "Video" to export a 720p animated harmonica video (auto-overlays scrolling Jianpu & lyrics when Follow-Along is active).',
     '💡 Open "Plugins" to toggle packs, install directly from an online repository/URL, or import/export .harp-plugin.json packs.',
     '💡 Backing tracks auto-detect song key & recommend 1st/2nd position harps; the rack supports Smart Master, Split Takes & A-B Punch-In.',
-    '💡 Follow-Along supports .mid/.midi import, Wait-for-Note mode, Pitch Replay curves, and Space/R/Bluetooth pedal shortcuts.',
-    '💡 Try the Ear Training & Bend Muscle Memory plugin to drill bends/slides and track your per-hole accuracy heatmap.',
+    '💡 Follow-Along supports .mid/.midi import, click-measure A-B loops (2-pass ≥90 BPM ramp), per-note timing/cents review overlay, and Space/R/pedal shortcuts!',
+    '💡 Try Ear Training for ±22¢ Bend Target Ladder, Blues Intervals & Weak-Only drills, and open the Accuracy Dashboard in Plugins for per-hole reed bias diagnostics!',
     '💡 Sample room noise before recording; the rack offers FFT Denoise, Waveform Edit (Silence/Trim/De-Click), Pan (L/C/R), and -14 LUFS export normalization!',
     '💡 Chromatic 12-Key now offers 27 patterns (Blues/Bebop/Rhythm), a 12-key Lick Transposer, Guide-Tone ear drills, 16-hole low-octave focus, Walking Bass & stale-key review!',
     '💡 Click Metronome LEDs to customize accents/mutes; try Tap Tempo, Gap Click mute bars, Speed Trainer auto-ramp, 2/4 backbeat & backing tempo sync!',
-    '💡 Live Tab Transcriber turns your live harmonica playing into Jianpu & B/D hole tabs and sends them straight to Follow-Along!',
+    '💡 Live Tab Transcriber extracts tabs directly from recorded track pitch curves, quantizes to 1/4–1/16/triplet grids, supports inline note edits, and sends straight to Follow-Along!',
     '💡 Drag and drop MP3/WAV/FLAC files anywhere onto the desktop window to load a backing track, or click any hole/note card to audition its pitch!',
   ],
   ja: [
@@ -55,12 +55,12 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '💡 「動画」で720p動画を書き出し（動的譜面表示中はカラオケ数字譜・歌詞字幕も自動合成されます）。',
     '💡 「プラグイン」からテーマ・配列・音色の追加や、オンラインリポジトリ/URLからのワンクリック導入が可能です。',
     '💡 伴奏読込時にキーを自動判定し推奨ハーモニカを提案；マルチトラックでは「マスタリング」「Take分割」「A-Bパンチイン」に対応。',
-    '💡 動的譜面は .mid/.midi 読込、音待ちモード、ベンド軌跡比較、Space/R/ペダル操作に対応しています。',
-    '💡 「聴音・ベンド記憶トレーニング」プラグインで弱点ホールの命中率ヒートマップを確認できます。',
+    '💡 動的譜面は .mid/.midi 読込、小節クリックA-Bループ（連続2回≥90点で加速）、演奏後のタイミング/セント誤差オーバーレイ、Space/R/ペダル操作に対応！',
+    '💡 「聴音・ベンド記憶」で±22¢ベンドターゲット・ブルース音程・弱点ホール集中練習ができ、プラグイン欄から「音程ダッシュボード」でリード調律診断も可能です！',
     '💡 「ノイズ採取」後のFFTノイズ除去、波形範囲のミュート/トリム/クリック除去、L/Rパン、-14 LUFS書き出しに対応！',
     '💡 「クロマチック12キー基礎」は27種パターン、フレーズ12キー移調機、ガイドトーン盲吹き、16穴低音域特化、Walking Bass伴奏＆復習機能を搭載！',
     '💡 メトロノームLEDクリックで強弱/ミュート設定可能！Tap計測、ミュート小節練習、自動ステップ加速、2/4バックビート＆伴奏速度同期も搭載！',
-    '💡 「リアルタイム採譜」プラグインで演奏を即座に数字譜・B/D穴番号へ文字起こしし、動的譜面へ送信できます！',
+    '💡 「リアルタイム採譜」は録音トラックのピッチ軌跡から直接採譜し、1/4〜1/16/3連符クオンタイズ・半音微調整/結合/削除に対応、そのまま動的譜面へ送信できます！',
     '💡 デスクトップ版はMP3/WAV/FLACをウィンドウへドラッグ＆ドロップで伴奏読込でき、ホールや音符カードをクリックして試聴できます！',
   ],
 };
@@ -336,10 +336,10 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Open top-right "Settings" -> "Pedal Mapping" to bind USB/Bluetooth MIDI pedals or page-turner pedals. Open "Plugins" to toggle built-in modules, install packs directly from an online repository index.json or .harp-plugin.json URL, or import/export local JSON packs.'
+                ? 'Open top-right "Settings" -> "Pedal Mapping" to bind USB/Bluetooth MIDI pedals or page-turner pedals. Open "Plugins" to toggle built-in modules (including the Accuracy Dashboard for 7-day trends & per-hole reed diagnostics), write JS scripts with quick templates (supports onPitchDetected, onBeat & onRecordingComplete hooks), install packs from an online repository/URL, or import/export local JSON packs.'
                 : isJa
-                  ? '右上の「設定」内のペダル設定からMIDI/Bluetoothペダルを学習登録できます。「プラグイン」では内蔵機能のオン/オフ、オンラインリポジトリ（index.json / URL）からのワンクリック導入、.harp-plugin.json の読込/書き出しが可能です。'
-                  : '点击右上角「全局设置」进入「脚踏开关映射」，可学习绑定 MIDI 踏板或蓝牙翻谱脚踏。点击顶部「插件」可开关内置插件模块，支持通过「在线仓库 / URL」输入 .harp-plugin.json 直链或 index.json 仓库地址一键安装，也支持本地导入/导出分享配置。'}
+                  ? '右上の「設定」内のペダル設定からMIDI/Bluetoothペダルを学習登録できます。「プラグイン」では内蔵機能のオン/オフ（7日間推移＆ホール別調律診断の「音程ダッシュボード」含む）、テンプレート付きJSスクリプト開発（onPitchDetected / onBeat / onRecordingCompleteフック対応）、オンラインリポジトリ/URL導入、.harp-plugin.json の読込/書き出しが可能です。'
+                  : '点击右上角「全局设置」进入「脚踏开关映射」，可学习绑定 MIDI 踏板或蓝牙翻谱脚踏。点击顶部「插件」可开关内置模块（含「准音仪表盘」查看近 7 天练琴趋势与各孔偏差调琴诊断），支持使用快速模板编写 JS 脚本（含 onPitchDetected / onBeat 节拍钩子 / onRecordingComplete），或通过在线仓库 URL、本地 .harp-plugin.json 扩展配置。'}
             </p>
           </section>
 
@@ -353,10 +353,10 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Follow-Along uses unified B/D + Slide badges and supports .txt/.json/.mid/.midi import, Fixed/Movable Do, ±24 transposition, Wait-for-Note mode, A-B BPM ramp, Pitch Replay curve, and Space / R / PageDown / Arrow shortcuts. Ear Training drills bends & intervals with a per-hole accuracy heatmap, while Live Tab Transcriber converts live playing into Jianpu & tabs. In the rack & tone panel, use Delay/Reverb, A/B Bypass, Pan, Smart Master, Split Takes, FFT Denoise, Waveform Silence/Trim/De-Click, and -14 LUFS loudness normalization.'
+                ? 'Follow-Along uses unified B/D + Slide badges and supports .txt/.json/.mid/.midi import, Fixed/Movable Do, ±24 transposition, Wait-for-Note, click-measure A-B loops (auto +5 BPM after 2 consecutive ≥90 passes), post-practice timing/cents overlay, and Space/R/Arrow shortcuts. Ear Training offers ±22¢ Bend Target Ladder, Blues Intervals, Weak-Only drills & accuracy heatmaps, while Live Tab Transcriber supports direct extraction from recorded track pitch curves, 1/4–1/16/triplet quantization & inline note editing. The rack & tone panel offers Delay/Reverb, A/B Bypass, Pan, Smart Master, Split Takes, FFT Denoise, Silence/Trim/De-Click, and -14 LUFS normalization.'
                 : isJa
-                  ? '動的譜面は統一B/D+Slide表記で .mid/.midi 読込、固定ド/移動ド、±24半音移調、音待ち、ベンド軌跡比較、Space/R/ペダル操作に対応。聴音訓練は弱点ヒートマップを生成し、「リアルタイム採譜」で演奏を即座に譜面化できます。後期処理ではDelay、3種リバーブ、A/Bバイパス、L/Rパン、マスタリング、Take分割、FFTノイズ除去、波形編集、-14 LUFS正規化が使えます。'
-                  : '工作台支持单栏聚焦切换或全部展开：「动态简谱跟吹」采用统一 B(吹)/D(吸)+顶部 Slide 徽标，支持 .txt/.json/.mid/.midi 导入、固定调/首调、±24 半音移调、卡点等音、压音复盘曲线及快捷键；「听音找孔训练」提供压音专项与准确率热力图；「实时扒谱」可将吹奏实时转写为简谱并发送去跟吹。后期支持 Delay、3 种混响、A/B 旁路、Pan 声像、FFT 降噪、波形静音/裁剪/消咔哒、智能母带与 -14 LUFS 标准化。'}
+                  ? '動的譜面は統一B/D+Slide表記で .mid/.midi 読込、固定ド/移動ド、±24半音移調、音待ち、小節クリックA-Bループ（連続2回≥90点で+5 BPM加速）、演奏後タイミング/セント誤差表示、Space/R/ペダル操作に対応。聴音訓練は±22¢ベンドターゲット・ブルース音程・弱点集中・ヒートマップを搭載。「リアルタイム採譜」は録音トラック軌跡からの直接抽出、1/4〜1/16/3連符クオンタイズ、半音微調整/結合/削除に対応。後期処理ではDelay、3種リバーブ、A/Bバイパス、L/Rパン、マスタリング、Take分割、FFTノイズ除去、波形編集、-14 LUFS正規化が使えます。'
+                  : '工作台支持单栏聚焦或全部展开：「动态简谱跟吹」采用统一 B/D + Slide 徽标，支持 .txt/.json/.mid/.midi 导入、固定调/首调、±24 半音移调、卡点等音、点击小节框选 A-B 循环（连续 2 遍 ≥90 分自动提速 +5 BPM）与练后抢拍/拖拍及音分叠加复盘；「听音找孔训练」提供压音阶梯靶心（±22¢ 稳音充能）、布鲁斯音程与「只练薄弱孔」；「实时扒谱」支持从已录音轨轨迹直读简谱、1/4~1/16/三连音量化与单音半音微调/合并/删误判，并一键送去跟吹。后期支持 Delay、3 种混响、A/B 旁路、Pan 声像、FFT 降噪、波形静音/裁剪/消咔哒、智能母带与 -14 LUFS 标准化。'}
             </p>
           </section>
 

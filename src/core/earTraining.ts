@@ -10,7 +10,7 @@ import {
   midiToNoteName,
 } from './harmonicaMap';
 
-export type EarTrainingMode = 'single' | 'bend_focus' | 'phrase_2';
+export type EarTrainingMode = 'single' | 'bend_focus' | 'bend_ladder' | 'interval_blues' | 'phrase_2';
 
 export interface EarTrainingTarget {
   hole: number;
@@ -149,18 +149,64 @@ export function buildEarTrainingPool(
     }
   }
 
-  if (mode === 'bend_focus' && bendOrSlideTargets.length > 0) {
+  if (mode === 'bend_ladder') {
+    const pureBends = bendOrSlideTargets.filter(
+      (t) => t.action === 'draw_bend' || t.action === 'blow_bend'
+    );
+    if (pureBends.length > 0) return pureBends;
+  }
+  if ((mode === 'bend_focus' || mode === 'bend_ladder') && bendOrSlideTargets.length > 0) {
     return bendOrSlideTargets;
   }
   return naturalTargets;
 }
 
+function getTargetStatKey(target: EarTrainingTarget): string {
+  return `${target.holeLabel}_${target.action}_${target.bendDepth}`;
+}
+
+function pickWeightedTarget(
+  pool: EarTrainingTarget[],
+  rng: () => number,
+  statsMap?: Record<string, HoleAccuracyStat>
+): EarTrainingTarget {
+  if (!statsMap || Object.keys(statsMap).length === 0) {
+    return pool[Math.floor(rng() * pool.length)];
+  }
+  const weights = pool.map((t) => {
+    const st = statsMap[getTargetStatKey(t)];
+    if (!st || st.attempts === 0) return 1.5;
+    const hitRate = st.hits / st.attempts;
+    const weakness = 1 - hitRate; // 0..1
+    const centsPenalty = Math.min(1, st.avgAbsCents / 40);
+    return 1 + weakness * 3 + centsPenalty;
+  });
+  const total = weights.reduce((s, w) => s + w, 0);
+  let r = rng() * total;
+  for (let i = 0; i < pool.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
 export function generateEarTrainingQuestion(
   pool: EarTrainingTarget[],
   mode: EarTrainingMode,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  statsMap?: Record<string, HoleAccuracyStat>,
+  weakOnly = false
 ): EarTrainingQuestion {
-  const safePool = pool.length > 0 ? pool : [];
+  let safePool = pool.length > 0 ? pool : [];
+  if (weakOnly && statsMap && safePool.length > 0) {
+    const weakSubset = safePool.filter((t) => {
+      const st = statsMap[getTargetStatKey(t)];
+      return !st || st.attempts === 0 || st.hits / st.attempts < 0.8 || st.avgAbsCents > 18;
+    });
+    if (weakSubset.length > 0) {
+      safePool = weakSubset;
+    }
+  }
   if (safePool.length === 0) {
     return {
       id: `eq-${Date.now()}`,
@@ -168,8 +214,25 @@ export function generateEarTrainingQuestion(
       targets: [],
     };
   }
-  const pick = () => safePool[Math.floor(rng() * safePool.length)];
-  const first = pick();
+  const first = pickWeightedTarget(safePool, rng, statsMap);
+  if (mode === 'interval_blues' && safePool.length > 1) {
+    // 音程/布鲁斯听辨：优先挑选相差 3, 4, 5, 6, 7, 10, 12 半音的目标音作为第二音
+    const bluesIntervals = new Set([3, 4, 5, 6, 7, 10, 12]);
+    const intervalCandidates = safePool.filter(
+      (t) => t.midi !== first.midi && bluesIntervals.has(Math.abs(t.midi - first.midi))
+    );
+    const secondPool =
+      intervalCandidates.length > 0
+        ? intervalCandidates
+        : safePool.filter((t) => t.midi !== first.midi);
+    const second =
+      secondPool.length > 0 ? pickWeightedTarget(secondPool, rng, statsMap) : first;
+    return {
+      id: `eq-${Date.now()}-${Math.floor(rng() * 1000)}`,
+      mode,
+      targets: [first, second],
+    };
+  }
   if (mode !== 'phrase_2' || safePool.length === 1) {
     return {
       id: `eq-${Date.now()}-${Math.floor(rng() * 1000)}`,
@@ -184,7 +247,7 @@ export function generateEarTrainingQuestion(
   );
   const secondPool = nearby.length > 0 ? nearby : safePool.filter((t) => t.midi !== first.midi);
   const second =
-    secondPool.length > 0 ? secondPool[Math.floor(rng() * secondPool.length)] : first;
+    secondPool.length > 0 ? pickWeightedTarget(secondPool, rng, statsMap) : first;
 
   return {
     id: `eq-${Date.now()}-${Math.floor(rng() * 1000)}`,

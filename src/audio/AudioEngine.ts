@@ -1672,6 +1672,8 @@ export class AudioEngine {
           holeLabel: match.holeLabel,
           cents: Math.round(match.centsOffset),
           isBend: match.action.includes('bend') || match.action.includes('over'),
+          targetMidi: match.targetMidi,
+          action: match.action,
         });
       }
     }

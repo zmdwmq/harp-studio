@@ -34,6 +34,8 @@ function loadBuiltinPluginStates(): Record<string, boolean> {
 
 export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   const pluginManagerRef = React.useRef<PluginManager | null>(null);
+  const accuracyTrackerRef = React.useRef<ReturnType<typeof createAccuracyTrackerPlugin> | null>(null);
+  const [showAccuracyDashboard, setShowAccuracyDashboard] = React.useState(false);
   const userPluginScriptsRef = React.useRef<{ id: string; code: string }[]>([]);
   const userJsonPluginsRef = React.useRef<{ id: string; json: string }[]>([]);
 
@@ -51,7 +53,11 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     registerWithSavedState(BUILTIN_EAR_TRAINING_PLUGIN);
     registerWithSavedState(BUILTIN_CHROMATIC_MASTERY_PLUGIN);
     registerWithSavedState(BUILTIN_LIVE_TAB_TRANSCRIBER_PLUGIN);
-    registerWithSavedState(createAccuracyTrackerPlugin().plugin);
+    const tracker = createAccuracyTrackerPlugin({
+      onOpenDashboard: () => setShowAccuracyDashboard(true),
+    });
+    accuracyTrackerRef.current = tracker;
+    registerWithSavedState(tracker.plugin);
     for (const cp of loadCommunityPlugins()) {
       registerWithSavedState(cp);
     }
@@ -242,6 +248,9 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
 
   return {
     pluginManager,
+    accuracyTracker: accuracyTrackerRef.current,
+    showAccuracyDashboard,
+    setShowAccuracyDashboard,
     pluginEntries,
     pluginPresets,
     pluginThemes,

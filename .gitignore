@@ -32,3 +32,9 @@ android/app/src/main/assets/public/
 
 # Tauri / Rust build artifacts
 src-tauri/target/
+
+# ML training cache & virtual env (keep scripts and exported ONNX model)
+ml/jianpu_yolo/.venv/
+ml/jianpu_yolo/dataset/
+ml/jianpu_yolo/runs/
+yolo11n.pt

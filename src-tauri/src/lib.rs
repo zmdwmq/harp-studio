@@ -326,6 +326,63 @@ fn audio_set_pre_record_enabled(engine: State<'_, WasapiEngine>, enabled: bool) 
     engine.set_pre_record_enabled(enabled);
 }
 
+#[cfg(target_os = "windows")]
+fn run_windows_ocr(png_bytes: &[u8]) -> Result<String, String> {
+    use windows::core::{Interface, HSTRING};
+    use windows::Globalization::Language;
+    use windows::Graphics::Imaging::BitmapDecoder;
+    use windows::Media::Ocr::OcrEngine;
+    use windows::Storage::Streams::{DataWriter, IOutputStream, InMemoryRandomAccessStream};
+
+    let stream = InMemoryRandomAccessStream::new().map_err(|e| e.to_string())?;
+    let out_stream: IOutputStream = stream.cast().map_err(|e| e.to_string())?;
+    let writer = DataWriter::CreateDataWriter(&out_stream).map_err(|e| e.to_string())?;
+    writer.WriteBytes(png_bytes).map_err(|e| e.to_string())?;
+    writer.StoreAsync().map_err(|e| e.to_string())?.get().map_err(|e| e.to_string())?;
+    writer.FlushAsync().map_err(|e| e.to_string())?.get().map_err(|e| e.to_string())?;
+    let _ = writer.DetachStream();
+    stream.Seek(0).map_err(|e| e.to_string())?;
+
+    let decoder = BitmapDecoder::CreateAsync(&stream)
+        .map_err(|e| e.to_string())?
+        .get()
+        .map_err(|e| e.to_string())?;
+    let bitmap = decoder
+        .GetSoftwareBitmapAsync()
+        .map_err(|e| e.to_string())?
+        .get()
+        .map_err(|e| e.to_string())?;
+
+    let engine = OcrEngine::TryCreateFromUserProfileLanguages().or_else(|_| {
+        let lang = Language::CreateLanguage(&HSTRING::from("en-US"))?;
+        OcrEngine::TryCreateFromLanguage(&lang)
+    }).map_err(|e| e.to_string())?;
+
+    let result = engine
+        .RecognizeAsync(&bitmap)
+        .map_err(|e| e.to_string())?
+        .get()
+        .map_err(|e| e.to_string())?;
+    let text = result.Text().map_err(|e| e.to_string())?;
+    Ok(text.to_string())
+}
+
+#[tauri::command]
+async fn ocr_header_meta(png_bytes: Vec<u8>) -> Result<Option<String>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let txt = tauri::async_runtime::spawn_blocking(move || run_windows_ocr(&png_bytes))
+            .await
+            .map_err(|e| e.to_string())??;
+        return Ok(Some(txt));
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = png_bytes;
+        Ok(None)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -357,6 +414,7 @@ pub fn run() {
             audio_set_input_channel_mode,
             audio_set_buffer_frames,
             audio_set_pre_record_enabled,
+            ocr_header_meta,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

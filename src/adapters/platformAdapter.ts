@@ -191,3 +191,14 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
 }
 
 export const platformAdapter: IPlatformAdapter = new DesktopOrWebAdapter();
+
+export async function ocrHeaderMeta(pngBytes: Uint8Array): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invoke<string | null>('ocr_header_meta', {
+      pngBytes: Array.from(pngBytes),
+    });
+  } catch {
+    return null;
+  }
+}

@@ -26,7 +26,7 @@ import {
   parseMidiMessageToTrigger,
 } from '../pedalController';
 import { NoiseGateProcessor } from '../noiseGate';
-import { PracticeScorer, parseJianpuTab } from '../tabParser';
+import { PracticeScorer, getNoteRangeForMeasures, parseJianpuTab } from '../tabParser';
 
 describe('harmonicaMap', () => {
   it('supports all 12 standard 10-hole keys plus low keys, Paddy Richter & overblow', () => {
@@ -426,5 +426,339 @@ describe('pluginSystem', () => {
     expect(
       pm.getEnabledPlugins().some((p) => p.id === BUILTIN_MULTITRACK_RACK_PLUGIN.id)
     ).toBe(false);
+  });
+
+  it('supports measure range selection, early/late timing offset, and evaluateRange', () => {
+    const notes = parseJianpuTab('1 2 | 3 4 | 5 6', 'diatonic10', 'C', 'richter');
+    const barRange = getNoteRangeForMeasures(notes, 1, 2);
+    expect(barRange).toEqual({ startIdx: 2, endIdx: 5 });
+    expect(getNoteRangeForMeasures([], 0, 1)).toBeNull();
+
+    const scorer = new PracticeScorer();
+    scorer.reset(notes);
+    // 音符 0（1, startBeat=0）稍微拖拍到 0.25 才吹响
+    scorer.recordFrame(0.25, {
+      hole: 4,
+      holeLabel: '4',
+      action: 'blow',
+      noteName: 'C5',
+      targetMidi: 72,
+      targetHz: 523.25,
+      centsOffset: 5,
+    });
+    // 音符 1（2, startBeat=1）在 beat=0.80 提前 0.20 拍抢拍吹出
+    scorer.recordFrame(0.8, {
+      hole: 4,
+      holeLabel: '4',
+      action: 'draw',
+      noteName: 'D5',
+      targetMidi: 74,
+      targetHz: 587.33,
+      centsOffset: -6,
+    });
+    scorer.recordFrame(1.2, {
+      hole: 4,
+      holeLabel: '4',
+      action: 'draw',
+      noteName: 'D5',
+      targetMidi: 74,
+      targetHz: 587.33,
+      centsOffset: -4,
+    });
+
+    const rep = scorer.buildReport('Bar Loop Test');
+    expect(rep.details[0].timingOffsetBeats).toBe(0.25);
+    expect(rep.details[1].timingOffsetBeats).toBe(-0.2);
+
+    const rangeEval = scorer.evaluateRange(0, 1);
+    expect(rangeEval.total).toBe(2);
+    expect(rangeEval.hits).toBe(2);
+    expect(rangeEval.score).toBeGreaterThanOrEqual(90);
+  });
+
+  it('dispatches onBeat hooks safely and respects plugin enabled state', () => {
+    const pm = new PluginManager();
+    const beats: Array<[number, number, number]> = [];
+    pm.register({
+      id: 'test.faulty-beat',
+      name: 'Faulty Beat',
+      version: '1.0.0',
+      author: 'Test',
+      description: 'throws on beat',
+      onBeat() {
+        throw new Error('boom');
+      },
+    });
+    pm.register({
+      id: 'test.good-beat',
+      name: 'Good Beat',
+      version: '1.0.0',
+      author: 'Test',
+      description: 'records beat',
+      onBeat(beat, bar, bpm) {
+        beats.push([beat, bar, bpm]);
+      },
+    });
+
+    pm.emitBeat(1, 4, 96);
+    expect(beats).toEqual([[1, 4, 96]]);
+
+    pm.setEnabled('test.good-beat', false);
+    pm.emitBeat(2, 4, 96);
+    expect(beats).toEqual([[1, 4, 96]]);
+  });
+
+  it('extracts events from pitchTrack, quantizes vibrato glitches, and transposes notes', async () => {
+    const {
+      transcribePitchTrackToEvents,
+      smoothAndQuantizeEvents,
+      transposeTranscribedEvent,
+      transcribeEventsToNotation,
+    } = await import('../liveTabTranscriber');
+
+    const extracted = transcribePitchTrackToEvents(
+      [
+        { tSec: 0.0, holeLabel: '4', cents: 4, isBend: false, targetMidi: 72, action: 'blow' },
+        { tSec: 0.25, holeLabel: '4', cents: -2, isBend: false, targetMidi: 72, action: 'blow' },
+        { tSec: 0.5, holeLabel: '4', cents: 8, isBend: false, targetMidi: 74, action: 'draw' },
+        { tSec: 0.54, holeLabel: '4', cents: 0, isBend: true, targetMidi: 73, action: 'draw_bend' },
+        { tSec: 0.62, holeLabel: '4', cents: 2, isBend: false, targetMidi: 74, action: 'draw' },
+        { tSec: 0.9, holeLabel: '4', cents: -4, isBend: false, targetMidi: 74, action: 'draw' },
+      ],
+      'diatonic10',
+      'C',
+      'richter'
+    );
+    expect(extracted.length).toBeGreaterThanOrEqual(2);
+    expect(extracted[0].jianpuToken).toBe('1');
+    expect(extracted[0].bdCode).toBe('+4');
+
+    const quantized = smoothAndQuantizeEvents(extracted, 120, '1/8', 90);
+    expect(quantized.length).toBe(2);
+    expect(quantized[1].jianpuToken).toBe('2');
+
+    const raised = transposeTranscribedEvent(
+      quantized[0],
+      2,
+      'diatonic10',
+      'C',
+      'richter'
+    );
+    expect(raised.targetMidi).toBe(74);
+    expect(raised.jianpuToken).toBe('2');
+    expect(raised.bdCode).toBe('-4');
+
+    const nota = transcribeEventsToNotation(quantized, 120, '1/8');
+    expect(nota).toContain('1');
+    expect(nota).toContain('2');
+
+    // 2 拍长音应输出 1(2) 以兼容 parseJianpuTab
+    const longNota = transcribeEventsToNotation(
+      [{ ...quantized[0], durationSec: 1.0 }],
+      120,
+      '1/4'
+    );
+    expect(longNota).toContain('1(2)');
+    const reparsed = parseJianpuTab(longNota, 'diatonic10', 'C');
+    expect(reparsed[0]?.durationBeats).toBe(2);
+  });
+
+  it('supports earTraining bend_ladder, interval_blues, weakOnly & accuracy tracker diagnostics', async () => {
+    const { buildEarTrainingPool, generateEarTrainingQuestion } = await import('../earTraining');
+    const { createAccuracyTrackerPlugin } = await import('../pluginSystem');
+
+    const ladderPool = buildEarTrainingPool('diatonic10', 'C', 'richter', 'solo', undefined, 'bend_ladder');
+    expect(ladderPool.length).toBeGreaterThan(0);
+    expect(ladderPool.every((t) => t.action === 'draw_bend' || t.action === 'blow_bend')).toBe(true);
+
+    const bluesQ = generateEarTrainingQuestion(
+      buildEarTrainingPool('diatonic10', 'C', 'richter', 'solo', undefined, 'single'),
+      'interval_blues',
+      () => 0.25
+    );
+    expect(bluesQ.targets).toHaveLength(2);
+
+    const weakStats = {
+      '1_blow_0': {
+        key: '1_blow_0',
+        holeLabel: '1',
+        action: 'blow' as const,
+        actionLabel: '吹',
+        attempts: 10,
+        hits: 10,
+        avgAbsCents: 4,
+        lastCents: 2,
+      },
+      '4_draw_0': {
+        key: '4_draw_0',
+        holeLabel: '4',
+        action: 'draw' as const,
+        actionLabel: '吸',
+        attempts: 10,
+        hits: 2,
+        avgAbsCents: 28,
+        lastCents: -25,
+      },
+    };
+    const weakQ = generateEarTrainingQuestion(
+      [
+        { hole: 1, holeLabel: '1', action: 'blow', midi: 60, noteName: 'C4', bendDepth: 0, actionLabel: '吹' },
+        { hole: 4, holeLabel: '4', action: 'draw', midi: 74, noteName: 'D5', bendDepth: 0, actionLabel: '吸' },
+      ],
+      'single',
+      () => 0.1,
+      weakStats,
+      true
+    );
+    expect(weakQ.targets[0].hole).toBe(4);
+
+    const tracker = createAccuracyTrackerPlugin({ storageKey: 'test_acc_history_unused' });
+    tracker.plugin.onPitchDetected?.(
+      { hole: 4, holeLabel: '4', action: 'draw', noteName: 'D5', targetMidi: 74, targetHz: 587.33, centsOffset: -18 },
+      580
+    );
+    tracker.plugin.onPitchDetected?.(
+      { hole: 4, holeLabel: '4', action: 'draw', noteName: 'D5', targetMidi: 74, targetHz: 587.33, centsOffset: -22 },
+      579
+    );
+    const holes = tracker.getAllHoleStats();
+    expect(holes.length).toBe(1);
+    expect(holes[0].avgCents).toBe(-20);
+    expect(holes[0].inTunePct).toBe(0);
+  });
+
+  it('recognizes synthetic Jianpu image with high/low dots, underlines, barline, and dash', async () => {
+    const { recognizeJianpuFromImageData } = await import('../jianpuOcr');
+    const W = 220;
+    const H = 60;
+    const data = new Uint8ClampedArray(W * H * 4);
+    data.fill(255); // 白色背景
+
+    const drawRect = (x0: number, y0: number, rw: number, rh: number) => {
+      for (let y = y0; y < y0 + rh; y++) {
+        for (let x = x0; x < x0 + rw; x++) {
+          if (x < 0 || x >= W || y < 0 || y >= H) continue;
+          const p = (y * W + x) * 4;
+          data[p] = 0;
+          data[p + 1] = 0;
+          data[p + 2] = 0;
+          data[p + 3] = 255;
+        }
+      }
+    };
+
+    const drawPattern = (ox: number, oy: number, rows: string[]) => {
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+          if (rows[r][c] === '#') drawRect(ox + c, oy + r, 1, 1);
+        }
+      }
+    };
+
+    // 1) 高音 1'
+    drawRect(15, 10, 3, 3); // 高音点
+    drawPattern(10, 18, [
+      '.....###....',
+      '....####....',
+      '..######....',
+      '.###.###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '.....###....',
+      '..########..',
+      '..########..',
+    ]);
+
+    // 2) 八分音符 2(0.5)（带一条减时线）
+    drawPattern(34, 18, [
+      '..#######...',
+      '.#########..',
+      '###.....###.',
+      '##.......##.',
+      '.........##.',
+      '........###.',
+      '.......###..',
+      '......###...',
+      '.....###....',
+      '....###.....',
+      '...###......',
+      '..###.......',
+      '.###........',
+      '###.........',
+      '###########.',
+      '###########.',
+    ]);
+    drawRect(34, 37, 12, 2); // 减时线
+
+    // 3) 小节线 |
+    drawRect(58, 17, 2, 18);
+
+    // 4) 低音 5, + 延音线 -
+    drawPattern(72, 18, [
+      '.##########.',
+      '.##########.',
+      '.##.........',
+      '.##.........',
+      '.##.........',
+      '.########...',
+      '.#########..',
+      '........###.',
+      '.........##.',
+      '.........##.',
+      '.........##.',
+      '.........##.',
+      '##......###.',
+      '.#########..',
+      '..#######...',
+      '............',
+    ]);
+    drawRect(76, 38, 3, 3); // 低音点
+    drawRect(94, 25, 10, 2); // 延音线 -
+
+    const res = recognizeJianpuFromImageData({ width: W, height: H, data });
+    expect(res.lines.length).toBe(1);
+    expect(res.notation).toContain("1'");
+    expect(res.notation).toContain('2(0.5)');
+    expect(res.notation).toContain('|');
+    expect(res.notation).toContain('5,(2)');
+  });
+
+  it('assembles YOLO detections into Jianpu notation with dots, underlines, accidentals, and bars', async () => {
+    const { assembleDetectionsToJianpu } = await import('../jianpuYolo');
+    const dets = [
+      // #4' (sharp + 4 + high dot)
+      { label: 'sharp' as const, classId: 12, confidence: 0.9, x1: 10, y1: 30, x2: 18, y2: 46 },
+      { label: '4' as const, classId: 4, confidence: 0.95, x1: 20, y1: 28, x2: 32, y2: 48 },
+      { label: 'dot' as const, classId: 10, confidence: 0.85, x1: 24, y1: 18, x2: 28, y2: 22 },
+      // 5,(0.5) (5 + low dot + underline)
+      { label: '5' as const, classId: 5, confidence: 0.96, x1: 46, y1: 28, x2: 58, y2: 48 },
+      { label: 'underline' as const, classId: 11, confidence: 0.91, x1: 45, y1: 50, x2: 60, y2: 53 },
+      { label: 'dot' as const, classId: 10, confidence: 0.86, x1: 50, y1: 56, x2: 54, y2: 60 },
+      // |
+      { label: 'bar' as const, classId: 8, confidence: 0.93, x1: 70, y1: 26, x2: 73, y2: 52 },
+      // 1(2) (1 + dash)
+      { label: '1' as const, classId: 1, confidence: 0.95, x1: 84, y1: 28, x2: 94, y2: 48 },
+      { label: 'dash' as const, classId: 9, confidence: 0.9, x1: 104, y1: 36, x2: 116, y2: 39 },
+    ];
+    const assembled = assembleDetectionsToJianpu(dets, 4);
+    expect(assembled.lines.length).toBe(1);
+    expect(assembled.notation).toBe("#4' 5,(0.5) | 1(2)");
+
+    const { parseJianpuHeaderMeta } = await import('../jianpuOcr');
+    expect(parseJianpuHeaderMeta('1=bB 4/4 (26弦) 晋城往事')).toEqual({
+      songKey: 'Bb',
+      beatsPerMeasure: 4,
+    });
+    expect(parseJianpuHeaderMeta('1 = F#   3/4  Moderato')).toEqual({
+      songKey: 'F#',
+      beatsPerMeasure: 3,
+    });
   });
 });

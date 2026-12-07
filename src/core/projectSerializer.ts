@@ -1,5 +1,5 @@
 import { DspPreset, DspPresetId } from './dspPresets';
-import { HarmonicaKey, HarmonicaType } from './harmonicaMap';
+import { BreathAction, HarmonicaKey, HarmonicaType } from './harmonicaMap';
 import { encodeWav } from './wavEncoder';
 
 export interface BackingSectionMarker {
@@ -14,6 +14,8 @@ export interface RecordedPitchPoint {
   holeLabel: string;
   cents: number;
   isBend: boolean;
+  targetMidi?: number;
+  action?: BreathAction;
 }
 
 export interface SerializedTrack {

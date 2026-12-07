@@ -2,6 +2,20 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-07] chore | 发布 v0.50（五大插件深度升级 + 内置 YOLO11n 本地简谱图片识别）
+- **本地简谱图片识别（AI + 系统页眉混合引擎）**：
+  - 训练并内置 10.18MB YOLO11n 简谱符号检测 ONNX 模型（`public/models/jianpu-yolo.onnx`，验证集 mAP50 达 0.994），通过 `onnxruntime-web` 纯本地离线推理；保留像素规则引擎作为备选。
+  - 新增 `Windows.Media.Ocr`（Tauri Rust `ocr_header_meta`）自动识别页眉调号（如 `1=bB`）与拍号（如 `4/4`），双向小节拍数像素复核（补减时线/补附点），导入半音阶自动切至「固定调 1=C」并智能八度平移适配音域。
+  - 新增 `JianpuImageImportModal.tsx`（支持文件选择、拖拽、`Ctrl+V` 粘贴截图、拖框裁剪、逐行勾选与微调），修复浅色主题映射及 `index.html` 启动加载过渡。
+- **五大内置插件深度升级**：跟吹小节框选 A-B 循环与连续 2 遍 ≥90 分提速 +5 BPM 及练后抢拍/拖拍复盘、`onBeat` 节拍钩子与 4 套 JS 快速模板、实时扒谱音轨轨迹直读/量化/单音微调、听音 `bend_ladder` 压音阶梯靶心与 `interval_blues`、准音仪表盘跨天趋势与孔位调琴诊断。
+
+## [2026-12-07] feat | 五大内置插件深度升级、代码体检修复与 Wiki/帮助同步
+- **动态简谱跟吹 (`builtin.follow-along-practice`)**：新增点击小节头及 `M_start ~ M_end` 区间 A-B 循环选择、`PracticeScorer.evaluateRange` 连续 2 遍 ≥90 分自动提速 +5 BPM，以及练后音符下方叠加抢拍/拖拍毫秒与音分偏差复盘；修复伴奏同步时钟下 A-B 循环重复触发与提速后复盘 BPM 偏差。
+- **插件系统 (`PluginManager` / `PluginManagerModal`)**：新增 `onBeat(beat, bar, bpm)` 节拍钩子、`节拍钩子` 能力标签与 4 套快速 JS 脚本模板（音色预设、`onBeat` 呼吸提醒、Paddy Richter 调弦、音准飘移记录器）。
+- **实时扒谱 (`builtin.live-tab-transcriber`)**：`RecordedPitchPoint` 新增 `targetMidi` / `action` 持久化字段，支持从已录音轨轨迹直读提取简谱、颤音去抖与 `1/4`~`1/16`/三连音节拍量化、单音交互式半音微调/合并/删误判，并修复长音导出格式（`1(2)`）以兼容跟吹解析器。
+- **听音训练与准音诊断 (`builtin.ear-training` & `builtin.pitch-accuracy-tracker`)**：新增 `bend_ladder`（±22¢ 稳音充能靶心）与 `interval_blues` 模式、薄弱孔加权抽题与「只练薄弱孔」过滤；准音统计器升级 `v1.2.0`，支持跨天打卡持久化与 `AccuracyTrackerModal` 孔位偏差调琴诊断仪表盘。
+- **文档同步**：补全 `HelpAndOnboarding.tsx`（中/英/日三语小贴士与帮助弹窗）、`wiki/architecture/practice-plugins.md`、`wiki/architecture/plugin-system.md` 与 `docs/PLUGIN_GUIDE.md`。
+
 ## [2026-12-02] ui | 完成桌面端 UI 美化改版（Phase 1 + Phase 2）
 - 升级 `src/index.css`：引入细微玻璃高光描边（`rgba(255,255,255,0.08)`）、渐变暗色工作台卡片层次与全局自定义发光滑块样式。
 - 重构 `src/components/HeaderBar.tsx`：将多组原生下拉框收纳为居中的「口琴配置胶囊」与右侧「设备/偏好」弹出面板，顶部瘦身为单行专业音频工作站工具栏。

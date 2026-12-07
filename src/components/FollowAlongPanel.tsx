@@ -22,9 +22,11 @@ import {
 } from '../core/harmonicaMap';
 import { PluginTabSong } from '../core/pluginSystem';
 import {
+  PracticeNoteDetail,
   PracticeReport,
   PracticeScorer,
   chordNameToMidiNotes,
+  getNoteRangeForMeasures,
   getTabTotalBeats,
   isPitchMatchForNote,
   parseJianpuTab,
@@ -42,6 +44,7 @@ import {
 } from './followAlong/followAlongStorage';
 import { FollowAlongPracticeSettings } from './followAlong/FollowAlongPracticeSettings';
 import { FollowAlongNoteStream } from './followAlong/FollowAlongNoteStream';
+import { JianpuImageImportModal } from './followAlong/JianpuImageImportModal';
 
 interface FollowAlongPanelProps {
   tabs: PluginTabSong[];
@@ -160,6 +163,17 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [currentBeat, setCurrentBeat] = React.useState<number>(0);
   const [activeNoteIdx, setActiveNoteIdx] = React.useState<number>(-1);
   const [report, setReport] = React.useState<PracticeReport | null>(null);
+  const [livePracticeBpm, setLivePracticeBpm] = React.useState<number>(84);
+  const [rampStreak, setRampStreak] = React.useState<number>(0);
+  const [lastReview, setLastReview] = React.useState<{
+    report: PracticeReport;
+    bpm: number;
+    detailsByIdx: Record<number, PracticeNoteDetail>;
+  } | null>(null);
+  const [showReviewOverlay, setShowReviewOverlay] = React.useState<boolean>(true);
+  const [showImageImportModal, setShowImageImportModal] = React.useState<boolean>(false);
+  const measureAnchorRef = React.useRef<number | null>(null);
+  const livePracticeBpmRef = React.useRef<number>(84);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const matchRef = React.useRef<PitchMatchResult | null>(match);
@@ -244,6 +258,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   React.useEffect(() => {
     setLoopRange(null);
     setLoopEnabled(false);
+    setLastReview(null);
+    measureAnchorRef.current = null;
   }, [selectedTabId, notationText]);
 
   React.useEffect(() => {
@@ -280,6 +296,16 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       if (showResult && parsedNotes.length > 0) {
         const rep = scorerRef.current.buildReport(songTitle, notationMode);
         setReport(rep);
+        const detailsByIdx: Record<number, PracticeNoteDetail> = {};
+        for (const d of rep.details) {
+          detailsByIdx[d.noteIndex] = d;
+        }
+        setLastReview({
+          report: rep,
+          bpm: livePracticeBpmRef.current || Math.max(30, Math.round(bpm * speedRate)),
+          detailsByIdx,
+        });
+        setShowReviewOverlay(true);
         const pbKey = showCustomEditor || !activeSong ? 'custom' : activeSong.id;
         let achievedNewPb = false;
         setPbMap((prev) => {
@@ -305,7 +331,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         );
       }
     },
-    [activeSong, notationMode, onStatusMessage, onStopBacking, onTargetCueChange, parsedNotes.length, showCustomEditor, songTitle, syncBacking]
+    [activeSong, bpm, notationMode, onStatusMessage, onStopBacking, onTargetCueChange, parsedNotes.length, showCustomEditor, songTitle, speedRate, syncBacking]
   );
 
   React.useEffect(() => {
@@ -433,12 +459,17 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       }
       let loopStartPerfMs = performance.now();
       let activePracticeBpm = effectiveBpm;
+      let lastLoopPass = 0;
+      let consecutivePass = 0;
+      livePracticeBpmRef.current = activePracticeBpm;
+      setLivePracticeBpm(activePracticeBpm);
+      setRampStreak(0);
       let waitIdx = hasValidLoop && loopRange ? loopRange.startIdx : 0;
       let holdFrames = 0;
       let restStartMs = performance.now();
 
       onStatusMessage(
-        `正在跟吹：${songTitle} (${activePracticeBpm} BPM${speedRate !== 1 ? ` · ${speedRate}x` : ''}${waitForNote ? ' · 卡点等音' : ''}${hasValidLoop ? ' · A-B循环' : ''}${autoRampBpm && hasValidLoop ? ' · 渐进加速' : ''}${useBackingClock ? ' · 伴奏同步' : ''})`
+        `正在跟吹：${songTitle} (${activePracticeBpm} BPM${speedRate !== 1 ? ` · ${speedRate}x` : ''}${waitForNote ? ' · 卡点等音' : ''}${hasValidLoop ? ' · A-B循环' : ''}${autoRampBpm && hasValidLoop ? ' · 自动提速(连2遍≥90分)' : ''}${useBackingClock ? ' · 伴奏同步' : ''})`
       );
 
       const tick = () => {
@@ -512,19 +543,36 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             ? Math.max(0, backingTimeRef.current - backingOffsetSec)
             : elapsedSec;
         const rawBeat = (clockSec * activePracticeBpm) / 60;
-        if (hasValidLoop && loopRange && rawBeat >= loopSpan) {
+        const currentLoopPass = hasValidLoop && loopSpan > 0 ? Math.floor(rawBeat / loopSpan) : 0;
+        const wrappedLoop =
+          hasValidLoop &&
+          loopRange &&
+          (useBackingClock ? currentLoopPass > lastLoopPass : rawBeat >= loopSpan);
+        if (wrappedLoop && loopRange) {
+          lastLoopPass = currentLoopPass;
           if (autoRampBpm) {
-            let rangeTotal = 0;
-            let rangeHits = 0;
-            for (let k = loopRange.startIdx; k <= loopRange.endIdx; k++) {
-              if (parsedNotes[k] && !parsedNotes[k].isRest) {
-                rangeTotal++;
-                if (scorerRef.current.getNoteLiveStatus(k) === 'hit') rangeHits++;
+            const res = scorerRef.current.evaluateRange(loopRange.startIdx, loopRange.endIdx);
+            if (res.total > 0 && res.score >= 90) {
+              consecutivePass++;
+              if (consecutivePass >= 2 && activePracticeBpm < 220) {
+                consecutivePass = 0;
+                activePracticeBpm = Math.min(220, activePracticeBpm + 5);
+                livePracticeBpmRef.current = activePracticeBpm;
+                setLivePracticeBpm(activePracticeBpm);
+                setRampStreak(0);
+                onStatusMessage(
+                  `连续 2 遍 ≥90 分！自动提速 +5 BPM → ${activePracticeBpm} BPM`
+                );
+              } else {
+                setRampStreak(consecutivePass);
+                onStatusMessage(
+                  `本轮 ${res.score} 分达标 (${consecutivePass}/2)，再稳一遍自动 +5 BPM`
+                );
               }
-            }
-            if (rangeTotal > 0 && rangeHits / rangeTotal >= 0.85 && activePracticeBpm < 180) {
-              activePracticeBpm = Math.min(180, activePracticeBpm + 5);
-              onStatusMessage(`A-B 达标 (${rangeHits}/${rangeTotal})！渐进提速至 ${activePracticeBpm} BPM`);
+            } else {
+              consecutivePass = 0;
+              setRampStreak(0);
+              onStatusMessage(`本轮 ${res.score} 分（需连续 2 遍 ≥90 分提速）`);
             }
           }
           loopStartPerfMs = performance.now();
@@ -790,7 +838,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              固定调
+              固定调 1=C
             </button>
             <button
               type="button"
@@ -801,9 +849,19 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              首调
+              首调原谱
             </button>
           </div>
+
+          <button
+            type="button"
+            disabled={isPracticing || isCountingIn}
+            onClick={() => setShowImageImportModal(true)}
+            title="从本地简谱图片或 Ctrl+V 截图识别导入"
+            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] text-sky-300 hover:bg-sky-500/20 disabled:opacity-50 transition active:scale-95"
+          >
+            <span>图片识谱</span>
+          </button>
 
           <button
             type="button"
@@ -852,6 +910,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           isPracticing={isPracticing}
           isCountingIn={isCountingIn}
           onTriggerImport={() => fileInputRef.current?.click()}
+          onOpenImageImport={() => setShowImageImportModal(true)}
           showCustomEditor={showCustomEditor}
           onToggleCustomEditor={() => setShowCustomEditor((v) => !v)}
           parsedNotes={parsedNotes}
@@ -877,8 +936,17 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             if (loopEnabled) {
               setLoopEnabled(false);
               setLoopRange(null);
+              measureAnchorRef.current = null;
             } else {
               setLoopEnabled(true);
+            }
+          }}
+          onSelectMeasureRange={(startM, endM) => {
+            const range = getNoteRangeForMeasures(parsedNotes, startM, endM);
+            if (range) {
+              setLoopRange(range);
+              setLoopEnabled(true);
+              onStatusMessage(`已框选小节循环：M${startM + 1} ~ M${endM + 1}`);
             }
           }}
           waitForNote={waitForNote}
@@ -947,6 +1015,62 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             />
           )}
 
+          {/* 自动提速实时状态条 / 复盘错音叠加对比条 */}
+          {((isPracticing && loopEnabled && autoRampBpm) || (!isPracticing && lastReview)) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14]/90 px-3 py-1.5 text-[11px]">
+              {isPracticing && loopEnabled && autoRampBpm ? (
+                <div className="flex items-center gap-2 text-amber-300">
+                  <span className="font-semibold">自动提速中</span>
+                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono">
+                    {livePracticeBpm} BPM
+                  </span>
+                  <span className="text-slate-300">
+                    达标连胜（≥90分）：<strong className="text-emerald-300">{rampStreak}/2</strong>
+                  </span>
+                </div>
+              ) : lastReview ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-2 text-slate-300">
+                    <span className="font-semibold text-sky-300">上次跟吹复盘</span>
+                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-sky-300">
+                      {lastReview.report.totalScore} 分 ({lastReview.report.grade})
+                    </span>
+                    <span className="text-slate-400">
+                      命中 {lastReview.report.hitRatePct}% · 均偏 ±{lastReview.report.avgAbsCents}¢ · 抢拍/拖拍与音分已叠加在音符下方
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowReviewOverlay((v) => !v)}
+                      className={`rounded border px-2 py-0.5 text-[10px] transition ${
+                        showReviewOverlay
+                          ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                          : 'border-[#283042] bg-[#141821] text-slate-400'
+                      }`}
+                    >
+                      {showReviewOverlay ? '隐藏叠加' : '显示叠加'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReport(lastReview.report)}
+                      className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+                    >
+                      成绩单
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLastReview(null)}
+                      className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-400 hover:border-rose-400 hover:text-rose-300 transition"
+                    >
+                      清除
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          )}
+
           {/* 滚动动态简谱（主显示简谱 + 下方自动映射口琴孔位 + 小节线 + 实时命中标记 + 可选歌词） */}
           <FollowAlongNoteStream
             parsedNotes={parsedNotes}
@@ -961,6 +1085,32 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             match={match}
             getNoteLiveStatus={(idx) => scorerRef.current.getNoteLiveStatus(idx)}
             notePillRefs={notePillRefs}
+            reviewMap={lastReview?.detailsByIdx ?? null}
+            reviewBpm={lastReview?.bpm ?? bpm}
+            showReviewOverlay={showReviewOverlay}
+            onClickMeasure={(measureIdx) => {
+              if (isPracticing || isCountingIn) return;
+              const anchor = measureAnchorRef.current;
+              if (anchor === null) {
+                measureAnchorRef.current = measureIdx;
+                const range = getNoteRangeForMeasures(parsedNotes, measureIdx, measureIdx);
+                if (range) {
+                  setLoopRange(range);
+                  setLoopEnabled(true);
+                  onStatusMessage(`已选中第 ${measureIdx + 1} 小节循环（再点另一小节可扩展区间）`);
+                }
+              } else {
+                const s = Math.min(anchor, measureIdx);
+                const e = Math.max(anchor, measureIdx);
+                measureAnchorRef.current = null;
+                const range = getNoteRangeForMeasures(parsedNotes, s, e);
+                if (range) {
+                  setLoopRange(range);
+                  setLoopEnabled(true);
+                  onStatusMessage(`已框选小节循环：M${s + 1} ~ M${e + 1}`);
+                }
+              }
+            }}
             onClickNote={(note, idx) => {
               if (isPracticing || isCountingIn) return;
               if (auditionOnClick && !note.isRest && note.targetMidi > 0) {
@@ -987,6 +1137,50 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           isNewPb={isNewPb}
           pb={pbMap[showCustomEditor || !activeSong ? 'custom' : activeSong.id]}
           onClose={() => setReport(null)}
+        />
+      )}
+
+      {showImageImportModal && (
+        <JianpuImageImportModal
+          defaultSongKey={songKey}
+          onImportNotation={(notation, lineCount, importedKey) => {
+            setCustomTitle('图片识别简谱');
+            setCustomNotation(notation);
+            setSongKey(importedKey);
+            setShowCustomEditor(true);
+            setSelectedTabId('custom');
+            // 若当前口琴音域下（如 12 孔 C 调半音阶吹 1=Bb 低音区）存在超音域音符，自动尝试八度平移（±12）以保证全部可吹
+            const countPlayable = (semi: number) =>
+              parseJianpuTab(
+                notation,
+                harmonicaType,
+                harpKey,
+                diatonicTuning,
+                chromaticTuning,
+                customHolesC,
+                semi,
+                importedKey
+              ).filter((n) => !n.isRest && n.mapped !== null).length;
+            const basePlayable = countPlayable(0);
+            const upOctPlayable = countPlayable(12);
+            const downOctPlayable = countPlayable(-12);
+            const bestOct =
+              upOctPlayable > basePlayable && upOctPlayable >= downOctPlayable
+                ? 12
+                : downOctPlayable > basePlayable
+                  ? -12
+                  : 0;
+            setTransposeSemis(bestOct);
+            // 半音阶默认更常看固定调 1=C，其余默认首调原谱
+            const nextMode = harmonicaType.startsWith('chromatic') ? 'fixed' : 'movable';
+            setNotationMode(nextMode);
+            onStatusMessage(
+              `✓ 已导入 ${lineCount || 1} 行简谱（原谱 1=${importedKey} · ${
+                nextMode === 'fixed' ? '固定调 1=C 显示' : '首调原谱显示'
+              }${bestOct !== 0 ? ` · 已自动${bestOct > 0 ? '升' : '降'}八度适配音域` : ''}）`
+            );
+          }}
+          onClose={() => setShowImageImportModal(false)}
         />
       )}
     </section>

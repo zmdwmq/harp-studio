@@ -16,6 +16,7 @@ function getPluginCapabilityTags(plugin: HarpStudioPlugin): string[] {
   if (plugin.metronomePresets?.length) tags.push(`${plugin.metronomePresets.length} 节拍预设`);
   if (plugin.actions?.length) tags.push(`${plugin.actions.length} 快捷动作`);
   if (plugin.onPitchDetected) tags.push('音高钩子');
+  if (plugin.onBeat) tags.push('节拍钩子');
   if (plugin.onRecordingComplete) tags.push('录音钩子');
   if (tags.length === 0) tags.push('工作台模块');
   return tags;
@@ -66,6 +67,84 @@ const SAMPLE_PLUGIN_SCRIPT = `return {
     }
   }]
 };`;
+
+const PLUGIN_SCRIPT_TEMPLATES: { id: string; label: string; code: string }[] = [
+  {
+    id: 'preset-echo',
+    label: '空灵山谷预设（音色 + 按钮）',
+    code: SAMPLE_PLUGIN_SCRIPT,
+  },
+  {
+    id: 'beat-hook',
+    label: '每 4 小节呼吸提醒（onBeat 钩子）',
+    code: `let lastBar = 0;
+return {
+  id: "custom.bar-breath-cue",
+  name: "每 4 小节呼吸提醒",
+  version: "1.0.0",
+  author: "Me",
+  description: "利用 onBeat(beat, bar, bpm) 节拍钩子，在每 4 小节第 1 拍触发换气提示",
+  onBeat(beat, bar, bpm) {
+    if (beat === 1 && bar % 4 === 0 && bar !== lastBar) {
+      lastBar = bar;
+      console.log("[HarpStudio 插件] 第 " + bar + " 小节 @ " + bpm + " BPM：注意放松换气");
+    }
+  }
+};`,
+  },
+  {
+    id: 'paddy-tuning',
+    label: 'Paddy Richter 调弦（自定义调弦）',
+    code: `return {
+  id: "custom.paddy-richter",
+  name: "Paddy Richter 十孔调弦",
+  version: "1.0.0",
+  author: "Me",
+  description: "将十孔 C 调 3 孔吹音由 G4 升至 A4，方便凯尔特/民谣旋律流畅吹奏",
+  tunings: [{
+    id: "paddy_richter_c",
+    name: "Paddy Richter (3吹=A4)",
+    targetType: "diatonic10",
+    holesC: [
+      { hole: 1, label: "1", blowMidi: 60, drawMidi: 62, drawBends: [61] },
+      { hole: 2, label: "2", blowMidi: 64, drawMidi: 67, drawBends: [66, 65] },
+      { hole: 3, label: "3", blowMidi: 69, drawMidi: 71, drawBends: [70] },
+      { hole: 4, label: "4", blowMidi: 72, drawMidi: 74, drawBends: [73] },
+      { hole: 5, label: "5", blowMidi: 76, drawMidi: 77 },
+      { hole: 6, label: "6", blowMidi: 79, drawMidi: 81, drawBends: [80] },
+      { hole: 7, label: "7", blowMidi: 84, drawMidi: 83 },
+      { hole: 8, label: "8", blowMidi: 88, drawMidi: 86, blowBends: [87] },
+      { hole: 9, label: "9", blowMidi: 91, drawMidi: 89, blowBends: [90] },
+      { hole: 10, label: "10", blowMidi: 96, drawMidi: 93, blowBends: [95, 94] }
+    ]
+  }]
+};`,
+  },
+  {
+    id: 'pitch-guard',
+    label: '音准飘移记录器（onPitchDetected 钩子）',
+    code: `let offCount = 0;
+return {
+  id: "custom.pitch-drift-guard",
+  name: "音准飘移记录器",
+  version: "1.0.0",
+  author: "Me",
+  description: "实时监听 onPitchDetected，统计偏差超过 ±25 音分的帧数",
+  onPitchDetected(match) {
+    if (match && Math.abs(match.centsOffset) > 25) {
+      offCount++;
+    }
+  },
+  actions: [{
+    id: "show-off-count",
+    label: "查看大偏差帧数",
+    onTrigger(host) {
+      host.setStatusMessage("本次超过 ±25¢ 的偏差帧数：" + offCount);
+    }
+  }]
+};`,
+  },
+];
 
 export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
   locale,
@@ -360,6 +439,22 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
               <div className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
                 安全提示：JS 脚本将直接在应用上下文中运行，请勿粘贴来源不明的脚本；若只需扩展主题、调弦或音色预设，推荐优先使用零代码「导入 JSON 插件」。
+              </div>
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-400">快速模板：</span>
+                {PLUGIN_SCRIPT_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      setScriptText(tpl.code);
+                      setErrorMsg('');
+                    }}
+                    className="rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-sky-300 hover:border-sky-400 hover:bg-sky-500/10 transition"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
               </div>
               <textarea
                 value={scriptText}

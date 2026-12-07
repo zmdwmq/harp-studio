@@ -371,11 +371,14 @@ export function formatJianpuText(
 }
 
 export interface PracticeNoteDetail {
+  noteIndex: number;
   note: TabNoteEvent;
   status: 'perfect' | 'good' | 'miss';
   hitRatio: number;
   avgAbsCents: number;
   avgSignedCents: number;
+  /** 首帧命中相对理论拍点的偏移（负值=抢拍，正值=拖拍，null=未命中） */
+  timingOffsetBeats: number | null;
 }
 
 export interface PracticePitchPoint {
@@ -421,6 +424,7 @@ export class PracticeScorer {
     hitFrames: number;
     absCentsSum: number;
     signedCentsSum: number;
+    firstHitBeat: number | null;
   }[] = [];
   private pitchSamples: PracticePitchPoint[] = [];
 
@@ -432,6 +436,7 @@ export class PracticeScorer {
       hitFrames: 0,
       absCentsSum: 0,
       signedCentsSum: 0,
+      firstHitBeat: null,
     }));
   }
 
@@ -449,6 +454,20 @@ export class PracticeScorer {
       isBend: Boolean(note.mapped && note.mapped.bendDepth > 0),
     });
 
+    // 检测轻微抢拍（在下一音符前 0.35 拍内提前吹出下一音）
+    const nextIdx = activeIdx + 1;
+    const nextNote = this.notes[nextIdx];
+    if (
+      nextNote &&
+      !nextNote.isRest &&
+      this.stats[nextIdx]?.firstHitBeat === null &&
+      nextNote.startBeat - currentBeat <= 0.35 &&
+      !isPitchMatchForNote(note, match) &&
+      isPitchMatchForNote(nextNote, match)
+    ) {
+      this.stats[nextIdx].firstHitBeat = currentBeat;
+    }
+
     if (note.isRest) return activeIdx;
     const st = this.stats[activeIdx];
     st.totalFrames++;
@@ -457,9 +476,44 @@ export class PracticeScorer {
       st.hitFrames++;
       st.absCentsSum += Math.abs(match!.centsOffset);
       st.signedCentsSum += match!.centsOffset;
+      if (st.firstHitBeat === null) {
+        st.firstHitBeat = currentBeat;
+      }
     }
 
     return activeIdx;
+  }
+
+  /** 计算指定音符区间的综合得分与命中率（供 A-B 循环渐进加速判断使用） */
+  evaluateRange(startIdx: number, endIdx: number): {
+    total: number;
+    hits: number;
+    hitRate: number;
+    score: number;
+  } {
+    const lo = Math.max(0, startIdx);
+    const hi = Math.min(this.notes.length - 1, endIdx);
+    let total = 0;
+    let hits = 0;
+    let absCentsSum = 0;
+    for (let i = lo; i <= hi; i++) {
+      const n = this.notes[i];
+      if (!n || n.isRest) continue;
+      total++;
+      const st = this.stats[i];
+      if (!st || st.totalFrames === 0) continue;
+      const ratio = st.hitFrames / st.totalFrames;
+      if (ratio >= 0.35) {
+        hits++;
+        absCentsSum += st.hitFrames > 0 ? st.absCentsSum / st.hitFrames : 50;
+      }
+    }
+    if (total === 0) return { total: 0, hits: 0, hitRate: 0, score: 0 };
+    const hitRate = hits / total;
+    const avgAbsCents = hits > 0 ? absCentsSum / hits : 45;
+    const pitchAccuracyRate = hits > 0 ? Math.max(0, 1 - avgAbsCents / 45) : 0;
+    const score = Math.round(hitRate * 65 + pitchAccuracyRate * 35);
+    return { total, hits, hitRate, score };
   }
 
   getNoteLiveStatus(noteIndex: number): 'hit' | 'miss' | 'pending' {
@@ -484,10 +538,13 @@ export class PracticeScorer {
         hitFrames: 0,
         absCentsSum: 0,
         signedCentsSum: 0,
+        firstHitBeat: null,
       };
       const hitRatio = st.totalFrames > 0 ? st.hitFrames / st.totalFrames : 0;
       const avgAbsCents = st.hitFrames > 0 ? st.absCentsSum / st.hitFrames : 50;
       const avgSignedCents = st.hitFrames > 0 ? st.signedCentsSum / st.hitFrames : 0;
+      const timingOffsetBeats =
+        st.firstHitBeat !== null ? Number((st.firstHitBeat - note.startBeat).toFixed(2)) : null;
 
       let status: 'perfect' | 'good' | 'miss' = 'miss';
       if (hitRatio >= 0.35) {
@@ -504,7 +561,15 @@ export class PracticeScorer {
         missCount++;
       }
 
-      details.push({ note, status, hitRatio, avgAbsCents, avgSignedCents });
+      details.push({
+        noteIndex: i,
+        note,
+        status,
+        hitRatio,
+        avgAbsCents,
+        avgSignedCents,
+        timingOffsetBeats,
+      });
     });
 
     const totalNotes = details.length;
@@ -555,4 +620,25 @@ export class PracticeScorer {
       pitchCurve,
     };
   }
+}
+
+/** 根据起止小节索引（0-based）查找对应的音符索引范围 */
+export function getNoteRangeForMeasures(
+  notes: TabNoteEvent[],
+  startMeasure: number,
+  endMeasure: number
+): { startIdx: number; endIdx: number } | null {
+  if (notes.length === 0) return null;
+  const lo = Math.min(startMeasure, endMeasure);
+  const hi = Math.max(startMeasure, endMeasure);
+  let startIdx = -1;
+  let endIdx = -1;
+  for (let i = 0; i < notes.length; i++) {
+    const m = notes[i].measureIndex;
+    if (m >= lo && m <= hi) {
+      if (startIdx < 0) startIdx = i;
+      endIdx = i;
+    }
+  }
+  return startIdx >= 0 && endIdx >= startIdx ? { startIdx, endIdx } : null;
 }

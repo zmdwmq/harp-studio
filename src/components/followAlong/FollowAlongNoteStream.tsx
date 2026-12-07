@@ -1,6 +1,6 @@
 import React from 'react';
 import { PitchMatchResult } from '../../core/harmonicaMap';
-import { TabNoteEvent, formatMappedHoleLabel } from '../../core/tabParser';
+import { PracticeNoteDetail, TabNoteEvent, formatMappedHoleLabel } from '../../core/tabParser';
 import { JianpuGlyph } from './JianpuGlyph';
 
 interface FollowAlongNoteStreamProps {
@@ -17,6 +17,10 @@ interface FollowAlongNoteStreamProps {
   getNoteLiveStatus: (idx: number) => 'pending' | 'hit' | 'miss';
   notePillRefs: React.MutableRefObject<Record<number, HTMLDivElement | null>>;
   onClickNote: (note: TabNoteEvent, idx: number) => void;
+  onClickMeasure?: (measureIndex: number) => void;
+  reviewMap?: Record<number, PracticeNoteDetail> | null;
+  reviewBpm?: number;
+  showReviewOverlay?: boolean;
 }
 
 export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
@@ -33,6 +37,10 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
   getNoteLiveStatus,
   notePillRefs,
   onClickNote,
+  onClickMeasure,
+  reviewMap,
+  reviewBpm = 80,
+  showReviewOverlay = false,
 }) => (
   <>
     <div
@@ -54,6 +62,14 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
             : 0;
           const inLoopRange =
             loopRange !== null && idx >= loopRange.startIdx && idx <= loopRange.endIdx;
+          const reviewDetail =
+            !isPracticing && showReviewOverlay && reviewMap && !note.isRest
+              ? reviewMap[idx] ?? null
+              : null;
+          const reviewTimingMs =
+            reviewDetail && reviewDetail.timingOffsetBeats !== null
+              ? Math.round((reviewDetail.timingOffsetBeats * 60000) / Math.max(30, reviewBpm))
+              : null;
           const act = note.mapped?.action;
           const isSlide = act === 'slide_blow' || act === 'slide_draw';
           const colorClass = note.isRest
@@ -84,7 +100,11 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
             <React.Fragment key={note.id}>
               {showMeasureStart && (
                 <div
+                  onClick={() => onClickMeasure?.(note.measureIndex)}
+                  title={`点击框选第 ${note.measureIndex + 1} 小节（再点另一小节可扩展循环区间）`}
                   className={`flex shrink-0 flex-col items-center justify-between border-l-2 border-slate-700/80 pl-1.5 pr-0.5 text-[9px] font-mono text-slate-500 ${
+                    onClickMeasure && !isPracticing ? 'cursor-pointer hover:text-amber-300' : ''
+                  } ${
                     layoutView === 'multiline' &&
                     idx > 0 &&
                     note.measureIndex % 4 === 0
@@ -178,6 +198,48 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                   )}
                   {note.lyric && (
                     <span className="mt-0.5 text-[10px] text-slate-300/90">{note.lyric}</span>
+                  )}
+                  {reviewDetail && (
+                    <div className="mt-1 flex flex-col items-center gap-0.5 border-t border-white/10 pt-1 font-mono text-[8px] leading-tight">
+                      {reviewDetail.status === 'miss' ? (
+                        <span className="rounded bg-rose-500/25 px-1 py-0.5 font-bold text-rose-300">
+                          漏吹
+                        </span>
+                      ) : (
+                        <>
+                          <span
+                            className={`rounded px-1 font-bold ${
+                              Math.abs(reviewDetail.avgSignedCents) <= 12
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : reviewDetail.avgSignedCents > 0
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-sky-500/20 text-sky-300'
+                            }`}
+                          >
+                            {Math.abs(reviewDetail.avgSignedCents) <= 12
+                              ? '✓ 准音'
+                              : `${reviewDetail.avgSignedCents > 0 ? '+' : ''}${Math.round(reviewDetail.avgSignedCents)}¢`}
+                          </span>
+                          {reviewTimingMs !== null && (
+                            <span
+                              className={`rounded px-1 ${
+                                reviewTimingMs < -45
+                                  ? 'bg-amber-500/20 text-amber-200'
+                                  : reviewTimingMs > 85
+                                    ? 'bg-purple-500/20 text-purple-200'
+                                    : 'text-emerald-300/80'
+                              }`}
+                            >
+                              {reviewTimingMs < -45
+                                ? `早${Math.abs(reviewTimingMs)}ms`
+                                : reviewTimingMs > 85
+                                  ? `晚${reviewTimingMs}ms`
+                                  : '准拍'}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

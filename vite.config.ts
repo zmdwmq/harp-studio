@@ -50,6 +50,9 @@ export default defineConfig({
       '@adapters': path.resolve(__dirname, 'src/adapters'),
     },
   },
+  optimizeDeps: {
+    exclude: ['onnxruntime-web'],
+  },
   build: {
     rollupOptions: {
       output: {

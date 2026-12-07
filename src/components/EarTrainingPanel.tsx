@@ -83,6 +83,8 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
   const [stepIdx, setStepIdx] = React.useState(0);
   const [streak, setStreak] = React.useState(0);
   const [feedback, setFeedback] = React.useState<string>('');
+  const [weakOnly, setWeakOnly] = React.useState(false);
+  const [holdProgressPct, setHoldProgressPct] = React.useState(0);
   const [statsMap, setStatsMap] = React.useState<Record<string, HoleAccuracyStat>>(() =>
     loadEarStats()
   );
@@ -136,14 +138,15 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
         customHolesC,
         nextMode
       );
-      const q = generateEarTrainingQuestion(nextPool, nextMode);
+      const q = generateEarTrainingQuestion(nextPool, nextMode, Math.random, statsMap, weakOnly);
       holdFramesRef.current = 0;
+      setHoldProgressPct(0);
       setQuestion(q);
       setStepIdx(0);
       setFeedback('');
       playQuestionAudio(q);
     },
-    [harmonicaType, harpKey, diatonicTuning, chromaticTuning, customHolesC, mode, playQuestionAudio]
+    [harmonicaType, harpKey, diatonicTuning, chromaticTuning, customHolesC, mode, playQuestionAudio, statsMap, weakOnly]
   );
 
   React.useEffect(() => {
@@ -159,15 +162,22 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
     const currentTarget = question.targets[stepIdx];
     if (!currentTarget) return;
 
-    const { hit, absCents } = evaluateEarTrainingMatch(currentTarget, match, 40);
+    const isLadder = question.mode === 'bend_ladder';
+    const tolerance = isLadder ? 22 : 40;
+    const requiredFrames = isLadder ? 8 : 3;
+
+    const { hit, absCents } = evaluateEarTrainingMatch(currentTarget, match, tolerance);
     if (!hit) {
-      holdFramesRef.current = 0;
+      holdFramesRef.current = Math.max(0, holdFramesRef.current - 1);
+      setHoldProgressPct(Math.round((holdFramesRef.current / requiredFrames) * 100));
       return;
     }
 
     holdFramesRef.current += 1;
-    if (holdFramesRef.current < 3) return;
+    setHoldProgressPct(Math.min(100, Math.round((holdFramesRef.current / requiredFrames) * 100)));
+    if (holdFramesRef.current < requiredFrames) return;
     holdFramesRef.current = 0;
+    setHoldProgressPct(0);
 
     setStatsMap((prev) => {
       const next = updateHoleAccuracyStats(prev, currentTarget, true, absCents);
@@ -294,10 +304,25 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
               }}
               className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-slate-200"
             >
+              <option value="bend_ladder">压音阶梯靶心 (稳音专训)</option>
               <option value="bend_focus">压音 / 推杆专项 ({pool.length} 音)</option>
+              <option value="interval_blues">音程 / 布鲁斯听辨</option>
               <option value="single">基础单音听辨</option>
               <option value="phrase_2">二音短句记忆</option>
             </select>
+
+            <label
+              className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 cursor-pointer"
+              title="优先抽取历史命中率 < 80% 或偏差 > 18¢ 的薄弱孔位"
+            >
+              <input
+                type="checkbox"
+                checked={weakOnly}
+                onChange={(e) => setWeakOnly(e.target.checked)}
+                className="rounded"
+              />
+              只练薄弱孔
+            </label>
 
             <button
               type="button"
@@ -358,6 +383,41 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                 <div className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {feedback}
+                </div>
+              )}
+              {isTraining && question?.mode === 'bend_ladder' && question.targets[stepIdx] && (
+                <div className="mt-1.5 w-full max-w-sm space-y-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-[11px]">
+                  <div className="flex items-center justify-between font-mono text-violet-200">
+                    <span>压音靶心 (±22¢ 稳音保持)</span>
+                    <span>
+                      {match
+                        ? `${match.holeLabel}孔 (${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset}¢)`
+                        : '等待吹奏...'}
+                    </span>
+                  </div>
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#141821]">
+                    <div className="absolute inset-y-0 left-[38%] right-[38%] bg-emerald-500/25" />
+                    {match && (
+                      <div
+                        className={`absolute top-0 h-2 w-2 -translate-x-1/2 rounded-full ${
+                          Math.abs(match.centsOffset) <= 22 ? 'bg-emerald-400' : 'bg-amber-400'
+                        }`}
+                        style={{
+                          left: `${Math.max(4, Math.min(96, 50 + match.centsOffset))}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400">稳音充能</span>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#141821]">
+                      <div
+                        className="h-full bg-emerald-400 transition-all duration-75"
+                        style={{ width: `${holdProgressPct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] text-emerald-300">{holdProgressPct}%</span>
+                  </div>
                 </div>
               )}
             </div>
