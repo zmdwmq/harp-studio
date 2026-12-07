@@ -11,6 +11,7 @@ interface FollowAlongNoteStreamProps {
   totalBeats: number;
   layoutView: 'strip' | 'multiline';
   theaterMode: boolean;
+  elderMode?: boolean;
   notationMode: 'fixed' | 'movable';
   loopRange: { startIdx: number; endIdx: number } | null;
   match: PitchMatchResult | null;
@@ -31,6 +32,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
   totalBeats,
   layoutView,
   theaterMode,
+  elderMode = false,
   notationMode,
   loopRange,
   match,
@@ -107,7 +109,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                   } ${
                     layoutView === 'multiline' &&
                     idx > 0 &&
-                    note.measureIndex % 4 === 0
+                    note.measureIndex % (elderMode ? 2 : 4) === 0
                       ? 'basis-full h-0 border-l-0 border-t border-slate-800/80 pt-1 mt-1'
                       : ''
                   }`}

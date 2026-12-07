@@ -20,9 +20,11 @@ import {
 } from '../core/harmonicaMap';
 
 import { I18nDict } from '../core/i18n';
+import type { UiMode } from './HeaderBar';
 
 interface HarmonicaVisualizerProps {
   t: I18nDict;
+  uiMode?: UiMode;
   type: HarmonicaType;
   harpKey: HarmonicaKey;
   diatonicTuning?: DiatonicTuning;
@@ -33,9 +35,14 @@ interface HarmonicaVisualizerProps {
   pitchHz: number | null;
   match: PitchMatchResult | null;
   tuner: ChromaticTunerResult | null;
+  rms?: number;
+  peak?: number;
+  getAnalyser?: () => AnalyserNode | null;
   a4Hz: number;
   onChangeA4Hz: (hz: number) => void;
 }
+
+type StageWaveMode = 'pitch' | 'scope' | 'envelope';
 
 export interface HoleHighlightStyle {
   card: string;
@@ -161,9 +168,9 @@ const NoteOrJianpu: React.FC<{
   const absDots = Math.min(2, Math.abs(octaveDiff));
 
   const renderDots = (count: number) => (
-    <span className="flex flex-col items-center justify-center gap-[1.5px]">
+    <span className="flex flex-col items-center justify-center gap-[2px]">
       {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="block h-[2.5px] w-[2.5px] rounded-full bg-current" />
+        <span key={i} className="block h-[3px] w-[3px] rounded-full bg-current" />
       ))}
     </span>
   );
@@ -176,11 +183,11 @@ const NoteOrJianpu: React.FC<{
         </span>
       )}
       <span className="inline-flex flex-col items-center leading-none">
-        <span className="flex h-[8px] items-end justify-center pb-[1px]">
+        <span className="flex h-[9px] items-end justify-center pb-[1px]">
           {octaveDiff > 0 ? renderDots(absDots) : null}
         </span>
         <span className="leading-none">{digit}</span>
-        <span className="flex h-[8px] items-start justify-center pt-[1px]">
+        <span className="flex h-[9px] items-start justify-center pt-[1px]">
           {octaveDiff < 0 ? renderDots(absDots) : null}
         </span>
       </span>
@@ -190,6 +197,7 @@ const NoteOrJianpu: React.FC<{
 
 export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   t,
+  uiMode = 'simple',
   type,
   harpKey,
   diatonicTuning = 'richter',
@@ -200,6 +208,9 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   pitchHz,
   match,
   tuner,
+  rms = 0,
+  peak = 0,
+  getAnalyser,
   a4Hz,
   onChangeA4Hz,
 }) => {
@@ -232,6 +243,17 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
       return true;
     }
   });
+  const [waveMode, setWaveMode] = React.useState<StageWaveMode>(() => {
+    try {
+      const saved = localStorage.getItem('harpstudio_stage_wave_mode_v1');
+      if (saved === 'pitch' || saved === 'scope' || saved === 'envelope') {
+        return saved;
+      }
+      return 'pitch';
+    } catch {
+      return 'pitch';
+    }
+  });
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('harpstudio_stage_collapsed_v1') === '1';
@@ -255,8 +277,9 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
     () => getHarmonicaLayout(type, harpKey, diatonicTuning, chromaticTuning, customHolesC),
     [type, harpKey, diatonicTuning, chromaticTuning, customHolesC]
   );
+  const isElder = uiMode === 'elder';
   const holeCardRefs = React.useRef<Record<number, HTMLDivElement | null>>({});
-  const useHorizontalStrip = mobileView && holes.length > 10;
+  const useHorizontalStrip = (mobileView || isElder) && holes.length > 12;
 
   React.useEffect(() => {
     if (!useHorizontalStrip || !match?.hole) return;
@@ -296,6 +319,14 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
     }
   }, [showPitchCurve]);
 
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('harpstudio_stage_wave_mode_v1', waveMode);
+    } catch {
+      // ignore
+    }
+  }, [waveMode]);
+
   const cents = match ? Math.max(-50, Math.min(50, match.centsOffset)) : 0;
   const inTune = match ? Math.abs(match.centsOffset) <= 10 : false;
 
@@ -316,35 +347,37 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
               {t.stageTitle}
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-400">
-              <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
-                <button
-                  onClick={() => setStageMode('practice')}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
-                    stageMode === 'practice'
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t.practiceMode}
-                </button>
-                <button
-                  onClick={() => setStageMode('tuner')}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
-                    stageMode === 'tuner'
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t.tunerMode}
-                </button>
-              </div>
+              {!isElder && (
+                <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
+                  <button
+                    onClick={() => setStageMode('practice')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                      stageMode === 'practice'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {t.practiceMode}
+                  </button>
+                  <button
+                    onClick={() => setStageMode('tuner')}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                      stageMode === 'tuner'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {t.tunerMode}
+                  </button>
+                </div>
+              )}
 
-              {stageMode === 'practice' && (
+              {(isElder || stageMode === 'practice') && (
                 <>
                   <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
                     <button
                       onClick={() => setNotationMode('jianpu')}
-                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                      className={`rounded ${isElder ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]'} font-medium transition ${
                         notationMode === 'jianpu'
                           ? 'bg-sky-500/25 text-sky-300'
                           : 'text-slate-400 hover:text-slate-200'
@@ -354,7 +387,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     </button>
                     <button
                       onClick={() => setNotationMode('note')}
-                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                      className={`rounded ${isElder ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]'} font-medium transition ${
                         notationMode === 'note'
                           ? 'bg-sky-500/25 text-sky-300'
                           : 'text-slate-400 hover:text-slate-200'
@@ -364,7 +397,8 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     </button>
                   </div>
 
-                  <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
+                  {!isElder && (
+                    <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
                     <button
                       onClick={() => setPitchDisplay('standard')}
                       className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
@@ -385,7 +419,8 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     >
                       {t.harmonicaPitch}
                     </button>
-                  </div>
+                    </div>
+                  )}
                 </>
               )}
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -423,8 +458,8 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-slate-500">-50¢</span>
-              <div className="relative h-2.5 w-28 overflow-hidden rounded-full bg-[#0c0e14] border border-[#283042]">
+              <span className="text-[11px] text-slate-500">{isElder ? '偏低' : '-50¢'}</span>
+              <div className={`relative overflow-hidden rounded-full bg-[#0c0e14] border border-[#283042] ${isElder ? 'h-3 w-32' : 'h-2.5 w-28'}`}>
                 <div className="absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 bg-slate-500/60" />
                 {match && (
                   <div
@@ -435,25 +470,41 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   />
                 )}
               </div>
-              <span className="text-[11px] text-slate-500">+50¢</span>
-              <span
-                className={`w-11 text-right font-mono text-xs font-semibold ${
-                  !match ? 'text-slate-500' : inTune ? 'text-emerald-400' : 'text-amber-400'
-                }`}
-              >
-                {match ? `${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset.toFixed(0)}¢` : '--'}
-              </span>
+              {isElder ? (
+                <>
+                  <span className="text-[11px] text-slate-500">偏高</span>
+                  <span
+                    className={`min-w-[68px] text-right text-sm font-bold ${
+                      !match ? 'text-slate-500' : inTune ? 'text-emerald-400' : 'text-amber-400'
+                    }`}
+                  >
+                    {!match ? '--' : inTune ? '音准很好' : match.centsOffset < 0 ? '略偏低' : '略偏高'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-[11px] text-slate-500">+50¢</span>
+                  <span
+                    className={`w-11 text-right font-mono text-xs font-semibold ${
+                      !match ? 'text-slate-500' : inTune ? 'text-emerald-400' : 'text-amber-400'
+                    }`}
+                  >
+                    {match ? `${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset.toFixed(0)}¢` : '--'}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {!collapsed && (stageMode === 'tuner' ? (
+      {!collapsed && (!isElder && stageMode === 'tuner' ? (
         <ReedTunerPanel t={t} tuner={tuner} a4Hz={a4Hz} onChangeA4Hz={onChangeA4Hz} />
       ) : (
         <div className="flex flex-col gap-2.5">
-          {/* 把位与音阶高亮工具条 */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+          {/* 把位与音阶高亮工具条（长辈模式隐藏专业把位/音阶控件） */}
+          {!isElder && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-slate-400">曲目调性</span>
               <select
@@ -493,10 +544,11 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     : 'border-[#283042] bg-[#181d28] text-slate-400 hover:text-slate-200'
                 }`}
               >
-                {showPitchCurve ? '隐藏音高轨迹' : '显示音高轨迹'}
+                {showPitchCurve ? '隐藏波形图' : '显示波形图'}
               </button>
             </div>
-          </div>
+            </div>
+          )}
 
           <div
             className={
@@ -533,8 +585,14 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   ref={(el) => {
                     holeCardRefs.current[h.hole] = el;
                   }}
-                  className={`relative grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md py-2 transition-all duration-100 ${
-                    useHorizontalStrip ? 'min-w-[54px] shrink-0 snap-center' : ''
+                  className={`relative grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md transition-all duration-100 ${
+                    isElder ? 'py-3' : 'py-2'
+                  } ${
+                    useHorizontalStrip
+                      ? isElder
+                        ? 'min-w-[66px] shrink-0 snap-center'
+                        : 'min-w-[54px] shrink-0 snap-center'
+                      : ''
                   } ${
                     activeHole
                       ? `scale-[1.03] ${isDrawAction ? 'hs-hole-active-draw' : 'hs-hole-active-blow'}`
@@ -560,20 +618,20 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     </span>
                   )}
                   {/* 吹气 + 半音阶推杆吹（点击可试听该孔音高） */}
-                  <div className="flex flex-col items-center justify-end self-end gap-0.5 leading-tight min-h-[24px]">
+                  <div className="flex flex-col items-center justify-end self-end gap-0.5 leading-none min-h-[24px]">
                     <button
                       type="button"
                       disabled={h.blowMidi < 0}
                       onClick={() => auditionMidiNote(h.blowMidi, a4Hz)}
                       title={h.blowMidi >= 0 ? '点击试听吹气音高' : undefined}
-                      className={`inline-flex items-center gap-0.5 font-mono transition active:scale-95 ${
+                      className={`inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-mono leading-none transition active:scale-95 ${
                         h.blowMidi >= 0 ? 'cursor-pointer hover:brightness-125' : 'cursor-default'
-                      } ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
+                      } ${isElder ? 'text-[17px]' : isSmall ? 'text-[11px]' : 'text-[14px]'} ${
                         activeAction === 'blow' || activeAction === 'blow_bend' || activeAction === 'overblow'
                           ? 'rounded bg-sky-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
                           : scaleInfo?.blowInScale
-                            ? 'rounded bg-sky-500/15 px-1 ring-1 ring-sky-400/50 text-sky-300/90'
-                            : 'text-sky-300/90'
+                            ? 'rounded bg-sky-500/15 px-1 py-0.5 ring-1 ring-sky-400/50 text-sky-300/90'
+                            : 'px-1 py-0.5 text-sky-300/90'
                       }`}
                     >
                       {scaleInfo?.blowIsRoot && (
@@ -596,10 +654,12 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                         type="button"
                         onClick={() => auditionMidiNote(h.slideBlowMidi!, a4Hz)}
                         title="点击试听推杆吹气音高"
-                        className={`cursor-pointer font-mono transition hover:brightness-125 active:scale-95 ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
+                        className={`inline-flex cursor-pointer items-center justify-center whitespace-nowrap font-mono leading-none transition hover:brightness-125 active:scale-95 ${
+                          isElder ? 'text-[16px]' : isSmall ? 'text-[11px]' : 'text-[14px]'
+                        } ${
                           activeAction === 'slide_blow'
-                            ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
-                            : 'text-teal-400/70'
+                            ? 'rounded bg-teal-500/30 px-1 py-0.5 font-bold text-teal-200'
+                            : 'px-1 py-0.5 text-teal-400/75'
                         }`}
                       >
                         <NoteOrJianpu
@@ -616,13 +676,13 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   <div className="relative flex items-center justify-center">
                     <span
                       title={h.isBassExtension ? '倍低音区孔位' : undefined}
-                      className={`flex items-center justify-center rounded font-mono font-bold transition-all ${
+                      className={`flex items-center justify-center whitespace-nowrap rounded font-mono font-bold leading-none transition-all ${
                         highlightStyle
                           ? highlightStyle.holeBadge
                           : h.isBassExtension
                             ? 'bg-indigo-950/70 text-indigo-300 border border-indigo-500/30'
                             : 'bg-[#0c0e14] text-slate-200'
-                      } ${isSmall ? 'h-5 w-6 text-[10px]' : 'h-7 w-7 text-xs'}`}
+                      } ${isElder ? 'h-8 w-9 text-[15px]' : isSmall ? 'h-5 w-6 text-[11px]' : 'h-7 w-8 text-[13px]'}`}
                     >
                       {h.holeLabel}
                     </span>
@@ -637,20 +697,20 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   </div>
 
                   {/* 吸气 + 半音阶推杆吸（点击可试听该孔音高） */}
-                  <div className="flex flex-col items-center justify-start self-start gap-0.5 leading-tight min-h-[24px]">
+                  <div className="flex flex-col items-center justify-start self-start gap-0.5 leading-none min-h-[24px]">
                     <button
                       type="button"
                       disabled={h.drawMidi < 0}
                       onClick={() => auditionMidiNote(h.drawMidi, a4Hz)}
                       title={h.drawMidi >= 0 ? '点击试听吸气音高' : undefined}
-                      className={`inline-flex items-center gap-0.5 font-mono transition active:scale-95 ${
+                      className={`inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-mono leading-none transition active:scale-95 ${
                         h.drawMidi >= 0 ? 'cursor-pointer hover:brightness-125' : 'cursor-default'
-                      } ${isSmall ? 'text-[9px]' : 'text-[11px]'} ${
+                      } ${isElder ? 'text-[17px]' : isSmall ? 'text-[11px]' : 'text-[14px]'} ${
                         activeAction === 'draw' || activeAction === 'draw_bend' || activeAction === 'overdraw'
                           ? 'rounded bg-orange-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
                           : scaleInfo?.drawInScale
-                            ? 'rounded bg-orange-500/15 px-1 ring-1 ring-orange-400/50 text-orange-300/90'
-                            : 'text-orange-300/90'
+                            ? 'rounded bg-orange-500/15 px-1 py-0.5 ring-1 ring-orange-400/50 text-orange-300/90'
+                            : 'px-1 py-0.5 text-orange-300/90'
                       }`}
                     >
                       {scaleInfo?.drawIsRoot && (
@@ -673,10 +733,12 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                         type="button"
                         onClick={() => auditionMidiNote(h.slideDrawMidi!, a4Hz)}
                         title="点击试听推杆吸气音高"
-                        className={`cursor-pointer font-mono transition hover:brightness-125 active:scale-95 ${isSmall ? 'text-[8px]' : 'text-[10px]'} ${
+                        className={`inline-flex cursor-pointer items-center justify-center whitespace-nowrap font-mono leading-none transition hover:brightness-125 active:scale-95 ${
+                          isElder ? 'text-[16px]' : isSmall ? 'text-[11px]' : 'text-[14px]'
+                        } ${
                           activeAction === 'slide_draw'
-                            ? 'rounded bg-teal-500/30 px-1 font-bold text-teal-200'
-                            : 'text-teal-400/70'
+                            ? 'rounded bg-teal-500/30 px-1 py-0.5 font-bold text-teal-200'
+                            : 'px-1 py-0.5 text-teal-400/75'
                         }`}
                       >
                         <NoteOrJianpu
@@ -694,8 +756,16 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
             })}
           </div>
 
-          {showPitchCurve && (
-            <PitchTrajectoryPanel match={match} pitchHz={pitchHz} />
+          {!isElder && showPitchCurve && (
+            <PitchTrajectoryPanel
+              match={match}
+              pitchHz={pitchHz}
+              rms={rms}
+              peak={peak}
+              getAnalyser={getAnalyser}
+              waveMode={waveMode}
+              onChangeWaveMode={setWaveMode}
+            />
           )}
         </div>
       ))}
@@ -705,14 +775,294 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
 
 const A4_PRESETS = [440, 442, 443, 444];
 
+const WAVE_MODE_META: Record<
+  StageWaveMode,
+  { label: string; title: string; hint: string }
+> = {
+  pitch: {
+    label: '音高轨迹',
+    title: '实时音高轨迹（压音 / 颤音）',
+    hint: '绿区 ±10¢ 稳定 · 上高(+50¢) / 下低(-50¢)',
+  },
+  scope: {
+    label: '实时声波',
+    title: '实时声波示波器（起音 / 泛音）',
+    hint: '麦克风瞬时波形 · 过零点触发对齐',
+  },
+  envelope: {
+    label: '呼吸力度',
+    title: '呼吸力度包络（强弱 / 腹震音）',
+    hint: '对称音量包络 · 绿/蓝正常 · 琥珀接近削波',
+  },
+};
+
+function drawPitchTrajectoryCanvas(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  arr: Array<{ cents: number; key: string } | null>,
+  maxPoints: number,
+): void {
+  ctx.clearRect(0, 0, w, h);
+
+  // 中心 ±10¢ 稳定绿区
+  const bandTop = h * 0.4;
+  const bandHeight = h * 0.2;
+  ctx.fillStyle = 'rgba(52, 211, 153, 0.08)';
+  ctx.fillRect(0, bandTop, w, bandHeight);
+
+  // 基准线 0¢
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+
+  // ±25¢ 虚线
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+  for (const ratio of [0.25, 0.75]) {
+    ctx.beginPath();
+    ctx.moveTo(0, h * ratio);
+    ctx.lineTo(w, h * ratio);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 绘制实时音高轨迹折线（带柔和发光与渐变填充）
+  const stepX = w / (maxPoints - 1);
+  const offsetStart = maxPoints - arr.length;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let i = 1; i < arr.length; i++) {
+    const prev = arr[i - 1];
+    const curr = arr[i];
+    if (!prev || !curr) continue;
+    if (prev.key !== curr.key && Math.abs(prev.cents - curr.cents) > 35) continue;
+
+    const x1 = (offsetStart + i - 1) * stepX;
+    const y1 = h / 2 - (prev.cents / 50) * (h * 0.44);
+    const x2 = (offsetStart + i) * stepX;
+    const y2 = h / 2 - (curr.cents / 50) * (h * 0.44);
+
+    const inTune = Math.abs(curr.cents) <= 10;
+    const strokeCol = inTune ? '#34d399' : curr.cents < 0 ? '#38bdf8' : '#fbbf24';
+
+    // 渐变阴影填充至中心基准线
+    ctx.fillStyle = inTune
+      ? 'rgba(52, 211, 153, 0.14)'
+      : curr.cents < 0
+        ? 'rgba(56, 189, 248, 0.14)'
+        : 'rgba(251, 191, 36, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(x1, h / 2);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x2, h / 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.save();
+    ctx.strokeStyle = strokeCol;
+    ctx.shadowColor = strokeCol;
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 最新音高发光光点
+  const last = arr[arr.length - 1];
+  if (last) {
+    const lx = (offsetStart + arr.length - 1) * stepX;
+    const ly = h / 2 - (last.cents / 50) * (h * 0.44);
+    const dotCol = Math.abs(last.cents) <= 10 ? '#34d399' : last.cents < 0 ? '#38bdf8' : '#fbbf24';
+    ctx.save();
+    ctx.fillStyle = dotCol;
+    ctx.shadowColor = dotCol;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawEnvelopeCanvas(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  arr: Array<{ rms: number; peak: number; pitched: boolean }>,
+  maxPoints: number,
+): void {
+  ctx.clearRect(0, 0, w, h);
+
+  // 中心基准线
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+
+  // ±50% 参考虚线
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+  for (const ratio of [0.25, 0.75]) {
+    ctx.beginPath();
+    ctx.moveTo(0, h * ratio);
+    ctx.lineTo(w, h * ratio);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const slotW = w / maxPoints;
+  const barW = Math.max(2, slotW - 1.5);
+  const offsetStart = maxPoints - arr.length;
+  const maxHalfH = h * 0.44;
+
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    // 感知压缩曲线，让正常口琴吹奏音量占据舒适高度
+    const norm = Math.min(1, Math.pow(item.rms * 4.5, 0.72));
+    if (norm < 0.025) continue;
+
+    const halfBar = Math.max(1.5, norm * maxHalfH);
+    const x = (offsetStart + i) * slotW + (slotW - barW) / 2;
+    const y = h / 2 - halfBar;
+
+    const isHot = item.peak >= 0.9;
+    const color = isHot
+      ? 'rgba(251, 191, 36, 0.9)'
+      : item.pitched
+        ? 'rgba(52, 211, 153, 0.85)'
+        : 'rgba(56, 189, 248, 0.65)';
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, halfBar * 2, 1.5);
+    ctx.fill();
+  }
+}
+
+function drawScopeCanvas(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  buf: Float32Array | null,
+): void {
+  ctx.clearRect(0, 0, w, h);
+
+  // 中心基准线
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+
+  if (!buf || buf.length === 0) {
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('请开启麦克风监听以显示实时声波', w / 2, h / 2 - 12);
+    return;
+  }
+
+  let sumSq = 0;
+  let maxAbs = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const v = buf[i];
+    sumSq += v * v;
+    const abs = Math.abs(v);
+    if (abs > maxAbs) maxAbs = abs;
+  }
+  const rms = Math.sqrt(sumSq / buf.length);
+
+  if (rms < 0.0025) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // 过零点上升沿触发对齐，减少波形左右抖动
+  const windowSamples = Math.min(720, Math.floor(buf.length * 0.6));
+  const triggerLimit = buf.length - windowSamples - 1;
+  let startIdx = 0;
+  for (let i = 1; i < triggerLimit; i++) {
+    if (buf[i - 1] < 0 && buf[i] >= 0) {
+      startIdx = i;
+      break;
+    }
+  }
+
+  const gain = Math.min(4.8, 0.44 / Math.max(maxAbs, 0.06));
+  const stepX = w / (windowSamples - 1);
+
+  // 柔和填充
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.13)';
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  for (let i = 0; i < windowSamples; i++) {
+    const sample = Math.max(-1, Math.min(1, buf[startIdx + i] * gain));
+    const x = i * stepX;
+    const y = h / 2 - sample * (h * 0.44);
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(w, h / 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // 发光示波曲线
+  ctx.save();
+  ctx.strokeStyle = maxAbs >= 0.9 ? '#fbbf24' : '#38bdf8';
+  ctx.shadowColor = maxAbs >= 0.9 ? '#fbbf24' : '#38bdf8';
+  ctx.shadowBlur = 7;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < windowSamples; i++) {
+    const sample = Math.max(-1, Math.min(1, buf[startIdx + i] * gain));
+    const x = i * stepX;
+    const y = h / 2 - sample * (h * 0.44);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 const PitchTrajectoryPanel: React.FC<{
   match: PitchMatchResult | null;
   pitchHz: number | null;
-}> = ({ match, pitchHz }) => {
+  rms: number;
+  peak: number;
+  getAnalyser?: () => AnalyserNode | null;
+  waveMode: StageWaveMode;
+  onChangeWaveMode: (mode: StageWaveMode) => void;
+}> = ({ match, pitchHz, rms, peak, getAnalyser, waveMode, onChangeWaveMode }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const historyRef = React.useRef<Array<{ cents: number; key: string } | null>>([]);
+  const envHistoryRef = React.useRef<Array<{ rms: number; peak: number; pitched: boolean }>>([]);
+  const scopeBufRef = React.useRef<Float32Array<ArrayBuffer> | null>(null);
   const maxPoints = 140;
 
+  // 始终记录音高轨迹历史，切换模式时不断档
   React.useEffect(() => {
     const arr = historyRef.current;
     if (match && pitchHz) {
@@ -725,111 +1075,89 @@ const PitchTrajectoryPanel: React.FC<{
       arr.splice(0, arr.length - maxPoints);
     }
 
+    if (waveMode !== 'pitch') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    drawPitchTrajectoryCanvas(ctx, canvas.width, canvas.height, arr, maxPoints);
+  }, [match, pitchHz, waveMode]);
 
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-
-    // 中心 ±10¢ 稳定绿区
-    const bandTop = h * 0.4;
-    const bandHeight = h * 0.2;
-    ctx.fillStyle = 'rgba(52, 211, 153, 0.08)';
-    ctx.fillRect(0, bandTop, w, bandHeight);
-
-    // 基准线 0¢
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
-
-    // ±25¢ 虚线
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-    for (const ratio of [0.25, 0.75]) {
-      ctx.beginPath();
-      ctx.moveTo(0, h * ratio);
-      ctx.lineTo(w, h * ratio);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 绘制实时音高轨迹折线（带柔和发光与渐变填充）
-    const stepX = w / (maxPoints - 1);
-    const offsetStart = maxPoints - arr.length;
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    for (let i = 1; i < arr.length; i++) {
-      const prev = arr[i - 1];
-      const curr = arr[i];
-      if (!prev || !curr) continue;
-      if (prev.key !== curr.key && Math.abs(prev.cents - curr.cents) > 35) continue;
-
-      const x1 = (offsetStart + i - 1) * stepX;
-      const y1 = h / 2 - (prev.cents / 50) * (h * 0.44);
-      const x2 = (offsetStart + i) * stepX;
-      const y2 = h / 2 - (curr.cents / 50) * (h * 0.44);
-
-      const inTune = Math.abs(curr.cents) <= 10;
-      const strokeCol = inTune ? '#34d399' : curr.cents < 0 ? '#38bdf8' : '#fbbf24';
-
-      // 渐变阴影填充至中心基准线
-      ctx.fillStyle = inTune
-        ? 'rgba(52, 211, 153, 0.14)'
-        : curr.cents < 0
-          ? 'rgba(56, 189, 248, 0.14)'
-          : 'rgba(251, 191, 36, 0.14)';
-      ctx.beginPath();
-      ctx.moveTo(x1, h / 2);
-      ctx.lineTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.lineTo(x2, h / 2);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.save();
-      ctx.strokeStyle = strokeCol;
-      ctx.shadowColor = strokeCol;
-      ctx.shadowBlur = 7;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-      ctx.restore();
+  // 始终记录呼吸力度包络历史
+  React.useEffect(() => {
+    const arr = envHistoryRef.current;
+    arr.push({ rms, peak, pitched: Boolean(match && pitchHz) });
+    if (arr.length > maxPoints) {
+      arr.splice(0, arr.length - maxPoints);
     }
 
-    // 最新音高发光光点
-    const last = arr[arr.length - 1];
-    if (last) {
-      const lx = (offsetStart + arr.length - 1) * stepX;
-      const ly = h / 2 - (last.cents / 50) * (h * 0.44);
-      const dotCol = Math.abs(last.cents) <= 10 ? '#34d399' : last.cents < 0 ? '#38bdf8' : '#fbbf24';
-      ctx.save();
-      ctx.fillStyle = dotCol;
-      ctx.shadowColor = dotCol;
-      ctx.shadowBlur = 12;
-      ctx.beginPath();
-      ctx.arc(lx, ly, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }, [match, pitchHz]);
+    if (waveMode !== 'envelope') return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    drawEnvelopeCanvas(ctx, canvas.width, canvas.height, arr, maxPoints);
+  }, [rms, peak, match, pitchHz, waveMode]);
+
+  // 实时声波示波器动画循环（仅在 scope 模式运行）
+  React.useEffect(() => {
+    if (waveMode !== 'scope') return;
+    let rafId = 0;
+
+    const renderFrame = () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const analyser = getAnalyser?.() ?? null;
+          if (analyser) {
+            if (!scopeBufRef.current || scopeBufRef.current.length !== analyser.fftSize) {
+              scopeBufRef.current = new Float32Array(analyser.fftSize);
+            }
+            analyser.getFloatTimeDomainData(scopeBufRef.current);
+            drawScopeCanvas(ctx, canvas.width, canvas.height, scopeBufRef.current);
+          } else {
+            drawScopeCanvas(ctx, canvas.width, canvas.height, null);
+          }
+        }
+      }
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
+    rafId = requestAnimationFrame(renderFrame);
+    return () => {
+      cancelAnimationFrame(rafId);
+    };
+  }, [waveMode, getAnalyser]);
+
+  const meta = WAVE_MODE_META[waveMode];
 
   return (
     <div className="rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2">
-      <div className="mb-1 flex items-center justify-between text-[11px] text-slate-400">
-        <span className="font-medium text-slate-300">实时音高轨迹（压音 / 颤音波形）</span>
-        <span className="font-mono text-[10px] text-slate-500">
-          绿区 ±10¢ 稳定 · 上高(+50¢) / 下低(-50¢)
-        </span>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-slate-300">{meta.title}</span>
+          <span className="font-mono text-[10px] text-slate-500">{meta.hint}</span>
+        </div>
+        <div className="inline-flex items-center rounded border border-[#283042] bg-[#141821] p-0.5 text-[10px]">
+          {(['pitch', 'scope', 'envelope'] as StageWaveMode[]).map((mode) => {
+            const active = waveMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onChangeWaveMode(mode)}
+                className={`rounded px-2 py-0.5 font-medium transition ${
+                  active
+                    ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {WAVE_MODE_META[mode].label}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <canvas
         ref={canvasRef}

@@ -510,3 +510,28 @@ div.rounded-xl.border {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
+/* 长辈模式（暖纸高对比 + 舒适间距与按钮轮廓） */
+:root[data-ui='elder'] {
+  --hs-bg: #f6f3eb;
+  --hs-panel: #ffffff;
+  --hs-card: #efebe1;
+  --hs-border: #cfc8bb;
+  --hs-text: #1e293b;
+  --hs-text-sub: #334155;
+  --hs-muted: #475569;
+}
+
+[data-ui='elder'] body {
+  font-size: 15px;
+}
+
+[data-ui='elder'] section,
+[data-ui='elder'] aside > div {
+  border-width: 1.5px;
+}
+
+[data-ui='elder'] button,
+[data-ui='elder'] select {
+  white-space: nowrap;
+}

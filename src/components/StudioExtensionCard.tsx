@@ -6,12 +6,13 @@ import type { PluginTabSong } from '../core/pluginSystem';
 import { ChromaticMasteryPanel } from './ChromaticMasteryPanel';
 import { EarTrainingPanel } from './EarTrainingPanel';
 import { FollowAlongPanel } from './FollowAlongPanel';
+import { UiMode } from './HeaderBar';
 import { LiveTabTranscriberPanel } from './LiveTabTranscriberPanel';
 
 export type StudioDockTab = 'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none';
 
 interface StudioExtensionCardProps {
-  uiMode: 'simple' | 'advanced';
+  uiMode: UiMode;
   studioDockTab: StudioDockTab;
   onSelectStudioDockTab: (tab: StudioDockTab) => void;
   pluginTabs: PluginTabSong[];
@@ -87,9 +88,13 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   onSubtitleStateChange,
   syncedTempo,
 }) => {
+  const isElder = uiMode === 'elder';
+  const hasFollowTabs = pluginTabs.length > 0 || injectedChromaticTabs.length > 0;
   if (
-    uiMode !== 'advanced' ||
-    (pluginTabs.length === 0 &&
+    uiMode === 'simple' ||
+    (isElder && !hasFollowTabs) ||
+    (!isElder &&
+      pluginTabs.length === 0 &&
       !chromaticMasteryPluginEnabled &&
       !liveTabTranscriberPluginEnabled &&
       !earTrainingPluginEnabled)
@@ -103,7 +108,8 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
 
   return (
     <div className="rounded-xl border border-[#283042] bg-[#141821] shadow-lg">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2">
+      {!isElder && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {pluginTabs.length > 0 && (
             <button
@@ -186,14 +192,16 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
             收起
           </button>
         </div>
-      </div>
+        </div>
+      )}
 
-      {studioDockTab !== 'none' && (
+      {(isElder || studioDockTab !== 'none') && (
         <div className="p-2 space-y-2.5">
-          {(pluginTabs.length > 0 || injectedChromaticTabs.length > 0) &&
-            (studioDockTab === 'follow' || studioDockTab === 'all') && (
+          {hasFollowTabs &&
+            (isElder || studioDockTab === 'follow' || studioDockTab === 'all') && (
               <FollowAlongPanel
-                embedded={studioDockTab !== 'all'}
+                embedded={isElder || studioDockTab !== 'all'}
+                elderMode={isElder}
                 tabs={[...injectedChromaticTabs, ...pluginTabs]}
                 externalTabId={externalFollowTabId}
                 harmonicaType={harpType}

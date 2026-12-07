@@ -1,6 +1,6 @@
 [package]
 name = "harp-studio"
-version = "0.50.0"
+version = "0.51.0"
 description = "HarpStudio 口琴录音工坊 — Windows 原生版"
 authors = ["HarpStudio Official"]
 edition = "2021"

@@ -64,7 +64,9 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
 } {
   const [uiMode, setUiMode] = React.useState<UiMode>(() => {
     try {
-      return localStorage.getItem(UI_MODE_STORAGE_KEY) === 'advanced' ? 'advanced' : 'simple';
+      const saved = localStorage.getItem(UI_MODE_STORAGE_KEY);
+      if (saved === 'advanced' || saved === 'elder') return saved;
+      return 'simple';
     } catch {
       return 'simple';
     }
@@ -157,6 +159,7 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
     } catch {
       // ignore
     }
+    document.documentElement.setAttribute('data-ui', uiMode);
   }, [uiMode]);
 
   React.useEffect(() => {
@@ -168,7 +171,7 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
     if (!isBuiltinTheme && !pluginThemes.some((pt) => pt.id === themePref)) {
       setThemePref('system');
     }
-  }, [themePref, pluginThemes]);
+  }, [themePref, pluginThemes, uiMode]);
 
   React.useEffect(() => {
     try {
@@ -177,6 +180,11 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
       // ignore
     }
     const root = document.documentElement;
+    if (uiMode === 'elder') {
+      for (const k of THEME_CSS_VARS) root.style.removeProperty(k);
+      root.setAttribute('data-theme', 'light');
+      return;
+    }
     const matchedPluginTheme = pluginThemes.find((pt) => pt.id === themePref);
     if (matchedPluginTheme) {
       root.setAttribute('data-theme', 'plugin');
@@ -210,7 +218,7 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
       mq.addEventListener('change', applyTheme);
       return () => mq.removeEventListener('change', applyTheme);
     }
-  }, [themePref, pluginThemes]);
+  }, [themePref, pluginThemes, uiMode]);
 
   return {
     uiMode,

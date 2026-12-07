@@ -67,6 +67,7 @@ interface FollowAlongPanelProps {
   onSubtitleStateChange?: (subtitle: VideoJianpuSubtitle | undefined) => void;
   externalTabId?: string | null;
   embedded?: boolean;
+  elderMode?: boolean;
   syncedTempo?: { bpm: number; isSwing: boolean; nonce: number } | null;
 }
 
@@ -91,6 +92,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   onSubtitleStateChange,
   externalTabId,
   embedded = false,
+  elderMode = false,
   syncedTempo,
 }) => {
   const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
@@ -1078,8 +1080,9 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             isPracticing={isPracticing}
             currentBeat={currentBeat}
             totalBeats={totalBeats}
-            layoutView={layoutView}
-            theaterMode={theaterMode}
+            layoutView={elderMode ? 'multiline' : layoutView}
+            theaterMode={theaterMode || elderMode}
+            elderMode={elderMode}
             notationMode={notationMode}
             loopRange={loopRange}
             match={match}

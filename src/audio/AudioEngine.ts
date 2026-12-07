@@ -565,6 +565,10 @@ export class AudioEngine {
     this.a4Hz = hz;
   }
 
+  getAnalyser(): AnalyserNode | null {
+    return this.analyser;
+  }
+
   setOnBeatCallback(cb: ((beat: number, meta?: MetronomeBeatMeta) => void) | null): void {
     this.metronome.setOnBeatCallback(cb);
   }

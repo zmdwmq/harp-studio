@@ -18,6 +18,9 @@ import {
   Minimize2,
   Keyboard,
   Sparkles,
+  SlidersHorizontal,
+  Eye,
+  Check,
 } from 'lucide-react';
 import { invokeTauriCommand, isTauriRuntime } from '../adapters/platformAdapter';
 import { AudioInputDevice, AudioOutputDevice, MeterAndPitchFrame } from '../audio/AudioEngine';
@@ -33,7 +36,7 @@ import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../core/i18n';
 import { PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 
 export type ThemePreference = 'system' | 'dark' | 'light' | 'vintage' | (string & {});
-export type UiMode = 'simple' | 'advanced';
+export type UiMode = 'simple' | 'advanced' | 'elder';
 
 const HARMONICA_TYPE_IDS: HarmonicaType[] = [
   'diatonic10',
@@ -140,7 +143,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onToggleReducedMotion,
   onOpenShortcuts,
 }) => {
-  const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | null>(null);
+  const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | 'uiMode' | null>(null);
   const [prefsAlign, setPrefsAlign] = React.useState<'left' | 'right'>('right');
   const headerRef = React.useRef<HTMLElement | null>(null);
   const prefsBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -228,27 +231,83 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </div>
         </div>
 
-        <div className="inline-flex rounded-full border border-[#283042] bg-[#0c0e14] p-0.5">
+        <div className="relative">
           <button
-            onClick={() => onChangeUiMode('simple')}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-              uiMode === 'simple'
-                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
+            type="button"
+            onClick={() => setOpenMenu((m) => (m === 'uiMode' ? null : 'uiMode'))}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#283042] bg-[#0c0e14] px-3 py-1 text-[11px] font-medium text-slate-200 hover:border-sky-400/60 transition"
+            title="切换界面模式"
           >
-            {t.simpleMode}
+            {uiMode === 'simple' && <Sparkles className="h-3.5 w-3.5 text-sky-400" />}
+            {uiMode === 'advanced' && <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-400" />}
+            {uiMode === 'elder' && <Eye className="h-3.5 w-3.5 text-emerald-400" />}
+            <span>
+              {uiMode === 'simple'
+                ? t.simpleMode
+                : uiMode === 'advanced'
+                  ? t.advancedMode
+                  : t.elderMode}
+            </span>
+            <ChevronDown className="h-3 w-3 text-slate-400" />
           </button>
-          <button
-            onClick={() => onChangeUiMode('advanced')}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-              uiMode === 'advanced'
-                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.advancedMode}
-          </button>
+
+          {openMenu === 'uiMode' && (
+            <div className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-[#283042] bg-[#141821] p-1.5 shadow-2xl">
+              {(
+                [
+                  {
+                    id: 'simple' as UiMode,
+                    label: t.simpleMode,
+                    desc: '清爽练习界面，专注吹奏与录音',
+                    icon: <Sparkles className="h-4 w-4 text-sky-400" />,
+                    activeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+                  },
+                  {
+                    id: 'advanced' as UiMode,
+                    label: t.advancedMode,
+                    desc: '完整工作台：简谱跟吹、多轨、练耳、插件',
+                    icon: <SlidersHorizontal className="h-4 w-4 text-indigo-400" />,
+                    activeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+                  },
+                  {
+                    id: 'elder' as UiMode,
+                    label: t.elderMode,
+                    desc: '大字暖纸护眼，精简参数、易看易点',
+                    icon: <Eye className="h-4 w-4 text-emerald-400" />,
+                    activeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+                  },
+                ]
+              ).map((item) => {
+                const active = uiMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onChangeUiMode(item.id);
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition ${
+                      active
+                        ? item.activeClass
+                        : 'border-transparent text-slate-200 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <span className="mt-0.5 shrink-0">{item.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2 text-xs font-semibold">
+                        <span>{item.label}</span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                      </span>
+                      <span className="mt-0.5 block whitespace-normal text-[10px] leading-snug text-slate-400">
+                        {item.desc}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

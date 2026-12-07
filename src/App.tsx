@@ -1790,6 +1790,7 @@ export default function App() {
 
         <HarmonicaVisualizer
           t={t}
+          uiMode={uiMode}
           type={harpType}
           harpKey={harpKey}
           diatonicTuning={diatonicTuning}
@@ -1799,6 +1800,9 @@ export default function App() {
           pitchHz={meter.pitchHz}
           match={meter.match}
           tuner={meter.tuner}
+          rms={meter.rms}
+          peak={meter.peak}
+          getAnalyser={() => engine.getAnalyser()}
           a4Hz={a4Hz}
           onChangeA4Hz={(hz) => {
             setA4Hz(hz);

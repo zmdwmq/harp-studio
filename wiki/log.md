@@ -2,6 +2,17 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-07] feat | 发布 v0.51（三模式实时波形、孔位音符放大对齐与长辈模式）
+- **孔位舞台三模式波形面板 (`HarmonicaVisualizer.tsx` / `AudioEngine.ts`)**：
+  - 在 `PitchTrajectoryPanel` 顶部新增「音高轨迹 | 实时声波 | 呼吸力度」三模式切换（`localStorage` 记忆选择）。
+  - `AudioEngine.getAnalyser()` 暴露麦克风 `AnalyserNode`，支持过零点触发对齐的实时示波器声波，以及基于 `rms` / `peak` 的对称呼吸力度包络柱状图。
+- **孔位音符字号放大与严格对齐**：
+  - 统一常规孔吹/吸/推杆音符为 `14px`（16/24 孔为 `11px`），孔号放大至 `13px`，简谱高低音点容器与点距同步微调。
+  - 修复半音阶推杆按钮缺少 `inline-flex items-center justify-center leading-none` 导致有/无升降号上下错位的问题。
+- **长辈模式 (`elder` UI Mode) 与顶栏单胶囊菜单 (`HeaderBar.tsx`)**：
+  - 新增「长辈模式」：暖米白高对比护眼配色（`[data-ui='elder']` + 亮色高对比）、隐藏复杂把位/音阶/波形控件、直白音准提示（偏低 / 音准很好 / 偏高）、14/16/24 孔自动横向居中滚动、跟吹大格简谱每行 2 小节。
+  - 顶栏模式切换收窄为单胶囊下拉菜单（图标 + 模式名称 + 一句话说明）。
+
 ## [2026-12-07] chore | 发布 v0.50（五大插件深度升级 + 内置 YOLO11n 本地简谱图片识别）
 - **本地简谱图片识别（AI + 系统页眉混合引擎）**：
   - 训练并内置 10.18MB YOLO11n 简谱符号检测 ONNX 模型（`public/models/jianpu-yolo.onnx`，验证集 mAP50 达 0.994），通过 `onnxruntime-web` 纯本地离线推理；保留像素规则引擎作为备选。

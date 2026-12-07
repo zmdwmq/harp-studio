@@ -4,9 +4,11 @@ import { isTauriRuntime } from '../adapters/platformAdapter';
 import { BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
 import { I18nDict } from '../core/i18n';
 
+import { UiMode } from './HeaderBar';
+
 interface RecordingExportCardProps {
   t: I18nDict;
-  uiMode: 'simple' | 'advanced';
+  uiMode: UiMode;
   countInEnabled: boolean;
   onChangeCountInEnabled: (v: boolean) => void;
   recordWithBacking: boolean;
