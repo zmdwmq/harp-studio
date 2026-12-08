@@ -10,6 +10,7 @@ use std::thread::{self, JoinHandle};
 
 const RING_CAPACITY: usize = 2048;
 const REC_RING_CAPACITY: usize = 1 << 17; // 131072 samples (~2.7s @ 48kHz), power of 2
+const MONITOR_RING_CAPACITY: usize = 1 << 13; // 8192 samples (~170ms @ 48kHz), power of 2
 
 /// 单生产者单消费者无锁环形缓冲（音频回调线程零锁零分配写入，后台线程消费）
 struct SpscRing {
@@ -74,6 +75,30 @@ impl SpscRing {
         let tail = self.tail.load(Ordering::Acquire);
         self.head.store(tail, Ordering::Release);
     }
+
+    #[inline]
+    fn pop(&self) -> Option<f32> {
+        let head = self.head.load(Ordering::Relaxed);
+        let tail = self.tail.load(Ordering::Acquire);
+        if head == tail {
+            return None;
+        }
+        let val = unsafe { *self.buf[head & self.mask].get() };
+        self.head.store(head.wrapping_add(1), Ordering::Release);
+        Some(val)
+    }
+
+    /// 若缓冲积压超过 max_keep 采样，则快进丢弃旧样本，防止耳返延迟随时间漂移
+    #[inline]
+    fn skip_to_max(&self, max_keep: usize) {
+        let head = self.head.load(Ordering::Relaxed);
+        let tail = self.tail.load(Ordering::Acquire);
+        let avail = tail.wrapping_sub(head);
+        if avail > max_keep {
+            self.head
+                .store(tail.wrapping_sub(max_keep), Ordering::Release);
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -105,18 +130,25 @@ pub struct RecordedPcmPayload {
 struct CaptureShared {
     ring: Mutex<VecDeque<f32>>,
     rec_ring: SpscRing,
+    monitor_ring: SpscRing,
     pre_buffer: Mutex<VecDeque<f32>>,
     recorded_samples: Mutex<Vec<f32>>,
     sample_rate: u32,
     stop_flag: AtomicBool,
     recording: AtomicBool,
     pre_record_enabled: Arc<AtomicBool>,
+    monitor_enabled: Arc<AtomicBool>,
     channel_mode: Arc<AtomicU8>,
 }
 
 pub struct WasapiEngine {
     capture_thread: Mutex<Option<JoinHandle<()>>>,
     capture_shared: Mutex<Option<Arc<CaptureShared>>>,
+    monitor_thread: Mutex<Option<JoinHandle<()>>>,
+    monitor_stop_flag: Mutex<Option<Arc<AtomicBool>>>,
+    monitor_output_device: Mutex<Option<String>>,
+    monitor_enabled: Arc<AtomicBool>,
+    monitor_gain_bits: Arc<AtomicU32>,
     channel_mode: Arc<AtomicU8>,
     buffer_frames: AtomicU32,
     pre_record_enabled: Arc<AtomicBool>,
@@ -127,6 +159,11 @@ impl Default for WasapiEngine {
         Self {
             capture_thread: Mutex::new(None),
             capture_shared: Mutex::new(None),
+            monitor_thread: Mutex::new(None),
+            monitor_stop_flag: Mutex::new(None),
+            monitor_output_device: Mutex::new(None),
+            monitor_enabled: Arc::new(AtomicBool::new(false)),
+            monitor_gain_bits: Arc::new(AtomicU32::new(1.0f32.to_bits())),
             channel_mode: Arc::new(AtomicU8::new(0)),
             buffer_frames: AtomicU32::new(0),
             pre_record_enabled: Arc::new(AtomicBool::new(false)),
@@ -204,12 +241,14 @@ impl WasapiEngine {
         let shared = Arc::new(CaptureShared {
             ring: Mutex::new(VecDeque::with_capacity(RING_CAPACITY)),
             rec_ring: SpscRing::new(REC_RING_CAPACITY),
+            monitor_ring: SpscRing::new(MONITOR_RING_CAPACITY),
             pre_buffer: Mutex::new(VecDeque::with_capacity(sample_rate as usize * 2)),
             recorded_samples: Mutex::new(Vec::with_capacity(sample_rate as usize * 10)),
             sample_rate,
             stop_flag: AtomicBool::new(false),
             recording: AtomicBool::new(false),
             pre_record_enabled: Arc::clone(&self.pre_record_enabled),
+            monitor_enabled: Arc::clone(&self.monitor_enabled),
             channel_mode: Arc::clone(&self.channel_mode),
         });
 
@@ -305,11 +344,16 @@ impl WasapiEngine {
                 *self
                     .capture_shared
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner()) = Some(shared);
+                    .unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&shared));
                 *self
                     .capture_thread
                     .lock()
                     .unwrap_or_else(|e| e.into_inner()) = Some(handle);
+                if self.monitor_enabled.load(Ordering::Relaxed) {
+                    if let Err(err) = self.start_monitor_output(shared) {
+                        eprintln!("[HarpStudio WASAPI] auto monitor start failed: {err}");
+                    }
+                }
                 Ok(sample_rate)
             }
             Ok(Err(e)) => {
@@ -324,6 +368,7 @@ impl WasapiEngine {
     }
 
     pub fn stop_capture(&self) {
+        self.stop_monitor_output();
         if let Some(shared) = self
             .capture_shared
             .lock()
@@ -364,6 +409,227 @@ impl WasapiEngine {
                         pre.clear();
                     }
                 }
+            }
+        }
+    }
+
+    pub fn set_monitor_enabled(&self, enabled: bool) -> Result<(), String> {
+        self.monitor_enabled.store(enabled, Ordering::Relaxed);
+        if enabled {
+            let shared = self
+                .capture_shared
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            if let Some(s) = shared {
+                self.start_monitor_output(s)?;
+            }
+        } else {
+            self.stop_monitor_output();
+        }
+        Ok(())
+    }
+
+    pub fn set_monitor_volume(&self, volume: f32) {
+        let clamped = volume.clamp(0.0, 1.5);
+        self.monitor_gain_bits
+            .store(clamped.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn set_monitor_output_device(&self, device_name: Option<String>) -> Result<(), String> {
+        *self
+            .monitor_output_device
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = device_name;
+        if self.monitor_enabled.load(Ordering::Relaxed) {
+            let shared = self
+                .capture_shared
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            if let Some(s) = shared {
+                self.start_monitor_output(s)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn stop_monitor_output(&self) {
+        if let Some(flag) = self
+            .monitor_stop_flag
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
+            flag.store(true, Ordering::Relaxed);
+        }
+        if let Some(handle) = self
+            .monitor_thread
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
+            let _ = handle.join();
+        }
+    }
+
+    fn start_monitor_output(&self, shared: Arc<CaptureShared>) -> Result<(), String> {
+        self.stop_monitor_output();
+        shared.monitor_ring.clear();
+
+        let host = cpal::default_host();
+        let target_name = self
+            .monitor_output_device
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let device = if let Some(ref target) = target_name {
+            let mut found = None;
+            if let Ok(devs) = host.output_devices() {
+                for d in devs {
+                    if d.name().ok().as_deref() == Some(target.as_str()) {
+                        found = Some(d);
+                        break;
+                    }
+                }
+            }
+            found.or_else(|| host.default_output_device())
+        } else {
+            host.default_output_device()
+        }
+        .ok_or_else(|| "未找到可用的 WASAPI 音频输出设备".to_string())?;
+
+        let config = device.default_output_config().map_err(|e| e.to_string())?;
+        let out_sr = config.sample_rate().0;
+        let in_sr = shared.sample_rate.max(1);
+        let channels = config.channels() as usize;
+        let sample_format = config.sample_format();
+        let base_config: cpal::StreamConfig = config.into();
+        let req_frames = self.buffer_frames.load(Ordering::Relaxed);
+        let mut preferred_config = base_config.clone();
+        preferred_config.buffer_size = if req_frames > 0 {
+            cpal::BufferSize::Fixed(req_frames)
+        } else {
+            cpal::BufferSize::Default
+        };
+
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let stop_flag_thread = Arc::clone(&stop_flag);
+        let gain_bits = Arc::clone(&self.monitor_gain_bits);
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), String>>();
+
+        let handle = thread::spawn(move || {
+            let err_fn = |err| eprintln!("[HarpStudio WASAPI] monitor output error: {err}");
+            let mut state = MonitorResampleState {
+                in_sr,
+                out_sr,
+                pos: 0.0,
+                prev: 0.0,
+                curr: 0.0,
+                initialized: false,
+                max_keep_samples: ((in_sr as usize) / 25).max((req_frames as usize).max(256) * 2),
+            };
+
+            let build_for_cfg = |cfg: &cpal::StreamConfig, st: &mut MonitorResampleState| {
+                let mut local_state = *st;
+                let shared_cb = Arc::clone(&shared);
+                let gain_cb = Arc::clone(&gain_bits);
+                match sample_format {
+                    cpal::SampleFormat::F32 => device.build_output_stream(
+                        cfg,
+                        move |data: &mut [f32], _| {
+                            write_monitor_output(
+                                data,
+                                channels,
+                                &shared_cb,
+                                &gain_cb,
+                                &mut local_state,
+                                |v| v,
+                            );
+                        },
+                        err_fn,
+                        None,
+                    ),
+                    cpal::SampleFormat::I16 => device.build_output_stream(
+                        cfg,
+                        move |data: &mut [i16], _| {
+                            write_monitor_output(
+                                data,
+                                channels,
+                                &shared_cb,
+                                &gain_cb,
+                                &mut local_state,
+                                |v| (v * i16::MAX as f32) as i16,
+                            );
+                        },
+                        err_fn,
+                        None,
+                    ),
+                    cpal::SampleFormat::U16 => device.build_output_stream(
+                        cfg,
+                        move |data: &mut [u16], _| {
+                            write_monitor_output(
+                                data,
+                                channels,
+                                &shared_cb,
+                                &gain_cb,
+                                &mut local_state,
+                                |v| ((v * 0.5 + 0.5) * u16::MAX as f32) as u16,
+                            );
+                        },
+                        err_fn,
+                        None,
+                    ),
+                    _other => Err(cpal::BuildStreamError::StreamConfigNotSupported),
+                }
+            };
+
+            let stream_res = match build_for_cfg(&preferred_config, &mut state) {
+                Ok(s) => Ok(s),
+                Err(_) if req_frames > 0 => build_for_cfg(&base_config, &mut state),
+                Err(e) => Err(e),
+            };
+
+            let stream = match stream_res {
+                Ok(s) => s,
+                Err(e) => {
+                    let _ = ready_tx.send(Err(e.to_string()));
+                    return;
+                }
+            };
+
+            if let Err(e) = stream.play() {
+                let _ = ready_tx.send(Err(e.to_string()));
+                return;
+            }
+
+            let _ = ready_tx.send(Ok(()));
+
+            while !stop_flag_thread.load(Ordering::Relaxed) {
+                thread::sleep(std::time::Duration::from_millis(12));
+            }
+            drop(stream);
+        });
+
+        match ready_rx.recv() {
+            Ok(Ok(())) => {
+                *self
+                    .monitor_stop_flag
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(stop_flag);
+                *self
+                    .monitor_thread
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(handle);
+                Ok(())
+            }
+            Ok(Err(e)) => {
+                let _ = handle.join();
+                Err(e)
+            }
+            Err(e) => {
+                let _ = handle.join();
+                Err(e.to_string())
             }
         }
     }
@@ -587,6 +853,7 @@ fn push_mono_samples<T: Copy>(
     let ch = channels.max(1);
     let is_rec = shared.recording.load(Ordering::Acquire)
         || shared.pre_record_enabled.load(Ordering::Relaxed);
+    let is_mon = shared.monitor_enabled.load(Ordering::Relaxed);
     let ch_mode = shared.channel_mode.load(Ordering::Relaxed);
     let mut ring_guard = shared.ring.try_lock().ok();
 
@@ -617,6 +884,65 @@ fn push_mono_samples<T: Copy>(
         }
         if is_rec {
             shared.rec_ring.push(mono);
+        }
+        if is_mon {
+            shared.monitor_ring.push(mono);
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct MonitorResampleState {
+    in_sr: u32,
+    out_sr: u32,
+    pos: f64,
+    prev: f32,
+    curr: f32,
+    initialized: bool,
+    max_keep_samples: usize,
+}
+
+fn write_monitor_output<T: Copy>(
+    data: &mut [T],
+    channels: usize,
+    shared: &CaptureShared,
+    gain_bits: &AtomicU32,
+    state: &mut MonitorResampleState,
+    convert: impl Fn(f32) -> T,
+) {
+    shared.monitor_ring.skip_to_max(state.max_keep_samples);
+    let gain = f32::from_bits(gain_bits.load(Ordering::Relaxed));
+    let ch = channels.max(1);
+
+    if state.in_sr == state.out_sr {
+        for frame in data.chunks_mut(ch) {
+            let s = shared.monitor_ring.pop().unwrap_or(0.0);
+            let out = convert((s * gain).clamp(-0.98, 0.98));
+            for slot in frame.iter_mut() {
+                *slot = out;
+            }
+        }
+        return;
+    }
+
+    let step = state.in_sr as f64 / state.out_sr.max(1) as f64;
+    for frame in data.chunks_mut(ch) {
+        if !state.initialized {
+            state.prev = shared.monitor_ring.pop().unwrap_or(0.0);
+            state.curr = shared.monitor_ring.pop().unwrap_or(state.prev);
+            state.initialized = true;
+        }
+        while state.pos >= 1.0 {
+            state.pos -= 1.0;
+            state.prev = state.curr;
+            state.curr = shared.monitor_ring.pop().unwrap_or(0.0);
+        }
+        let frac = state.pos as f32;
+        let interp = state.prev + (state.curr - state.prev) * frac;
+        state.pos += step;
+        let out = convert((interp * gain).clamp(-0.98, 0.98));
+        for slot in frame.iter_mut() {
+            *slot = out;
         }
     }
 }

@@ -14,7 +14,7 @@ import {
   serializePluginToJson,
 } from '../pluginSystem';
 import { midiBytesToJianpu } from '../midiParser';
-import { detectBackingKey } from '../keyDetector';
+import { detectBackingKey, detectKeyFromChroma } from '../keyDetector';
 import { PracticeScorer, parseJianpuTab } from '../tabParser';
 import { analyzeTrackForMastering, detectAudioTakes } from '../audioAnalysis';
 import {
@@ -1018,5 +1018,16 @@ describe('metronomePresets & compound time helpers', () => {
     const before = loadTodayMetroStats().bars;
     const after = incrementTodayMetroBars().bars;
     expect(after).toBe(before + 1);
+  });
+
+  it('detects key from live pitch-class chroma histogram', () => {
+    // G major scale pitch classes: G(7), A(9), B(11), C(0), D(2), E(4), F#(6)
+    const gMajorChroma = [3, 0, 4, 0, 2, 0, 2, 8, 0, 3, 0, 4];
+    const detected = detectKeyFromChroma(gMajorChroma);
+    expect(detected).not.toBeNull();
+    expect(detected?.key).toBe('G');
+    expect(detected?.mode).toBe('major');
+    expect(detected?.songKeyIndex).toBe(7);
+    expect(detectKeyFromChroma(new Array(12).fill(0))).toBeNull();
   });
 });

@@ -2,6 +2,20 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-08] feat | 发布 v0.52（WASAPI 原生低延迟耳返直通、实时猜调、波形定格与长辈/多语体验打磨）
+- **Rust 原生 WASAPI 低延迟耳返直通 (`src-tauri/src/audio/engine.rs` / `lib.rs` / `AudioEngine.ts`)**：
+  - 在 `SpscRing` 中新增零锁单生产者单消费者直通缓冲 `monitor_ring` 与延迟上限防漂移裁剪（~40ms 上限），支持独立输出设备选择、线性插值重采样与防削波限幅。
+  - 修复 WASAPI 后端模式下此前未连接耳返输出的问题，并在切换 `webaudio` / `wasapi` 时自动互斥同步耳返状态。
+  - 新增 `devicechange` 热插拔自动刷新输入/输出设备列表，以及蓝牙音频设备 120–250ms 延迟风险提醒。
+- **练琴顺滑度升级 (`HarmonicaVisualizer.tsx` / `PitchTrajectoryPanel.tsx` / `keyDetector.ts`)**：
+  - 抽出 `detectKeyFromChroma`（Krumhansl-Schmuckler 算法），在孔位舞台支持自由吹奏实时推断大/小调并一键套用至曲目调性。
+  - 三模式波形面板新增「定格 / 继续」冻结开关与音高轨迹左侧 `+50¢ / 0¢ / -50¢` 音分标尺。
+- **长辈模式全链路与多语言收口 (`RecordingExportCard.tsx` / `ShortcutsModal.tsx` / `i18n.ts`)**：
+  - 长辈模式下放大录音/试听/导出与快捷键弹窗字体及按键体积，导出格式精简为 `WAV / MP3` 并隐藏工程文件等专业干扰项。
+  - 为 `ShortcutsModal`、`PitchTrajectoryPanel` 与长辈模式音准提示补全中/英/日三语词条。
+- **工程模块化重构 (`useGlobalShortcuts.ts` / `useMetronomeController.ts` / `components/visualizer/`)**：
+  - 拆分全局快捷键与节拍器/节奏教练控制 Hook，并独立抽离 `PitchTrajectoryPanel` 与 `ReedTunerPanel`，精简 `App.tsx` 与 `HarmonicaVisualizer.tsx` 约 840 行代码。
+
 ## [2026-12-07] feat | 发布 v0.51（三模式实时波形、孔位音符放大对齐与长辈模式）
 - **孔位舞台三模式波形面板 (`HarmonicaVisualizer.tsx` / `AudioEngine.ts`)**：
   - 在 `PitchTrajectoryPanel` 顶部新增「音高轨迹 | 实时声波 | 呼吸力度」三模式切换（`localStorage` 记忆选择）。

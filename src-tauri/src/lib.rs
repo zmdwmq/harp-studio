@@ -326,6 +326,27 @@ fn audio_set_pre_record_enabled(engine: State<'_, WasapiEngine>, enabled: bool) 
     engine.set_pre_record_enabled(enabled);
 }
 
+#[tauri::command]
+fn audio_set_monitor_enabled(
+    engine: State<'_, WasapiEngine>,
+    enabled: bool,
+) -> Result<(), String> {
+    engine.set_monitor_enabled(enabled)
+}
+
+#[tauri::command]
+fn audio_set_monitor_volume(engine: State<'_, WasapiEngine>, volume: f32) {
+    engine.set_monitor_volume(volume);
+}
+
+#[tauri::command]
+fn audio_set_monitor_output_device(
+    engine: State<'_, WasapiEngine>,
+    device_name: Option<String>,
+) -> Result<(), String> {
+    engine.set_monitor_output_device(device_name)
+}
+
 #[cfg(target_os = "windows")]
 fn run_windows_ocr(png_bytes: &[u8]) -> Result<String, String> {
     use windows::core::{Interface, HSTRING};
@@ -414,6 +435,9 @@ pub fn run() {
             audio_set_input_channel_mode,
             audio_set_buffer_frames,
             audio_set_pre_record_enabled,
+            audio_set_monitor_enabled,
+            audio_set_monitor_volume,
+            audio_set_monitor_output_device,
             ocr_header_meta,
         ])
         .run(tauri::generate_context!())

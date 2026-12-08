@@ -1,9 +1,13 @@
 import React from 'react';
 import { Keyboard, X } from 'lucide-react';
+import type { I18nDict } from '../core/i18n';
+import type { UiMode } from './HeaderBar';
 
 interface ShortcutsModalProps {
   open: boolean;
   onClose: () => void;
+  t: I18nDict;
+  uiMode?: UiMode;
 }
 
 interface ShortcutItem {
@@ -12,20 +16,22 @@ interface ShortcutItem {
   scope: string;
 }
 
-const SHORTCUTS: ShortcutItem[] = [
-  { keys: ['Space'], label: '播放 / 暂停伴奏（或在练琴面板触发）', scope: '全局' },
-  { keys: ['M'], label: '开启 / 关闭节拍器', scope: '全局' },
-  { keys: ['Shift', 'M'], label: '静音 / 恢复节拍器音量（保持视觉拍点运行）', scope: '节拍器' },
-  { keys: ['['], label: '节拍器速度 -5 BPM', scope: '节拍器' },
-  { keys: [']'], label: '节拍器速度 +5 BPM', scope: '节拍器' },
-  { keys: ['F'], label: '切换「专注舞台模式」（隐藏右侧栏 + 压缩伴奏条）', scope: '全局' },
-  { keys: ['R'], label: '开始 / 停止录音', scope: '录音' },
-  { keys: ['?'], label: '打开 / 关闭本快捷键速查面板', scope: '全局' },
-  { keys: ['Esc'], label: '关闭当前弹窗或浮层', scope: '弹窗' },
-];
-
-export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose }) => {
+export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose, t, uiMode }) => {
   if (!open) return null;
+  const isElder = uiMode === 'elder';
+
+  const s = t.shortcutsModal;
+  const shortcuts: ShortcutItem[] = [
+    { keys: ['Space'], label: s.playPause, scope: s.scopeGlobal },
+    { keys: ['M'], label: s.toggleMetro, scope: s.scopeGlobal },
+    { keys: ['Shift', 'M'], label: s.muteMetro, scope: s.scopeMetronome },
+    { keys: ['['], label: s.bpmDown, scope: s.scopeMetronome },
+    { keys: [']'], label: s.bpmUp, scope: s.scopeMetronome },
+    { keys: ['F'], label: s.focusStage, scope: s.scopeGlobal },
+    { keys: ['R'], label: s.toggleRecord, scope: s.scopeRecording },
+    { keys: ['?'], label: s.toggleHelp, scope: s.scopeGlobal },
+    { keys: ['Esc'], label: s.closeModal, scope: s.scopeModal },
+  ];
 
   return (
     <div
@@ -39,7 +45,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose })
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Keyboard className="h-4 w-4 text-sky-400" />
-            <h2 className="text-sm font-bold text-slate-100">键盘快捷键速查</h2>
+            <h2 className={`font-bold text-slate-100 ${isElder ? 'text-base' : 'text-sm'}`}>{s.title}</h2>
           </div>
           <button
             type="button"
@@ -51,20 +57,24 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose })
         </div>
 
         <div className="space-y-2">
-          {SHORTCUTS.map((item) => (
+          {shortcuts.map((item) => (
             <div
               key={item.label}
-              className="flex items-center justify-between gap-3 rounded-xl border border-[#283042] bg-[#0c0e14] px-3 py-2 text-xs"
+              className={`flex items-center justify-between gap-3 rounded-xl border border-[#283042] bg-[#0c0e14] px-3 ${
+                isElder ? 'py-2.5 text-sm' : 'py-2 text-xs'
+              }`}
             >
               <div className="min-w-0">
                 <div className="text-slate-200">{item.label}</div>
-                <div className="text-[10px] text-slate-400">{item.scope}</div>
+                <div className={isElder ? 'text-xs text-slate-400' : 'text-[10px] text-slate-400'}>{item.scope}</div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {item.keys.map((k) => (
                   <kbd
                     key={k}
-                    className="rounded-md border border-[#283042] bg-[#1b202c] px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300"
+                    className={`rounded-md border border-[#283042] bg-[#1b202c] font-mono font-semibold text-sky-300 ${
+                      isElder ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]'
+                    }`}
                   >
                     {k}
                   </kbd>
@@ -74,8 +84,8 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose })
           ))}
         </div>
 
-        <p className="mt-3 text-[11px] text-slate-400">
-          提示：在输入框、下拉框或自定义简谱编辑器中打字时，单字母快捷键会自动暂停，避免误触。更多脚踏控制可在「全局设置 → MIDI / 蓝牙脚踏开关映射」中配置。
+        <p className={`mt-3 text-slate-400 ${isElder ? 'text-xs leading-relaxed' : 'text-[11px]'}`}>
+          {s.tip}
         </p>
       </div>
     </div>

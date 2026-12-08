@@ -112,7 +112,20 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onRunGainCheck,
   isLoopTakeRecording = false,
   onToggleLoopTake,
-}) => (
+}) => {
+  const isElder = uiMode === 'elder';
+  const exportOptions: { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[] = isElder
+    ? [
+        { id: 'wav', label: 'WAV' },
+        { id: 'mp3', label: 'MP3' },
+      ]
+    : [
+        { id: 'wav', label: 'WAV' },
+        ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
+        { id: 'mp3', label: 'MP3' },
+        { id: 'video', label: '720p视频' },
+      ];
+  return (
   <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -324,7 +337,9 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         <button
           onClick={onToggleRecord}
           disabled={punchInPhase !== 'idle'}
-          className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-45 ${
+          className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 font-bold transition active:scale-[0.98] disabled:opacity-45 ${
+            isElder ? 'py-3.5 text-base' : 'py-3 text-sm'
+          } ${
             isRecording
               ? 'bg-gradient-to-r from-rose-600 to-rose-500 text-white animate-pulse'
               : countInBeat !== null
@@ -350,7 +365,9 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
           onClick={onPreviewMix}
           disabled={tracks.length === 0 && !track}
           title={tracks.length === 0 && !track ? '请先录音或导入音频后再试听混音' : '试听当前多轨混音效果'}
-          className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#283042] bg-[#1b202c] px-5 py-3 text-xs font-semibold text-slate-100 hover:bg-slate-700 active:scale-[0.98] disabled:opacity-40 transition"
+          className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#283042] bg-[#1b202c] px-5 font-semibold text-slate-100 hover:bg-slate-700 active:scale-[0.98] disabled:opacity-40 transition ${
+            isElder ? 'py-3.5 text-sm' : 'py-3 text-xs'
+          }`}
         >
           <Play className="h-4 w-4 shrink-0" />
           {t.previewMix}
@@ -404,20 +421,19 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       )}
 
       <div className="flex items-center gap-2">
-        <div className="flex flex-1 items-center rounded-xl border border-white/[0.08] bg-[#0c0e14] p-1 text-[11px]">
-          {(
-            [
-              { id: 'wav', label: 'WAV' },
-              ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
-              { id: 'mp3', label: 'MP3' },
-              { id: 'video', label: '720p视频' },
-            ] as { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[]
-          ).map((opt) => (
+        <div
+          className={`flex flex-1 items-center rounded-xl border border-white/[0.08] bg-[#0c0e14] p-1 ${
+            isElder ? 'text-xs' : 'text-[11px]'
+          }`}
+        >
+          {exportOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => onChangeExportFormat(opt.id)}
-              className={`flex-1 rounded-lg py-1.5 font-semibold transition ${
+              className={`flex-1 rounded-lg font-semibold transition ${
+                isElder ? 'py-2' : 'py-1.5'
+              } ${
                 exportFormat === opt.id
                   ? 'bg-sky-500/20 text-sky-300 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
@@ -448,7 +464,9 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 ? '导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）'
                 : `导出 ${exportFormat.toUpperCase()} 混音成品`
           }
-          className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
+            isElder ? 'py-3 text-sm' : 'py-2.5 text-xs'
+          } ${
             videoExportProgress !== null
               ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 animate-pulse'
               : 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-[0_6px_18px_-4px_rgba(16,185,129,0.45)] hover:from-emerald-400 hover:to-teal-300'
@@ -482,23 +500,26 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          onClick={onOpenProject}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-slate-500 transition"
-        >
-          <FolderOpen className="h-3.5 w-3.5 text-sky-400" />
-          {t.openProject}
-        </button>
-        <button
-          onClick={onSaveProject}
-          disabled={tracks.length === 0 && !track}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-sky-400 disabled:opacity-40 transition"
-        >
-          <Save className="h-3.5 w-3.5 text-emerald-400" />
-          {t.saveProject}
-        </button>
-      </div>
+      {!isElder && (
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenProject}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-slate-500 transition"
+          >
+            <FolderOpen className="h-3.5 w-3.5 text-sky-400" />
+            {t.openProject}
+          </button>
+          <button
+            onClick={onSaveProject}
+            disabled={tracks.length === 0 && !track}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-sky-400 disabled:opacity-40 transition"
+          >
+            <Save className="h-3.5 w-3.5 text-emerald-400" />
+            {t.saveProject}
+          </button>
+        </div>
+      )}
     </div>
   </div>
-);
+  );
+};

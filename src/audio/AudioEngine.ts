@@ -52,6 +52,9 @@ import {
   wasapiPollMeterFrame,
   wasapiSetBufferFrames,
   wasapiSetInputChannelMode,
+  wasapiSetMonitorEnabled,
+  wasapiSetMonitorOutputDevice,
+  wasapiSetMonitorVolume,
   wasapiSetPreRecordEnabled,
   wasapiStartCapture,
   wasapiStartRecording,
@@ -279,15 +282,24 @@ export class AudioEngine {
   }
 
   async setOutputDevice(deviceId: string): Promise<boolean> {
+    let wasapiOk = false;
+    if (isTauriRuntime()) {
+      try {
+        await wasapiSetMonitorOutputDevice(deviceId || undefined);
+        wasapiOk = true;
+      } catch {
+        // ignore and try WebAudio setSinkId below
+      }
+    }
     const ctx = this.ensureContext() as AudioContext & {
       setSinkId?: (sinkId: string) => Promise<void>;
     };
-    if (typeof ctx.setSinkId !== 'function') return false;
+    if (typeof ctx.setSinkId !== 'function') return wasapiOk;
     try {
       await ctx.setSinkId(deviceId || '');
       return true;
     } catch {
-      return false;
+      return wasapiOk;
     }
   }
 
@@ -322,6 +334,14 @@ export class AudioEngine {
 
   setAudioBackend(backend: 'webaudio' | 'wasapi'): void {
     this.audioBackend = backend;
+    if (isTauriRuntime()) {
+      if (backend === 'webaudio') {
+        void wasapiSetMonitorEnabled(false);
+      } else {
+        void wasapiSetMonitorVolume(this.monitorVolume);
+        void wasapiSetMonitorEnabled(this.monitorEnabled);
+      }
+    }
   }
 
   getAudioBackend(): 'webaudio' | 'wasapi' {
@@ -356,6 +376,8 @@ export class AudioEngine {
       await wasapiSetInputChannelMode(this.inputChannelMode);
       await wasapiSetBufferFrames(this.wasapiBufferFrames);
       await wasapiSetPreRecordEnabled(this.preRecordEnabled);
+      await wasapiSetMonitorVolume(this.monitorVolume);
+      await wasapiSetMonitorEnabled(this.monitorEnabled);
       await wasapiStartCapture(deviceId);
       this.wasapiPollTimer = window.setInterval(() => {
         void wasapiPollMeterFrame()
@@ -367,6 +389,9 @@ export class AudioEngine {
           });
       }, 25);
       return;
+    }
+    if (isTauriRuntime()) {
+      void wasapiSetMonitorEnabled(false);
     }
     const workletReady = await ensureRecorderWorklet(ctx);
 
@@ -504,12 +529,19 @@ export class AudioEngine {
     if (this.monitorGain) {
       this.monitorGain.gain.value = enabled ? this.monitorVolume : 0;
     }
+    if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      void wasapiSetMonitorVolume(this.monitorVolume);
+      void wasapiSetMonitorEnabled(enabled);
+    }
   }
 
   setMonitorVolume(vol: number): void {
     this.monitorVolume = Math.max(0, Math.min(1.5, vol));
     if (this.monitorGain && this.monitorEnabled) {
       this.monitorGain.gain.value = this.monitorVolume;
+    }
+    if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      void wasapiSetMonitorVolume(this.monitorVolume);
     }
   }
 

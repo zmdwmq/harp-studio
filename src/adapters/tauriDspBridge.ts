@@ -150,3 +150,20 @@ export async function wasapiSetPreRecordEnabled(enabled: boolean): Promise<void>
   if (!isTauriRuntime()) return;
   await invoke<void>('audio_set_pre_record_enabled', { enabled });
 }
+
+export async function wasapiSetMonitorEnabled(enabled: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('audio_set_monitor_enabled', { enabled });
+}
+
+export async function wasapiSetMonitorVolume(volume: number): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('audio_set_monitor_volume', { volume });
+}
+
+export async function wasapiSetMonitorOutputDevice(deviceName?: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('audio_set_monitor_output_device', {
+    deviceName: deviceName || null,
+  });
+}

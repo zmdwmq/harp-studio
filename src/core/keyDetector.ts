@@ -124,8 +124,21 @@ export function detectBackingKey(
   }
 
   if (activeFrames === 0) return null;
+  return detectKeyFromChroma(chroma);
+}
 
-  const chromaSum = chroma.reduce((a, b) => a + b, 0);
+/**
+ * 基于 12 平均律音级直方图（Krumhansl-Schmuckler 算法）推断当前演奏/伴奏调性。
+ */
+export function detectKeyFromChroma(rawChroma: number[]): DetectedKeyResult | null {
+  if (rawChroma.length < 12) return null;
+  const chroma = new Array<number>(12);
+  let chromaSum = 0;
+  for (let i = 0; i < 12; i++) {
+    const v = Math.max(0, rawChroma[i] || 0);
+    chroma[i] = v;
+    chromaSum += v;
+  }
   if (chromaSum <= 1e-9) return null;
   for (let i = 0; i < 12; i++) chroma[i] /= chromaSum;
 
