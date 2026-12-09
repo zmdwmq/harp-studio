@@ -20,6 +20,7 @@
 - **版本迭代与 GitHub 同步规范**：
   - **Windows 单端聚焦**：除非用户特殊说明，**不再同步 `harp-studio-mac`（macOS）与 `harp-studio-android`（Android）版本至 GitHub**，二者保持冻结于 `v0.45`。仅维护并推送 Windows 仓库（`harp-studio`）。
   - 主程序功能迭代或修复后，将 `src/core/version.ts`（`APP_VERSION`）、`package.json`、`src-tauri/Cargo.toml` 与 `src-tauri/tauri.conf.json` 同步递增（如 `v0.45 → v0.46`）。
+  - **本地安装包与便携版同步构建**：每次发布新版本并同步 GitHub Release 时，除推送 `main` 与 `v*` 标签外，**必须在本地同步执行 `npm run tauri:build` 与 `npm run tauri:portable`**，确保 `src-tauri/target/release/bundle/nsis/HarpStudio_<version>_x64-setup.exe` 与 `release/HarpStudio_<version>_x64-portable.zip` 更新至最新版本号（切勿遗漏本地构建）。
   - **插件更新例外**：若本次迭代**仅更新内置插件功能**（如 `src/core/pluginSystem.ts` 中的内置插件包或插件自身能力），**只更新对应内置插件的 `version` 字段**，不递增主程序版本号。
 
 ## 3. UI 布局与组件开发铁律
