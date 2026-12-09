@@ -44,7 +44,12 @@ import {
 } from './followAlong/followAlongStorage';
 import { FollowAlongPracticeSettings } from './followAlong/FollowAlongPracticeSettings';
 import { FollowAlongNoteStream } from './followAlong/FollowAlongNoteStream';
-import { JianpuImageImportModal } from './followAlong/JianpuImageImportModal';
+
+const LazyJianpuImageImportModal = React.lazy(() =>
+  import('./followAlong/JianpuImageImportModal').then((m) => ({
+    default: m.JianpuImageImportModal,
+  })),
+);
 
 interface FollowAlongPanelProps {
   tabs: PluginTabSong[];
@@ -1144,9 +1149,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       )}
 
       {showImageImportModal && (
-        <JianpuImageImportModal
-          defaultSongKey={songKey}
-          onImportNotation={(notation, lineCount, importedKey) => {
+        <React.Suspense fallback={null}>
+          <LazyJianpuImageImportModal
+            defaultSongKey={songKey}
+            onImportNotation={(notation, lineCount, importedKey) => {
             setCustomTitle('图片识别简谱');
             setCustomNotation(notation);
             setSongKey(importedKey);
@@ -1185,6 +1191,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           }}
           onClose={() => setShowImageImportModal(false)}
         />
+        </React.Suspense>
       )}
     </section>
   );

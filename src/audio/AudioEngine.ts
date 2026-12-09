@@ -53,6 +53,7 @@ import {
   wasapiSetBufferFrames,
   wasapiSetInputChannelMode,
   wasapiSetMonitorEnabled,
+  wasapiSetMonitorFx,
   wasapiSetMonitorOutputDevice,
   wasapiSetMonitorVolume,
   wasapiSetPreRecordEnabled,
@@ -74,6 +75,7 @@ import {
 } from './Metronome';
 import { estimateBpmFromPcm } from '../core/metronomePresets';
 import { applyNoiseGateToBuffer, applyTrackFadeEnvelope, renderOfflineMix } from './mixRenderer';
+import { LoopbackLatencyResult, measureLoopbackLatencyProbe } from './audioEngineLatencyProbe';
 import {
   InputChannelMode,
   createRecorderWorkletNode,
@@ -190,6 +192,9 @@ export class AudioEngine {
   private activePreset: DspPreset = { ...BUILTIN_DSP_PRESETS.bright_folk };
   private monitorEnabled = false;
   private monitorVolume = 1.0;
+  private monitorEqEnabled = true;
+  private monitorReverbMix = 0.14;
+  private measuredRoundTripMs: number | null = null;
   private backingVolume = 0.75;
   private tempoRate = 1.0;
   private pitchSemitones = 0;
@@ -254,14 +259,19 @@ export class AudioEngine {
     return this.ctx;
   }
 
-  async listInputDevices(): Promise<AudioInputDevice[]> {
-    try {
-      const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      tempStream.getTracks().forEach((t) => t.stop());
-    } catch {
-      // 忽略权限拒绝，仍尝试枚举
+  async listInputDevices(allowPrompt = true): Promise<AudioInputDevice[]> {
+    if (!navigator.mediaDevices?.enumerateDevices) return [];
+    let devices = await navigator.mediaDevices.enumerateDevices();
+    const hasLabels = devices.some((d) => d.kind === 'audioinput' && Boolean(d.label));
+    if (!hasLabels && allowPrompt && navigator.mediaDevices.getUserMedia) {
+      try {
+        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tempStream.getTracks().forEach((t) => t.stop());
+        devices = await navigator.mediaDevices.enumerateDevices();
+      } catch {
+        // 忽略权限拒绝，仍返回已枚举条目
+      }
     }
-    const devices = await navigator.mediaDevices.enumerateDevices();
     return devices
       .filter((d) => d.kind === 'audioinput')
       .map((d, i) => ({
@@ -281,12 +291,28 @@ export class AudioEngine {
       }));
   }
 
-  async setOutputDevice(deviceId: string): Promise<boolean> {
+  async setOutputDevice(
+    deviceId: string,
+    deviceLabel?: string,
+  ): Promise<{ ok: boolean; wasapiFallback: boolean }> {
     let wasapiOk = false;
+    let wasapiFallback = false;
     if (isTauriRuntime()) {
+      let queryName = deviceLabel?.trim() || '';
+      if (!queryName && deviceId && navigator.mediaDevices?.enumerateDevices) {
+        try {
+          const all = await navigator.mediaDevices.enumerateDevices();
+          queryName = all.find((d) => d.kind === 'audiooutput' && d.deviceId === deviceId)?.label ?? '';
+        } catch {
+          // ignore
+        }
+      }
       try {
-        await wasapiSetMonitorOutputDevice(deviceId || undefined);
+        const matched = await wasapiSetMonitorOutputDevice(queryName || undefined);
         wasapiOk = true;
+        if (queryName && !matched) {
+          wasapiFallback = true;
+        }
       } catch {
         // ignore and try WebAudio setSinkId below
       }
@@ -294,12 +320,14 @@ export class AudioEngine {
     const ctx = this.ensureContext() as AudioContext & {
       setSinkId?: (sinkId: string) => Promise<void>;
     };
-    if (typeof ctx.setSinkId !== 'function') return wasapiOk;
+    if (typeof ctx.setSinkId !== 'function') {
+      return { ok: wasapiOk, wasapiFallback };
+    }
     try {
       await ctx.setSinkId(deviceId || '');
-      return true;
+      return { ok: true, wasapiFallback };
     } catch {
-      return wasapiOk;
+      return { ok: wasapiOk, wasapiFallback };
     }
   }
 
@@ -366,19 +394,29 @@ export class AudioEngine {
     return this.inputChannelMode;
   }
 
-  async startMic(deviceId?: string): Promise<void> {
+  async startMic(deviceId?: string, deviceLabel?: string): Promise<void> {
     this.stopMic();
     const ctx = this.ensureContext();
     if (ctx.state === 'suspended') {
       await ctx.resume();
     }
     if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      let queryName = deviceLabel?.trim() || '';
+      if (!queryName && deviceId && navigator.mediaDevices?.enumerateDevices) {
+        try {
+          const all = await navigator.mediaDevices.enumerateDevices();
+          queryName = all.find((d) => d.kind === 'audioinput' && d.deviceId === deviceId)?.label ?? '';
+        } catch {
+          // ignore
+        }
+      }
       await wasapiSetInputChannelMode(this.inputChannelMode);
       await wasapiSetBufferFrames(this.wasapiBufferFrames);
       await wasapiSetPreRecordEnabled(this.preRecordEnabled);
       await wasapiSetMonitorVolume(this.monitorVolume);
+      await wasapiSetMonitorFx(this.monitorEqEnabled, this.monitorReverbMix);
       await wasapiSetMonitorEnabled(this.monitorEnabled);
-      await wasapiStartCapture(deviceId);
+      await wasapiStartCapture(queryName || undefined);
       this.wasapiPollTimer = window.setInterval(() => {
         void wasapiPollMeterFrame()
           .then((frame) => {
@@ -549,6 +587,18 @@ export class AudioEngine {
     return this.monitorVolume;
   }
 
+  setMonitorFx(eqEnabled: boolean, reverbMix: number): void {
+    this.monitorEqEnabled = eqEnabled;
+    this.monitorReverbMix = Math.max(0, Math.min(0.45, reverbMix));
+    if (this.audioBackend === 'wasapi' && isTauriRuntime()) {
+      void wasapiSetMonitorFx(this.monitorEqEnabled, this.monitorReverbMix);
+    }
+  }
+
+  getMeasuredRoundTripMs(): number | null {
+    return this.measuredRoundTripMs;
+  }
+
   setPreRecordEnabled(enabled: boolean): void {
     this.preRecordEnabled = enabled;
     if (!enabled) {
@@ -679,111 +729,26 @@ export class AudioEngine {
    * 录音往返延迟一键校准：
    * 通过扬声器发出 3 次短促脉冲，同时麦克风采集回环信号，计算往返延迟中位数（ms）。
    */
-  async measureLoopbackLatencyMs(): Promise<{
-    ok: boolean;
-    latencyMs?: number;
-    reason?: 'no_mic' | 'no_signal';
-  }> {
-    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
-    if (!useWasapi && (!this.micStream || !this.ctx)) {
-      return { ok: false, reason: 'no_mic' };
+  async measureLoopbackLatencyMs(): Promise<LoopbackLatencyResult> {
+    const res = await measureLoopbackLatencyProbe({
+      useWasapi: this.audioBackend === 'wasapi' && isTauriRuntime(),
+      hasWebAudioMic: Boolean(this.micStream && this.ctx),
+      ensureContext: () => this.ensureContext(),
+      setCalibrating: (active) => {
+        if (active) this.calibratingChunks = [];
+        this.isCalibrating = active;
+      },
+      consumeWebAudioChunks: () => {
+        const chunks = this.calibratingChunks;
+        this.calibratingChunks = [];
+        return chunks;
+      },
+    });
+    if (res.ok && typeof res.latencyMs === 'number') {
+      this.measuredRoundTripMs = res.latencyMs;
+      this.setLatencyCompensationMs(res.latencyMs);
     }
-    const ctx = this.ensureContext();
-    if (ctx.state === 'suspended') {
-      await ctx.resume();
-    }
-
-    this.calibratingChunks = [];
-    this.isCalibrating = true;
-    const t0 = ctx.currentTime + 0.18;
-    const clickOffsetsSec = [0, 0.42, 0.84];
-
-    if (useWasapi) {
-      try {
-        await wasapiStartRecording();
-      } catch {
-        this.isCalibrating = false;
-        return { ok: false, reason: 'no_mic' };
-      }
-    }
-
-    let merged: Float32Array;
-    let sr = ctx.sampleRate;
-
-    try {
-      for (const dt of clickOffsetsSec) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1600, t0 + dt);
-        gain.gain.setValueAtTime(0.001, t0 + dt);
-        gain.gain.linearRampToValueAtTime(0.65, t0 + dt + 0.002);
-        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dt + 0.018);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t0 + dt);
-        osc.stop(t0 + dt + 0.02);
-      }
-
-      await new Promise((resolve) => window.setTimeout(resolve, 1450));
-    } finally {
-      this.isCalibrating = false;
-    }
-
-    if (useWasapi) {
-      try {
-        const payload = await wasapiStopRecording();
-        if (!payload.samples.length || payload.sampleRate <= 0) {
-          return { ok: false, reason: 'no_signal' };
-        }
-        merged = new Float32Array(payload.samples);
-        sr = payload.sampleRate;
-      } catch {
-        return { ok: false, reason: 'no_signal' };
-      }
-    } else {
-      const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
-      if (totalLen === 0) return { ok: false, reason: 'no_signal' };
-      merged = new Float32Array(totalLen);
-      let pos = 0;
-      for (const chunk of this.calibratingChunks) {
-        merged.set(chunk, pos);
-        pos += chunk.length;
-      }
-      this.calibratingChunks = [];
-    }
-
-    const noiseSamples = Math.min(merged.length, Math.floor(sr * 0.12));
-    let noisePeak = 0;
-    for (let i = 0; i < noiseSamples; i++) {
-      const v = Math.abs(merged[i]);
-      if (v > noisePeak) noisePeak = v;
-    }
-    const threshold = Math.max(noisePeak * 3.5, 0.03);
-
-    const measuredList: number[] = [];
-    const searchLen = Math.floor(sr * 0.32);
-    for (const dt of clickOffsetsSec) {
-      const emitIdx = Math.floor((0.18 + dt) * sr);
-      const endIdx = Math.min(merged.length, emitIdx + searchLen);
-      for (let i = emitIdx; i < endIdx; i++) {
-        if (Math.abs(merged[i]) >= threshold) {
-          const delayMs = ((i - emitIdx) / sr) * 1000;
-          if (delayMs >= 4 && delayMs <= 300) {
-            measuredList.push(delayMs);
-          }
-          break;
-        }
-      }
-    }
-
-    if (measuredList.length === 0) {
-      return { ok: false, reason: 'no_signal' };
-    }
-    measuredList.sort((a, b) => a - b);
-    const median = Math.round(measuredList[Math.floor(measuredList.length / 2)]);
-    this.setLatencyCompensationMs(median);
-    return { ok: true, latencyMs: median };
+    return res;
   }
 
   setBackingVolume(vol: number): void {

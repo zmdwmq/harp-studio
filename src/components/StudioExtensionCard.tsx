@@ -3,11 +3,16 @@ import { AudioEngine, BackingTrackInfo, HarpTrackMeta, MeterAndPitchFrame, Metro
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import type { PluginTabSong } from '../core/pluginSystem';
-import { ChromaticMasteryPanel } from './ChromaticMasteryPanel';
-import { EarTrainingPanel } from './EarTrainingPanel';
 import { FollowAlongPanel } from './FollowAlongPanel';
 import { UiMode } from './HeaderBar';
 import { LiveTabTranscriberPanel } from './LiveTabTranscriberPanel';
+
+const ChromaticMasteryPanel = React.lazy(() =>
+  import('./ChromaticMasteryPanel').then((m) => ({ default: m.ChromaticMasteryPanel })),
+);
+const EarTrainingPanel = React.lazy(() =>
+  import('./EarTrainingPanel').then((m) => ({ default: m.EarTrainingPanel })),
+);
 
 export type StudioDockTab = 'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none';
 
@@ -246,7 +251,8 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
 
           {chromaticMasteryPluginEnabled &&
             (studioDockTab === 'chromatic' || studioDockTab === 'all') && (
-              <ChromaticMasteryPanel
+              <React.Suspense fallback={null}>
+                <ChromaticMasteryPanel
                 embedded={studioDockTab !== 'all'}
                 syncedTempo={syncedTempo}
                 harmonicaType={harpType}
@@ -271,11 +277,13 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 onTargetCueChange={onTargetCueChange}
                 onStatusMessage={onStatusMessage}
               />
+              </React.Suspense>
             )}
 
           {earTrainingPluginEnabled &&
             (studioDockTab === 'ear' || studioDockTab === 'all') && (
-              <EarTrainingPanel
+              <React.Suspense fallback={null}>
+                <EarTrainingPanel
                 embedded={studioDockTab !== 'all'}
                 harmonicaType={harpType}
                 harpKey={harpKey}
@@ -287,6 +295,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 onEnsureMic={ensureMic}
                 onStatusMessage={onStatusMessage}
               />
+              </React.Suspense>
             )}
 
           {liveTabTranscriberPluginEnabled && (

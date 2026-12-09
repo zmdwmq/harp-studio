@@ -1,6 +1,14 @@
 import React from 'react';
-import { Activity, RotateCcw, Trash2, X } from 'lucide-react';
+import { Activity, Award, Flame, RotateCcw, Target, Trash2, X } from 'lucide-react';
 import type { AccuracyDailyRecord, HoleDiagnosticStat } from '../core/pluginSystem';
+import { loadPracticePbMap } from './followAlong/followAlongStorage';
+import {
+  DAILY_GOAL_PRESETS,
+  buildWeeklyPracticeReport,
+  loadDailyGoalFrames,
+  loadDetectedKeyUsage,
+  saveDailyGoalFrames,
+} from '../core/practiceSummary';
 
 interface AccuracyTrackerModalProps {
   stats: {
@@ -10,6 +18,7 @@ interface AccuracyTrackerModalProps {
   };
   history: AccuracyDailyRecord[];
   holeStats: HoleDiagnosticStat[];
+  todayMetroBars?: number;
   onResetToday: () => void;
   onClearHistory: () => void;
   onClose: () => void;
@@ -19,11 +28,25 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   stats,
   history,
   holeStats,
+  todayMetroBars = 0,
   onResetToday,
   onClearHistory,
   onClose,
 }) => {
   const recentHistory = history.slice(-7);
+  const [dailyGoalFrames, setDailyGoalFrames] = React.useState<number>(() => loadDailyGoalFrames());
+  const weeklyReport = React.useMemo(
+    () =>
+      buildWeeklyPracticeReport({
+        history,
+        todayFrames: stats.totalFrames,
+        dailyGoalFrames,
+        pbMap: loadPracticePbMap(),
+        todayMetroBars,
+        detectedKeys: loadDetectedKeyUsage(),
+      }),
+    [history, stats.totalFrames, dailyGoalFrames, todayMetroBars],
+  );
 
   return (
     <div
@@ -49,8 +72,8 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
         </div>
 
         <div className="max-h-[75vh] space-y-4 overflow-y-auto p-5 text-xs">
-          {/* 今日概览 */}
-          <div className="grid grid-cols-3 gap-3">
+          {/* 今日概览与连续打卡 */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
               <div className="text-[11px] text-slate-400">今日准音率 (±10¢)</div>
               <div className="mt-1 font-mono text-2xl font-extrabold text-emerald-400">
@@ -65,12 +88,119 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
               </div>
             </div>
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
-              <div className="text-[11px] text-slate-400">累计练琴打卡</div>
+              <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                <Flame className="h-3.5 w-3.5 text-orange-400" />
+                连续打卡
+              </div>
+              <div className="mt-1 font-mono text-2xl font-extrabold text-orange-300">
+                {weeklyReport.streak.currentStreak}
+                <span className="ml-1 text-xs font-normal text-slate-500">
+                  天 (最长 {weeklyReport.streak.longestStreak})
+                </span>
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
+              <div className="text-[11px] text-slate-400">累计练琴天数</div>
               <div className="mt-1 font-mono text-2xl font-extrabold text-amber-300">
                 {history.length}
                 <span className="ml-1 text-xs font-normal text-slate-500">天</span>
               </div>
             </div>
+          </div>
+
+          {/* 每日练琴目标 */}
+          <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-200">
+                <Target className="h-3.5 w-3.5 text-sky-400" />
+                <span>
+                  每日练琴目标 ({stats.totalFrames} / {dailyGoalFrames} 帧 ·{' '}
+                  <span className={weeklyReport.todayGoalPct >= 100 ? 'text-emerald-400' : 'text-sky-300'}>
+                    {weeklyReport.todayGoalPct >= 100 ? '今日已达标 ✓' : `${weeklyReport.todayGoalPct}%`}
+                  </span>
+                  )
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                {DAILY_GOAL_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setDailyGoalFrames(preset);
+                      saveDailyGoalFrames(preset);
+                    }}
+                    className={`rounded px-2 py-0.5 font-mono text-[10px] transition ${
+                      dailyGoalFrames === preset
+                        ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold'
+                        : 'bg-[#141821] text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {preset}帧
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#141821]">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  weeklyReport.todayGoalPct >= 100 ? 'bg-emerald-400' : 'bg-sky-400'
+                }`}
+                style={{ width: `${weeklyReport.todayGoalPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* 每周练习报告汇总 */}
+          <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-200">
+                <Award className="h-3.5 w-3.5 text-amber-400" />
+                <span>每周练习报告（近 7 天综合复盘）</span>
+              </div>
+              <span className="font-mono text-[11px] text-emerald-300">
+                周活跃 {weeklyReport.activeDays}/7 天
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-[11px]">
+              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
+                <div className="text-slate-400">本周准音率</div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300">
+                  {weeklyReport.weeklyAccuracyPct}%
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
+                <div className="text-slate-400">本周总采样</div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-sky-300">
+                  {weeklyReport.weeklyFrames} 帧
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
+                <div className="text-slate-400">跟吹曲库/均分</div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-amber-300">
+                  {weeklyReport.followAlongSongs} 首 / {weeklyReport.followAlongBestAvg} 分
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
+                <div className="text-slate-400">今日节拍小节</div>
+                <div className="mt-0.5 font-mono text-sm font-bold text-violet-300">
+                  {weeklyReport.todayMetroBars} 小节
+                </div>
+              </div>
+            </div>
+            {weeklyReport.topDetectedKeys.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                <span className="text-slate-400">近期常吹调性:</span>
+                {weeklyReport.topDetectedKeys.map((k) => (
+                  <span
+                    key={k.label}
+                    className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300"
+                  >
+                    {k.label} ({k.count}次)
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 近期趋势 */}

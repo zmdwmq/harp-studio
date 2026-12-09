@@ -161,9 +161,14 @@ export async function wasapiSetMonitorVolume(volume: number): Promise<void> {
   await invoke<void>('audio_set_monitor_volume', { volume });
 }
 
-export async function wasapiSetMonitorOutputDevice(deviceName?: string): Promise<void> {
-  if (!isTauriRuntime()) return;
-  await invoke<void>('audio_set_monitor_output_device', {
+export async function wasapiSetMonitorOutputDevice(deviceName?: string): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return invoke<boolean>('audio_set_monitor_output_device', {
     deviceName: deviceName || null,
   });
+}
+
+export async function wasapiSetMonitorFx(eqEnabled: boolean, reverbMix: number): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('audio_set_monitor_fx', { eqEnabled, reverbMix });
 }

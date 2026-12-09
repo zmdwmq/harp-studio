@@ -149,6 +149,8 @@ pub struct WasapiEngine {
     monitor_output_device: Mutex<Option<String>>,
     monitor_enabled: Arc<AtomicBool>,
     monitor_gain_bits: Arc<AtomicU32>,
+    monitor_eq_enabled: Arc<AtomicBool>,
+    monitor_reverb_mix_bits: Arc<AtomicU32>,
     channel_mode: Arc<AtomicU8>,
     buffer_frames: AtomicU32,
     pre_record_enabled: Arc<AtomicBool>,
@@ -164,6 +166,8 @@ impl Default for WasapiEngine {
             monitor_output_device: Mutex::new(None),
             monitor_enabled: Arc::new(AtomicBool::new(false)),
             monitor_gain_bits: Arc::new(AtomicU32::new(1.0f32.to_bits())),
+            monitor_eq_enabled: Arc::new(AtomicBool::new(true)),
+            monitor_reverb_mix_bits: Arc::new(AtomicU32::new(0.14f32.to_bits())),
             channel_mode: Arc::new(AtomicU8::new(0)),
             buffer_frames: AtomicU32::new(0),
             pre_record_enabled: Arc::new(AtomicBool::new(false)),
@@ -211,16 +215,13 @@ impl WasapiEngine {
 
         let host = cpal::default_host();
         let device = if let Some(ref target) = device_name {
-            let mut found = None;
-            if let Ok(devs) = host.input_devices() {
-                for d in devs {
-                    if d.name().ok().as_deref() == Some(target.as_str()) {
-                        found = Some(d);
-                        break;
-                    }
-                }
+            let norm = normalize_device_query(target);
+            if norm.is_empty() {
+                host.default_input_device()
+            } else {
+                find_best_matching_device(host.input_devices().ok(), &norm)
+                    .or_else(|| host.default_input_device())
             }
-            found.or_else(|| host.default_input_device())
         } else {
             host.default_input_device()
         }
@@ -436,11 +437,33 @@ impl WasapiEngine {
             .store(clamped.to_bits(), Ordering::Relaxed);
     }
 
-    pub fn set_monitor_output_device(&self, device_name: Option<String>) -> Result<(), String> {
+    pub fn set_monitor_fx(&self, eq_enabled: bool, reverb_mix: f32) {
+        self.monitor_eq_enabled
+            .store(eq_enabled, Ordering::Relaxed);
+        let clamped = reverb_mix.clamp(0.0, 0.45);
+        self.monitor_reverb_mix_bits
+            .store(clamped.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn set_monitor_output_device(&self, device_name: Option<String>) -> Result<bool, String> {
+        let host = cpal::default_host();
+        let (resolved_name, matched) = match device_name {
+            Some(ref raw) => {
+                let norm = normalize_device_query(raw);
+                if norm.is_empty() {
+                    (None, true)
+                } else if let Some(dev) = find_best_matching_device(host.output_devices().ok(), &norm) {
+                    (dev.name().ok(), true)
+                } else {
+                    (None, false)
+                }
+            }
+            None => (None, true),
+        };
         *self
             .monitor_output_device
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = device_name;
+            .unwrap_or_else(|e| e.into_inner()) = resolved_name;
         if self.monitor_enabled.load(Ordering::Relaxed) {
             let shared = self
                 .capture_shared
@@ -451,7 +474,7 @@ impl WasapiEngine {
                 self.start_monitor_output(s)?;
             }
         }
-        Ok(())
+        Ok(matched)
     }
 
     fn stop_monitor_output(&self) {
@@ -484,16 +507,13 @@ impl WasapiEngine {
             .unwrap_or_else(|e| e.into_inner())
             .clone();
         let device = if let Some(ref target) = target_name {
-            let mut found = None;
-            if let Ok(devs) = host.output_devices() {
-                for d in devs {
-                    if d.name().ok().as_deref() == Some(target.as_str()) {
-                        found = Some(d);
-                        break;
-                    }
-                }
+            let norm = normalize_device_query(target);
+            if norm.is_empty() {
+                host.default_output_device()
+            } else {
+                find_best_matching_device(host.output_devices().ok(), &norm)
+                    .or_else(|| host.default_output_device())
             }
-            found.or_else(|| host.default_output_device())
         } else {
             host.default_output_device()
         }
@@ -516,6 +536,8 @@ impl WasapiEngine {
         let stop_flag = Arc::new(AtomicBool::new(false));
         let stop_flag_thread = Arc::clone(&stop_flag);
         let gain_bits = Arc::clone(&self.monitor_gain_bits);
+        let eq_flag = Arc::clone(&self.monitor_eq_enabled);
+        let reverb_bits = Arc::clone(&self.monitor_reverb_mix_bits);
         let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), String>>();
 
         let handle = thread::spawn(move || {
@@ -528,12 +550,15 @@ impl WasapiEngine {
                 curr: 0.0,
                 initialized: false,
                 max_keep_samples: ((in_sr as usize) / 25).max((req_frames as usize).max(256) * 2),
+                gain_bits: Arc::clone(&gain_bits),
+                eq_flag: Arc::clone(&eq_flag),
+                reverb_bits: Arc::clone(&reverb_bits),
+                dsp: MonitorDspState::new(out_sr),
             };
 
             let build_for_cfg = |cfg: &cpal::StreamConfig, st: &mut MonitorResampleState| {
-                let mut local_state = *st;
+                let mut local_state = st.clone();
                 let shared_cb = Arc::clone(&shared);
-                let gain_cb = Arc::clone(&gain_bits);
                 match sample_format {
                     cpal::SampleFormat::F32 => device.build_output_stream(
                         cfg,
@@ -542,7 +567,6 @@ impl WasapiEngine {
                                 data,
                                 channels,
                                 &shared_cb,
-                                &gain_cb,
                                 &mut local_state,
                                 |v| v,
                             );
@@ -557,7 +581,6 @@ impl WasapiEngine {
                                 data,
                                 channels,
                                 &shared_cb,
-                                &gain_cb,
                                 &mut local_state,
                                 |v| (v * i16::MAX as f32) as i16,
                             );
@@ -572,7 +595,6 @@ impl WasapiEngine {
                                 data,
                                 channels,
                                 &shared_cb,
-                                &gain_cb,
                                 &mut local_state,
                                 |v| ((v * 0.5 + 0.5) * u16::MAX as f32) as u16,
                             );
@@ -891,7 +913,104 @@ fn push_mono_samples<T: Copy>(
     }
 }
 
-#[derive(Clone, Copy)]
+/// 预分配的零堆分配实时耳返 DSP（90Hz 高通防喷 + 轻微清晰度提升 + 4-Comb/2-Allpass 房间短混响）
+#[derive(Clone)]
+struct MonitorDspState {
+    hp_alpha: f32,
+    hp_prev_in: f32,
+    hp_prev_out: f32,
+    pres_lp_alpha: f32,
+    pres_lp_prev: f32,
+    comb_bufs: [Vec<f32>; 4],
+    comb_idx: [usize; 4],
+    comb_lp: [f32; 4],
+    ap_bufs: [Vec<f32>; 2],
+    ap_idx: [usize; 2],
+}
+
+impl MonitorDspState {
+    fn new(sample_rate: u32) -> Self {
+        let sr = sample_rate.max(8000) as f32;
+        let rc_hp = 1.0 / (2.0 * PI * 90.0);
+        let dt = 1.0 / sr;
+        let hp_alpha = rc_hp / (rc_hp + dt);
+
+        let rc_pres = 1.0 / (2.0 * PI * 1800.0);
+        let pres_lp_alpha = dt / (rc_pres + dt);
+
+        let scale = sr / 48_000.0;
+        let comb_lens = [
+            ((823.0 * scale) as usize).max(32),
+            ((997.0 * scale) as usize).max(32),
+            ((1213.0 * scale) as usize).max(32),
+            ((1451.0 * scale) as usize).max(32),
+        ];
+        let ap_lens = [
+            ((211.0 * scale) as usize).max(16),
+            ((307.0 * scale) as usize).max(16),
+        ];
+
+        Self {
+            hp_alpha,
+            hp_prev_in: 0.0,
+            hp_prev_out: 0.0,
+            pres_lp_alpha,
+            pres_lp_prev: 0.0,
+            comb_bufs: [
+                vec![0.0; comb_lens[0]],
+                vec![0.0; comb_lens[1]],
+                vec![0.0; comb_lens[2]],
+                vec![0.0; comb_lens[3]],
+            ],
+            comb_idx: [0; 4],
+            comb_lp: [0.0; 4],
+            ap_bufs: [vec![0.0; ap_lens[0]], vec![0.0; ap_lens[1]]],
+            ap_idx: [0; 2],
+        }
+    }
+
+    #[inline]
+    fn process_sample(&mut self, input: f32, eq_enabled: bool, reverb_mix: f32) -> f32 {
+        let mut sig = input;
+        if eq_enabled {
+            let hp = self.hp_alpha * (self.hp_prev_out + sig - self.hp_prev_in);
+            self.hp_prev_in = sig;
+            self.hp_prev_out = hp;
+            self.pres_lp_prev += self.pres_lp_alpha * (hp - self.pres_lp_prev);
+            sig = hp + 0.16 * (hp - self.pres_lp_prev);
+        }
+
+        if reverb_mix <= 0.001 {
+            return sig;
+        }
+
+        let mut wet = 0.0f32;
+        for c in 0..4 {
+            let idx = self.comb_idx[c];
+            let buf = &mut self.comb_bufs[c];
+            let delayed = buf[idx];
+            self.comb_lp[c] = delayed * 0.72 + self.comb_lp[c] * 0.28;
+            buf[idx] = sig * 0.25 + self.comb_lp[c] * 0.72;
+            self.comb_idx[c] = if idx + 1 >= buf.len() { 0 } else { idx + 1 };
+            wet += delayed;
+        }
+        wet *= 0.28;
+
+        for a in 0..2 {
+            let idx = self.ap_idx[a];
+            let buf = &mut self.ap_bufs[a];
+            let buf_out = buf[idx];
+            let next_in = wet + buf_out * 0.5;
+            buf[idx] = next_in;
+            self.ap_idx[a] = if idx + 1 >= buf.len() { 0 } else { idx + 1 };
+            wet = buf_out - wet * 0.5;
+        }
+
+        sig * (1.0 - reverb_mix * 0.45) + wet * reverb_mix
+    }
+}
+
+#[derive(Clone)]
 struct MonitorResampleState {
     in_sr: u32,
     out_sr: u32,
@@ -900,24 +1019,30 @@ struct MonitorResampleState {
     curr: f32,
     initialized: bool,
     max_keep_samples: usize,
+    gain_bits: Arc<AtomicU32>,
+    eq_flag: Arc<AtomicBool>,
+    reverb_bits: Arc<AtomicU32>,
+    dsp: MonitorDspState,
 }
 
 fn write_monitor_output<T: Copy>(
     data: &mut [T],
     channels: usize,
     shared: &CaptureShared,
-    gain_bits: &AtomicU32,
     state: &mut MonitorResampleState,
     convert: impl Fn(f32) -> T,
 ) {
     shared.monitor_ring.skip_to_max(state.max_keep_samples);
-    let gain = f32::from_bits(gain_bits.load(Ordering::Relaxed));
+    let gain = f32::from_bits(state.gain_bits.load(Ordering::Relaxed));
+    let eq_enabled = state.eq_flag.load(Ordering::Relaxed);
+    let reverb_mix = f32::from_bits(state.reverb_bits.load(Ordering::Relaxed));
     let ch = channels.max(1);
 
     if state.in_sr == state.out_sr {
         for frame in data.chunks_mut(ch) {
-            let s = shared.monitor_ring.pop().unwrap_or(0.0);
-            let out = convert((s * gain).clamp(-0.98, 0.98));
+            let raw = shared.monitor_ring.pop().unwrap_or(0.0);
+            let proc_s = state.dsp.process_sample(raw, eq_enabled, reverb_mix);
+            let out = convert((proc_s * gain).clamp(-0.98, 0.98));
             for slot in frame.iter_mut() {
                 *slot = out;
             }
@@ -940,9 +1065,195 @@ fn write_monitor_output<T: Copy>(
         let frac = state.pos as f32;
         let interp = state.prev + (state.curr - state.prev) * frac;
         state.pos += step;
-        let out = convert((interp * gain).clamp(-0.98, 0.98));
+        let proc_s = state.dsp.process_sample(interp, eq_enabled, reverb_mix);
+        let out = convert((proc_s * gain).clamp(-0.98, 0.98));
         for slot in frame.iter_mut() {
             *slot = out;
         }
+    }
+}
+
+/// 标准化浏览器 / WebView2 传入的设备名称（剥离 "Default - " / "Communications - " 等前缀）
+fn normalize_device_query(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let lower = trimmed.to_lowercase();
+    if lower == "default" || lower == "communications" {
+        return String::new();
+    }
+    for prefix in ["default - ", "communications - ", "默认 - ", "通信 - "] {
+        if let Some(rest) = lower.strip_prefix(prefix) {
+            return rest.trim().to_string();
+        }
+    }
+    lower
+}
+
+/// 在 cpal 设备列表中按「忽略大小写精确匹配 > 包含匹配」查找最佳设备
+fn find_best_matching_device<I>(devices: Option<I>, target_norm: &str) -> Option<cpal::Device>
+where
+    I: IntoIterator<Item = cpal::Device>,
+{
+    let devs = devices?;
+    let mut best_contains: Option<cpal::Device> = None;
+    for dev in devs {
+        let Ok(name) = dev.name() else {
+            continue;
+        };
+        let name_lower = name.trim().to_lowercase();
+        if name_lower == target_norm {
+            return Some(dev);
+        }
+        if best_contains.is_none()
+            && (name_lower.contains(target_norm) || target_norm.contains(&name_lower))
+        {
+            best_contains = Some(dev);
+        }
+    }
+    best_contains
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_test_shared(sample_rate: u32) -> CaptureShared {
+        CaptureShared {
+            ring: Mutex::new(VecDeque::with_capacity(RING_CAPACITY)),
+            rec_ring: SpscRing::new(64),
+            monitor_ring: SpscRing::new(1024),
+            pre_buffer: Mutex::new(VecDeque::new()),
+            recorded_samples: Mutex::new(Vec::new()),
+            sample_rate,
+            stop_flag: AtomicBool::new(false),
+            recording: AtomicBool::new(false),
+            pre_record_enabled: Arc::new(AtomicBool::new(false)),
+            monitor_enabled: Arc::new(AtomicBool::new(true)),
+            channel_mode: Arc::new(AtomicU8::new(0)),
+        }
+    }
+
+    #[test]
+    fn spsc_ring_fifo_wrap_and_skip_to_max() {
+        let ring = SpscRing::new(8);
+        for i in 1..=8 {
+            ring.push(i as f32);
+        }
+        // Buffer full (capacity = 8), 9th item is dropped rather than blocking
+        ring.push(99.0);
+        assert_eq!(ring.pop(), Some(1.0));
+        assert_eq!(ring.pop(), Some(2.0));
+
+        // Wrap around
+        ring.push(9.0);
+        ring.push(10.0);
+        let mut drained = Vec::new();
+        ring.drain_into(&mut drained);
+        assert_eq!(drained, vec![3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]);
+        assert!(ring.is_empty());
+
+        // skip_to_max trims oldest stale samples
+        for i in 1..=6 {
+            ring.push(i as f32);
+        }
+        ring.skip_to_max(2);
+        assert_eq!(ring.pop(), Some(5.0));
+        assert_eq!(ring.pop(), Some(6.0));
+        assert_eq!(ring.pop(), None);
+    }
+
+    #[test]
+    fn normalize_device_query_strips_browser_prefixes() {
+        assert_eq!(normalize_device_query(""), "");
+        assert_eq!(normalize_device_query("Default"), "");
+        assert_eq!(normalize_device_query("Communications"), "");
+        assert_eq!(
+            normalize_device_query("Default - Headphones (Realtek Audio)"),
+            "headphones (realtek audio)"
+        );
+        assert_eq!(
+            normalize_device_query("默认 - 扬声器 (Yamaha AG06MK2)"),
+            "扬声器 (yamaha ag06mk2)"
+        );
+    }
+
+    #[test]
+    fn write_monitor_output_passthrough_gain_clamp_and_resample() {
+        let shared = make_test_shared(48_000);
+        shared.monitor_ring.push(0.25);
+        shared.monitor_ring.push(0.90);
+        let gain_bits = Arc::new(AtomicU32::new(1.5f32.to_bits()));
+        let eq_off = Arc::new(AtomicBool::new(false));
+        let rev_zero = Arc::new(AtomicU32::new(0.0f32.to_bits()));
+        let mut state = MonitorResampleState {
+            in_sr: 48_000,
+            out_sr: 48_000,
+            pos: 0.0,
+            prev: 0.0,
+            curr: 0.0,
+            initialized: false,
+            max_keep_samples: 512,
+            gain_bits,
+            eq_flag: Arc::clone(&eq_off),
+            reverb_bits: Arc::clone(&rev_zero),
+            dsp: MonitorDspState::new(48_000),
+        };
+        let mut out = vec![0.0f32; 6]; // 3 stereo frames
+        write_monitor_output(&mut out, 2, &shared, &mut state, |v| v);
+        assert!((out[0] - 0.375).abs() < 1e-6);
+        assert_eq!(out[0], out[1]);
+        // 0.90 * 1.5 = 1.35 -> clamped to 0.98
+        assert!((out[2] - 0.98).abs() < 1e-6);
+        // Underrun outputs silence 0.0
+        assert_eq!(out[4], 0.0);
+
+        // Resampling 48k -> 24k (step = 2.0) consumes ~2 samples per output frame
+        for i in 0..10 {
+            shared.monitor_ring.push(i as f32 * 0.1);
+        }
+        let gain_unity = Arc::new(AtomicU32::new(1.0f32.to_bits()));
+        let mut resamp_state = MonitorResampleState {
+            in_sr: 48_000,
+            out_sr: 24_000,
+            pos: 0.0,
+            prev: 0.0,
+            curr: 0.0,
+            initialized: false,
+            max_keep_samples: 512,
+            gain_bits: gain_unity,
+            eq_flag: eq_off,
+            reverb_bits: rev_zero,
+            dsp: MonitorDspState::new(24_000),
+        };
+        let mut out_rs = vec![0.0f32; 4]; // 4 mono frames
+        write_monitor_output(&mut out_rs, 1, &shared, &mut resamp_state, |v| v);
+        assert!((out_rs[0] - 0.0).abs() < 1e-6);
+        assert!((out_rs[1] - 0.2).abs() < 1e-6);
+        assert!((out_rs[2] - 0.4).abs() < 1e-6);
+        assert!((out_rs[3] - 0.6).abs() < 1e-6);
+    }
+
+    #[test]
+    fn monitor_dsp_attenuates_dc_and_generates_clean_reverb_tail() {
+        let mut dsp = MonitorDspState::new(48_000);
+        let mut dc_out = 0.0f32;
+        for _ in 0..4800 {
+            dc_out = dsp.process_sample(0.5, true, 0.0);
+        }
+        assert!(dc_out.abs() < 0.01);
+
+        let mut dsp_rev = MonitorDspState::new(48_000);
+        let mut tail_energy = 0.0f32;
+        for i in 0..3000 {
+            let inp = if i == 0 { 0.8 } else { 0.0 };
+            let y = dsp_rev.process_sample(inp, true, 0.25);
+            assert!(y.is_finite());
+            if i > 800 {
+                tail_energy += y * y;
+            }
+        }
+        assert!(tail_energy > 1e-5);
     }
 }

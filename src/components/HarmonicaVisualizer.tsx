@@ -21,6 +21,7 @@ import {
 
 import { I18nDict } from '../core/i18n';
 import { DetectedKeyResult, detectKeyFromChroma } from '../core/keyDetector';
+import { recordDetectedKeyUsage } from '../core/practiceSummary';
 import type { UiMode } from './HeaderBar';
 import { PitchTrajectoryPanel, StageWaveMode } from './visualizer/PitchTrajectoryPanel';
 import { ReedTunerPanel } from './visualizer/ReedTunerPanel';
@@ -259,6 +260,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   // 实时演奏调性推断（基于音级直方图衰减累计）
   const chromaHistRef = React.useRef<number[]>(new Array(12).fill(0));
   const chromaHitsRef = React.useRef<number>(0);
+  const lastLoggedKeyRef = React.useRef<string>('');
   const [liveDetectedKey, setLiveDetectedKey] = React.useState<DetectedKeyResult | null>(null);
 
   React.useEffect(() => {
@@ -272,6 +274,11 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
       const res = detectKeyFromChroma(hist);
       if (res && res.confidence >= 0.42) {
         setLiveDetectedKey(res);
+        const keySig = `${res.key}-${res.mode}`;
+        if (res.confidence >= 0.5 && keySig !== lastLoggedKeyRef.current) {
+          lastLoggedKeyRef.current = keySig;
+          recordDetectedKeyUsage(res.key, res.mode);
+        }
       }
     }
   }, [match, pitchHz]);

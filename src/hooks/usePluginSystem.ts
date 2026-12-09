@@ -12,6 +12,7 @@ import {
   PluginRegistryEntry,
   createAccuracyTrackerPlugin,
   evaluatePluginScript,
+  evaluatePluginScriptAsync,
   parseJsonPlugin,
   serializePluginToJson,
 } from '../core/pluginSystem';
@@ -33,6 +34,7 @@ function loadBuiltinPluginStates(): Record<string, boolean> {
 }
 
 export function usePluginSystem(setStatusMsg: (msg: string) => void) {
+  const deferredUserScriptsRef = React.useRef<{ id: string; code: string; enabled: boolean }[]>([]);
   const pluginManagerRef = React.useRef<PluginManager | null>(null);
   const accuracyTrackerRef = React.useRef<ReturnType<typeof createAccuracyTrackerPlugin> | null>(null);
   const [showAccuracyDashboard, setShowAccuracyDashboard] = React.useState(false);
@@ -71,8 +73,14 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
               const p = evaluatePluginScript(item.code);
               pm.register(p, item.enabled);
               userPluginScriptsRef.current.push({ id: p.id, code: item.code });
-            } catch {
-              // ignore broken user script
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              if (
+                err instanceof EvalError ||
+                /unsafe-eval|Content Security Policy|Refused to evaluate/i.test(msg)
+              ) {
+                deferredUserScriptsRef.current.push(item);
+              }
             }
           }
         }
@@ -190,9 +198,29 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     }
   }, [pluginManager]);
 
+  React.useEffect(() => {
+    const pending = deferredUserScriptsRef.current;
+    if (pending.length === 0) return;
+    deferredUserScriptsRef.current = [];
+    void (async () => {
+      for (const item of pending) {
+        try {
+          const p = await evaluatePluginScriptAsync(item.code);
+          pluginManager.register(p, item.enabled);
+          userPluginScriptsRef.current = [
+            ...userPluginScriptsRef.current.filter((u) => u.id !== p.id),
+            { id: p.id, code: item.code },
+          ];
+        } catch {
+          // ignore broken or blocked user script
+        }
+      }
+    })();
+  }, [pluginManager]);
+
   const handleInstallPluginScript = React.useCallback(
-    (code: string) => {
-      const plugin = evaluatePluginScript(code);
+    async (code: string) => {
+      const plugin = await evaluatePluginScriptAsync(code);
       pluginManager.register(plugin, true);
       userPluginScriptsRef.current = [
         ...userPluginScriptsRef.current.filter((u) => u.id !== plugin.id),

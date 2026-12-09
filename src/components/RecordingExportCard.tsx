@@ -53,6 +53,9 @@ interface RecordingExportCardProps {
   monitorEnabled?: boolean;
   monitorVolume?: number;
   onChangeMonitorVolume?: (v: number) => void;
+  monitorFxMode?: 'dry' | 'warm' | 'hall';
+  onChangeMonitorFxMode?: (mode: 'dry' | 'warm' | 'hall') => void;
+  measuredLatencyMs?: number | null;
   isGainChecking?: boolean;
   gainCheckHint?: string | null;
   onRunGainCheck?: () => void;
@@ -107,6 +110,9 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   monitorEnabled = false,
   monitorVolume = 1.0,
   onChangeMonitorVolume,
+  monitorFxMode = 'hall',
+  onChangeMonitorFxMode,
+  measuredLatencyMs = null,
   isGainChecking = false,
   gainCheckHint = null,
   onRunGainCheck,
@@ -157,7 +163,11 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       {uiMode === 'advanced' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-[11px]">
           <span className="font-mono text-slate-400">
-            校准 {latencyCompensationMs}ms · 降噪门{' '}
+            校准 {latencyCompensationMs}ms
+            {typeof measuredLatencyMs === 'number' && (
+              <span className="ml-1 text-sky-300">(实测 {measuredLatencyMs}ms)</span>
+            )}{' '}
+            · 降噪门{' '}
             {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
             <span className={loudnessNormalize ? 'text-emerald-400' : 'text-slate-500'}>
               {loudnessNormalize ? '-14 LUFS' : '原响度'}
@@ -310,24 +320,66 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
           )}
 
           {onChangeMonitorVolume && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
-              <span className="text-slate-400">
-                Cue 监听音量 {monitorEnabled ? '' : '(耳返已关)'}
-              </span>
-              <div className="flex items-center gap-2">
-                <input
-                  type="range"
-                  min={0}
-                  max={1.5}
-                  step={0.05}
-                  value={monitorVolume}
-                  onChange={(e) => onChangeMonitorVolume(Number(e.target.value))}
-                  className="w-24"
-                />
-                <span className="min-w-[38px] text-right font-mono text-[11px] text-slate-400">
-                  {Math.round(monitorVolume * 100)}%
+            <div className="space-y-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-slate-400">
+                  Cue 监听音量 {monitorEnabled ? '' : '(耳返已关)'}
                 </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    value={monitorVolume}
+                    onChange={(e) => onChangeMonitorVolume(Number(e.target.value))}
+                    className="w-24"
+                  />
+                  <span className="min-w-[38px] text-right font-mono text-[11px] text-slate-400">
+                    {Math.round(monitorVolume * 100)}%
+                  </span>
+                </div>
               </div>
+              {onChangeMonitorFxMode && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-1.5 text-[11px]">
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500">耳返润色:</span>
+                    {(
+                      [
+                        { id: 'dry', label: '纯干声' },
+                        { id: 'warm', label: '防喷清晰' },
+                        { id: 'hall', label: '短混响' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onChangeMonitorFxMode(opt.id)}
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
+                          monitorFxMode === opt.id
+                            ? 'bg-sky-500/20 text-sky-300'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onCalibrateLatency}
+                    disabled={isCalibrating || isRecording || countInBeat !== null}
+                    title="播放探测脉冲并实测硬件+驱动真实往返延迟"
+                    className="rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300 hover:bg-sky-500/20 disabled:opacity-40 transition"
+                  >
+                    {isCalibrating
+                      ? '测延迟中...'
+                      : typeof measuredLatencyMs === 'number'
+                        ? `实测往返 ${measuredLatencyMs}ms (重测)`
+                        : '实测往返延迟'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -192,14 +192,105 @@ export class PluginManager {
   }
 }
 
-/** 从用户脚本字符串安全加载插件对象（支持 export / return 形式） */
-export function evaluatePluginScript(code: string): HarpStudioPlugin {
-  const fn = new Function(`"use strict"; ${code}`);
-  const result = fn();
-  if (!result || typeof result !== 'object' || !result.id || !result.name) {
+const MAX_PLUGIN_SCRIPT_BYTES = 64 * 1024;
+const SHADOWED_GLOBALS = [
+  'window',
+  'globalThis',
+  'self',
+  'document',
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'localStorage',
+  'sessionStorage',
+  'navigator',
+  '__TAURI__',
+  '__TAURI_INTERNALS__',
+] as const;
+
+const FORBIDDEN_SCRIPT_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
+  {
+    pattern: /\b(__TAURI__|__TAURI_INTERNALS__|__TAURI_IPC__)\b/,
+    reason: '禁止插件脚本直接访问 Tauri 原生 IPC 接口',
+  },
+  {
+    pattern: /\b(localStorage|sessionStorage|indexedDB)\b/,
+    reason: '禁止插件脚本直接读写浏览器本地存储',
+  },
+  {
+    pattern: /\b(XMLHttpRequest|WebSocket|EventSource|importScripts)\b|\bfetch\s*\(/,
+    reason: '禁止插件脚本发起网络请求',
+  },
+  {
+    pattern: /\b(eval|Function)\s*\(|\bimport\s*\(/,
+    reason: '禁止插件脚本动态执行外部代码或动态导入',
+  },
+  {
+    pattern: /\bdocument\s*\.\s*(cookie|write|createElement)\b|\bwindow\s*\.\s*(open|location|top|parent)\b/,
+    reason: '禁止插件脚本操作宿主页面 DOM 或跳转窗口',
+  },
+];
+
+/** 静态检查用户 JS 插件脚本，拦截明显的网络/IPC/存储/DOM 逃逸调用 */
+export function validatePluginScriptCode(code: string): void {
+  if (!code || !code.trim()) {
+    throw new Error('插件脚本不能为空');
+  }
+  if (code.length > MAX_PLUGIN_SCRIPT_BYTES) {
+    throw new Error('插件脚本体积超过 64KB 上限');
+  }
+  for (const rule of FORBIDDEN_SCRIPT_PATTERNS) {
+    if (rule.pattern.test(code)) {
+      throw new Error(`安全拦截：${rule.reason}`);
+    }
+  }
+}
+
+function assertValidPluginObject(result: unknown): HarpStudioPlugin {
+  if (!result || typeof result !== 'object') {
     throw new Error('插件必须返回包含 id 和 name 的对象');
   }
-  return result as HarpStudioPlugin;
+  const obj = result as Partial<HarpStudioPlugin>;
+  if (!obj.id || !obj.name) {
+    throw new Error('插件必须返回包含 id 和 name 的对象');
+  }
+  return obj as HarpStudioPlugin;
+}
+
+/** 从用户脚本字符串安全加载插件对象（屏蔽敏感宿主全局对象） */
+export function evaluatePluginScript(code: string): HarpStudioPlugin {
+  validatePluginScriptCode(code);
+  const fn = new Function(...SHADOWED_GLOBALS, `"use strict";\n${code}`);
+  const result = fn(...SHADOWED_GLOBALS.map(() => undefined));
+  return assertValidPluginObject(result);
+}
+
+/**
+ * 异步加载用户 JS 插件：优先同步执行，若在严格 CSP（禁止 unsafe-eval）环境下被拦截，
+ * 自动回退为受限全局遮蔽的 blob: ES 模块加载并立即释放 Blob URL。
+ */
+export async function evaluatePluginScriptAsync(code: string): Promise<HarpStudioPlugin> {
+  validatePluginScriptCode(code);
+  try {
+    return evaluatePluginScript(code);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isCspEvalBlocked =
+      err instanceof EvalError || /unsafe-eval|Content Security Policy|Refused to evaluate/i.test(msg);
+    if (!isCspEvalBlocked || typeof Blob === 'undefined' || typeof URL === 'undefined') {
+      throw err;
+    }
+    const params = SHADOWED_GLOBALS.join(', ');
+    const args = SHADOWED_GLOBALS.map(() => 'undefined').join(', ');
+    const moduleSource = `export default (function(${params}) {\n"use strict";\n${code}\n})(${args});`;
+    const blobUrl = URL.createObjectURL(new Blob([moduleSource], { type: 'text/javascript' }));
+    try {
+      const mod = (await import(/* @vite-ignore */ blobUrl)) as { default?: unknown };
+      return assertValidPluginObject(mod.default);
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+  }
 }
 
 /** 内置示例插件 1：进阶口琴音色与和声小调扩展包 */

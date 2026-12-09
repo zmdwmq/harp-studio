@@ -37,13 +37,30 @@ import { HarmonicaVisualizer } from './components/HarmonicaVisualizer';
 import { TrackListPanel } from './components/TrackListPanel';
 import { PresetPanel } from './components/PresetPanel';
 import { MetronomeBar } from './components/MetronomeBar';
-import { HelpModal, OnboardingModal, ScrollingTipsTicker } from './components/HelpAndOnboarding';
-import { CircleOfFifthsModal } from './components/CircleOfFifthsModal';
-import { PluginManagerModal } from './components/PluginManagerModal';
-import { AccuracyTrackerModal } from './components/AccuracyTrackerModal';
-import { PedalConfigModal } from './components/PedalConfigModal';
-import { ShortcutsModal } from './components/ShortcutsModal';
+import { ScrollingTipsTicker } from './components/HelpAndOnboarding';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
+
+const HelpModal = React.lazy(() =>
+  import('./components/HelpAndOnboarding').then((m) => ({ default: m.HelpModal })),
+);
+const OnboardingModal = React.lazy(() =>
+  import('./components/HelpAndOnboarding').then((m) => ({ default: m.OnboardingModal })),
+);
+const CircleOfFifthsModal = React.lazy(() =>
+  import('./components/CircleOfFifthsModal').then((m) => ({ default: m.CircleOfFifthsModal })),
+);
+const PluginManagerModal = React.lazy(() =>
+  import('./components/PluginManagerModal').then((m) => ({ default: m.PluginManagerModal })),
+);
+const AccuracyTrackerModal = React.lazy(() =>
+  import('./components/AccuracyTrackerModal').then((m) => ({ default: m.AccuracyTrackerModal })),
+);
+const PedalConfigModal = React.lazy(() =>
+  import('./components/PedalConfigModal').then((m) => ({ default: m.PedalConfigModal })),
+);
+const ShortcutsModal = React.lazy(() =>
+  import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })),
+);
 import { RecordingExportCard } from './components/RecordingExportCard';
 import type { PluginTabSong } from './core/pluginSystem';
 import { usePluginSystem } from './hooks/usePluginSystem';
@@ -91,6 +108,7 @@ export default function App() {
   const [selectedOutputDeviceId, setSelectedOutputDeviceId] = React.useState<string>('');
   const [micActive, setMicActive] = React.useState(false);
   const [monitorEnabled, setMonitorEnabled] = React.useState(false);
+  const [monitorFxMode, setMonitorFxMode] = React.useState<'dry' | 'warm' | 'hall'>('hall');
   const [harpType, setHarpType] = React.useState<HarmonicaType>('diatonic10');
   const [harpKey, setHarpKey] = React.useState<HarmonicaKey>('C');
   const [diatonicTuning, setDiatonicTuning] = React.useState<DiatonicTuning>('richter');
@@ -523,6 +541,9 @@ export default function App() {
     }
   }, [engine, pluginPresets, customPresets]);
 
+  const isRecordingRef = React.useRef(false);
+  isRecordingRef.current = isRecording;
+
   React.useEffect(() => {
     engine.setOnBeatCallback((beat, meta) => {
       setCurrentBeat(beat);
@@ -552,7 +573,10 @@ export default function App() {
       setCurrentTimeSec(0);
     });
     const refreshDeviceLists = (notifyChange = false) => {
-      void engine.listInputDevices().then((list) => {
+      if (notifyChange && isRecordingRef.current) {
+        return;
+      }
+      void engine.listInputDevices(!notifyChange).then((list) => {
         setDevices(list);
         if (list.length > 0 && (!selectedDeviceId || !list.some((d) => d.deviceId === selectedDeviceId))) {
           setSelectedDeviceId(list[0].deviceId);
@@ -619,7 +643,8 @@ export default function App() {
       setStatusMsg(t.status.micClosed);
     } else {
       try {
-        await engine.startMic(selectedDeviceId || undefined);
+        const inLabel = devices.find((d) => d.deviceId === selectedDeviceId)?.label;
+        await engine.startMic(selectedDeviceId || undefined, inLabel);
         setMicActive(true);
         setStatusMsg(t.status.micConnected);
       } catch (err) {
@@ -635,8 +660,8 @@ export default function App() {
     setSelectedDeviceId(nextId);
     if (micActive) {
       try {
-        await engine.startMic(nextId || undefined);
         const devName = devices.find((d) => d.deviceId === nextId)?.label ?? t.defaultMic;
+        await engine.startMic(nextId || undefined, devName);
         setStatusMsg(`${t.status.micSwitched}${devName}`);
       } catch (err) {
         setStatusMsg(`${t.status.micSwitchError}${String(err)}`);
@@ -1122,8 +1147,10 @@ export default function App() {
         onSelectOutputDevice={(id) => {
           setSelectedOutputDeviceId(id);
           const outLabel = outputDevices.find((d) => d.deviceId === id)?.label;
-          void engine.setOutputDevice(id).then((ok) => {
-            if (ok && monitorEnabled && isLikelyBluetoothDevice(outLabel)) {
+          void engine.setOutputDevice(id, outLabel).then(({ ok, wasapiFallback }) => {
+            if (wasapiFallback && audioBackend === 'wasapi' && isTauriRuntime()) {
+              setStatusMsg('⚠️ 未在 WASAPI 中匹配到所选输出设备，原生耳返已回退到系统默认输出');
+            } else if (ok && monitorEnabled && isLikelyBluetoothDevice(outLabel)) {
               setStatusMsg('⚠️ 当前输出为蓝牙设备，耳返可能延迟 120–250ms；建议改用有线耳机');
             } else {
               setStatusMsg(ok ? '已切换音频输出设备' : '当前环境不支持切换输出设备，请在系统设置中更改');
@@ -1704,6 +1731,14 @@ export default function App() {
               setMonitorVolume(v);
               engine.setMonitorVolume(v);
             }}
+            monitorFxMode={monitorFxMode}
+            onChangeMonitorFxMode={(mode) => {
+              setMonitorFxMode(mode);
+              if (mode === 'dry') engine.setMonitorFx(false, 0);
+              else if (mode === 'warm') engine.setMonitorFx(true, 0);
+              else engine.setMonitorFx(true, 0.14);
+            }}
+            measuredLatencyMs={engine.getMeasuredRoundTripMs()}
             isGainChecking={isGainChecking}
             gainCheckHint={gainCheckHint}
             onRunGainCheck={() => void handleRunGainCheck()}
@@ -1799,83 +1834,90 @@ export default function App() {
           <ScrollingTipsTicker locale={locale} />
         </div>
       </footer>
-      {showOnboarding && (
-        <OnboardingModal
-          locale={locale}
-          onClose={() => {
-            setShowOnboarding(false);
-            try {
-              localStorage.setItem(ONBOARDED_STORAGE_KEY, '1');
-            } catch {
-              // ignore
-            }
-          }}
-        />
-      )}
+      <React.Suspense fallback={null}>
+        {showOnboarding && (
+          <OnboardingModal
+            locale={locale}
+            onClose={() => {
+              setShowOnboarding(false);
+              try {
+                localStorage.setItem(ONBOARDED_STORAGE_KEY, '1');
+              } catch {
+                // ignore
+              }
+            }}
+          />
+        )}
 
-      {showHelp && (
-        <HelpModal
-          locale={locale}
-          onClose={() => setShowHelp(false)}
-          onReplayTour={() => setShowOnboarding(true)}
-        />
-      )}
+        {showHelp && (
+          <HelpModal
+            locale={locale}
+            onClose={() => setShowHelp(false)}
+            onReplayTour={() => setShowOnboarding(true)}
+          />
+        )}
 
-      {showCircleOfFifths && (
-        <CircleOfFifthsModal
-          locale={locale}
-          harpKey={harpKey}
-          onClose={() => setShowCircleOfFifths(false)}
-        />
-      )}
+        {showCircleOfFifths && (
+          <CircleOfFifthsModal
+            locale={locale}
+            harpKey={harpKey}
+            onClose={() => setShowCircleOfFifths(false)}
+          />
+        )}
 
-      {showPlugins && (
-        <PluginManagerModal
-          locale={locale}
-          entries={pluginEntries}
-          onTogglePlugin={(id, en) => {
-            pluginManager.setEnabled(id, en);
-            persistUserPlugins();
-          }}
-          onInstallScript={handleInstallPluginScript}
-          onImportJsonPlugin={handleImportJsonPlugin}
-          onExportJsonPlugin={handleExportJsonPlugin}
-          onUninstallPlugin={handleUninstallPlugin}
-          onClose={() => setShowPlugins(false)}
-        />
-      )}
+        {showPlugins && (
+          <PluginManagerModal
+            locale={locale}
+            entries={pluginEntries}
+            onTogglePlugin={(id, en) => {
+              pluginManager.setEnabled(id, en);
+              persistUserPlugins();
+            }}
+            onInstallScript={handleInstallPluginScript}
+            onImportJsonPlugin={handleImportJsonPlugin}
+            onExportJsonPlugin={handleExportJsonPlugin}
+            onUninstallPlugin={handleUninstallPlugin}
+            onClose={() => setShowPlugins(false)}
+          />
+        )}
 
-      {showAccuracyDashboard && accuracyTracker && (
-        <AccuracyTrackerModal
-          stats={accuracyTracker.getStats()}
-          history={accuracyTracker.getHistory()}
-          holeStats={accuracyTracker.getAllHoleStats()}
-          onResetToday={() => {
-            accuracyTracker.reset();
-            setAccuracyDashboardTick((t) => t + 1);
-            setStatusMsg('[准音统计插件] 已重置今日统计');
-          }}
-          onClearHistory={() => {
-            accuracyTracker.clearHistory();
-            setAccuracyDashboardTick((t) => t + 1);
-            setStatusMsg('[准音统计插件] 已清空全部历史打卡与孔位诊断记录');
-          }}
-          onClose={() => setShowAccuracyDashboard(false)}
-        />
-      )}
+        {showAccuracyDashboard && accuracyTracker && (
+          <AccuracyTrackerModal
+            stats={accuracyTracker.getStats()}
+            history={accuracyTracker.getHistory()}
+            holeStats={accuracyTracker.getAllHoleStats()}
+            todayMetroBars={todayMetroBars}
+            onResetToday={() => {
+              accuracyTracker.reset();
+              setAccuracyDashboardTick((t) => t + 1);
+              setStatusMsg('[准音统计插件] 已重置今日统计');
+            }}
+            onClearHistory={() => {
+              accuracyTracker.clearHistory();
+              setAccuracyDashboardTick((t) => t + 1);
+              setStatusMsg('[准音统计插件] 已清空全部历史打卡与孔位诊断记录');
+            }}
+            onClose={() => setShowAccuracyDashboard(false)}
+          />
+        )}
 
-      <PedalConfigModal
-        open={showPedal}
-        onClose={() => setShowPedal(false)}
-        bindings={pedalBindings}
-        learningAction={learningPedalAction}
-        onStartLearn={setLearningPedalAction}
-        onChangeBindings={updatePedalBindings}
-        midiSupported={midiSupported}
-        midiDevices={midiDevices}
-      />
+        {showPedal && (
+          <PedalConfigModal
+            open={showPedal}
+            onClose={() => setShowPedal(false)}
+            bindings={pedalBindings}
+            learningAction={learningPedalAction}
+            onStartLearn={setLearningPedalAction}
+            onChangeBindings={updatePedalBindings}
+            midiSupported={midiSupported}
+            midiDevices={midiDevices}
+          />
+        )}
 
-      <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} uiMode={uiMode} />
+        {showShortcuts && (
+          <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} uiMode={uiMode} />
+        )}
+      </React.Suspense>
 
       {toastVisible && (
         <div className="hs-fade-in fixed bottom-11 right-5 z-40 flex max-w-sm items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#141821]/95 px-4 py-2 text-xs text-slate-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.75)] backdrop-blur-md">

@@ -2,6 +2,17 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-09] feat | 发布 v0.53（安全加固、WASAPI 零分配耳返润色与实测延迟、练习周报打卡与按需分包）
+- **WASAPI 零分配耳返 DSP 与设备匹配修复 (`src-tauri/src/audio/engine.rs` / `lib.rs` / `AudioEngine.ts` / `RecordingExportCard.tsx`)**：
+  - 修复浏览器哈希 `deviceId` 与 Rust `cpal` 设备名不匹配的问题，新增 `normalize_device_query` 与模糊匹配，未命中输出设备时显式回报回退状态；优化 `devicechange` 监听，避免录音中或已有权限时重复触发 `getUserMedia`。
+  - 在 WASAPI 耳返输出流新增预分配零锁 `MonitorDspState`：支持 90Hz 防喷高通、清晰度提亮与 4-Comb/2-Allpass 短房间混响，在 Cue 监听区提供「纯干声 / 防喷清晰 / 短混响」三档切换与「实测往返延迟」回环校准按钮及实测值展示。
+- **每周练习报告、每日目标与连续打卡 (`src/core/practiceSummary.ts` / `AccuracyTrackerModal.tsx` / `HarmonicaVisualizer.tsx`)**：
+  - 新增 `computePracticeStreak` 与 `buildWeeklyPracticeReport`，在准音仪表盘新增连续打卡/最长连击、可调每日练琴目标（150/300/600/1200 帧）进度条、近 7 天练习周报及近期常吹调性统计。
+- **安全加固 (`tauri.conf.json` / `pluginSystem.ts` / `PluginManagerModal.tsx` / `lib.rs`)**：
+  - 启用 Tauri 显式 CSP（保留 `wasm-unsafe-eval` 与 `blob:` 以支持 ONNX/AudioWorklet）；JS 脚本插件增加危险 API 静态拦截、宿主全局遮蔽、严格 CSP 回退加载与安装前风险确认框；在线插件强制 `https://`（本地调试除外）、10 秒超时与 1MB 上限；Rust 文件打开增加体积上限保护（音频 ≤ 500MB、工程 ≤ 1GB）并清零 Clippy 警告。
+- **代码拆分、按需懒加载与测试扩充 (`MetronomeSectionMapEditor.tsx` / `audioEngineLatencyProbe.ts` / `smoke.test.tsx`)**：
+  - 抽离节拍器曲式编排与回环延迟探针，对 `JianpuImageImportModal`（ONNX）、`ChromaticMasteryPanel` 与各类弹窗启用 `React.lazy` 按需加载（主入口包从 750KB 降至 ~610KB）；补齐 Rust `cargo test` 9 项与前端 Vitest 73 项测试。
+
 ## [2026-12-08] feat | 发布 v0.52（WASAPI 原生低延迟耳返直通、实时猜调、波形定格与长辈/多语体验打磨）
 - **Rust 原生 WASAPI 低延迟耳返直通 (`src-tauri/src/audio/engine.rs` / `lib.rs` / `AudioEngine.ts`)**：
   - 在 `SpscRing` 中新增零锁单生产者单消费者直通缓冲 `monitor_ring` 与延迟上限防漂移裁剪（~40ms 上限），支持独立输出设备选择、线性插值重采样与防削波限幅。

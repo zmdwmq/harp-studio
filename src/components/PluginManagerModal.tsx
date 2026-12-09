@@ -27,7 +27,7 @@ interface PluginManagerModalProps {
   locale: AppLocale;
   entries: PluginRegistryEntry[];
   onTogglePlugin: (id: string, enabled: boolean) => void;
-  onInstallScript: (code: string) => void;
+  onInstallScript: (code: string) => void | Promise<void>;
   onImportJsonPlugin: (jsonText: string) => void;
   onExportJsonPlugin: (id: string) => void;
   onUninstallPlugin: (id: string) => void;
@@ -169,6 +169,8 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
 
   const installedIds = React.useMemo(() => new Set(entries.map((e) => e.plugin.id)), [entries]);
 
+  const [scriptRiskAccepted, setScriptRiskAccepted] = React.useState(false);
+
   const validateHttpUrl = (raw: string): string => {
     let parsed: URL;
     try {
@@ -176,10 +178,67 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
     } catch {
       throw new Error('URL 格式无效');
     }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new Error('仅支持 http:// 或 https:// 协议链接');
+    const isLocalHost =
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '[::1]';
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocalHost)) {
+      throw new Error('出于安全考虑，在线插件仅支持 https:// 协议（本地 localhost 调试除外）');
     }
     return parsed.toString();
+  };
+
+  const fetchPluginTextSafe = async (
+    url: string,
+    timeoutMs = 10_000,
+    maxBytes = 1024 * 1024,
+  ): Promise<string> => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const contentLen = Number(res.headers.get('content-length') || '0');
+      if (contentLen > maxBytes) {
+        throw new Error('插件响应体积超过 1MB 上限，已拒绝加载');
+      }
+      if (!res.body) {
+        const text = await res.text();
+        if (new TextEncoder().encode(text).byteLength > maxBytes) {
+          throw new Error('插件响应体积超过 1MB 上限，已拒绝加载');
+        }
+        return text;
+      }
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          total += value.byteLength;
+          if (total > maxBytes) {
+            controller.abort();
+            throw new Error('插件响应体积超过 1MB 上限，已拒绝加载');
+          }
+          chunks.push(value);
+        }
+      }
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.byteLength;
+      }
+      return new TextDecoder('utf-8').decode(merged);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error('请求超时（超过 10 秒），请检查网络连接');
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
   };
 
   const handleInstallFromUrl = async (url: string) => {
@@ -192,9 +251,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
       setErrorMsg('');
       const safeUrl = validateHttpUrl(target);
       setRepoLoading(true);
-      const res = await fetch(safeUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
+      const text = await fetchPluginTextSafe(safeUrl);
       onImportJsonPlugin(text);
       setDirectUrl('');
     } catch (err) {
@@ -214,9 +271,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
       setErrorMsg('');
       const safeUrl = validateHttpUrl(target);
       setRepoLoading(true);
-      const res = await fetch(safeUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
+      const text = await fetchPluginTextSafe(safeUrl);
       const items = parsePluginCatalogJson(text);
       setCatalogItems(items);
       if (items.length === 0) {
@@ -239,9 +294,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
       }
       if (item.downloadUrl) {
         const safeUrl = validateHttpUrl(item.downloadUrl);
-        const res = await fetch(safeUrl);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const text = await res.text();
+        const text = await fetchPluginTextSafe(safeUrl);
         onImportJsonPlugin(text);
       }
     } catch (err) {
@@ -264,13 +317,18 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
     }
   };
 
-  const handleInstall = () => {
+  const handleInstall = async () => {
+    if (!scriptRiskAccepted) {
+      setErrorMsg('请先勾选下方的安全风险确认框');
+      return;
+    }
     try {
       setErrorMsg('');
-      onInstallScript(scriptText);
+      await onInstallScript(scriptText);
       setShowEditor(false);
+      setScriptRiskAccepted(false);
     } catch (err) {
-      setErrorMsg(String(err));
+      setErrorMsg(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -463,10 +521,21 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                 className="w-full rounded-lg border border-[#283042] bg-[#141821] p-2.5 font-mono text-[11px] text-slate-200 outline-none focus:border-sky-400"
               />
               {errorMsg && <p className="mt-1.5 text-xs text-rose-400">{errorMsg}</p>}
-              <div className="mt-2 flex justify-end">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-1.5 text-[11px] text-amber-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={scriptRiskAccepted}
+                    onChange={(e) => setScriptRiskAccepted(e.target.checked)}
+                    className="rounded"
+                  />
+                  我确认该脚本来自可信来源，并了解自定义 JS 代码的安全风险
+                </label>
                 <button
-                  onClick={handleInstall}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+                  type="button"
+                  disabled={!scriptRiskAccepted}
+                  onClick={() => void handleInstall()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   安装并启用插件

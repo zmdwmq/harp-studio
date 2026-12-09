@@ -38,6 +38,21 @@ fn file_name_from_path(p: &Path) -> String {
         .unwrap_or_else(|| "audio".to_string())
 }
 
+const MAX_AUDIO_FILE_BYTES: u64 = 500 * 1024 * 1024; // 500 MB
+const MAX_PROJECT_FILE_BYTES: u64 = 1024 * 1024 * 1024; // 1 GB
+
+fn read_file_with_limit(path: &Path, max_bytes: u64, label: &str) -> Result<Vec<u8>, String> {
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if meta.len() > max_bytes {
+        let limit_mb = max_bytes / (1024 * 1024);
+        let actual_mb = meta.len() / (1024 * 1024);
+        return Err(format!(
+            "{label}体积过大（{actual_mb} MB），已超过 {limit_mb} MB 上限"
+        ));
+    }
+    std::fs::read(path).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn open_audio_file(app: tauri::AppHandle) -> Result<Option<OpenedFilePayload>, String> {
     let picked = tauri::async_runtime::spawn_blocking(move || {
@@ -54,7 +69,7 @@ async fn open_audio_file(app: tauri::AppHandle) -> Result<Option<OpenedFilePaylo
         return Ok(None);
     };
     let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
-    let data = std::fs::read(&path_buf).map_err(|e| e.to_string())?;
+    let data = read_file_with_limit(&path_buf, MAX_AUDIO_FILE_BYTES, "音频文件")?;
     Ok(Some(OpenedFilePayload {
         name: file_name_from_path(&path_buf),
         path: path_to_string(&path_buf),
@@ -128,7 +143,7 @@ async fn open_project_file(app: tauri::AppHandle) -> Result<Option<OpenedFilePay
         return Ok(None);
     };
     let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
-    let data = std::fs::read(&path_buf).map_err(|e| e.to_string())?;
+    let data = read_file_with_limit(&path_buf, MAX_PROJECT_FILE_BYTES, "工程文件")?;
     Ok(Some(OpenedFilePayload {
         name: file_name_from_path(&path_buf),
         path: path_to_string(&path_buf),
@@ -343,8 +358,17 @@ fn audio_set_monitor_volume(engine: State<'_, WasapiEngine>, volume: f32) {
 fn audio_set_monitor_output_device(
     engine: State<'_, WasapiEngine>,
     device_name: Option<String>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     engine.set_monitor_output_device(device_name)
+}
+
+#[tauri::command]
+fn audio_set_monitor_fx(
+    engine: State<'_, WasapiEngine>,
+    eq_enabled: bool,
+    reverb_mix: f32,
+) {
+    engine.set_monitor_fx(eq_enabled, reverb_mix);
 }
 
 #[cfg(target_os = "windows")]
@@ -395,7 +419,7 @@ async fn ocr_header_meta(png_bytes: Vec<u8>) -> Result<Option<String>, String> {
         let txt = tauri::async_runtime::spawn_blocking(move || run_windows_ocr(&png_bytes))
             .await
             .map_err(|e| e.to_string())??;
-        return Ok(Some(txt));
+        Ok(Some(txt))
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -438,6 +462,7 @@ pub fn run() {
             audio_set_monitor_enabled,
             audio_set_monitor_volume,
             audio_set_monitor_output_device,
+            audio_set_monitor_fx,
             ocr_header_meta,
         ])
         .run(tauri::generate_context!())

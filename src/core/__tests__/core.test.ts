@@ -183,6 +183,22 @@ describe('pluginSystem', () => {
     expect(pm.getEnabledThemes()).toHaveLength(0);
   });
 
+  it('blocks dangerous host APIs in custom JS plugins and shadows globals', () => {
+    expect(() =>
+      evaluatePluginScript(`fetch('https://evil.example'); return { id: 'x', name: 'x' };`)
+    ).toThrow(/安全拦截/);
+    expect(() =>
+      evaluatePluginScript(`const a = __TAURI__; return { id: 'x', name: 'x' };`)
+    ).toThrow(/安全拦截/);
+    expect(() =>
+      evaluatePluginScript(`localStorage.getItem('k'); return { id: 'x', name: 'x' };`)
+    ).toThrow(/安全拦截/);
+    const shadowed = evaluatePluginScript(
+      `return { id: 'safe.1', name: typeof window === 'undefined' && typeof document === 'undefined' ? 'Shadowed' : 'Exposed' };`
+    );
+    expect(shadowed.name).toBe('Shadowed');
+  });
+
   it('computes harmonica position and blues scale hole matches', () => {
     expect(calculatePositionFromSongKey('C', 0)).toBe(1); // C on C harp -> 1st pos
     expect(calculatePositionFromSongKey('C', 7)).toBe(2); // G on C harp -> 2nd pos

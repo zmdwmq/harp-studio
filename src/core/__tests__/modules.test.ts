@@ -15,6 +15,7 @@ import {
 } from '../pluginSystem';
 import { midiBytesToJianpu } from '../midiParser';
 import { detectBackingKey, detectKeyFromChroma } from '../keyDetector';
+import { buildWeeklyPracticeReport, computePracticeStreak } from '../practiceSummary';
 import { PracticeScorer, parseJianpuTab } from '../tabParser';
 import { analyzeTrackForMastering, detectAudioTakes } from '../audioAnalysis';
 import {
@@ -1029,5 +1030,39 @@ describe('metronomePresets & compound time helpers', () => {
     expect(detected?.mode).toBe('major');
     expect(detected?.songKeyIndex).toBe(7);
     expect(detectKeyFromChroma(new Array(12).fill(0))).toBeNull();
+  });
+
+  it('computes practice streak and builds weekly practice report', () => {
+    const history = [
+      { date: '2026-12-01', totalFrames: 100, inTuneFrames: 70, accuracyPct: 70 },
+      { date: '2026-12-02', totalFrames: 200, inTuneFrames: 160, accuracyPct: 80 },
+      { date: '2026-12-03', totalFrames: 150, inTuneFrames: 120, accuracyPct: 80 },
+      { date: '2026-12-07', totalFrames: 120, inTuneFrames: 90, accuracyPct: 75 },
+      { date: '2026-12-08', totalFrames: 180, inTuneFrames: 162, accuracyPct: 90 },
+    ];
+    // On 2026-12-09 (not yet practiced today), streak from 12-07..12-08 = 2, longest = 3
+    const streak = computePracticeStreak(history, '2026-12-09');
+    expect(streak.practicedToday).toBe(false);
+    expect(streak.currentStreak).toBe(2);
+    expect(streak.longestStreak).toBe(3);
+
+    const report = buildWeeklyPracticeReport({
+      history,
+      todayFrames: 150,
+      dailyGoalFrames: 300,
+      pbMap: {
+        song1: { bestScore: 92, bestGrade: 'S', playCount: 4, lastScores: [85, 92] },
+      },
+      todayMetroBars: 24,
+      detectedKeys: [{ label: 'G 大调', count: 5 }],
+      todayKey: '2026-12-09',
+    });
+    expect(report.activeDays).toBe(3); // 12-03..12-09 includes 12-03, 12-07, 12-08
+    expect(report.weeklyFrames).toBe(450);
+    expect(report.weeklyAccuracyPct).toBe(83);
+    expect(report.todayGoalPct).toBe(50);
+    expect(report.followAlongSongs).toBe(1);
+    expect(report.todayMetroBars).toBe(24);
+    expect(report.topDetectedKeys[0]?.label).toBe('G 大调');
   });
 });
