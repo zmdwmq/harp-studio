@@ -31,9 +31,51 @@ jobs:
         working-directory: src-tauri
         run: cargo test
       - name: Build Tauri NSIS Installer & Portable ZIP
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: pwsh
         run: |
-          npm run tauri:build
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          } else {
+            npm run tauri:build
+          }
           npm run tauri:portable
+      - name: Generate SHA256SUMS & Updater latest.json
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe | Select-Object -First 1
+          $zip = Get-ChildItem release/HarpStudio_*_x64-portable.zip | Select-Object -First 1
+          $sums = @()
+          foreach ($f in @($exe, $zip)) {
+            if ($f) {
+              $h = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+              $sums += "$h  $($f.Name)"
+            }
+          }
+          $sums | Set-Content -Path release/SHA256SUMS.txt -Encoding UTF8
+
+          $sig = Get-ChildItem src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe.sig -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($exe -and $sig -and $env:GITHUB_REF_NAME) {
+            $ver = (Get-Content package.json -Raw -Encoding UTF8 | ConvertFrom-Json).version
+            $sigText = (Get-Content $sig.FullName -Raw -Encoding UTF8).Trim()
+            $repo = $env:GITHUB_REPOSITORY
+            $tag = $env:GITHUB_REF_NAME
+            $manifest = @{
+              version = $ver
+              notes = "HarpStudio v$ver Windows Release"
+              pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+              platforms = @{
+                "windows-x86_64" = @{
+                  signature = $sigText
+                  url = "https://github.com/$repo/releases/download/$tag/$($exe.Name)"
+                }
+              }
+            } | ConvertTo-Json -Depth 5
+            $manifest | Set-Content -Path release/latest.json -Encoding UTF8
+          }
       - name: Upload Windows artifacts
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -42,6 +84,8 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe
             release/HarpStudio_*_x64-portable.zip
+            release/SHA256SUMS.txt
+            release/latest.json
       - name: Attach Windows builds to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -49,4 +93,7 @@ jobs:
           generate_release_notes: true
           files: |
             src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe
+            src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe.sig
             release/HarpStudio_*_x64-portable.zip
+            release/SHA256SUMS.txt
+            release/latest.json

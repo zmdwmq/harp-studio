@@ -33,8 +33,10 @@ export interface SerializedTrack {
   pitchTrack?: RecordedPitchPoint[];
 }
 
+export const CURRENT_PROJECT_SCHEMA_VERSION = 1;
+
 export interface HarpProjectFile {
-  version: 1;
+  version: number;
   savedAt: string;
   harmonicaType: HarmonicaType;
   harmonicaKey: HarmonicaKey;
@@ -54,6 +56,109 @@ export interface HarpProjectFile {
   tracks: SerializedTrack[];
   customPresets: DspPreset[];
   sectionMarkers?: BackingSectionMarker[];
+}
+
+export interface MigratedProjectResult {
+  project: HarpProjectFile;
+  warnings: string[];
+}
+
+/**
+ * 校验并迁移历史/部分缺失字段的 `.harpproj` 工程结构，避免老工程升级后崩溃。
+ */
+export function migrateProjectData(raw: unknown): MigratedProjectResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Invalid project root object');
+  }
+  const obj = raw as Record<string, unknown>;
+  const warnings: string[] = [];
+
+  const rawVersion = obj.version;
+  if (rawVersion !== undefined && (typeof rawVersion !== 'number' || !Number.isFinite(rawVersion) || rawVersion < 1)) {
+    throw new Error(`Unsupported project version: ${String(rawVersion)}`);
+  }
+  if (typeof rawVersion === 'number' && rawVersion > CURRENT_PROJECT_SCHEMA_VERSION) {
+    throw new Error(`Project created by newer schema v${rawVersion} (current v${CURRENT_PROJECT_SCHEMA_VERSION})`);
+  }
+  if (rawVersion === undefined) {
+    warnings.push('Legacy unversioned project migrated to v1');
+  }
+
+  let harmonicaType = (typeof obj.harmonicaType === 'string' ? obj.harmonicaType : 'diatonic10') as HarmonicaType;
+  if ((harmonicaType as string) === 'diatonic') {
+    harmonicaType = 'diatonic10';
+    warnings.push('Migrated harmonicaType "diatonic" -> "diatonic10"');
+  }
+
+  const harmonicaKey = (typeof obj.harmonicaKey === 'string' ? obj.harmonicaKey : 'C') as HarmonicaKey;
+  const rawA4 = typeof obj.a4Hz === 'number' && Number.isFinite(obj.a4Hz) ? obj.a4Hz : 440;
+  const a4Hz = Math.min(465, Math.max(415, rawA4));
+
+  const bp = (obj.backingParams && typeof obj.backingParams === 'object'
+    ? obj.backingParams
+    : {}) as Record<string, unknown>;
+
+  const numOr = (val: unknown, fallback: number) =>
+    typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+
+  const backingTrackRaw = obj.backingTrack as Record<string, unknown> | null | undefined;
+  const backingTrack =
+    backingTrackRaw &&
+    typeof backingTrackRaw.name === 'string' &&
+    typeof backingTrackRaw.wavBase64 === 'string'
+      ? { name: backingTrackRaw.name, wavBase64: backingTrackRaw.wavBase64 }
+      : null;
+
+  const rawTracks = Array.isArray(obj.tracks) ? obj.tracks : [];
+  const tracks: SerializedTrack[] = rawTracks
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((tr, idx) => ({
+      id: typeof tr.id === 'string' && tr.id ? tr.id : `migrated_track_${idx + 1}`,
+      name: typeof tr.name === 'string' && tr.name ? tr.name : `Track ${idx + 1}`,
+      presetId: (typeof tr.presetId === 'string' && tr.presetId ? tr.presetId : 'clean') as DspPresetId,
+      volume: Math.min(2, Math.max(0, numOr(tr.volume, 1))),
+      muted: Boolean(tr.muted),
+      solo: Boolean(tr.solo),
+      offsetMs: numOr(tr.offsetMs, 0),
+      fadeInMs: Math.max(0, numOr(tr.fadeInMs, 0)),
+      fadeOutMs: Math.max(0, numOr(tr.fadeOutMs, 0)),
+      durationSec: Math.max(0, numOr(tr.durationSec, 0)),
+      wavBase64: typeof tr.wavBase64 === 'string' ? tr.wavBase64 : '',
+      pitchTrack: Array.isArray(tr.pitchTrack) ? (tr.pitchTrack as RecordedPitchPoint[]) : undefined,
+    }))
+    .filter((tr) => tr.wavBase64.length > 0);
+
+  if (tracks.length !== rawTracks.length) {
+    warnings.push('Skipped corrupted track entries without audio payload');
+  }
+
+  const customPresets = Array.isArray(obj.customPresets) ? (obj.customPresets as DspPreset[]) : [];
+  const sectionMarkers = Array.isArray(obj.sectionMarkers)
+    ? (obj.sectionMarkers as BackingSectionMarker[])
+    : undefined;
+
+  return {
+    project: {
+      version: CURRENT_PROJECT_SCHEMA_VERSION,
+      savedAt: typeof obj.savedAt === 'string' ? obj.savedAt : new Date().toISOString(),
+      harmonicaType,
+      harmonicaKey,
+      a4Hz,
+      backingTrack,
+      backingParams: {
+        volume: Math.min(2, Math.max(0, numOr(bp.volume, 0.8))),
+        tempoRate: Math.min(2, Math.max(0.25, numOr(bp.tempoRate, 1))),
+        pitchSemitones: Math.min(12, Math.max(-12, numOr(bp.pitchSemitones, 0))),
+        loopEnabled: Boolean(bp.loopEnabled),
+        loopA: Math.max(0, numOr(bp.loopA, 0)),
+        loopB: Math.max(0, numOr(bp.loopB, 0)),
+      },
+      tracks,
+      customPresets,
+      sectionMarkers,
+    },
+    warnings,
+  };
 }
 
 export function uint8ToBase64(bytes: Uint8Array): string {

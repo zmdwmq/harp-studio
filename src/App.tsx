@@ -37,7 +37,8 @@ import { HarmonicaVisualizer } from './components/HarmonicaVisualizer';
 import { TrackListPanel } from './components/TrackListPanel';
 import { PresetPanel } from './components/PresetPanel';
 import { MetronomeBar } from './components/MetronomeBar';
-import { ScrollingTipsTicker } from './components/HelpAndOnboarding';
+import { ScrollingTipsTicker } from './components/ScrollingTipsTicker';
+import { exportDiagnosticsReport } from './core/diagnostics';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
 
 const HelpModal = React.lazy(() =>
@@ -1854,6 +1855,27 @@ export default function App() {
             locale={locale}
             onClose={() => setShowHelp(false)}
             onReplayTour={() => setShowOnboarding(true)}
+            onExportDiagnostics={async () => {
+              const res = await exportDiagnosticsReport({
+                audioBackend: engine.getAudioBackend(),
+                measuredRoundTripMs: engine.getMeasuredRoundTripMs(),
+                micActive,
+                monitorEnabled,
+                monitorFxMode,
+                harmonicaType: harpType,
+                harmonicaKey: harpKey,
+                locale,
+              });
+              if (res.saved) {
+                setStatusMsg(
+                  locale === 'en'
+                    ? `Diagnostics exported: ${res.filePath ?? 'diagnostics.json'}`
+                    : locale === 'ja'
+                      ? `診断ログを書き出しました: ${res.filePath ?? 'diagnostics.json'}`
+                      : `已导出诊断包：${res.filePath ?? 'diagnostics.json'}`,
+                );
+              }
+            }}
           />
         )}
 

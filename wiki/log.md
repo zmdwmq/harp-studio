@@ -2,6 +2,29 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-09] feat | M6 批 3（大组件模块化拆分与核心 UI 冒烟测试）
+- **大组件拆分 (`MetronomeProDrawer.tsx` / `ChromaticChallengeMenu.tsx` / `ChromaticInfoRibbon.tsx` / `FollowAlongToolbar.tsx` / `FollowAlongReviewBar.tsx`)**：
+  - 从 `MetronomeBar.tsx` 抽出专业拓展抽屉（精简 ~520 行），从 `ChromaticMasteryPanel.tsx` 抽出挑战菜单与状态信息条（精简 ~175 行），从 `FollowAlongPanel.tsx` 抽出顶栏工具条与复盘对比条（精简 ~185 行）。
+- **核心 UI 冒烟测试 (`src/core/__tests__/smoke.test.tsx`)**：
+  - 新增 `HelpModal`（更新检查/诊断导出）、`MetronomeProDrawer`、`ChromaticInfoRibbon`、`FollowAlongToolbar`、`FollowAlongReviewBar` 渲染冒烟测试。
+
+## [2026-12-09] feat | M6 批 2（Tauri 应用内自动更新与 Release 校验清单）
+- **应用内自动更新 (`src-tauri/Cargo.toml` / `capabilities/default.json` / `lib.rs` / `src/core/appUpdater.ts` / `HelpAndOnboarding.tsx`)**：
+  - 接入 `tauri-plugin-updater` 与 `tauri-plugin-process`（附带 `updater:default` 与 `process:allow-restart` 权限），在「帮助 (`?`)」弹窗底部新增「检查更新」与下载安装重启交互；Web 端或未配置签名密钥时安全降级提示。
+- **CI 发版清单 (`win-release.yml`)**：
+  - 当配置 `TAURI_SIGNING_PRIVATE_KEY` Secret 时自动开启 `createUpdaterArtifacts: true` 生成 `.sig` 与 `latest.json`，并同步生成 `SHA256SUMS.txt` 随 Release 一并上传。
+
+## [2026-12-09] feat | M6 批 1（诊断日志与 Panic 捕获、设置/工程迁移保护与分包清理）
+- **路线图同步 (`wiki/overview/roadmap.md`)**：
+  - 补充 M6（外部用户稳定性、免费 `minisign` 应用内自动更新与工程底座）、M7（练琴党核心体验做精）与 M8（翻奏成品力增强）规划。
+- **可观测性与一键诊断导出 (`src-tauri/src/lib.rs` / `src/core/diagnostics.ts` / `src/adapters/tauriDspBridge.ts` / `src/components/HelpAndOnboarding.tsx`)**：
+  - Rust 侧安装 `std::panic::set_hook` 捕获崩溃并写入 `app_log_dir`（`harpstudio-runtime.log` 512KB 自动轮转 + `panic-last.log`），新增 `app_log_event`、`collect_diagnostics` 与 `save_diagnostics_file` 命令。
+  - 前端 `main.tsx` 注册全局 `error` / `unhandledrejection` 捕获并在「帮助 (?)」弹窗底部提供「导出诊断包 (.json)」按钮，一键汇总音频状态、WASAPI 设备列表、迁移记录与双端日志。
+- **配置与 `.harpproj` 工程迁移保护 (`src/core/storageMigration.ts` / `src/core/projectSerializer.ts` / `src/hooks/useProjectAndExport.ts`)**：
+  - 启动时执行 `runSettingsMigrations()` 隔离备份损坏的 `localStorage` JSON 键并修正越界数值；新增 `migrateProjectData()` 兼容未带版本号或旧字段 `.harpproj` 工程并拒绝不兼容高版本。
+- **分包警告清理 (`src/components/ScrollingTipsTicker.tsx` / `HelpAndOnboarding.tsx`)**：
+  - 独立抽离顶部滚动小提示组件 `ScrollingTipsTicker`，消除 Vite 构建中 `HelpAndOnboarding.tsx` 动静混用的分包警告。
+
 ## [2026-12-09] feat | 发布 v0.53（安全加固、WASAPI 零分配耳返润色与实测延迟、练习周报打卡与按需分包）
 - **WASAPI 零分配耳返 DSP 与设备匹配修复 (`src-tauri/src/audio/engine.rs` / `lib.rs` / `AudioEngine.ts` / `RecordingExportCard.tsx`)**：
   - 修复浏览器哈希 `deviceId` 与 Rust `cpal` 设备名不匹配的问题，新增 `normalize_device_query` 与模糊匹配，未命中输出设备时显式回报回退状态；优化 `devicechange` 监听，避免录音中或已有权限时重复触发 `getUserMedia`。

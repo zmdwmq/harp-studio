@@ -5,8 +5,12 @@ import {
   base64ToArrayBuffer,
   compressProjectJson,
   decompressProjectBytes,
+  migrateProjectData,
   uint8ToBase64,
 } from '../projectSerializer';
+import { runSettingsMigrations, SETTINGS_SCHEMA_VERSION } from '../storageMigration';
+import { buildDiagnosticsBundle, recordDiagnosticEvent } from '../diagnostics';
+import { checkForAppUpdate } from '../appUpdater';
 import {
   createAccuracyTrackerPlugin,
   parseJsonPlugin,
@@ -1064,5 +1068,71 @@ describe('metronomePresets & compound time helpers', () => {
     expect(report.followAlongSongs).toBe(1);
     expect(report.todayMetroBars).toBe(24);
     expect(report.topDetectedKeys[0]?.label).toBe('G 大调');
+  });
+
+  it('migrates legacy unversioned .harpproj payloads and rejects future schema', () => {
+    const legacy = {
+      harmonicaType: 'diatonic',
+      harmonicaKey: 'G',
+      a4Hz: 999,
+      tracks: [
+        { id: 't1', name: 'Lead', wavBase64: 'AAAA', durationSec: 2.5 },
+        { id: 'bad', name: 'Empty' },
+      ],
+    };
+    const res = migrateProjectData(legacy);
+    expect(res.project.version).toBe(1);
+    expect(res.project.harmonicaType).toBe('diatonic10');
+    expect(res.project.a4Hz).toBe(465);
+    expect(res.project.backingParams.volume).toBe(0.8);
+    expect(res.project.tracks).toHaveLength(1);
+    expect(res.warnings.length).toBeGreaterThanOrEqual(2);
+
+    expect(() => migrateProjectData({ version: 99 })).toThrow(/newer schema/i);
+  });
+
+  it('backs up corrupted localStorage JSON keys and clamps numeric prefs', () => {
+    const map = new Map<string, string>([
+      ['harpstudio_custom_presets', '{broken-json'],
+      ['harpstudio_a4_hz', '900'],
+      ['harpstudio_daily_goal_frames_v1', '600'],
+    ]);
+    const mockStorage = {
+      get length() {
+        return map.size;
+      },
+      clear: () => map.clear(),
+      key: (i: number) => Array.from(map.keys())[i] ?? null,
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+    } as Storage;
+
+    const report = runSettingsMigrations(mockStorage);
+    expect(report.currentVersion).toBe(SETTINGS_SCHEMA_VERSION);
+    expect(report.repairedKeys).toContain('harpstudio_custom_presets');
+    expect(report.repairedKeys).toContain('harpstudio_a4_hz');
+    expect(map.get('harpstudio_custom_presets')).toBeUndefined();
+    expect(map.get('harpstudio_custom_presets__corrupt_backup')).toBe('{broken-json');
+    expect(map.get('harpstudio_a4_hz')).toBe('440');
+    expect(map.get('harpstudio_daily_goal_frames_v1')).toBe('600');
+  });
+
+  it('records diagnostic events and builds bundle cleanly', async () => {
+    recordDiagnosticEvent('WARN', 'unit-test', 'sample warning');
+    const bundle = await buildDiagnosticsBundle({ audioBackend: 'webaudio', micActive: false });
+    expect(bundle.runtime).toBe('web');
+    expect(bundle.audioContext.audioBackend).toBe('webaudio');
+    expect(bundle.frontendEvents.some((e) => e.source === 'unit-test')).toBe(true);
+  });
+
+  it('returns unsupported safely when checking updates outside Tauri runtime', async () => {
+    const res = await checkForAppUpdate();
+    expect(res.supported).toBe(false);
+    expect(res.available).toBe(false);
   });
 });

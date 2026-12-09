@@ -9,9 +9,100 @@ use dsp::flac_enc::encode_flac;
 use dsp::loudness::{normalize_audio_channels_to_lufs, LoudnessNormalizeResult};
 use dsp::pitch_yin::{detect_pitch_yin, YinResult};
 use serde::Serialize;
-use std::path::Path;
+use std::collections::VecDeque;
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
+
+const MAX_RUNTIME_LOG_LINES: usize = 200;
+const MAX_LOG_FILE_BYTES: u64 = 512 * 1024;
+const MAX_DIAGNOSTICS_EXPORT_BYTES: usize = 4 * 1024 * 1024;
+
+static RUNTIME_LOG_BUFFER: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
+static LOG_DIR_PATH: OnceLock<PathBuf> = OnceLock::new();
+
+fn runtime_log_buffer() -> &'static Mutex<VecDeque<String>> {
+    RUNTIME_LOG_BUFFER.get_or_init(|| Mutex::new(VecDeque::with_capacity(MAX_RUNTIME_LOG_LINES)))
+}
+
+fn active_log_dir() -> PathBuf {
+    LOG_DIR_PATH
+        .get()
+        .cloned()
+        .unwrap_or_else(|| std::env::temp_dir().join("harpstudio_logs"))
+}
+
+fn push_runtime_log(level: &str, source: &str, message: &str) {
+    let ts_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let sanitized: String = message.chars().take(1200).collect();
+    let line = format!("[{ts_ms}][{level}][{source}] {sanitized}");
+
+    if let Ok(mut buf) = runtime_log_buffer().lock() {
+        if buf.len() >= MAX_RUNTIME_LOG_LINES {
+            buf.pop_front();
+        }
+        buf.push_back(line.clone());
+    }
+
+    let dir = active_log_dir();
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let log_file = dir.join("harpstudio-runtime.log");
+        if let Ok(meta) = std::fs::metadata(&log_file) {
+            if meta.len() > MAX_LOG_FILE_BYTES {
+                let prev = dir.join("harpstudio-runtime.prev.log");
+                let _ = std::fs::rename(&log_file, prev);
+            }
+        }
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&log_file) {
+            let _ = writeln!(file, "{line}");
+        }
+    }
+}
+
+fn install_panic_hook() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "unknown".to_string());
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "non-string panic payload".to_string()
+        };
+        let msg = format!("Panic at {location}: {payload}");
+        push_runtime_log("PANIC", "rust", &msg);
+
+        let dir = active_log_dir();
+        if std::fs::create_dir_all(&dir).is_ok() {
+            let _ = std::fs::write(dir.join("panic-last.log"), &msg);
+        }
+        default_hook(info);
+    }));
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeDiagnosticsSnapshot {
+    app_version: String,
+    os: String,
+    arch: String,
+    log_dir: String,
+    wasapi_inputs: Vec<AudioDeviceEntry>,
+    wasapi_outputs: Vec<AudioDeviceEntry>,
+    recent_logs: Vec<String>,
+    last_panic: Option<String>,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -428,11 +519,93 @@ async fn ocr_header_meta(png_bytes: Vec<u8>) -> Result<Option<String>, String> {
     }
 }
 
+#[tauri::command]
+fn app_log_event(level: String, source: String, message: String) {
+    let lvl = if level.trim().is_empty() { "INFO" } else { level.trim() };
+    let src = if source.trim().is_empty() { "frontend" } else { source.trim() };
+    push_runtime_log(lvl, src, &message);
+}
+
+#[tauri::command]
+fn collect_diagnostics(
+    app: tauri::AppHandle,
+    engine: State<'_, WasapiEngine>,
+) -> Result<NativeDiagnosticsSnapshot, String> {
+    let inputs = engine.list_input_devices().unwrap_or_default();
+    let outputs = engine.list_output_devices().unwrap_or_default();
+    let recent_logs = runtime_log_buffer()
+        .lock()
+        .map(|buf| buf.iter().cloned().collect())
+        .unwrap_or_default();
+
+    let dir = active_log_dir();
+    let last_panic = std::fs::read_to_string(dir.join("panic-last.log"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    Ok(NativeDiagnosticsSnapshot {
+        app_version: app.package_info().version.to_string(),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        log_dir: path_to_string(&dir),
+        wasapi_inputs: inputs,
+        wasapi_outputs: outputs,
+        recent_logs,
+        last_panic,
+    })
+}
+
+#[tauri::command]
+async fn save_diagnostics_file(
+    app: tauri::AppHandle,
+    filename: String,
+    content: String,
+) -> Result<SaveResult, String> {
+    if content.len() > MAX_DIAGNOSTICS_EXPORT_BYTES {
+        return Err("Diagnostics payload exceeds 4MB limit".to_string());
+    }
+    let path = app
+        .dialog()
+        .file()
+        .set_file_name(&filename)
+        .add_filter("Diagnostics JSON", &["json"])
+        .blocking_save_file();
+
+    let Some(file_path) = path else {
+        return Ok(SaveResult {
+            saved: false,
+            file_path: None,
+        });
+    };
+
+    let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path_buf, content.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(SaveResult {
+        saved: true,
+        file_path: Some(path_to_string(&path_buf)),
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    install_panic_hook();
     tauri::Builder::default()
+        .setup(|app| {
+            if let Ok(dir) = app.path().app_log_dir() {
+                let _ = LOG_DIR_PATH.set(dir);
+            }
+            push_runtime_log(
+                "INFO",
+                "rust",
+                &format!("HarpStudio v{} started", app.package_info().version),
+            );
+            Ok(())
+        })
         .manage(WasapiEngine::default())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             open_audio_file,
             save_audio_file,
@@ -464,6 +637,9 @@ pub fn run() {
             audio_set_monitor_output_device,
             audio_set_monitor_fx,
             ocr_header_meta,
+            app_log_event,
+            collect_diagnostics,
+            save_diagnostics_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,6 +1,6 @@
 [package]
 name = "harp-studio"
-version = "0.53.0"
+version = "0.54.0"
 description = "HarpStudio 口琴录音工坊 — Windows 原生版"
 authors = ["HarpStudio Official"]
 edition = "2021"
@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cpal = "0.15"

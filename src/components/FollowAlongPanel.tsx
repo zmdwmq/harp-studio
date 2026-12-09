@@ -1,15 +1,6 @@
 import React from 'react';
-import {
-  BookOpen,
-  Play,
-  Square,
-  ChevronDown,
-  ChevronUp,
-  Maximize2,
-  Minimize2,
-  SlidersHorizontal,
-  Trash2,
-} from 'lucide-react';
+import { FollowAlongToolbar } from './followAlong/FollowAlongToolbar';
+import { FollowAlongReviewBar } from './followAlong/FollowAlongReviewBar';
 import {
   BreathAction,
   ChromaticTuning,
@@ -732,185 +723,53 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
       }
     >
-      <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
-        {embedded && !theaterMode ? (
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-            <BookOpen className="h-4 w-4 text-emerald-400" />
-            <span>动态简谱跟吹 & 孔位映射</span>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
-          >
-            {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-            <BookOpen className="h-4 w-4 text-emerald-400" />
-            <span>动态简谱跟吹 & 孔位映射（插件）</span>
-          </button>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select
-            value={showCustomEditor ? '__custom__' : selectedTabId}
-            disabled={isPracticing || isCountingIn}
-            onChange={(e) => {
-              if (e.target.value === '__custom__') {
-                setShowCustomEditor(true);
-              } else {
-                setShowCustomEditor(false);
-                setSelectedTabId(e.target.value);
-              }
-            }}
-            className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-slate-200 disabled:opacity-50"
-          >
-            {allSongs.map((tb) => (
-              <option key={tb.id} value={tb.id}>
-                {tb.title}
-              </option>
-            ))}
-            <option value="__custom__">自定义简谱...</option>
-          </select>
-
-          {!showCustomEditor && importedSongs.some((s) => s.id === selectedTabId) && (
-            <button
-              type="button"
-              disabled={isPracticing || isCountingIn}
-              onClick={() => {
-                const targetId = selectedTabId;
-                const nextList = importedSongs.filter((s) => s.id !== targetId);
-                setImportedSongs(nextList);
-                try {
-                  localStorage.setItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextList));
-                } catch {
-                  // ignore
-                }
-                setSelectedTabId(tabs[0]?.id ?? nextList[0]?.id ?? '__custom__');
-                onStatusMessage('已从曲库删除该自建/导入简谱');
-              }}
-              title="删除当前导入/自建的简谱"
-              className="rounded-lg border border-[#283042] bg-[#0c0e14] p-1 text-slate-400 hover:border-rose-400 hover:text-rose-400 disabled:opacity-40 transition"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".txt,.json,.harp-tab.json,.mid,.midi,audio/midi,text/plain,application/json"
-            onChange={handleImportJianpuFile}
-            className="hidden"
-          />
-          {onChangeHarpKey && (
-            <select
-              value={harpKey}
-              disabled={isPracticing || isCountingIn}
-              onChange={(e) => onChangeHarpKey(e.target.value as HarmonicaKey)}
-              title="选择当前吹奏的口琴调性"
-              className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-sky-300 disabled:opacity-50"
-            >
-              {HARMONICA_KEYS.map((k) => (
-                <option key={k.key} value={k.key}>
-                  {k.key}调口琴
-                </option>
-              ))}
-            </select>
-          )}
-
-          <select
-            value={songKey}
-            disabled={isPracticing || isCountingIn}
-            onChange={(e) => setSongKey(e.target.value as HarmonicaKey)}
-            title="选择曲谱原调（1=?），系统将据此计算固定调简谱与实际孔位"
-            className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-emerald-300 disabled:opacity-50"
-          >
-            {HARMONICA_KEYS.map((k) => (
-              <option key={k.key} value={k.key}>
-                谱 1={k.key}
-              </option>
-            ))}
-          </select>
-
-          <div
-            className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5"
-            title="切换固定调简谱（1=C，随曲谱调性与移调实时变化）或首调简谱（曲谱原谱）"
-          >
-            <button
-              type="button"
-              onClick={() => setNotationMode('fixed')}
-              className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
-                notationMode === 'fixed'
-                  ? 'bg-sky-500/25 text-sky-300'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              固定调 1=C
-            </button>
-            <button
-              type="button"
-              onClick={() => setNotationMode('movable')}
-              className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
-                notationMode === 'movable'
-                  ? 'bg-sky-500/25 text-sky-300'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              首调原谱
-            </button>
-          </div>
-
-          <button
-            type="button"
-            disabled={isPracticing || isCountingIn}
-            onClick={() => setShowImageImportModal(true)}
-            title="从本地简谱图片或 Ctrl+V 截图识别导入"
-            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] text-sky-300 hover:bg-sky-500/20 disabled:opacity-50 transition active:scale-95"
-          >
-            <span>图片识谱</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowPracticeSettings((v) => !v)}
-            title="展开/收起跟吹辅助设置（BPM、移调、导入/编谱/分享、卡点等）"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 ${
-              showPracticeSettings
-                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400'
-            }`}
-          >
-            <SlidersHorizontal className="h-3 w-3" />
-            <span>设置与曲谱</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleTogglePractice}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1 text-xs font-bold transition active:scale-95 ${
-              isPracticing || isCountingIn
-                ? 'bg-rose-500 text-white shadow-[0_4px_14px_-4px_rgba(244,63,94,0.5)] hover:bg-rose-400'
-                : 'bg-emerald-500 text-slate-950 shadow-[0_4px_14px_-4px_rgba(16,185,129,0.5)] hover:bg-emerald-400'
-            }`}
-          >
-            {isPracticing || isCountingIn ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            <span>{isCountingIn ? '预备拍...' : isPracticing ? '结束打分' : '开始跟吹'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (collapsed) setCollapsed(false);
-              setTheaterMode((v) => !v);
-            }}
-            title={theaterMode ? '退出全屏沉浸模式' : '进入全屏沉浸跟吹模式'}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 active:scale-95 transition"
-          >
-            {theaterMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            <span>{theaterMode ? '退出沉浸' : '沉浸'}</span>
-          </button>
-        </div>
-      </div>
+      <FollowAlongToolbar
+        embedded={embedded}
+        theaterMode={theaterMode}
+        collapsed={collapsed}
+        showCustomEditor={showCustomEditor}
+        selectedTabId={selectedTabId}
+        allSongs={allSongs}
+        importedSongs={importedSongs}
+        isPracticing={isPracticing}
+        isCountingIn={isCountingIn}
+        harpKey={harpKey}
+        songKey={songKey}
+        notationMode={notationMode}
+        showPracticeSettings={showPracticeSettings}
+        fileInputRef={fileInputRef}
+        onToggleCollapsed={toggleCollapsed}
+        onSelectSongOrCustom={(val) => {
+          if (val === '__custom__') {
+            setShowCustomEditor(true);
+          } else {
+            setShowCustomEditor(false);
+            setSelectedTabId(val);
+          }
+        }}
+        onDeleteImportedSong={(targetId) => {
+          const nextList = importedSongs.filter((s) => s.id !== targetId);
+          setImportedSongs(nextList);
+          try {
+            localStorage.setItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextList));
+          } catch {
+            // ignore
+          }
+          setSelectedTabId(tabs[0]?.id ?? nextList[0]?.id ?? '__custom__');
+          onStatusMessage('已从曲库删除该自建/导入简谱');
+        }}
+        onImportJianpuFile={handleImportJianpuFile}
+        onChangeHarpKey={onChangeHarpKey}
+        onChangeSongKey={setSongKey}
+        onChangeNotationMode={setNotationMode}
+        onOpenImageImport={() => setShowImageImportModal(true)}
+        onTogglePracticeSettings={() => setShowPracticeSettings((v) => !v)}
+        onTogglePractice={handleTogglePractice}
+        onToggleTheaterMode={() => {
+          if (collapsed) setCollapsed(false);
+          setTheaterMode((v) => !v);
+        }}
+      />
 
       {!collapsed && showPracticeSettings && (
         <FollowAlongPracticeSettings
@@ -1022,61 +881,18 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             />
           )}
 
-          {/* 自动提速实时状态条 / 复盘错音叠加对比条 */}
-          {((isPracticing && loopEnabled && autoRampBpm) || (!isPracticing && lastReview)) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14]/90 px-3 py-1.5 text-[11px]">
-              {isPracticing && loopEnabled && autoRampBpm ? (
-                <div className="flex items-center gap-2 text-amber-300">
-                  <span className="font-semibold">自动提速中</span>
-                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono">
-                    {livePracticeBpm} BPM
-                  </span>
-                  <span className="text-slate-300">
-                    达标连胜（≥90分）：<strong className="text-emerald-300">{rampStreak}/2</strong>
-                  </span>
-                </div>
-              ) : lastReview ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-2 text-slate-300">
-                    <span className="font-semibold text-sky-300">上次跟吹复盘</span>
-                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-sky-300">
-                      {lastReview.report.totalScore} 分 ({lastReview.report.grade})
-                    </span>
-                    <span className="text-slate-400">
-                      命中 {lastReview.report.hitRatePct}% · 均偏 ±{lastReview.report.avgAbsCents}¢ · 抢拍/拖拍与音分已叠加在音符下方
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowReviewOverlay((v) => !v)}
-                      className={`rounded border px-2 py-0.5 text-[10px] transition ${
-                        showReviewOverlay
-                          ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                          : 'border-[#283042] bg-[#141821] text-slate-400'
-                      }`}
-                    >
-                      {showReviewOverlay ? '隐藏叠加' : '显示叠加'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReport(lastReview.report)}
-                      className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
-                    >
-                      成绩单
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLastReview(null)}
-                      className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-400 hover:border-rose-400 hover:text-rose-300 transition"
-                    >
-                      清除
-                    </button>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          )}
+          <FollowAlongReviewBar
+            isPracticing={isPracticing}
+            loopEnabled={loopEnabled}
+            autoRampBpm={autoRampBpm}
+            livePracticeBpm={livePracticeBpm}
+            rampStreak={rampStreak}
+            lastReviewReport={lastReview?.report ?? null}
+            showReviewOverlay={showReviewOverlay}
+            onToggleReviewOverlay={() => setShowReviewOverlay((v) => !v)}
+            onShowReport={() => lastReview && setReport(lastReview.report)}
+            onClearReview={() => setLastReview(null)}
+          />
 
           {/* 滚动动态简谱（主显示简谱 + 下方自动映射口琴孔位 + 小节线 + 实时命中标记 + 可选歌词） */}
           <FollowAlongNoteStream

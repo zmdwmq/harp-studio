@@ -8,9 +8,9 @@ import { AppLocale, I18nDict } from '../core/i18n';
 import { PluginTheme } from '../core/pluginSystem';
 import {
   BackingSectionMarker,
-  HarpProjectFile,
   compressProjectJson,
   decompressProjectBytes,
+  migrateProjectData,
 } from '../core/projectSerializer';
 import { APP_VERSION } from '../core/version';
 import { ThemePreference } from '../components/HeaderBar';
@@ -237,11 +237,8 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     if (!file) return;
     try {
       const jsonText = await decompressProjectBytes(file.data);
-      const parsed = JSON.parse(jsonText) as HarpProjectFile;
-      if (!parsed || parsed.version !== 1) {
-        setStatusMsg(t.status.projBadFormat);
-        return;
-      }
+      const rawParsed = JSON.parse(jsonText) as unknown;
+      const { project: parsed } = migrateProjectData(rawParsed);
       if (Array.isArray(parsed.customPresets) && parsed.customPresets.length > 0) {
         const merged = [...customPresets];
         for (const cp of parsed.customPresets) {

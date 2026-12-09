@@ -6,13 +6,13 @@ import {
   Grid,
   Layers,
   Play,
-  Shuffle,
   SlidersHorizontal,
   Sparkles,
   Square,
-  Trophy,
   Volume2,
 } from 'lucide-react';
+import { ChromaticChallengeMenu } from './chromatic/ChromaticChallengeMenu';
+import { ChromaticInfoRibbon } from './chromatic/ChromaticInfoRibbon';
 import {
   BreathAction,
   ChromaticTuning,
@@ -801,88 +801,19 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               ))}
             </select>
 
-            <div ref={challengeMenuRef} className="relative">
-              <button
-                type="button"
-                disabled={isPracticing}
-                onClick={() => setShowChallengeMenu((v) => !v)}
-                title="智能挑调挑战与 12 调马拉松"
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition disabled:opacity-50 ${
-                  challengeQueue.length > 0
-                    ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
-                    : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-amber-400 hover:text-amber-300'
-                }`}
-              >
-                <Trophy className="h-3 w-3" />
-                <span>
-                  {challengeQueue.length === 12
-                    ? `马拉松 ${challengeIdx + 1}/12`
-                    : challengeQueue.length === 3
-                      ? `挑战 ${challengeIdx + 1}/3`
-                      : '智能挑战'}
-                </span>
-                <ChevronDown className="h-3 w-3" />
-              </button>
-
-              {showChallengeMenu && (
-                <div className="hs-fade-in absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-[#283042] bg-[#141821] p-1.5 shadow-2xl space-y-1 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowChallengeMenu(false);
-                      handleStartChallenge();
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-slate-200 hover:bg-white/[0.06]"
-                  >
-                    <Shuffle className="h-3 w-3 text-amber-400" />
-                    <span>抽考 3 调（随机冷门）</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowChallengeMenu(false);
-                      handleStartWeakest3();
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-rose-300 hover:bg-white/[0.06]"
-                  >
-                    <span>🎯 专攻最弱 3 调</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowChallengeMenu(false);
-                      handleStartStale3();
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-amber-300 hover:bg-white/[0.06]"
-                  >
-                    <span>🕒 复习生疏 3 调</span>
-                  </button>
-                  <div className="my-1 border-t border-white/[0.06]" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowChallengeMenu(false);
-                      handleStartMarathon('fifths');
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-emerald-300 hover:bg-white/[0.06]"
-                  >
-                    <Trophy className="h-3 w-3" />
-                    <span>五度圈 12 调马拉松</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowChallengeMenu(false);
-                      handleStartMarathon('chromatic_up');
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sky-300 hover:bg-white/[0.06]"
-                  >
-                    <Trophy className="h-3 w-3" />
-                    <span>半音上行 12 调马拉松</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            <ChromaticChallengeMenu
+              menuRef={challengeMenuRef}
+              isPracticing={isPracticing}
+              showMenu={showChallengeMenu}
+              challengeQueueLength={challengeQueue.length}
+              challengeIdx={challengeIdx}
+              onToggleMenu={() => setShowChallengeMenu((v) => !v)}
+              onCloseMenu={() => setShowChallengeMenu(false)}
+              onStartRandom3={handleStartChallenge}
+              onStartWeakest3={handleStartWeakest3}
+              onStartStale3={handleStartStale3}
+              onStartMarathon={handleStartMarathon}
+            />
 
             <button
               type="button"
@@ -1006,146 +937,40 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
             />
           )}
 
-          {/* 练习参数与推杆密度信息条 */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 px-3 py-1.5 text-[11px]">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-slate-400">
-                共 <strong className="font-mono text-slate-200">{exercise.totalNotes}</strong> 音
-              </span>
-              <span className="inline-flex items-center gap-1 text-teal-300">
-                <span className="h-2 w-2 rounded-full bg-teal-400" />
-                推杆音 <strong>{exercise.slideCount}</strong> 个 ({exercise.slideRatio}%)
-              </span>
-              <span
-                className="text-slate-400"
-                title={
-                  exercise.breathReversalIndices.length > 0
-                    ? `存在 ${exercise.breathReversalIndices.length} 处连续吹吸反转卡点，可尝试开启「顺滑换气」或点击卡片切换同音异孔`
-                    : '当前吹吸流向较顺畅'
-                }
-              >
-                吹吸反转{' '}
-                <strong
-                  className={
-                    exercise.breathReversalIndices.length > 0 ? 'text-amber-300' : 'text-slate-200'
-                  }
-                >
-                  {exercise.breathReversals}
-                </strong>{' '}
-                次
-              </span>
-              {exercise.breathReversalIndices.length > 0 && fingeringStrategy === 'standard' && !isPracticing && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFingeringStrategy('smooth_breath');
-                    onStatusMessage('已切换为「顺滑换气」指法以减少连续吹吸反转');
-                  }}
-                  className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300 hover:bg-amber-500/25 transition"
-                >
-                  一键顺滑指法
-                </button>
-              )}
-              {activeCustomLick !== null && (
-                <button
-                  type="button"
-                  disabled={isPracticing}
-                  onClick={() => setActiveCustomLick(null)}
-                  className="rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
-                >
-                  乐句练习中 · 点此退回音阶
-                </button>
-              )}
-              {isPracticing && countInLeft > 0 && (
-                <span className="animate-pulse rounded-full border border-amber-400/60 bg-amber-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-200">
-                  预备拍 {countInLeft}
-                </span>
-              )}
-              {isPracticing && countInLeft === 0 && currentNote && (
-                <span className="font-mono text-sky-300">
-                  当前第 {stepIdx + 1}/{exercise.totalNotes} 音 ({progressPct}%)
-                </span>
-              )}
-              {(patternId === 'ii_v_i' || patternId === 'ii_v_i_guide') && (
-                <span className="rounded-full border border-violet-500/35 bg-violet-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-300">
-                  当前和弦 {activeChord.label}
-                </span>
-              )}
-              {isPracticing && slideDiagnostic && (
-                <span className="animate-pulse rounded-full border border-rose-500/50 bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
-                  {slideDiagnostic === 'missing_slide'
-                    ? '⚠ 漏按推杆！请按下推键'
-                    : '⚠ 推杆未松！请松开推键'}
-                </span>
-              )}
-              {isPracticing && !waitForNote && lastRhythmFeedback && (
-                <span
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                    lastRhythmFeedback.onBeat
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                  }`}
-                >
-                  {lastRhythmFeedback.label}
-                </span>
-              )}
-              {!isPracticing && rhythmSummary && (
-                <span className="rounded-full border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-300">
-                  节奏准点率 {rhythmSummary.onBeatRate}% · 均值 +{rhythmSummary.avgDelayMs}ms
-                </span>
-              )}
-              {!isPracticing && pitchBiasReport && pitchBiasReport.slideAvgCents !== null && (
-                <span
-                  className="rounded-full border border-teal-500/35 bg-teal-500/15 px-2 py-0.5 font-mono text-[10px] text-teal-300"
-                  title="对比按推杆与自然孔的音分偏差，可判断按推键时是否漏气偏低"
-                >
-                  推杆音准均值 {pitchBiasReport.slideAvgCents >= 0 ? '+' : ''}
-                  {pitchBiasReport.slideAvgCents}¢
-                  {pitchBiasReport.naturalAvgCents !== null
-                    ? ` (自然 ${pitchBiasReport.naturalAvgCents >= 0 ? '+' : ''}${pitchBiasReport.naturalAvgCents}¢)`
-                    : ''}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setStreamLayout((m) => (m === 'strip' ? 'wrap' : 'strip'))}
-                title="切换音符卡片流布局：单行滚动 / 多行平铺"
-                className="rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400/50 hover:text-sky-300 transition"
-              >
-                {streamLayout === 'wrap' ? '多行平铺' : '单行滚动'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowSettings((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400/50 hover:text-sky-300 transition"
-                title="点击展开/收起练习设置"
-              >
-              <span>
-                {rangeMode === 'low_oct'
-                  ? '倍低音'
-                  : rangeMode === '1oct'
-                    ? '1八度'
-                    : rangeMode === '2oct'
-                      ? '2八度'
-                      : '全音域'}
-                {' · '}
-                {notationMode === 'movable' ? '首调' : notationMode === 'fixed' ? '固定调' : '音名'}
-                {' · '}
-                {fingeringStrategy === 'standard' ? '标准指法' : '顺滑换气'}
-                {' · '}
-                {waitForNote ? '卡点等音' : `${bpm} BPM`}
-                {backingMode !== 'off'
-                  ? ` · ${backingMode === 'jazz' ? 'Jazz' : '底音'}:${activeChord.label}`
-                  : ''}
-              </span>
-              {showSettings ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              </button>
-            </div>
-          </div>
+          <ChromaticInfoRibbon
+            totalNotes={exercise.totalNotes}
+            slideCount={exercise.slideCount}
+            slideRatio={exercise.slideRatio}
+            breathReversals={exercise.breathReversals}
+            breathReversalCount={exercise.breathReversalIndices.length}
+            fingeringStrategy={fingeringStrategy}
+            isPracticing={isPracticing}
+            activeCustomLick={activeCustomLick}
+            countInLeft={countInLeft}
+            hasCurrentNote={Boolean(currentNote)}
+            stepIdx={stepIdx}
+            progressPct={progressPct}
+            patternId={patternId}
+            activeChordLabel={activeChord.label}
+            slideDiagnostic={slideDiagnostic}
+            waitForNote={waitForNote}
+            lastRhythmFeedback={lastRhythmFeedback}
+            rhythmSummary={rhythmSummary}
+            pitchBiasReport={pitchBiasReport}
+            streamLayout={streamLayout}
+            showSettings={showSettings}
+            rangeMode={rangeMode}
+            notationMode={notationMode}
+            bpm={bpm}
+            backingMode={backingMode}
+            onSmoothBreath={() => {
+              setFingeringStrategy('smooth_breath');
+              onStatusMessage('已切换为「顺滑换气」指法以减少连续吹吸反转');
+            }}
+            onClearCustomLick={() => setActiveCustomLick(null)}
+            onToggleStreamLayout={() => setStreamLayout((m) => (m === 'strip' ? 'wrap' : 'strip'))}
+            onToggleSettings={() => setShowSettings((v) => !v)}
+          />
 
           {showSettings && (
             <ChromaticSettingsDrawer

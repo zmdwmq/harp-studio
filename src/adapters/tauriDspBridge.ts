@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { isTauriRuntime } from './platformAdapter';
+export { isTauriRuntime };
 import type { YinResult } from '../core/pitchYin';
 import type { LoudnessNormalizeResult } from '../core/loudnessNormalizer';
 
@@ -171,4 +172,50 @@ export async function wasapiSetMonitorOutputDevice(deviceName?: string): Promise
 export async function wasapiSetMonitorFx(eqEnabled: boolean, reverbMix: number): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke<void>('audio_set_monitor_fx', { eqEnabled, reverbMix });
+}
+
+export interface NativeDiagnosticsSnapshot {
+  appVersion: string;
+  os: string;
+  arch: string;
+  logDir: string;
+  wasapiInputs: WasapiDeviceEntry[];
+  wasapiOutputs: WasapiDeviceEntry[];
+  recentLogs: string[];
+  lastPanic: string | null;
+}
+
+export async function logNativeEvent(
+  level: 'INFO' | 'WARN' | 'ERROR',
+  source: string,
+  message: string,
+): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    await invoke<void>('app_log_event', { level, source, message });
+  } catch {
+    // ignore logging failure
+  }
+}
+
+export async function collectNativeDiagnostics(): Promise<NativeDiagnosticsSnapshot | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invoke<NativeDiagnosticsSnapshot>('collect_diagnostics');
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDiagnosticsJsonFile(
+  filename: string,
+  content: string,
+): Promise<{ saved: boolean; filePath?: string | null }> {
+  if (!isTauriRuntime()) {
+    return { saved: false };
+  }
+  return invoke<{ saved: boolean; filePath?: string | null }>('save_diagnostics_file', {
+    filename,
+    content,
+  });
 }

@@ -7,6 +7,11 @@ import { ReedTunerPanel } from '../../components/visualizer/ReedTunerPanel';
 import { MetronomeSectionMapEditor } from '../../components/metronome/MetronomeSectionMapEditor';
 import { RecordingExportCard } from '../../components/RecordingExportCard';
 import { AccuracyTrackerModal } from '../../components/AccuracyTrackerModal';
+import { HelpModal } from '../../components/HelpAndOnboarding';
+import { MetronomeProDrawer } from '../../components/metronome/MetronomeProDrawer';
+import { ChromaticInfoRibbon } from '../../components/chromatic/ChromaticInfoRibbon';
+import { FollowAlongToolbar } from '../../components/followAlong/FollowAlongToolbar';
+import { FollowAlongReviewBar } from '../../components/followAlong/FollowAlongReviewBar';
 import { DEFAULT_SECTION_MAP } from '../metronomePresets';
 
 describe('UI component SSR smoke tests', () => {
@@ -120,5 +125,166 @@ describe('UI component SSR smoke tests', () => {
     expect(trackerHtml).toContain('每周练习报告');
     expect(trackerHtml).toContain('连续打卡');
     expect(trackerHtml).toContain('每日练琴目标');
+  });
+
+  it('renders HelpModal, MetronomeProDrawer, ChromaticInfoRibbon, and FollowAlong extracted subcomponents', () => {
+    const helpHtml = renderToStaticMarkup(
+      <HelpModal locale="zh" onClose={() => {}} onReplayTour={() => {}} onExportDiagnostics={() => {}} />,
+    );
+    expect(helpHtml).toContain('检查更新');
+    expect(helpHtml).toContain('导出诊断包');
+
+    const metroDrawerHtml = renderToStaticMarkup(
+      <MetronomeProDrawer
+        bpm={96}
+        beatsPerBar={4}
+        subdivision="quarter"
+        pan={0}
+        todayBars={12}
+        enabled={false}
+        gapPlayBars={0}
+        gapMuteBars={0}
+        randomDropRate={0}
+        swingRatio={0.62}
+        subVolumeRatio={0.6}
+        trainer={{ enabled: false, mode: 'up', everyBars: 4, stepBpm: 5, targetBpm: 140 }}
+        groovePattern="none"
+        polyrhythm="off"
+        activeGrooveMask={null}
+        currentStep16={-1}
+        rhythmCoachEnabled={false}
+        followBackingPlay={false}
+        abLockEnabled={false}
+        beat1OffsetMs={0}
+        sectionMapEnabled={false}
+        sectionMap={DEFAULT_SECTION_MAP}
+        hasBackingTrack={false}
+        blues12Bar={false}
+        visualPendulum={false}
+        goalMinutes={0}
+        countInEnabled={false}
+        tempoRate={1}
+        onSetBackbeat24={() => {}}
+        onResetPrefs={() => {}}
+        onChangeGroovePattern={() => {}}
+        onChangeCustomGrooveMask={() => {}}
+        onChangePolyrhythm={() => {}}
+        onChangeSwingRatio={() => {}}
+        onChangeSubVolumeRatio={() => {}}
+        onToggleBlues12Bar={() => {}}
+        onChangeGapConfig={() => {}}
+        onChangeRandomDropRate={() => {}}
+        onChangeTrainer={() => {}}
+        onChangeGoalMinutes={() => {}}
+        onToggleSectionMap={() => {}}
+        onChangeSectionMap={() => {}}
+        onToggleRhythmCoach={() => {}}
+        onToggleVisualPendulum={() => {}}
+        onToggleCountIn={() => {}}
+        onDetectBackingBpm={() => {}}
+        onToggleFollowBackingPlay={() => {}}
+        onToggleAbLock={() => {}}
+        onChangeBeat1OffsetMs={() => {}}
+        onNudgeMs={() => {}}
+        onSyncTempoRate={() => {}}
+        onBroadcastTempoSync={() => {}}
+        onChangePan={() => {}}
+      />,
+    );
+    expect(metroDrawerHtml).toContain('律动与音型');
+
+    const chromRibbonHtml = renderToStaticMarkup(
+      <ChromaticInfoRibbon
+        totalNotes={15}
+        slideCount={3}
+        slideRatio={20}
+        breathReversals={2}
+        breathReversalCount={1}
+        fingeringStrategy="standard"
+        isPracticing={false}
+        activeCustomLick={null}
+        countInLeft={0}
+        hasCurrentNote={true}
+        stepIdx={0}
+        progressPct={0}
+        patternId="major"
+        activeChordLabel="C"
+        slideDiagnostic={null}
+        waitForNote={true}
+        lastRhythmFeedback={null}
+        rhythmSummary={null}
+        pitchBiasReport={null}
+        streamLayout="strip"
+        showSettings={false}
+        rangeMode="1oct"
+        notationMode="movable"
+        bpm={76}
+        backingMode="off"
+        onSmoothBreath={() => {}}
+        onClearCustomLick={() => {}}
+        onToggleStreamLayout={() => {}}
+        onToggleSettings={() => {}}
+      />,
+    );
+    expect(chromRibbonHtml).toContain('推杆音');
+
+    const followToolbarHtml = renderToStaticMarkup(
+      <FollowAlongToolbar
+        embedded={true}
+        theaterMode={false}
+        collapsed={false}
+        showCustomEditor={false}
+        selectedTabId="demo"
+        allSongs={[{ id: 'demo', title: 'Demo Song', bpm: 80, harmonicaType: 'diatonic10', notation: '1 2 3' }]}
+        importedSongs={[]}
+        isPracticing={false}
+        isCountingIn={false}
+        harpKey="C"
+        songKey="C"
+        notationMode="movable"
+        showPracticeSettings={false}
+        fileInputRef={{ current: null }}
+        onToggleCollapsed={() => {}}
+        onSelectSongOrCustom={() => {}}
+        onDeleteImportedSong={() => {}}
+        onImportJianpuFile={() => {}}
+        onChangeSongKey={() => {}}
+        onChangeNotationMode={() => {}}
+        onOpenImageImport={() => {}}
+        onTogglePracticeSettings={() => {}}
+        onTogglePractice={() => {}}
+        onToggleTheaterMode={() => {}}
+      />,
+    );
+    expect(followToolbarHtml).toContain('开始跟吹');
+
+    const followReviewHtml = renderToStaticMarkup(
+      <FollowAlongReviewBar
+        isPracticing={false}
+        loopEnabled={false}
+        autoRampBpm={false}
+        livePracticeBpm={80}
+        rampStreak={0}
+        lastReviewReport={{
+          songTitle: 'Demo Song',
+          totalNotes: 16,
+          perfectCount: 12,
+          goodCount: 3,
+          missCount: 1,
+          hitRatePct: 95,
+          avgAbsCents: 11,
+          totalScore: 92,
+          grade: 'S',
+          weakSpots: [],
+          details: [],
+          pitchCurve: [],
+        }}
+        showReviewOverlay={true}
+        onToggleReviewOverlay={() => {}}
+        onShowReport={() => {}}
+        onClearReview={() => {}}
+      />,
+    );
+    expect(followReviewHtml).toContain('92 分');
   });
 });

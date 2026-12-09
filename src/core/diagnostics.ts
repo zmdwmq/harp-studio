@@ -1,0 +1,142 @@
+import {
+  collectNativeDiagnostics,
+  isTauriRuntime,
+  logNativeEvent,
+  NativeDiagnosticsSnapshot,
+  saveDiagnosticsJsonFile,
+} from '../adapters/tauriDspBridge';
+import { APP_VERSION } from './version';
+
+export interface DiagnosticEventEntry {
+  at: string;
+  level: 'INFO' | 'WARN' | 'ERROR';
+  source: string;
+  message: string;
+}
+
+export interface DiagnosticsRuntimeContext {
+  audioBackend?: string;
+  sampleRate?: number;
+  bufferFrames?: number;
+  measuredRoundTripMs?: number | null;
+  micActive?: boolean;
+  monitorEnabled?: boolean;
+  monitorFxMode?: string;
+  harmonicaType?: string;
+  harmonicaKey?: string;
+  locale?: string;
+}
+
+const MAX_FRONTEND_LOG_ENTRIES = 150;
+const frontendEventBuffer: DiagnosticEventEntry[] = [];
+let errorCaptureInstalled = false;
+
+export function recordDiagnosticEvent(
+  level: 'INFO' | 'WARN' | 'ERROR',
+  source: string,
+  message: string,
+): void {
+  const entry: DiagnosticEventEntry = {
+    at: new Date().toISOString(),
+    level,
+    source,
+    message: message.slice(0, 1200),
+  };
+  if (frontendEventBuffer.length >= MAX_FRONTEND_LOG_ENTRIES) {
+    frontendEventBuffer.shift();
+  }
+  frontendEventBuffer.push(entry);
+
+  if (level !== 'INFO') {
+    void logNativeEvent(level, source, entry.message);
+  }
+}
+
+export function getDiagnosticEvents(): DiagnosticEventEntry[] {
+  return [...frontendEventBuffer];
+}
+
+export function installGlobalErrorCapture(): void {
+  if (errorCaptureInstalled || typeof window === 'undefined') return;
+  errorCaptureInstalled = true;
+
+  window.addEventListener('error', (event) => {
+    const loc = event.filename ? ` (${event.filename}:${event.lineno}:${event.colno})` : '';
+    recordDiagnosticEvent('ERROR', 'window.error', `${event.message || 'Unknown error'}${loc}`);
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason =
+      event.reason instanceof Error
+        ? `${event.reason.name}: ${event.reason.message}`
+        : String(event.reason);
+    recordDiagnosticEvent('ERROR', 'unhandledrejection', reason);
+  });
+
+  recordDiagnosticEvent('INFO', 'boot', `Diagnostics capture initialized (${APP_VERSION})`);
+}
+
+function readSettingsSchemaSnapshot(): unknown {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem('harpstudio_settings_schema_v1');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface DiagnosticsBundle {
+  generatedAt: string;
+  appVersion: string;
+  runtime: 'tauri' | 'web';
+  userAgent: string;
+  settingsMigration: unknown;
+  audioContext: DiagnosticsRuntimeContext;
+  frontendEvents: DiagnosticEventEntry[];
+  native: NativeDiagnosticsSnapshot | null;
+}
+
+export async function buildDiagnosticsBundle(
+  context: DiagnosticsRuntimeContext = {},
+): Promise<DiagnosticsBundle> {
+  const native = await collectNativeDiagnostics();
+  return {
+    generatedAt: new Date().toISOString(),
+    appVersion: APP_VERSION,
+    runtime: isTauriRuntime() ? 'tauri' : 'web',
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'node',
+    settingsMigration: readSettingsSchemaSnapshot(),
+    audioContext: context,
+    frontendEvents: getDiagnosticEvents(),
+    native,
+  };
+}
+
+export async function exportDiagnosticsReport(
+  context: DiagnosticsRuntimeContext = {},
+): Promise<{ saved: boolean; filePath?: string | null }> {
+  const bundle = await buildDiagnosticsBundle(context);
+  const json = JSON.stringify(bundle, null, 2);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const filename = `HarpStudio_Diagnostics_${APP_VERSION}_${stamp}.json`;
+
+  if (isTauriRuntime()) {
+    return saveDiagnosticsJsonFile(filename, json);
+  }
+
+  if (typeof document !== 'undefined') {
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    return { saved: true, filePath: filename };
+  }
+
+  return { saved: false };
+}

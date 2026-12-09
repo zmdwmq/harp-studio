@@ -1,96 +1,8 @@
 import React from 'react';
-import { HelpCircle, X, ChevronRight, ChevronLeft, Lightbulb, Sparkles } from 'lucide-react';
+import { HelpCircle, X, ChevronRight, ChevronLeft, Sparkles, FileDown, RefreshCw } from 'lucide-react';
 import { AppLocale } from '../core/i18n';
-
-const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
-  zh: [
-    '💡 使用雅马哈 AG06mk2 等带硬件监听的声卡时，请保持「耳返：关」，避免声音重叠产生回声。',
-    '💡 十孔口琴不会算伴奏移调？切到「高级模式」，用「移调换算」选原曲调和 1~12 把位即可一键匹配！',
-    '💡 录完第 1 轨后，在「高级模式」可继续叠录和声轨，或导入本地音频分轨一起混音。',
-    '💡 舞台左上角支持一键切换「简谱」或「音名」，并可切到「调琴频率监测」辅助修琴。',
-    '💡 没录完的曲子记得点「保存工程 (.harpproj)」，下次打开可完整还原伴奏、多轨与音色！',
-    '💡 练布鲁斯摇摆律动时，节拍器节奏型可选「摇摆 Shuffle」搭配 12/8 拍或 4/4 拍。',
-    '💡 叠录慢半拍？用「一键校准」测算声卡延迟，或在多轨机架用 -5/+5ms 微调对齐，并可开启「预备拍」。',
-    '💡 舞台选择「曲目调性」可自动计算把位并高亮布鲁斯音阶，下方实时音高轨迹图助你练稳压音与颤音。',
-    '💡 录完后点「视频」按钮可一键导出 720p 动态口琴孔位动画视频（加载动态简谱时自动叠加滚动简谱与歌词字幕）！',
-    '💡 点顶部「插件」可切换扩展主题/调弦/音色，也支持在线仓库/URL 一键安装或导入导出 .harp-plugin.json！',
-    '💡 导入伴奏后会自动测调并推荐 1/2 把位口琴调性；多轨机架支持一键「母带」润色、「切Take」与「A-B 局部补录」。',
-    '💡 动态简谱支持导入 .mid/.midi 文件、点击小节框选 A-B 循环（连 2 遍≥90分提速）、练后抢拍/拖拍与音分复盘叠加，以及 Space/R/踏板控制！',
-    '💡 开启「听音找孔 & 压音肌肉记忆」插件，支持压音阶梯靶心 (±22¢ 稳音充能)、布鲁斯音程听辨与「只练薄弱孔」；顶部插件栏可打开「准音仪表盘」辅助调琴！',
-    '💡 录音前可先点「采样底噪」提取环境噪声；多轨机架支持「降噪」「修音(框选静音/裁剪/消咔哒)」「Pan声像」与 -14 LUFS 导出标准化！',
-    '💡 「半音阶 12 调」现已支持 27 种音阶/布鲁斯/爵士模式、乐句 12 调移调机、和弦导音盲吹、16 孔倍低音专项、Walking Bass 伴奏与生疏调复习！',
-    '💡 节拍器点击 LED 可自定义强/弱/静音拍，支持 Tap 测速、静音稳拍盲打、自动阶梯提速、2/4 反拍与同步伴奏倍速！',
-    '💡 「实时扒谱」支持从已录音轨直读音高轨迹、1/4~1/16/三连音节拍量化、单音半音微调/合并/删误判，并一键发送至动态简谱跟吹！',
-    '💡 桌面端可直接将 MP3/WAV/FLAC 伴奏文件拖入窗口加载，点击口琴孔位或音阶卡片均可直接试听音高！',
-  ],
-  en: [
-    '💡 Using a hardware-monitoring interface (e.g. AG06mk2)? Keep Software Monitor OFF to avoid echo.',
-    '💡 Not sure how many semitones to transpose? Switch to Advanced Mode and use the Key Helper (1–12 positions).',
-    '💡 In Advanced Mode, you can overdub harmony tracks or import local audio stems into the multi-track rack.',
-    '💡 Toggle between Jianpu (numbered notation) and Note Names, or switch to Reed Tuner to check reed pitch.',
-    '💡 Save unfinished sessions as .harpproj files to restore your backing, tracks, and custom presets anytime.',
-    '💡 Practicing Blues? Try the "Swing Shuffle" subdivision with 12/8 or 4/4 in the Metronome.',
-    '💡 Experiencing overdub latency? Run Auto Calibrate, nudge tracks by ±5ms, or enable 1-bar Count-in.',
-    '💡 Pick a Song Key on the stage to auto-compute the Position, highlight Blues scales, and view the live Pitch Curve.',
-    '💡 Click "Video" to export a 720p animated harmonica video (auto-overlays scrolling Jianpu & lyrics when Follow-Along is active).',
-    '💡 Open "Plugins" to toggle packs, install directly from an online repository/URL, or import/export .harp-plugin.json packs.',
-    '💡 Backing tracks auto-detect song key & recommend 1st/2nd position harps; the rack supports Smart Master, Split Takes & A-B Punch-In.',
-    '💡 Follow-Along supports .mid/.midi import, click-measure A-B loops (2-pass ≥90 BPM ramp), per-note timing/cents review overlay, and Space/R/pedal shortcuts!',
-    '💡 Try Ear Training for ±22¢ Bend Target Ladder, Blues Intervals & Weak-Only drills, and open the Accuracy Dashboard in Plugins for per-hole reed bias diagnostics!',
-    '💡 Sample room noise before recording; the rack offers FFT Denoise, Waveform Edit (Silence/Trim/De-Click), Pan (L/C/R), and -14 LUFS export normalization!',
-    '💡 Chromatic 12-Key now offers 27 patterns (Blues/Bebop/Rhythm), a 12-key Lick Transposer, Guide-Tone ear drills, 16-hole low-octave focus, Walking Bass & stale-key review!',
-    '💡 Click Metronome LEDs to customize accents/mutes; try Tap Tempo, Gap Click mute bars, Speed Trainer auto-ramp, 2/4 backbeat & backing tempo sync!',
-    '💡 Live Tab Transcriber extracts tabs directly from recorded track pitch curves, quantizes to 1/4–1/16/triplet grids, supports inline note edits, and sends straight to Follow-Along!',
-    '💡 Drag and drop MP3/WAV/FLAC files anywhere onto the desktop window to load a backing track, or click any hole/note card to audition its pitch!',
-  ],
-  ja: [
-    '💡 AG06mk2 などハードウェアモニター付き機器を使う場合、「モニター：OFF」にするとエコーを防げます。',
-    '💡 移調の計算が難しい時は「アドバンス」モードの移調計算機能で1〜12ポジションを自動計算できます。',
-    '💡 アドバンスモードでは重ね録り（オーバーダブ）やローカル音声のマルチトラック追加が可能です。',
-    '💡 ステージ左上で「数字譜 / 音名」の切替や「調律チューナー（440/442/443Hz）」が使えます。',
-    '💡 作業途中の曲は「保存 (.harpproj)」で伴奏・トラック・カスタム音色を丸ごと保存できます。',
-    '💡 ブルースの練習にはメトロノームの「スウィング Shuffle」＋ 12/8拍子がおすすめです。',
-    '💡 重ね録りのズレ対策には「自動補正」やトラックごとの ±5ms 微調整、1小節カウントインが便利です。',
-    '💡 曲のキーを選ぶとポジションを自動計算し、ブルーススケール強調やリアルタイム音程軌跡を表示します。',
-    '💡 「動画」で720p動画を書き出し（動的譜面表示中はカラオケ数字譜・歌詞字幕も自動合成されます）。',
-    '💡 「プラグイン」からテーマ・配列・音色の追加や、オンラインリポジトリ/URLからのワンクリック導入が可能です。',
-    '💡 伴奏読込時にキーを自動判定し推奨ハーモニカを提案；マルチトラックでは「マスタリング」「Take分割」「A-Bパンチイン」に対応。',
-    '💡 動的譜面は .mid/.midi 読込、小節クリックA-Bループ（連続2回≥90点で加速）、演奏後のタイミング/セント誤差オーバーレイ、Space/R/ペダル操作に対応！',
-    '💡 「聴音・ベンド記憶」で±22¢ベンドターゲット・ブルース音程・弱点ホール集中練習ができ、プラグイン欄から「音程ダッシュボード」でリード調律診断も可能です！',
-    '💡 「ノイズ採取」後のFFTノイズ除去、波形範囲のミュート/トリム/クリック除去、L/Rパン、-14 LUFS書き出しに対応！',
-    '💡 「クロマチック12キー基礎」は27種パターン、フレーズ12キー移調機、ガイドトーン盲吹き、16穴低音域特化、Walking Bass伴奏＆復習機能を搭載！',
-    '💡 メトロノームLEDクリックで強弱/ミュート設定可能！Tap計測、ミュート小節練習、自動ステップ加速、2/4バックビート＆伴奏速度同期も搭載！',
-    '💡 「リアルタイム採譜」は録音トラックのピッチ軌跡から直接採譜し、1/4〜1/16/3連符クオンタイズ・半音微調整/結合/削除に対応、そのまま動的譜面へ送信できます！',
-    '💡 デスクトップ版はMP3/WAV/FLACをウィンドウへドラッグ＆ドロップで伴奏読込でき、ホールや音符カードをクリックして試聴できます！',
-  ],
-};
-
-export const ScrollingTipsTicker: React.FC<{ locale: AppLocale }> = ({ locale }) => {
-  const tips = TIPS_BY_LOCALE[locale];
-  const [index, setIndex] = React.useState(0);
-  const [paused, setPaused] = React.useState(false);
-
-  React.useEffect(() => {
-    if (paused) return;
-    const id = window.setInterval(() => {
-      setIndex((prev) => (prev + 1) % tips.length);
-    }, 6000);
-    return () => window.clearInterval(id);
-  }, [paused, tips.length]);
-
-  return (
-    <button
-      onClick={() => setIndex((prev) => (prev + 1) % tips.length)}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      title="点击切换下一条小提示"
-      className="flex max-w-2xl items-center gap-1.5 truncate text-left text-[11px] text-sky-300/90 hover:text-sky-200 transition"
-    >
-      <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-      <span className="truncate">{tips[index % tips.length]}</span>
-    </button>
-  );
-};
+import { AppUpdateCheckResult, checkForAppUpdate } from '../core/appUpdater';
+import { APP_VERSION } from '../core/version';
 
 const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
   zh: [
@@ -243,9 +155,43 @@ export const HelpModal: React.FC<{
   locale: AppLocale;
   onClose: () => void;
   onReplayTour: () => void;
-}> = ({ locale, onClose, onReplayTour }) => {
+  onExportDiagnostics?: () => Promise<void> | void;
+}> = ({ locale, onClose, onReplayTour, onExportDiagnostics }) => {
   const isEn = locale === 'en';
   const isJa = locale === 'ja';
+  const [updateChecking, setUpdateChecking] = React.useState(false);
+  const [updateState, setUpdateState] = React.useState<AppUpdateCheckResult | null>(null);
+  const [installProgress, setInstallProgress] = React.useState<number | null>(null);
+  const [installing, setInstalling] = React.useState(false);
+
+  const handleCheckUpdate = React.useCallback(async () => {
+    setUpdateChecking(true);
+    try {
+      const res = await checkForAppUpdate();
+      setUpdateState(res);
+    } finally {
+      setUpdateChecking(false);
+    }
+  }, []);
+
+  const handleInstallUpdate = React.useCallback(async () => {
+    if (!updateState?.install) return;
+    setInstalling(true);
+    setInstallProgress(0);
+    try {
+      await updateState.install((pct) => setInstallProgress(pct));
+    } catch (err) {
+      setUpdateState((prev) =>
+        prev
+          ? {
+              ...prev,
+              error: err instanceof Error ? err.message : String(err),
+            }
+          : prev,
+      );
+      setInstalling(false);
+    }
+  }, [updateState]);
 
   return (
     <div className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 pt-10 backdrop-blur-md">
@@ -391,16 +337,99 @@ export const HelpModal: React.FC<{
           </section>
         </div>
 
+        {updateState && (
+          <div className="mx-6 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#283042] bg-[#0c0e14] px-4 py-2.5 text-xs">
+            {!updateState.supported ? (
+              <span className="text-slate-400">
+                {isEn
+                  ? `Web preview (${APP_VERSION}). In-app auto-update is available in the Windows desktop app.`
+                  : isJa
+                    ? `Web 版 (${APP_VERSION})。アプリ内自動更新は Windows デスクトップ版で利用できます。`
+                    : `当前为网页端（${APP_VERSION}），应用内自动更新仅在 Windows 桌面版可用。`}
+              </span>
+            ) : updateState.error ? (
+              <span className="text-amber-300">
+                {isEn
+                  ? `Update check notice: ${updateState.error}`
+                  : isJa
+                    ? `更新確認メモ: ${updateState.error}`
+                    : `更新检查提示：${updateState.error}`}
+              </span>
+            ) : updateState.available ? (
+              <>
+                <span className="font-medium text-emerald-300">
+                  {isEn
+                    ? `New version available: v${updateState.version}`
+                    : isJa
+                      ? `新しいバージョン v${updateState.version} が利用可能です`
+                      : `发现新版本 v${updateState.version}`}
+                </span>
+                <button
+                  disabled={installing}
+                  onClick={() => void handleInstallUpdate()}
+                  className="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  {installing
+                    ? installProgress !== null
+                      ? `${installProgress}%`
+                      : isEn
+                        ? 'Installing...'
+                        : '下载安装中...'
+                    : isEn
+                      ? 'Install & Restart'
+                      : isJa
+                        ? '更新して再起動'
+                        : '立即更新并重启'}
+                </button>
+              </>
+            ) : (
+              <span className="text-slate-300">
+                {isEn
+                  ? `You are up to date (${APP_VERSION}).`
+                  : isJa
+                    ? `最新バージョンです (${APP_VERSION})。`
+                    : `当前已是最新版本（${APP_VERSION}）。`}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-between border-t border-[#283042] px-6 py-3">
-          <button
-            onClick={() => {
-              onClose();
-              onReplayTour();
-            }}
-            className="text-xs font-medium text-sky-400 hover:text-sky-300"
-          >
-            {isEn ? 'Replay Quick Tour' : isJa ? 'クイックガイドを再表示' : '重新观看新手引导'}
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              onClick={() => {
+                onClose();
+                onReplayTour();
+              }}
+              className="text-xs font-medium text-sky-400 hover:text-sky-300"
+            >
+              {isEn ? 'Replay Quick Tour' : isJa ? 'クイックガイドを再表示' : '重新观看新手引导'}
+            </button>
+            <button
+              disabled={updateChecking || installing}
+              onClick={() => void handleCheckUpdate()}
+              className="inline-flex items-center gap-1 text-xs font-medium text-amber-300 hover:text-amber-200 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${updateChecking ? 'animate-spin' : ''}`} />
+              {isEn ? 'Check Updates' : isJa ? '更新を確認' : '检查更新'}
+            </button>
+            {onExportDiagnostics && (
+              <button
+                onClick={() => void onExportDiagnostics()}
+                className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
+                title={
+                  isEn
+                    ? 'Export runtime log & audio diagnostics JSON for troubleshooting'
+                    : isJa
+                      ? 'トラブルシューティング用の診断ログ(.json)を書き出す'
+                      : '导出运行日志与音频设备诊断包 (.json)，便于排查问题'
+                }
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                {isEn ? 'Export Diagnostics' : isJa ? '診断ログ出力' : '导出诊断包'}
+              </button>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="rounded-lg bg-sky-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400"
