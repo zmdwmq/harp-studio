@@ -36,6 +36,7 @@ import {
   trimAudioRegion,
 } from '../core/audioEditing';
 import { NoiseGateProcessor } from '../core/noiseGate';
+import { applyMidSideVocalCut } from '../core/vocalCut';
 import { encodeWav } from '../core/wavEncoder';
 import { encodeMp3 } from '../core/mp3Encoder';
 import { HarpProjectFile, RecordedPitchPoint } from '../core/projectSerializer';
@@ -172,6 +173,9 @@ export class AudioEngine {
   // 伴奏与多轨状态
   private backingTrackName = '';
   private backingBuffer: AudioBuffer | null = null;
+  private backingVocalCutStrength = 0;
+  private vocalCutCache: { source: AudioBuffer; strength: number; buffer: AudioBuffer } | null =
+    null;
   private backingSource: AudioBufferSourceNode | null = null;
   private backingPitchNode: AudioWorkletNode | null = null;
   private backingGain: GainNode | null = null;
@@ -767,6 +771,55 @@ export class AudioEngine {
     if (this.backingGain) this.backingGain.gain.value = vol;
   }
 
+  isBackingStereo(): boolean {
+    return (this.backingBuffer?.numberOfChannels ?? 0) >= 2;
+  }
+
+  getBackingVocalCut(): number {
+    return this.backingVocalCutStrength;
+  }
+
+  setBackingVocalCut(strength: number): void {
+    const clamped = Math.max(0, Math.min(1, Number(strength.toFixed(2))));
+    if (Math.abs(clamped - this.backingVocalCutStrength) < 0.001) return;
+    this.backingVocalCutStrength = clamped;
+    if (this.isPlaying) {
+      const resumeSec = this.getCurrentPlayTimeSec();
+      const hasActiveTracks = this.activeTrackSources.length > 0;
+      this.startPlayback(resumeSec, hasActiveTracks);
+    }
+  }
+
+  private getEffectiveBackingBuffer(): AudioBuffer | null {
+    if (!this.backingBuffer) return null;
+    if (this.backingVocalCutStrength <= 0.001 || this.backingBuffer.numberOfChannels < 2) {
+      return this.backingBuffer;
+    }
+    if (
+      this.vocalCutCache &&
+      this.vocalCutCache.source === this.backingBuffer &&
+      Math.abs(this.vocalCutCache.strength - this.backingVocalCutStrength) < 0.001
+    ) {
+      return this.vocalCutCache.buffer;
+    }
+    const ctx = this.ensureContext();
+    const { left, right } = applyMidSideVocalCut(
+      this.backingBuffer.getChannelData(0),
+      this.backingBuffer.getChannelData(1),
+      this.backingBuffer.sampleRate,
+      { strength: this.backingVocalCutStrength }
+    );
+    const out = ctx.createBuffer(2, this.backingBuffer.length, this.backingBuffer.sampleRate);
+    out.copyToChannel(new Float32Array(left), 0);
+    out.copyToChannel(new Float32Array(right), 1);
+    this.vocalCutCache = {
+      source: this.backingBuffer,
+      strength: this.backingVocalCutStrength,
+      buffer: out,
+    };
+    return out;
+  }
+
   setTempoAndPitch(tempo: number, semitones: number): void {
     if (this.isPlaying && this.ctx) {
       const elapsed = (this.ctx.currentTime - this.playStartCtxTime) * this.tempoRate;
@@ -803,6 +856,7 @@ export class AudioEngine {
     const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
     this.backingTrackName = name;
     this.backingBuffer = decoded;
+    this.vocalCutCache = null;
     this.playOffsetSec = 0;
     this.loopA = 0;
     this.loopB = decoded.duration;
@@ -839,9 +893,10 @@ export class AudioEngine {
       }
     };
 
-    if (this.backingBuffer && this.backingGain) {
+    const effectiveBacking = this.getEffectiveBackingBuffer();
+    if (effectiveBacking && this.backingGain) {
       const src = ctx.createBufferSource();
-      src.buffer = this.backingBuffer;
+      src.buffer = effectiveBacking;
       src.playbackRate.value = this.tempoRate;
       const pitchNode = createPitchShifterNode(ctx, this.tempoRate, this.pitchSemitones);
       if (pitchNode) {
@@ -861,7 +916,7 @@ export class AudioEngine {
         remainingNonLoopSources++;
         src.onended = handleSourceEnded;
       }
-      src.start(0, Math.min(startOffset, Math.max(0, this.backingBuffer.duration - 0.05)));
+      src.start(0, Math.min(startOffset, Math.max(0, effectiveBacking.duration - 0.05)));
       this.backingSource = src;
     }
 
@@ -1174,7 +1229,7 @@ export class AudioEngine {
   async analyzeMixLoudness(): Promise<LoudnessSelfCheckReport | null> {
     const rendered = await renderOfflineMix({
       onlyTracks: false,
-      backingBuffer: this.backingBuffer,
+      backingBuffer: this.getEffectiveBackingBuffer(),
       backingVolume: this.backingVolume,
       tempoRate: this.tempoRate,
       pitchSemitones: this.pitchSemitones,
@@ -1930,7 +1985,7 @@ export class AudioEngine {
   private async renderMixToAudioBuffer(onlyTracks = false): Promise<AudioBuffer | null> {
     const rendered = await renderOfflineMix({
       onlyTracks,
-      backingBuffer: this.backingBuffer,
+      backingBuffer: this.getEffectiveBackingBuffer(),
       backingVolume: this.backingVolume,
       tempoRate: this.tempoRate,
       pitchSemitones: this.pitchSemitones,
@@ -2085,6 +2140,7 @@ export class AudioEngine {
     this.a4Hz = restored.a4Hz;
     this.backingTrackName = restored.backingTrackName;
     this.backingBuffer = restored.backingBuffer;
+    this.vocalCutCache = null;
 
     const bp = project.backingParams;
     this.setBackingVolume(bp.volume);

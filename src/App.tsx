@@ -475,6 +475,7 @@ export default function App() {
     saveVideoExportConfig(videoExportConfig);
   }, [videoExportConfig]);
   const [showRecSettings, setShowRecSettings] = React.useState(false);
+  const [vocalCutStrength, setVocalCutStrength] = React.useState(0);
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
   const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
   const [externalFollowTabId, setExternalFollowTabId] = React.useState<string | null>(null);
@@ -716,6 +717,8 @@ export default function App() {
     if (!file) return;
     try {
       const info = await engine.loadBackingTrack(file.name, file.data);
+      setVocalCutStrength(0);
+      engine.setBackingVocalCut(0);
       setTrack(info);
       setLoopA(0);
       setLoopB(info.durationSec);
@@ -1133,6 +1136,8 @@ export default function App() {
     try {
       const buf = await file.arrayBuffer();
       const info = await engine.loadBackingTrack(file.name, buf);
+      setVocalCutStrength(0);
+      engine.setBackingVocalCut(0);
       setTrack(info);
       setLoopA(0);
       setLoopB(info.durationSec);
@@ -1339,6 +1344,12 @@ export default function App() {
             setPitchSemitones(p);
             engine.setTempoAndPitch(tempoRate, p);
           }}
+          vocalCutStrength={vocalCutStrength}
+          onVocalCutChange={(v) => {
+            setVocalCutStrength(v);
+            engine.setBackingVocalCut(v);
+          }}
+          isBackingStereo={engine.isBackingStereo()}
           onSetLoopA={() => {
             setLoopA(currentTimeSec);
             engine.setLoop(loopEnabled, currentTimeSec, loopB);

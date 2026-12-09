@@ -25,6 +25,7 @@ import {
 } from '../core/harmonicaMap';
 
 import { I18nDict } from '../core/i18n';
+import { VOCAL_CUT_PRESETS } from '../core/vocalCut';
 
 interface WaveformPanelProps {
   t: I18nDict;
@@ -58,6 +59,9 @@ interface WaveformPanelProps {
   onToggleFocusStage?: () => void;
   isRecording?: boolean;
   liveRecordingPeaks?: number[];
+  vocalCutStrength?: number;
+  onVocalCutChange?: (strength: number) => void;
+  isBackingStereo?: boolean;
 }
 
 function formatTime(sec: number): string {
@@ -98,6 +102,9 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   onToggleFocusStage,
   isRecording = false,
   liveRecordingPeaks = [],
+  vocalCutStrength = 0,
+  onVocalCutChange,
+  isBackingStereo = true,
 }) => {
   const [songKeyIdx, setSongKeyIdx] = React.useState(0);
   const [harpPosition, setHarpPosition] = React.useState<number>(1);
@@ -501,6 +508,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               {pitchSemitones === 0 ? '原调' : `${pitchSemitones > 0 ? '+' : ''}${pitchSemitones}半音`}
               {' · '}
               {tempoRate.toFixed(2)}x
+              {vocalCutStrength > 0.001 ? ` · 消原唱 ${Math.round(vocalCutStrength * 100)}%` : ''}
               {sectionMarkers.length > 0 ? ` · ${sectionMarkers.length}段落` : ''}
             </span>
             {showMixDrawer ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
@@ -576,6 +584,51 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               <span>调性换算</span>
             </button>
           </div>
+
+          {onVocalCutChange && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-slate-300">伴奏消原唱 (Mid-Side):</span>
+                {VOCAL_CUT_PRESETS.map((opt) => {
+                  const active = Math.abs(vocalCutStrength - opt.strength) < 0.04;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={!track || !isBackingStereo}
+                      onClick={() => onVocalCutChange(opt.strength)}
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition disabled:opacity-40 ${
+                        active
+                          ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                          : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+                {track && !isBackingStereo && (
+                  <span className="text-[10px] text-amber-300">单声道音频不支持中置消原唱</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  disabled={!track || !isBackingStereo}
+                  value={vocalCutStrength}
+                  onChange={(e) => onVocalCutChange(Number(e.target.value))}
+                  title="衰减中置人声频段 (180Hz–5.5kHz)，保留低频鼓点贝斯与立体声伴奏（试听与导出同步生效）"
+                  className="w-24 disabled:opacity-40"
+                />
+                <span className="min-w-[34px] text-right font-mono text-[10px] text-slate-300">
+                  {Math.round(vocalCutStrength * 100)}%
+                </span>
+              </div>
+            </div>
+          )}
 
           {track && onAddSectionMarker && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">

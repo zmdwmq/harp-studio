@@ -24,6 +24,7 @@
 - [adr-001-tech-stack.md](decisions/adr-001-tech-stack.md) — 为何 MVP 采用 Electron + React/TS + Web Audio API（AudioWorklet/WASM）
 - [adr-002-cross-platform-decoupling.md](decisions/adr-002-cross-platform-decoupling.md) — 面向 Windows / macOS / Linux / Android / iOS / 鸿蒙的分层解耦架构设计
 - [adr-003-windows-tauri-rust.md](decisions/adr-003-windows-tauri-rust.md) — 聚焦 Windows 单端 · Tauri 2 + Rust 后端重构（Route B，2026-12-03）
+- [adr-004-vocal-separation-evaluation.md](decisions/adr-004-vocal-separation-evaluation.md) — 伴奏消原唱方案选型与离线 ONNX 人声分离可行性评估（2026-12-09）
 
 ## 📜 日志 (`log.md`)
 - [log.md](log.md) — 项目全生命周期变更日志（2026-12 起）

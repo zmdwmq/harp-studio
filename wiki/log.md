@@ -2,6 +2,12 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-09] feat | M8 批 3（伴奏 Mid-Side 消原唱 & ONNX 离线人声分离评估 ADR-004）
+- **零依赖伴奏消原唱 (`src/core/vocalCut.ts` / `AudioEngine.ts` / `WaveformPanel.tsx` / `App.tsx`)**：
+  - 新增互补三频段 `applyMidSideVocalCut()`，仅衰减立体声中置通道 `180Hz–5.5kHz` 人声频段，保留低频鼓点贝斯与两侧伴奏；支持在波形区「原调 / 变速」抽屉内一键切换 `原曲 / 轻度 / 标准 / 强力` 或 `0–100%` 实时滑动，试听、响度自检与全格式导出同步生效。
+- **ONNX 离线人声分离可行性评估 (`wiki/decisions/adr-004-vocal-separation-evaluation.md`)**：
+  - 完成 MDX-Net / HTDemucs ONNX 模型体积、Windows CPU 推理耗时与国内分发约束评估，形成 ADR-004 架构决策记录并完成 M8 阶段收口。
+
 ## [2026-12-09] feat | M8 批 2（16:9 视频升级与剪映绿幕/纯黑叠加素材导出）
 - **视频预设与导出引擎重构 (`src/core/videoExportPresets.ts` / `src/audio/VideoExporter.ts`)**：
   - 抽出逻辑 `1280×720` 矢量缩放渲染管线 `renderVideoFrame()` 与静态预览函数 `renderVideoPreviewToCanvas()`，支持 **720p / 1080p** 分辨率切换。

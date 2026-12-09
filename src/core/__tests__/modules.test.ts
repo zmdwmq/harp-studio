@@ -21,6 +21,7 @@ import {
   pickVideoMimeAndExtension,
   resolveVideoDimensions,
 } from '../videoExportPresets';
+import { applyMidSideVocalCut } from '../vocalCut';
 import {
   createAccuracyTrackerPlugin,
   parseJsonPlugin,
@@ -1341,5 +1342,52 @@ describe('metronomePresets & compound time helpers', () => {
         containerPref: 'webm',
       })
     ).toBe('绿幕叠加 · 1080p · WebM');
+  });
+
+  it('attenuates centered vocal band while preserving bass and stereo side signals in Mid-Side vocal cut', () => {
+    const sr = 22050;
+    const len = sr; // 1 second
+    const rms = (arr: Float32Array, start = 2000) => {
+      let s = 0;
+      for (let i = start; i < arr.length; i++) s += arr[i] * arr[i];
+      return Math.sqrt(s / (arr.length - start));
+    };
+
+    // 1. Centered 1kHz vocal signal (L === R)
+    const vocalL = new Float32Array(len);
+    const vocalR = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const v = 0.5 * Math.sin((2 * Math.PI * 1000 * i) / sr);
+      vocalL[i] = v;
+      vocalR[i] = v;
+    }
+    const offRes = applyMidSideVocalCut(vocalL, vocalR, sr, { strength: 0 });
+    expect(rms(offRes.left)).toBeCloseTo(rms(vocalL), 4);
+
+    const cutVocal = applyMidSideVocalCut(vocalL, vocalR, sr, { strength: 1.0 });
+    expect(rms(cutVocal.left)).toBeLessThan(rms(vocalL) * 0.25);
+
+    // 2. Centered 80Hz bass/kick signal (L === R) should remain largely intact
+    const bassL = new Float32Array(len);
+    const bassR = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const v = 0.5 * Math.sin((2 * Math.PI * 80 * i) / sr);
+      bassL[i] = v;
+      bassR[i] = v;
+    }
+    const cutBass = applyMidSideVocalCut(bassL, bassR, sr, { strength: 1.0 });
+    expect(rms(cutBass.left)).toBeGreaterThan(rms(bassL) * 0.65);
+
+    // 3. Stereo side signal (L === -R at 1kHz) must be preserved
+    const sideL = new Float32Array(len);
+    const sideR = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const v = 0.4 * Math.sin((2 * Math.PI * 1000 * i) / sr);
+      sideL[i] = v;
+      sideR[i] = -v;
+    }
+    const cutSide = applyMidSideVocalCut(sideL, sideR, sr, { strength: 1.0 });
+    expect(rms(cutSide.left)).toBeCloseTo(rms(sideL), 4);
+    expect(rms(cutSide.right)).toBeCloseTo(rms(sideR), 4);
   });
 });
