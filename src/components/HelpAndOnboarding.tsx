@@ -1,7 +1,7 @@
 import React from 'react';
 import { HelpCircle, X, ChevronRight, ChevronLeft, Sparkles, FileDown, RefreshCw } from 'lucide-react';
 import { AppLocale } from '../core/i18n';
-import { AppUpdateCheckResult, checkForAppUpdate } from '../core/appUpdater';
+import { AppUpdateCheckResult, checkForAppUpdate, formatFriendlyUpdateError } from '../core/appUpdater';
 import { APP_VERSION } from '../core/version';
 
 const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
@@ -348,12 +348,8 @@ export const HelpModal: React.FC<{
                     : `当前为网页端（${APP_VERSION}），应用内自动更新仅在 Windows 桌面版可用。`}
               </span>
             ) : updateState.error ? (
-              <span className="text-amber-300">
-                {isEn
-                  ? `Update check notice: ${updateState.error}`
-                  : isJa
-                    ? `更新確認メモ: ${updateState.error}`
-                    : `更新检查提示：${updateState.error}`}
+              <span className="text-amber-300" title={updateState.error}>
+                {formatFriendlyUpdateError(updateState.error, locale)}
               </span>
             ) : updateState.available ? (
               <>

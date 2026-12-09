@@ -10,10 +10,17 @@ import {
 } from '../projectSerializer';
 import { runSettingsMigrations, SETTINGS_SCHEMA_VERSION } from '../storageMigration';
 import { buildDiagnosticsBundle, recordDiagnosticEvent } from '../diagnostics';
-import { checkForAppUpdate } from '../appUpdater';
+import { checkForAppUpdate, formatFriendlyUpdateError } from '../appUpdater';
 import { buildWeakHoleDrillPlan, selectWeakestHoleStats } from '../weakHoleDrill';
 import { abcToJianpu, musicXmlToJianpu } from '../scoreImporter';
 import { GRADED_30_DAY_CURRICULUM } from '../gradedCurriculum';
+import {
+  DEFAULT_VIDEO_EXPORT_CONFIG,
+  formatVideoConfigSummary,
+  getVideoExportFileSuffix,
+  pickVideoMimeAndExtension,
+  resolveVideoDimensions,
+} from '../videoExportPresets';
 import {
   createAccuracyTrackerPlugin,
   parseJsonPlugin,
@@ -36,7 +43,13 @@ import {
   applySpectralNoiseReduction,
   estimateNoiseProfile,
 } from '../spectralNoiseReduction';
-import { normalizeAudioChannelsToLufs } from '../loudnessNormalizer';
+import {
+  LOUDNESS_PRESETS,
+  evaluateLoudnessReport,
+  formatExportLoudnessSummary,
+  getLoudnessPresetById,
+  normalizeAudioChannelsToLufs,
+} from '../loudnessNormalizer';
 import {
   attenuateBreathSegments,
   compAudioSegments,
@@ -390,6 +403,68 @@ describe('spectralNoiseReduction & loudnessNormalizer', () => {
     expect(res.afterLufs).toBeGreaterThan(-16);
     expect(res.afterLufs).toBeLessThanOrEqual(-13);
     expect(res.peakDb).toBeLessThanOrEqual(-0.9);
+  });
+
+  it('normalizes toward Douyin (-16 LUFS) and Music (-12 LUFS) platform targets', () => {
+    const sr = 22050;
+    const makeTone = (amp: number) => {
+      const ch0 = new Float32Array(sr);
+      const ch1 = new Float32Array(sr);
+      for (let i = 0; i < sr; i++) {
+        const s = amp * Math.sin((2 * Math.PI * 523.25 * i) / sr);
+        ch0[i] = s;
+        ch1[i] = s;
+      }
+      return [ch0, ch1];
+    };
+
+    const douyin = normalizeAudioChannelsToLufs(makeTone(0.05), sr, -16, -1.0);
+    expect(douyin.afterLufs).toBeGreaterThan(-17.5);
+    expect(douyin.afterLufs).toBeLessThanOrEqual(-14.5);
+    expect(douyin.peakDb).toBeLessThanOrEqual(-0.9);
+
+    const music = normalizeAudioChannelsToLufs(makeTone(0.05), sr, -12, -1.0);
+    expect(music.afterLufs).toBeGreaterThan(-13.5);
+    expect(music.afterLufs).toBeLessThanOrEqual(-10.5);
+    expect(music.peakDb).toBeLessThanOrEqual(-0.9);
+  });
+
+  it('evaluates loudness presets, self-check statuses, and export summary strings', () => {
+    expect(LOUDNESS_PRESETS).toHaveLength(4);
+    expect(getLoudnessPresetById('douyin').targetLufs).toBe(-16);
+    expect(getLoudnessPresetById('music').targetLufs).toBe(-12);
+    expect(getLoudnessPresetById('original').targetLufs).toBeNull();
+
+    expect(evaluateLoudnessReport(-70, -80, 'bilibili').status).toBe('too_quiet');
+    expect(evaluateLoudnessReport(-14, -0.1, 'bilibili').status).toBe('clipping_risk');
+    expect(evaluateLoudnessReport(-28, -12, 'bilibili').status).toBe('too_quiet');
+    expect(evaluateLoudnessReport(-8, -1.2, 'douyin').status).toBe('too_loud');
+    expect(evaluateLoudnessReport(-15.5, -2.5, 'bilibili').status).toBe('ok');
+    expect(evaluateLoudnessReport(-26, -10, 'original').status).toBe('too_quiet');
+    expect(evaluateLoudnessReport(-8, -1.2, 'original').status).toBe('too_loud');
+    expect(evaluateLoudnessReport(-15, -3.0, 'original').status).toBe('ok');
+
+    expect(
+      formatExportLoudnessSummary({
+        presetId: 'douyin',
+        targetLufs: -16,
+        beforeLufs: -20.5,
+        afterLufs: -16.0,
+        gainDb: 4.5,
+        peakDb: -1.4,
+      })
+    ).toContain('+4.5 dB');
+
+    expect(
+      formatExportLoudnessSummary({
+        presetId: 'original',
+        targetLufs: null,
+        beforeLufs: -17.2,
+        afterLufs: -17.2,
+        gainDb: 0,
+        peakDb: -2.1,
+      })
+    ).toContain('原始响度导出');
   });
 });
 
@@ -1139,6 +1214,20 @@ describe('metronomePresets & compound time helpers', () => {
     expect(res.available).toBe(false);
   });
 
+  it('formats raw updater errors into friendly localized messages', () => {
+    expect(
+      formatFriendlyUpdateError('Could not fetch a valid release JSON from the remote', 'zh')
+    ).toContain('暂时无法连接到更新服务器');
+    expect(
+      formatFriendlyUpdateError('Could not fetch a valid release JSON from the remote', 'en')
+    ).toContain('Unable to reach the update server');
+    expect(formatFriendlyUpdateError('minisign signature verification failed', 'zh')).toContain(
+      '更新包安全校验未通过'
+    );
+    expect(formatFriendlyUpdateError('permission denied on target', 'zh')).toContain('权限');
+    expect(formatFriendlyUpdateError('unexpected error 999', 'zh')).toContain('检查更新失败');
+  });
+
   it('selects weakest holes and generates a playable Follow-Along drill', () => {
     const stats = [
       { key: '4_blow', label: '4孔吹', frames: 20, avgCents: 2, avgAbsCents: 4, inTunePct: 92 },
@@ -1203,5 +1292,54 @@ describe('metronomePresets & compound time helpers', () => {
     expect(GRADED_30_DAY_CURRICULUM.filter((d) => d.tier === 'beginner')).toHaveLength(10);
     expect(GRADED_30_DAY_CURRICULUM.filter((d) => d.tier === 'intermediate')).toHaveLength(10);
     expect(GRADED_30_DAY_CURRICULUM.filter((d) => d.tier === 'advanced')).toHaveLength(10);
+  });
+
+  it('resolves video dimensions, MP4/WebM container negotiation, suffixes, and summaries', () => {
+    expect(resolveVideoDimensions('720p')).toEqual({
+      width: 1280,
+      height: 720,
+      videoBitsPerSecond: 3_500_000,
+    });
+    expect(resolveVideoDimensions('1080p')).toEqual({
+      width: 1920,
+      height: 1080,
+      videoBitsPerSecond: 7_000_000,
+    });
+
+    const mp4Hit = pickVideoMimeAndExtension('auto_mp4', (m) => m.startsWith('video/mp4'));
+    expect(mp4Hit.extension).toBe('mp4');
+    expect(mp4Hit.usedFallback).toBe(false);
+
+    const mp4Fallback = pickVideoMimeAndExtension('auto_mp4', (m) => m === 'video/webm;codecs=vp9,opus');
+    expect(mp4Fallback.extension).toBe('webm');
+    expect(mp4Fallback.mimeType).toBe('video/webm;codecs=vp9,opus');
+    expect(mp4Fallback.usedFallback).toBe(true);
+
+    const explicitWebm = pickVideoMimeAndExtension('webm', (m) => m.startsWith('video/webm'));
+    expect(explicitWebm.extension).toBe('webm');
+    expect(explicitWebm.usedFallback).toBe(false);
+
+    expect(
+      getVideoExportFileSuffix({
+        ...DEFAULT_VIDEO_EXPORT_CONFIG,
+        layoutMode: 'overlay_green',
+        resolution: '1080p',
+      })
+    ).toBe('_OverlayGreen_1080p');
+    expect(
+      getVideoExportFileSuffix({
+        ...DEFAULT_VIDEO_EXPORT_CONFIG,
+        layoutMode: 'overlay_black',
+        resolution: '720p',
+      })
+    ).toBe('_OverlayBlack_720p');
+    expect(
+      formatVideoConfigSummary({
+        ...DEFAULT_VIDEO_EXPORT_CONFIG,
+        layoutMode: 'overlay_green',
+        resolution: '1080p',
+        containerPref: 'webm',
+      })
+    ).toBe('绿幕叠加 · 1080p · WebM');
   });
 });

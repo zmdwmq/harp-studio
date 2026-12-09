@@ -18,7 +18,15 @@ import {
   estimateNoiseProfile,
   estimateNoiseProfileAuto,
 } from '../core/spectralNoiseReduction';
-import { normalizeAudioChannelsToLufs } from '../core/loudnessNormalizer';
+import {
+  LoudnessNormalizeResult,
+  LoudnessPresetId,
+  LoudnessSelfCheckReport,
+  evaluateLoudnessReport,
+  getLoudnessPresetById,
+  measureIntegratedLufs,
+  normalizeAudioChannelsToLufs,
+} from '../core/loudnessNormalizer';
 import {
   attenuateBreathSegments,
   compAudioSegments,
@@ -221,7 +229,10 @@ export class AudioEngine {
   private smoothedPitchHz: number | null = null;
   private lastError: string | null = null;
   private noiseProfile: Float32Array | null = null;
-  private exportLoudnessNormalize = true;
+  private exportLoudnessPresetId: LoudnessPresetId = 'bilibili';
+  private lastExportLoudnessResult:
+    | (LoudnessNormalizeResult & { presetId: LoudnessPresetId; targetLufs: number | null })
+    | null = null;
   private audioBackend: 'webaudio' | 'wasapi' = 'webaudio';
   private inputChannelMode: InputChannelMode = 'ch1';
   private wasapiPollTimer: number | null = null;
@@ -1139,11 +1150,47 @@ export class AudioEngine {
   }
 
   setExportLoudnessNormalize(enabled: boolean): void {
-    this.exportLoudnessNormalize = enabled;
+    this.exportLoudnessPresetId = enabled ? 'bilibili' : 'original';
   }
 
   getExportLoudnessNormalize(): boolean {
-    return this.exportLoudnessNormalize;
+    return this.exportLoudnessPresetId !== 'original';
+  }
+
+  setExportLoudnessPreset(presetId: LoudnessPresetId): void {
+    this.exportLoudnessPresetId = presetId;
+  }
+
+  getExportLoudnessPreset(): LoudnessPresetId {
+    return this.exportLoudnessPresetId;
+  }
+
+  getLastExportLoudnessResult():
+    | (LoudnessNormalizeResult & { presetId: LoudnessPresetId; targetLufs: number | null })
+    | null {
+    return this.lastExportLoudnessResult;
+  }
+
+  async analyzeMixLoudness(): Promise<LoudnessSelfCheckReport | null> {
+    const rendered = await renderOfflineMix({
+      onlyTracks: false,
+      backingBuffer: this.backingBuffer,
+      backingVolume: this.backingVolume,
+      tempoRate: this.tempoRate,
+      pitchSemitones: this.pitchSemitones,
+      audibleTracks: this.getAudibleTracks(),
+      resolvePreset: (id) => this.getPresetById(id),
+      noiseGate: {
+        enabled: this.noiseGate.isEnabled(),
+        thresholdDb: this.noiseGate.getThresholdDb(),
+      },
+    });
+    if (!rendered) return null;
+    const { lufs, peakDb } = measureIntegratedLufs(
+      [rendered.getChannelData(0), rendered.getChannelData(1)],
+      rendered.sampleRate
+    );
+    return evaluateLoudnessReport(lufs, peakDb, this.exportLoudnessPresetId);
   }
 
   /** 采样 1.2 秒纯环境底噪用于后续频谱降噪（同时兼容 WebAudio 与 WASAPI） */
@@ -1894,25 +1941,53 @@ export class AudioEngine {
         thresholdDb: this.noiseGate.getThresholdDb(),
       },
     });
-    if (rendered && !onlyTracks && this.exportLoudnessNormalize) {
+    if (rendered && !onlyTracks) {
+      const preset = getLoudnessPresetById(this.exportLoudnessPresetId);
       const ch0 = rendered.getChannelData(0);
       const ch1 = rendered.getChannelData(1);
-      if (isTauriRuntime()) {
-        try {
-          const { channels } = await dspNormalizeLufsRust(
-            [ch0, ch1],
-            rendered.sampleRate,
-            -14,
-            -1.0
-          );
-          ch0.set(channels[0]);
-          ch1.set(channels[1]);
-          return rendered;
-        } catch {
-          // 回退到 TS 实现
+      if (preset.targetLufs !== null) {
+        if (isTauriRuntime()) {
+          try {
+            const { channels, result } = await dspNormalizeLufsRust(
+              [ch0, ch1],
+              rendered.sampleRate,
+              preset.targetLufs,
+              preset.maxPeakDb
+            );
+            ch0.set(channels[0]);
+            ch1.set(channels[1]);
+            this.lastExportLoudnessResult = {
+              ...result,
+              presetId: preset.id,
+              targetLufs: preset.targetLufs,
+            };
+            return rendered;
+          } catch {
+            // 回退到 TS 实现
+          }
         }
+        const result = normalizeAudioChannelsToLufs(
+          [ch0, ch1],
+          rendered.sampleRate,
+          preset.targetLufs,
+          preset.maxPeakDb
+        );
+        this.lastExportLoudnessResult = {
+          ...result,
+          presetId: preset.id,
+          targetLufs: preset.targetLufs,
+        };
+      } else {
+        const { lufs, peakDb } = measureIntegratedLufs([ch0, ch1], rendered.sampleRate);
+        this.lastExportLoudnessResult = {
+          beforeLufs: lufs,
+          afterLufs: lufs,
+          gainDb: 0,
+          peakDb,
+          presetId: preset.id,
+          targetLufs: null,
+        };
       }
-      normalizeAudioChannelsToLufs([ch0, ch1], rendered.sampleRate, -14, -1.0);
     }
     return rendered;
   }

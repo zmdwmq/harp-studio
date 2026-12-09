@@ -175,16 +175,19 @@ async fn save_audio_file(
     data: Vec<u8>,
     format: Option<String>,
 ) -> Result<SaveResult, String> {
+    let is_mp4 = format.as_deref() == Some("mp4") || default_name.ends_with(".mp4");
     let is_webm = format.as_deref() == Some("webm") || default_name.ends_with(".webm");
     let is_mp3 = format.as_deref() == Some("mp3") || default_name.ends_with(".mp3");
     let is_flac = format.as_deref() == Some("flac") || default_name.ends_with(".flac");
-    let title = if is_webm {
+    let title = if is_mp4 || is_webm {
         "导出成品视频"
     } else {
         "导出成品音频"
     };
-    let (filter_name, ext) = if is_webm {
-        ("WebM 高清视频 (720p)", "webm")
+    let (filter_name, ext) = if is_mp4 {
+        ("MP4 高清视频", "mp4")
+    } else if is_webm {
+        ("WebM 高清视频", "webm")
     } else if is_mp3 {
         ("MP3 高品质音频 (320kbps)", "mp3")
     } else if is_flac {

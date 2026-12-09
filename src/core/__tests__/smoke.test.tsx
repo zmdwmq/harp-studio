@@ -13,6 +13,8 @@ import { ChromaticInfoRibbon } from '../../components/chromatic/ChromaticInfoRib
 import { FollowAlongToolbar } from '../../components/followAlong/FollowAlongToolbar';
 import { FollowAlongReviewBar } from '../../components/followAlong/FollowAlongReviewBar';
 import { CurriculumDrawer } from '../../components/followAlong/CurriculumDrawer';
+import { VideoExportModal } from '../../components/VideoExportModal';
+import { DEFAULT_VIDEO_EXPORT_CONFIG } from '../videoExportPresets';
 import { DEFAULT_SECTION_MAP } from '../metronomePresets';
 
 describe('UI component SSR smoke tests', () => {
@@ -105,11 +107,26 @@ describe('UI component SSR smoke tests', () => {
       onSaveProject: () => {},
     };
 
-    const advHtml = renderToStaticMarkup(<RecordingExportCard {...commonProps} uiMode="advanced" />);
-    expect(advHtml).toContain('720p视频');
+    const advHtml = renderToStaticMarkup(
+      <RecordingExportCard
+        {...commonProps}
+        uiMode="advanced"
+        loudnessPresetId="douyin"
+        exportFormat="video"
+        videoConfigSummary="16:9 舞台 · 1080p · MP4优先"
+        onOpenVideoExportModal={() => {}}
+      />
+    );
+    expect(advHtml).toContain('MP4');
+    expect(advHtml).toContain('预览 / 模板设置');
+    expect(advHtml).toContain('抖音 -16');
+    expect(advHtml).toContain('响度自检');
 
-    const elderHtml = renderToStaticMarkup(<RecordingExportCard {...commonProps} uiMode="elder" />);
-    expect(elderHtml).not.toContain('720p视频');
+    const elderHtml = renderToStaticMarkup(
+      <RecordingExportCard {...commonProps} uiMode="elder" loudnessPresetId="douyin" />
+    );
+    expect(elderHtml).not.toContain('MP4');
+    expect(elderHtml).not.toContain('响度自检');
     expect(elderHtml).toContain('WAV');
 
     const trackerHtml = renderToStaticMarkup(
@@ -299,5 +316,25 @@ describe('UI component SSR smoke tests', () => {
     );
     expect(curriculumHtml).toContain('30 天分级练琴路径');
     expect(curriculumHtml).toContain('已完成 2/30');
+
+    const videoModalHtml = renderToStaticMarkup(
+      <VideoExportModal
+        open={true}
+        onClose={() => {}}
+        config={{ ...DEFAULT_VIDEO_EXPORT_CONFIG, layoutMode: 'overlay_green', resolution: '1080p' }}
+        onChangeConfig={() => {}}
+        onStartExport={() => {}}
+        harmonicaType="diatonic10"
+        harmonicaKey="C"
+        diatonicTuning="richter"
+        chromaticTuning="solo"
+        title="Demo Cover"
+        subtitle="C · 十孔布鲁斯"
+        versionText="v0.55"
+      />
+    );
+    expect(videoModalHtml).toContain('成品视频模板与实时预览');
+    expect(videoModalHtml).toContain('剪映绿幕叠加');
+    expect(videoModalHtml).toContain('1920×1080');
   });
 });

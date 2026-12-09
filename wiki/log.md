@@ -2,6 +2,20 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-09] feat | M8 批 2（16:9 视频升级与剪映绿幕/纯黑叠加素材导出）
+- **视频预设与导出引擎重构 (`src/core/videoExportPresets.ts` / `src/audio/VideoExporter.ts`)**：
+  - 抽出逻辑 `1280×720` 矢量缩放渲染管线 `renderVideoFrame()` 与静态预览函数 `renderVideoPreviewToCanvas()`，支持 **720p / 1080p** 分辨率切换。
+  - 新增 **16:9 完整舞台**（支持跟随主题/深夜蓝金/暖光舞台/霓虹棚拍与本地上传封面图、创作者署名）以及 **剪映绿幕叠加 / 剪映纯黑叠加** 两种低干扰叠加条模板，方便剪映/PR 抠像或滤色叠在实拍竖屏/横屏视频下方。
+  - 新增浏览器 `MediaRecorder` MP4/H.264 自动探测与回退（`pickVideoMimeAndExtension`），配合 `platformAdapter.ts` 与 `src-tauri/src/lib.rs` 支持 `.mp4` 原生保存弹窗。
+- **视频导出工作台弹窗 (`src/components/VideoExportModal.tsx` / `RecordingExportCard.tsx` / `useProjectAndExport.ts` / `App.tsx`)**：
+  - 点击「导出视频 → 导出成品」或「预览 / 模板设置」即可实时预览画幅、调整简谱偏移、署名与背景后一键启动渲染。
+
+## [2026-12-09] feat | M8 批 1（多平台自动响度预设与导出母带自检）
+- **多平台响度预设体系 (`src/core/loudnessNormalizer.ts` / `AudioEngine.ts`)**：
+  - 新增 `LOUDNESS_PRESETS` 四档导出母带目标：B 站 / YouTube（`-14 LUFS`）、抖音 / 视频号 / 小红书（`-16 LUFS`）、网易云 / QQ 音乐（`-12 LUFS`）与保留原动态（`null`），并在 WAV / FLAC / MP3 / 视频混音导出路径统一按预设执行标准化与 `-1.0 dBTP` 限幅。
+- **导出前响度自检与结果对照 (`AudioEngine.ts` / `useProjectAndExport.ts` / `RecordingExportCard.tsx`)**：
+  - 新增 `analyzeMixLoudness()` 与 `evaluateLoudnessReport()`，支持在导出前一键测算当前混音 LUFS 响度、峰值电平及削波/偏轻预警；导出完成后自动展示标准化前后响度对比与增益摘要。
+
 ## [2026-12-09] feat | M7 批 2（MusicXML/ABC 乐谱导入、30 天分级练琴路径与曲目进步趋势）
 - **`MusicXML` / `ABC` 乐谱解析导入 (`src/core/scoreImporter.ts` / `FollowAlongPanel.tsx` / `FollowAlongToolbar.tsx`)**：
   - 新增零 DOM 依赖的 `abcToJianpu()` 与 `musicXmlToJianpu()` 解析器，支持调号、拍长、BPM 与升降记号自动换算为动态简谱；文件导入支持 `.abc` / `.xml` / `.musicxml`。

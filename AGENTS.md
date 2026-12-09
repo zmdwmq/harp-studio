@@ -21,7 +21,7 @@
   - **Windows 单端聚焦**：除非用户特殊说明，**不再同步 `harp-studio-mac`（macOS）与 `harp-studio-android`（Android）版本至 GitHub**，二者保持冻结于 `v0.45`。仅维护并推送 Windows 仓库（`harp-studio`）。
   - 主程序功能迭代或修复后，将 `src/core/version.ts`（`APP_VERSION`）、`package.json`、`src-tauri/Cargo.toml` 与 `src-tauri/tauri.conf.json` 同步递增（如 `v0.45 → v0.46`）。
   - **Windows 安装包与便携版构建**：推送 `v*` 标签后，GitHub Actions（`.github/workflows/win-release.yml`）会自动构建 NSIS 安装包与便携 ZIP 并附加到对应 Release；仅当需要立即使用本地安装包或不想等待 CI（约 20 分钟）时，再在本地按需执行 `npm run tauri:build` 与 `npm run tauri:portable`。
-  - **GitHub Release 更新说明铁律**：每次发版（无论是手动创建还是由 `.github/workflows/win-release.yml` 自动生成 Release），必须通过 `gh release edit vX.Y.Z --title "HarpStudio vX.Y.Z" --notes-file ...` 补齐结构化中文更新说明（含新功能、修复项、安装/自动更新及 SmartScreen 校验说明），严禁留空或仅保留英文自动 commit 列表。
+  - **GitHub Release 更新说明铁律**：每次发版（无论是手动创建还是由 `.github/workflows/win-release.yml` 自动生成 Release），必须通过 `gh release edit vX.Y.Z --title "HarpStudio vX.Y.Z" --notes-file ...` 补齐结构化中文更新说明（含新功能、修复项、安装/自动更新及 SmartScreen 校验说明），并同步确保私有主仓 `zmdwmq/harp-studio` 与公开自动更新分发仓 `zmdwmq/harp-studio-releases` 均有对应 Release 及中文更新说明，严禁留空或仅保留英文自动 commit 列表。
   - **插件更新例外**：若本次迭代**仅更新内置插件功能**（如 `src/core/pluginSystem.ts` 中的内置插件包或插件自身能力），**只更新对应内置插件的 `version` 字段**，不递增主程序版本号。
 
 ## 3. UI 布局与组件开发铁律

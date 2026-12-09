@@ -9,6 +9,131 @@ export interface LoudnessNormalizeResult {
   peakDb: number;
 }
 
+export type LoudnessPresetId = 'bilibili' | 'douyin' | 'music' | 'original';
+
+export interface LoudnessPreset {
+  id: LoudnessPresetId;
+  label: string;
+  shortLabel: string;
+  targetLufs: number | null;
+  maxPeakDb: number;
+  description: string;
+}
+
+export const LOUDNESS_PRESETS: LoudnessPreset[] = [
+  {
+    id: 'bilibili',
+    label: 'B站 / YouTube',
+    shortLabel: 'B站 -14',
+    targetLufs: -14,
+    maxPeakDb: -1.0,
+    description: '主流视频平台标准响度 (-14 LUFS / -1dBTP)',
+  },
+  {
+    id: 'douyin',
+    label: '抖音 / 视频号 / 小红书',
+    shortLabel: '抖音 -16',
+    targetLufs: -16,
+    maxPeakDb: -1.0,
+    description: '短视频平台友好响度，避免二次压限发闷 (-16 LUFS / -1dBTP)',
+  },
+  {
+    id: 'music',
+    label: '网易云 / QQ 音乐',
+    shortLabel: '音乐 -12',
+    targetLufs: -12,
+    maxPeakDb: -1.0,
+    description: '流媒体听感更饱满紧凑 (-12 LUFS / -1dBTP)',
+  },
+  {
+    id: 'original',
+    label: '保留原动态',
+    shortLabel: '原动态',
+    targetLufs: null,
+    maxPeakDb: -1.0,
+    description: '不做响度增益调整，完整保留原始动态范围',
+  },
+];
+
+export function getLoudnessPresetById(id: LoudnessPresetId): LoudnessPreset {
+  return LOUDNESS_PRESETS.find((p) => p.id === id) ?? LOUDNESS_PRESETS[0];
+}
+
+export interface LoudnessSelfCheckReport {
+  presetId: LoudnessPresetId;
+  measuredLufs: number;
+  peakDb: number;
+  targetLufs: number | null;
+  estimatedGainDb: number;
+  status: 'ok' | 'too_quiet' | 'clipping_risk' | 'too_loud';
+  hint: string;
+}
+
+export function evaluateLoudnessReport(
+  measuredLufs: number,
+  peakDb: number,
+  presetId: LoudnessPresetId
+): LoudnessSelfCheckReport {
+  const preset = getLoudnessPresetById(presetId);
+  const estimatedGainDb =
+    preset.targetLufs !== null && measuredLufs > -65
+      ? Number(Math.max(-18, Math.min(18, preset.targetLufs - measuredLufs)).toFixed(2))
+      : 0;
+
+  let status: LoudnessSelfCheckReport['status'] = 'ok';
+  let hint = '';
+
+  if (measuredLufs <= -65) {
+    status = 'too_quiet';
+    hint = '当前混音几乎无有效信号，请检查轨道是否静音或音量过低';
+  } else if (peakDb >= -0.3) {
+    status = 'clipping_risk';
+    hint = '峰值接近 0 dBFS 存在削波风险，建议降低伴奏/轨道音量或开启平台响度标准化';
+  } else if (preset.targetLufs !== null) {
+    if (measuredLufs < preset.targetLufs - 8) {
+      status = 'too_quiet';
+      hint = `整体偏轻，导出时将自动提升约 +${Math.abs(estimatedGainDb).toFixed(1)} dB 至 ${preset.targetLufs} LUFS`;
+    } else if (measuredLufs > preset.targetLufs + 4) {
+      status = 'too_loud';
+      hint = `整体偏响，导出时将自动衰减至 ${preset.targetLufs} LUFS 并做 -1.0 dBTP 限幅`;
+    } else {
+      status = 'ok';
+      hint = `动态与电平健康，导出时将平滑匹配 ${preset.targetLufs} LUFS`;
+    }
+  } else {
+    if (measuredLufs < -24) {
+      status = 'too_quiet';
+      hint = '原始响度偏轻，如发视频平台建议切换至 -14/-16 LUFS 预设';
+    } else if (measuredLufs > -9) {
+      status = 'too_loud';
+      hint = '原始响度偏高，动态余量较小';
+    } else {
+      status = 'ok';
+      hint = '原始动态范围健康，导出时将保持原样';
+    }
+  }
+
+  return {
+    presetId: preset.id,
+    measuredLufs,
+    peakDb,
+    targetLufs: preset.targetLufs,
+    estimatedGainDb,
+    status,
+    hint,
+  };
+}
+
+export function formatExportLoudnessSummary(
+  result: LoudnessNormalizeResult & { presetId: LoudnessPresetId; targetLufs: number | null }
+): string {
+  if (result.targetLufs === null) {
+    return `原始响度导出：${result.beforeLufs.toFixed(1)} LUFS · 峰值 ${result.peakDb.toFixed(1)} dB`;
+  }
+  const sign = result.gainDb >= 0 ? '+' : '';
+  return `响度已标准化：${result.beforeLufs.toFixed(1)} → ${result.afterLufs.toFixed(1)} LUFS (${sign}${result.gainDb.toFixed(1)} dB · 峰值 ${result.peakDb.toFixed(1)} dB)`;
+}
+
 /** 测量多声道音频的积分响度（LUFS）与峰值电平（dBFS） */
 export function measureIntegratedLufs(
   channels: Float32Array[],

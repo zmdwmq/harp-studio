@@ -40,6 +40,7 @@ import { MetronomeBar } from './components/MetronomeBar';
 import { ScrollingTipsTicker } from './components/ScrollingTipsTicker';
 import { exportDiagnosticsReport } from './core/diagnostics';
 import { buildWeakHoleDrillPlan } from './core/weakHoleDrill';
+import { LoudnessPresetId } from './core/loudnessNormalizer';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
 
 const HelpModal = React.lazy(() =>
@@ -63,12 +64,21 @@ const PedalConfigModal = React.lazy(() =>
 const ShortcutsModal = React.lazy(() =>
   import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })),
 );
+const VideoExportModal = React.lazy(() =>
+  import('./components/VideoExportModal').then((m) => ({ default: m.VideoExportModal })),
+);
 import { RecordingExportCard } from './components/RecordingExportCard';
 import type { PluginTabSong } from './core/pluginSystem';
+import {
+  VideoExportConfig,
+  formatVideoConfigSummary,
+  loadSavedVideoExportConfig,
+  saveVideoExportConfig,
+} from './core/videoExportPresets';
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
 import { loadLocalePreference, useAppPreferences } from './hooks/useAppPreferences';
-import { useProjectAndExport } from './hooks/useProjectAndExport';
+import { resolveThemeVideoColors, useProjectAndExport } from './hooks/useProjectAndExport';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useMetronomeController } from './hooks/useMetronomeController';
 
@@ -413,7 +423,30 @@ export default function App() {
   const [isRecording, setIsRecording] = React.useState(false);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const ensureMicRef = React.useRef<() => Promise<void>>(async () => {});
-  const [loudnessNormalize, setLoudnessNormalize] = React.useState(true);
+  const [loudnessPresetId, setLoudnessPresetId] = React.useState<LoudnessPresetId>(() => {
+    try {
+      const saved = localStorage.getItem('harpstudio_loudness_preset_v1');
+      if (
+        saved === 'bilibili' ||
+        saved === 'douyin' ||
+        saved === 'music' ||
+        saved === 'original'
+      ) {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'bilibili';
+  });
+  React.useEffect(() => {
+    engine.setExportLoudnessPreset(loudnessPresetId);
+    try {
+      localStorage.setItem('harpstudio_loudness_preset_v1', loudnessPresetId);
+    } catch {
+      // ignore
+    }
+  }, [engine, loudnessPresetId]);
   const [audioBackend, setAudioBackend] = React.useState<'webaudio' | 'wasapi'>('webaudio');
   const [inputChannelMode, setInputChannelMode] = React.useState<InputChannelMode>(() => {
     try {
@@ -434,6 +467,13 @@ export default function App() {
     return 0;
   });
   const [exportFormat, setExportFormat] = React.useState<'wav' | 'flac' | 'mp3' | 'video'>('wav');
+  const [showVideoExportModal, setShowVideoExportModal] = React.useState(false);
+  const [videoExportConfig, setVideoExportConfig] = React.useState<VideoExportConfig>(() =>
+    loadSavedVideoExportConfig()
+  );
+  React.useEffect(() => {
+    saveVideoExportConfig(videoExportConfig);
+  }, [videoExportConfig]);
   const [showRecSettings, setShowRecSettings] = React.useState(false);
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
   const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
@@ -978,6 +1018,11 @@ export default function App() {
   const {
     videoExportProgress,
     cancelVideoExportRef,
+    loudnessReport,
+    isCheckingLoudness,
+    lastExportLoudnessSummary,
+    handleCheckMixLoudness,
+    syncLoudnessReportPreset,
     handleExport,
     handleExportVideo,
     handleSaveProject,
@@ -1690,11 +1735,16 @@ export default function App() {
             onChangeNoiseGateEnabled={setNoiseGateEnabled}
             noiseGateThresholdDb={noiseGateThresholdDb}
             onChangeNoiseGateThresholdDb={setNoiseGateThresholdDb}
-            loudnessNormalize={loudnessNormalize}
-            onChangeLoudnessNormalize={(next) => {
-              setLoudnessNormalize(next);
-              engine.setExportLoudnessNormalize(next);
+            loudnessPresetId={loudnessPresetId}
+            onChangeLoudnessPreset={(next) => {
+              setLoudnessPresetId(next);
+              engine.setExportLoudnessPreset(next);
+              syncLoudnessReportPreset(next);
             }}
+            loudnessReport={loudnessReport}
+            isCheckingLoudness={isCheckingLoudness}
+            onCheckMixLoudness={() => void handleCheckMixLoudness()}
+            lastExportLoudnessSummary={lastExportLoudnessSummary}
             isSamplingNoise={isSamplingNoise}
             hasNoiseProfile={hasNoiseProfile}
             onCaptureNoiseProfile={() => void handleCaptureNoiseProfile()}
@@ -1717,7 +1767,10 @@ export default function App() {
             onChangeExportFormat={setExportFormat}
             videoExportProgress={videoExportProgress}
             onExportAudio={(fmt) => void handleExport(fmt)}
-            onExportVideo={() => void handleExportVideo()}
+            onExportVideo={() => void handleExportVideo(videoExportConfig)}
+            videoFormatLabel={videoExportConfig.containerPref === 'webm' ? 'WEBM' : 'MP4'}
+            videoConfigSummary={formatVideoConfigSummary(videoExportConfig)}
+            onOpenVideoExportModal={() => setShowVideoExportModal(true)}
             backingVol={backingVol}
             onChangeBackingVol={(v) => {
               setBackingVol(v);
@@ -1971,6 +2024,39 @@ export default function App() {
 
         {showShortcuts && (
           <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} uiMode={uiMode} />
+        )}
+
+        {showVideoExportModal && (
+          <VideoExportModal
+            open={showVideoExportModal}
+            onClose={() => setShowVideoExportModal(false)}
+            config={videoExportConfig}
+            onChangeConfig={setVideoExportConfig}
+            onStartExport={() => {
+              setShowVideoExportModal(false);
+              void handleExportVideo(videoExportConfig);
+            }}
+            harmonicaType={harpType}
+            harmonicaKey={harpKey}
+            diatonicTuning={diatonicTuning}
+            chromaticTuning={chromaticTuning}
+            customHolesC={activePluginTuning?.holesC}
+            title={
+              track ? track.name.replace(/\.[^.]+$/, '') : tracks[0]?.name || 'HarpStudio_Cover'
+            }
+            subtitle={`${harpKey} · ${t.harpTypes[harpType]}`}
+            versionText={APP_VERSION}
+            themeColors={resolveThemeVideoColors(themePref, pluginThemes)}
+            labels={
+              locale === 'en'
+                ? { playingText: '♪ Playing...', holePrefix: 'Hole' }
+                : locale === 'ja'
+                  ? { playingText: '♪ 演奏中...', holePrefix: '穴' }
+                  : { playingText: '♪ 吹奏中...', holePrefix: '孔' }
+            }
+            jianpuSubtitle={videoJianpuSubtitleRef.current}
+            isExporting={videoExportProgress !== null}
+          />
         )}
       </React.Suspense>
 

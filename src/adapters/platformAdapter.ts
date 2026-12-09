@@ -27,7 +27,7 @@ export interface IPlatformAdapter {
   saveAudioFile(
     defaultName: string,
     data: Uint8Array,
-    format?: 'wav' | 'mp3' | 'flac' | 'webm'
+    format?: 'wav' | 'mp3' | 'flac' | 'webm' | 'mp4'
   ): Promise<SaveAudioResult>;
   openProjectFile(): Promise<OpenedProjectFile | null>;
   saveProjectFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult>;
@@ -41,7 +41,7 @@ declare global {
       saveAudioFile: (
         defaultName: string,
         data: Uint8Array,
-        format?: 'wav' | 'mp3' | 'flac' | 'webm'
+        format?: 'wav' | 'mp3' | 'flac' | 'webm' | 'mp4'
       ) => Promise<SaveAudioResult>;
       openProjectFile: () => Promise<OpenedProjectFile | null>;
       saveProjectFile: (defaultName: string, data: Uint8Array) => Promise<SaveAudioResult>;
@@ -110,7 +110,7 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
   async saveAudioFile(
     defaultName: string,
     data: Uint8Array,
-    format: 'wav' | 'mp3' | 'flac' | 'webm' = 'wav'
+    format: 'wav' | 'mp3' | 'flac' | 'webm' | 'mp4' = 'wav'
   ): Promise<SaveAudioResult> {
     if (isTauriRuntime()) {
       return invoke<SaveAudioResult>('save_audio_file', {
@@ -123,13 +123,15 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
       return window.harpDesktop.saveAudioFile(defaultName, data, format);
     }
     const mime =
-      format === 'webm'
-        ? 'video/webm'
-        : format === 'mp3'
-          ? 'audio/mpeg'
-          : format === 'flac'
-            ? 'audio/flac'
-            : 'audio/wav';
+      format === 'mp4'
+        ? 'video/mp4'
+        : format === 'webm'
+          ? 'video/webm'
+          : format === 'mp3'
+            ? 'audio/mpeg'
+            : format === 'flac'
+              ? 'audio/flac'
+              : 'audio/wav';
     const blob = new Blob([data.slice().buffer], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

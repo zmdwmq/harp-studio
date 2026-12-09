@@ -3,6 +3,12 @@ import { Circle, Download, FolderOpen, Play, Save, Square, Video, Volume2 } from
 import { isTauriRuntime } from '../adapters/platformAdapter';
 import { BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
 import { I18nDict } from '../core/i18n';
+import {
+  LOUDNESS_PRESETS,
+  LoudnessPresetId,
+  LoudnessSelfCheckReport,
+  getLoudnessPresetById,
+} from '../core/loudnessNormalizer';
 
 import { UiMode } from './HeaderBar';
 
@@ -19,8 +25,14 @@ interface RecordingExportCardProps {
   onChangeNoiseGateEnabled: (v: boolean) => void;
   noiseGateThresholdDb: number;
   onChangeNoiseGateThresholdDb: (v: number) => void;
-  loudnessNormalize: boolean;
-  onChangeLoudnessNormalize: (v: boolean) => void;
+  loudnessNormalize?: boolean;
+  onChangeLoudnessNormalize?: (v: boolean) => void;
+  loudnessPresetId?: LoudnessPresetId;
+  onChangeLoudnessPreset?: (id: LoudnessPresetId) => void;
+  loudnessReport?: LoudnessSelfCheckReport | null;
+  isCheckingLoudness?: boolean;
+  onCheckMixLoudness?: () => void;
+  lastExportLoudnessSummary?: string | null;
   isSamplingNoise: boolean;
   hasNoiseProfile: boolean;
   onCaptureNoiseProfile: () => void;
@@ -44,6 +56,9 @@ interface RecordingExportCardProps {
   videoExportProgress: number | null;
   onExportAudio: (fmt: 'wav' | 'flac' | 'mp3') => void;
   onExportVideo: () => void;
+  videoFormatLabel?: 'MP4' | 'WEBM';
+  videoConfigSummary?: string;
+  onOpenVideoExportModal?: () => void;
   backingVol: number;
   onChangeBackingVol: (v: number) => void;
   onOpenProject: () => void;
@@ -76,8 +91,14 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onChangeNoiseGateEnabled,
   noiseGateThresholdDb,
   onChangeNoiseGateThresholdDb,
-  loudnessNormalize,
+  loudnessNormalize = true,
   onChangeLoudnessNormalize,
+  loudnessPresetId,
+  onChangeLoudnessPreset,
+  loudnessReport = null,
+  isCheckingLoudness = false,
+  onCheckMixLoudness,
+  lastExportLoudnessSummary = null,
   isSamplingNoise,
   hasNoiseProfile,
   onCaptureNoiseProfile,
@@ -101,6 +122,9 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   videoExportProgress,
   onExportAudio,
   onExportVideo,
+  videoFormatLabel = 'MP4',
+  videoConfigSummary,
+  onOpenVideoExportModal,
   backingVol,
   onChangeBackingVol,
   onOpenProject,
@@ -120,6 +144,16 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onToggleLoopTake,
 }) => {
   const isElder = uiMode === 'elder';
+  const activeLoudnessPreset = getLoudnessPresetById(
+    loudnessPresetId ?? (loudnessNormalize === false ? 'original' : 'bilibili')
+  );
+  const handleSelectLoudnessPreset = (id: LoudnessPresetId) => {
+    if (onChangeLoudnessPreset) {
+      onChangeLoudnessPreset(id);
+    } else {
+      onChangeLoudnessNormalize?.(id !== 'original');
+    }
+  };
   const exportOptions: { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[] = isElder
     ? [
         { id: 'wav', label: 'WAV' },
@@ -129,7 +163,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         { id: 'wav', label: 'WAV' },
         ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
         { id: 'mp3', label: 'MP3' },
-        { id: 'video', label: '720p视频' },
+        { id: 'video', label: videoFormatLabel },
       ];
   return (
   <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
@@ -169,8 +203,8 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             )}{' '}
             · 降噪门{' '}
             {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
-            <span className={loudnessNormalize ? 'text-emerald-400' : 'text-slate-500'}>
-              {loudnessNormalize ? '-14 LUFS' : '原响度'}
+            <span className={activeLoudnessPreset.targetLufs !== null ? 'text-emerald-400' : 'text-slate-500'}>
+              {activeLoudnessPreset.shortLabel}
             </span>
           </span>
           <div className="flex items-center gap-1.5">
@@ -264,24 +298,6 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               </span>
             </div>
           </div>
-
-          <label
-            className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs text-slate-300 cursor-pointer"
-            title="导出 WAV / MP3 / 视频前自动标准化至 -14 LUFS（-1dB 防削波），适配 B站/抖音/YouTube 响度"
-          >
-            <span className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={loudnessNormalize}
-                onChange={(e) => onChangeLoudnessNormalize(e.target.checked)}
-                className="rounded"
-              />
-              <span>导出响度标准化 (-14 LUFS · 防削波)</span>
-            </span>
-            <span className="font-mono text-[10px] text-emerald-400">
-              {loudnessNormalize ? 'ON' : 'OFF'}
-            </span>
-          </label>
 
           {onChangePreRecordEnabled && (
             <label
@@ -472,6 +488,81 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         </div>
       )}
 
+      {!isElder && (
+        <div className="space-y-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] p-2 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[10px] font-medium text-slate-400">响度预设:</span>
+              {LOUDNESS_PRESETS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={`${opt.label}：${opt.description}`}
+                  onClick={() => handleSelectLoudnessPreset(opt.id)}
+                  className={`rounded-lg px-2 py-0.5 text-[10px] font-medium transition ${
+                    activeLoudnessPreset.id === opt.id
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : 'text-slate-400 border border-transparent hover:text-slate-200'
+                  }`}
+                >
+                  {opt.shortLabel}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onCheckMixLoudness}
+              disabled={(tracks.length === 0 && !track) || isCheckingLoudness}
+              title="测算当前伴奏与多轨混音的积分响度 (LUFS) 与峰值电平"
+              className="rounded-lg border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+            >
+              {isCheckingLoudness ? '测算中...' : '响度自检'}
+            </button>
+          </div>
+          {loudnessReport && (
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-1 text-[10px]">
+              <span className="font-mono text-slate-300">
+                实测 {loudnessReport.measuredLufs.toFixed(1)} LUFS · 峰值 {loudnessReport.peakDb.toFixed(1)} dB
+                {loudnessReport.targetLufs !== null &&
+                  ` · 预计 ${loudnessReport.estimatedGainDb >= 0 ? '+' : ''}${loudnessReport.estimatedGainDb.toFixed(1)} dB`}
+              </span>
+              <span
+                className={
+                  loudnessReport.status === 'ok'
+                    ? 'text-emerald-400'
+                    : loudnessReport.status === 'clipping_risk'
+                      ? 'text-rose-400'
+                      : 'text-amber-300'
+                }
+              >
+                {loudnessReport.hint}
+              </span>
+            </div>
+          )}
+          {lastExportLoudnessSummary && (
+            <div className="border-t border-white/[0.06] pt-1 font-mono text-[10px] text-emerald-300">
+              最近导出：{lastExportLoudnessSummary}
+            </div>
+          )}
+        </div>
+      )}
+
+      {exportFormat === 'video' && !isElder && videoConfigSummary && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-[11px]">
+          <span className="truncate font-mono text-slate-300">视频模板：{videoConfigSummary}</span>
+          {onOpenVideoExportModal && (
+            <button
+              type="button"
+              onClick={onOpenVideoExportModal}
+              disabled={videoExportProgress !== null}
+              className="shrink-0 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+            >
+              预览 / 模板设置
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center gap-2">
         <div
           className={`flex flex-1 items-center rounded-xl border border-white/[0.08] bg-[#0c0e14] p-1 ${
@@ -483,6 +574,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               key={opt.id}
               type="button"
               onClick={() => onChangeExportFormat(opt.id)}
+              title={opt.id === 'video' ? '成品视频（支持 16:9 舞台与剪映叠加模板）' : undefined}
               className={`flex-1 rounded-lg font-semibold transition ${
                 isElder ? 'py-2' : 'py-1.5'
               } ${
@@ -500,7 +592,11 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
           type="button"
           onClick={() => {
             if (exportFormat === 'video') {
-              onExportVideo();
+              if (videoExportProgress === null && onOpenVideoExportModal) {
+                onOpenVideoExportModal();
+              } else {
+                onExportVideo();
+              }
             } else {
               onExportAudio(exportFormat);
             }
@@ -513,7 +609,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             tracks.length === 0 && !track
               ? '请先录音或导入音频后再导出'
               : exportFormat === 'video'
-                ? '导出带动态口琴孔位动画的 720p WebM 视频（导出中点击可取消）'
+                ? '预览并导出 16:9 舞台或剪映绿幕/纯黑叠加视频（导出中点击可取消）'
                 : `导出 ${exportFormat.toUpperCase()} 混音成品`
           }
           className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
