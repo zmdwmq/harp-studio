@@ -7,7 +7,12 @@ import { recognizeJianpuWithYolo } from '../../core/jianpuYolo';
 
 interface JianpuImageImportModalProps {
   defaultSongKey?: HarmonicaKey;
-  onImportNotation: (notation: string, lineCount: number, songKey: HarmonicaKey) => void;
+  onImportNotation: (
+    notation: string,
+    lineCount: number,
+    songKey: HarmonicaKey,
+    options?: { title?: string; bpm?: number; autoStart?: boolean },
+  ) => void;
   onClose: () => void;
 }
 
@@ -38,6 +43,8 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
   const [ocrResult, setOcrResult] = React.useState<JianpuOcrResult | null>(null);
   const [selectedLineIds, setSelectedLineIds] = React.useState<number[]>([]);
   const [editedNotation, setEditedNotation] = React.useState<string>('');
+  const [customTitle, setCustomTitle] = React.useState<string>('图片识别简谱');
+  const [targetBpm, setTargetBpm] = React.useState<number>(72);
   const [autoHeaderInfo, setAutoHeaderInfo] = React.useState<string>('');
   const [errorMsg, setErrorMsg] = React.useState<string>('');
 
@@ -526,6 +533,30 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                   </div>
                 )}
 
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_110px]">
+                  <label className="flex items-center gap-1.5 rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1 text-[11px] text-slate-300">
+                    <span className="shrink-0 text-slate-400">曲名</span>
+                    <input
+                      type="text"
+                      value={customTitle}
+                      onChange={(e) => setCustomTitle(e.target.value)}
+                      placeholder="图片识别简谱"
+                      className="w-full bg-transparent text-slate-100 outline-none"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1 text-[11px] text-slate-300">
+                    <span className="shrink-0 text-slate-400">BPM</span>
+                    <input
+                      type="number"
+                      min={40}
+                      max={200}
+                      value={targetBpm}
+                      onChange={(e) => setTargetBpm(Math.max(40, Math.min(200, Number(e.target.value) || 72)))}
+                      className="w-full bg-transparent font-mono text-sky-300 outline-none"
+                    />
+                  </label>
+                </div>
+
                 <div>
                   <div className="mb-1 text-[11px] text-slate-400">
                     简谱结果预览与微调（支持 `1'`, `6,`, `1(0.5)`, `#4`, `|`）：
@@ -559,12 +590,31 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
               type="button"
               disabled={!editedNotation.trim()}
               onClick={() => {
-                onImportNotation(editedNotation.trim(), selectedLineIds.length, selectedSongKey);
+                onImportNotation(editedNotation.trim(), selectedLineIds.length, selectedSongKey, {
+                  title: customTitle.trim() || '图片识别简谱',
+                  bpm: targetBpm,
+                  autoStart: false,
+                });
+                onClose();
+              }}
+              className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition"
+            >
+              导入并微调 (1={selectedSongKey})
+            </button>
+            <button
+              type="button"
+              disabled={!editedNotation.trim()}
+              onClick={() => {
+                onImportNotation(editedNotation.trim(), selectedLineIds.length, selectedSongKey, {
+                  title: customTitle.trim() || '图片识别简谱',
+                  bpm: targetBpm,
+                  autoStart: true,
+                });
                 onClose();
               }}
               className="rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 transition"
             >
-              导入到跟吹简谱 (1={selectedSongKey})
+              直接开吹 ⚡
             </button>
           </div>
         </div>

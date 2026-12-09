@@ -39,6 +39,7 @@ import { PresetPanel } from './components/PresetPanel';
 import { MetronomeBar } from './components/MetronomeBar';
 import { ScrollingTipsTicker } from './components/ScrollingTipsTicker';
 import { exportDiagnosticsReport } from './core/diagnostics';
+import { buildWeakHoleDrillPlan } from './core/weakHoleDrill';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
 
 const HelpModal = React.lazy(() =>
@@ -1918,6 +1919,38 @@ export default function App() {
               accuracyTracker.clearHistory();
               setAccuracyDashboardTick((t) => t + 1);
               setStatusMsg('[准音统计插件] 已清空全部历史打卡与孔位诊断记录');
+            }}
+            onLaunchWeakHoleDrill={() => {
+              const plan = buildWeakHoleDrillPlan({
+                holeStats: accuracyTracker.getAllHoleStats(),
+                harmonicaType: harpType,
+                harpKey,
+                diatonicTuning,
+                chromaticTuning,
+                customHolesC: activePluginTuning?.holesC,
+              });
+              if (!plan) {
+                setStatusMsg('[准音统计插件] 暂无足够孔位偏差样本，吹奏几个音符后再试');
+                return;
+              }
+              setInjectedChromaticTabs([
+                {
+                  id: plan.id,
+                  title: plan.title,
+                  bpm: plan.bpm,
+                  harmonicaType: harpType,
+                  key: plan.songKey,
+                  notation: plan.notation,
+                  author: '准音诊断专项',
+                },
+              ]);
+              setExternalFollowTabId(plan.id);
+              if (uiMode === 'simple') {
+                setUiMode('advanced');
+              }
+              selectStudioDockTab('follow');
+              setShowAccuracyDashboard(false);
+              setStatusMsg(plan.summary);
             }}
             onClose={() => setShowAccuracyDashboard(false)}
           />

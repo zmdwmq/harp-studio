@@ -1,6 +1,12 @@
 import React from 'react';
 import { FollowAlongToolbar } from './followAlong/FollowAlongToolbar';
 import { FollowAlongReviewBar } from './followAlong/FollowAlongReviewBar';
+import { CurriculumDrawer } from './followAlong/CurriculumDrawer';
+import { abcToJianpu, musicXmlToJianpu } from '../core/scoreImporter';
+import {
+  loadCompletedCurriculumDays,
+  toggleCurriculumDayCompleted,
+} from '../core/gradedCurriculum';
 import {
   BreathAction,
   ChromaticTuning,
@@ -116,6 +122,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   );
   const [customTitle, setCustomTitle] = React.useState<string>('我的自编简谱');
   const [showCustomEditor, setShowCustomEditor] = React.useState(false);
+  const [showCurriculum, setShowCurriculum] = React.useState(false);
+  const [completedDays, setCompletedDays] = React.useState<number[]>(() =>
+    loadCompletedCurriculumDays(),
+  );
+  const [activeCurriculumDay, setActiveCurriculumDay] = React.useState<number | null>(null);
   const [bpm, setBpm] = React.useState<number>(() => allSongs[0]?.bpm ?? 84);
   React.useEffect(() => {
     if (!syncedTempo) return;
@@ -359,6 +370,20 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         importedBpm = midRes.bpm;
         importedKey = midRes.key;
         importedNotation = midRes.notation;
+      } else if (lowerName.endsWith('.abc')) {
+        const text = await file.text();
+        const abcRes = abcToJianpu(text);
+        importedTitle = abcRes.title || importedTitle;
+        importedBpm = abcRes.bpm;
+        importedKey = abcRes.songKey;
+        importedNotation = abcRes.notation;
+      } else if (lowerName.endsWith('.xml') || lowerName.endsWith('.musicxml')) {
+        const text = await file.text();
+        const xmlRes = musicXmlToJianpu(text);
+        importedTitle = xmlRes.title || importedTitle;
+        importedBpm = xmlRes.bpm;
+        importedKey = xmlRes.songKey;
+        importedNotation = xmlRes.notation;
       } else {
         const text = await file.text();
         importedNotation = text;
@@ -737,6 +762,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         songKey={songKey}
         notationMode={notationMode}
         showPracticeSettings={showPracticeSettings}
+        showCurriculum={showCurriculum}
         fileInputRef={fileInputRef}
         onToggleCollapsed={toggleCollapsed}
         onSelectSongOrCustom={(val) => {
@@ -763,6 +789,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         onChangeSongKey={setSongKey}
         onChangeNotationMode={setNotationMode}
         onOpenImageImport={() => setShowImageImportModal(true)}
+        onToggleCurriculum={() => {
+          if (collapsed) setCollapsed(false);
+          setShowCurriculum((v) => !v);
+        }}
         onTogglePracticeSettings={() => setShowPracticeSettings((v) => !v)}
         onTogglePractice={handleTogglePractice}
         onToggleTheaterMode={() => {
@@ -770,6 +800,28 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           setTheaterMode((v) => !v);
         }}
       />
+
+      {!collapsed && showCurriculum && (
+        <div className="mb-3">
+          <CurriculumDrawer
+            completedDays={completedDays}
+            activeDay={activeCurriculumDay}
+            onSelectLesson={(lesson) => {
+              setActiveCurriculumDay(lesson.day);
+              setCustomTitle(lesson.title);
+              setCustomNotation(lesson.notation);
+              setSongKey(lesson.songKey);
+              setBpm(lesson.bpm);
+              setShowCustomEditor(false);
+              setSelectedTabId('custom');
+              setShowCurriculum(false);
+              onStatusMessage(`已加载课程「${lesson.title}」(${lesson.bpm} BPM · ${lesson.focus})`);
+            }}
+            onToggleCompleteDay={(day) => setCompletedDays(toggleCurriculumDayCompleted(day))}
+            onClose={() => setShowCurriculum(false)}
+          />
+        </div>
+      )}
 
       {!collapsed && showPracticeSettings && (
         <FollowAlongPracticeSettings
@@ -968,12 +1020,39 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         <React.Suspense fallback={null}>
           <LazyJianpuImageImportModal
             defaultSongKey={songKey}
-            onImportNotation={(notation, lineCount, importedKey) => {
-            setCustomTitle('图片识别简谱');
+            onImportNotation={(notation, lineCount, importedKey, options) => {
+            const songTitle = options?.title?.trim() || '图片识别简谱';
+            const nextBpm = options?.bpm ?? bpm;
+            setCustomTitle(songTitle);
             setCustomNotation(notation);
             setSongKey(importedKey);
-            setShowCustomEditor(true);
-            setSelectedTabId('custom');
+            if (options?.bpm) {
+              setBpm(options.bpm);
+            }
+            if (options?.autoStart) {
+              const newSong: PluginTabSong = {
+                id: `ocr_${Date.now()}`,
+                title: songTitle,
+                bpm: nextBpm,
+                harmonicaType,
+                key: importedKey,
+                notation,
+                author: '图片识谱',
+              };
+              const nextImported = [newSong, ...importedSongs.filter((s) => s.title !== songTitle)].slice(0, 20);
+              setImportedSongs(nextImported);
+              try {
+                localStorage.setItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextImported));
+              } catch {
+                // ignore
+              }
+              setShowCustomEditor(false);
+              setSelectedTabId(newSong.id);
+              if (collapsed) setCollapsed(false);
+            } else {
+              setShowCustomEditor(true);
+              setSelectedTabId('custom');
+            }
             // 若当前口琴音域下（如 12 孔 C 调半音阶吹 1=Bb 低音区）存在超音域音符，自动尝试八度平移（±12）以保证全部可吹
             const countPlayable = (semi: number) =>
               parseJianpuTab(
@@ -1000,10 +1079,15 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             const nextMode = harmonicaType.startsWith('chromatic') ? 'fixed' : 'movable';
             setNotationMode(nextMode);
             onStatusMessage(
-              `✓ 已导入 ${lineCount || 1} 行简谱（原谱 1=${importedKey} · ${
+              `✓ 已导入「${songTitle}」${lineCount || 1} 行简谱（原谱 1=${importedKey} · ${
                 nextMode === 'fixed' ? '固定调 1=C 显示' : '首调原谱显示'
               }${bestOct !== 0 ? ` · 已自动${bestOct > 0 ? '升' : '降'}八度适配音域` : ''}）`
             );
+            if (options?.autoStart && !isPracticing && !isCountingIn) {
+              window.setTimeout(() => {
+                handleTogglePractice();
+              }, 80);
+            }
           }}
           onClose={() => setShowImageImportModal(false)}
         />

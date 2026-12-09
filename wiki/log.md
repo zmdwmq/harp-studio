@@ -2,6 +2,21 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-09] feat | M7 批 2（MusicXML/ABC 乐谱导入、30 天分级练琴路径与曲目进步趋势）
+- **`MusicXML` / `ABC` 乐谱解析导入 (`src/core/scoreImporter.ts` / `FollowAlongPanel.tsx` / `FollowAlongToolbar.tsx`)**：
+  - 新增零 DOM 依赖的 `abcToJianpu()` 与 `musicXmlToJianpu()` 解析器，支持调号、拍长、BPM 与升降记号自动换算为动态简谱；文件导入支持 `.abc` / `.xml` / `.musicxml`。
+- **30 天分级练琴路径 (`src/core/gradedCurriculum.ts` / `CurriculumDrawer.tsx`)**：
+  - 内置 30 天三阶段（入门 1–10 天 / 进阶 11–20 天 / 压音高阶 21–30 天）练琴课程与本地打卡进度持久化，可在跟吹顶栏点「30天课程」一键载入开练。
+- **单音稳定度与曲目进步趋势 (`src/core/practiceSummary.ts` / `AccuracyTrackerModal.tsx`)**：
+  - 在准音仪表盘新增单音稳定度评级（极稳/良好/需稳音）与最近跟吹曲目的最高分及进退步趋势标签（`+delta↑`）。
+
+## [2026-12-09] feat | M7 批 1（练习数据闭环薄弱孔专项生成 & 简谱 OCR 直通开吹）
+- **练习数据闭环 (`src/core/weakHoleDrill.ts` / `AccuracyTrackerModal.tsx` / `App.tsx`)**：
+  - 新增 `selectWeakestHoleStats` 与 `buildWeakHoleDrillPlan`，根据准音仪表盘孔位偏差/命中率自动筛选最弱孔位与压音，结合当前口琴调性与音阶映射生成含邻音对比的多小节跟吹专项曲目。
+  - 在准音仪表盘新增「🎯 生成薄弱孔专项跟吹」按钮，点击后自动注入动态简谱舞台并跳转开练。
+- **简谱 OCR 直通跟吹打磨 (`JianpuImageImportModal.tsx` / `FollowAlongPanel.tsx`)**：
+  - 在识谱弹窗新增「曲名 / BPM」快捷设置，并提供「导入并微调」与「直接开吹 ⚡」双路径（自动存入本地自建曲库、关闭编辑器并立即启动跟吹）。
+
 ## [2026-12-09] feat | M6 批 3（大组件模块化拆分与核心 UI 冒烟测试）
 - **大组件拆分 (`MetronomeProDrawer.tsx` / `ChromaticChallengeMenu.tsx` / `ChromaticInfoRibbon.tsx` / `FollowAlongToolbar.tsx` / `FollowAlongReviewBar.tsx`)**：
   - 从 `MetronomeBar.tsx` 抽出专业拓展抽屉（精简 ~520 行），从 `ChromaticMasteryPanel.tsx` 抽出挑战菜单与状态信息条（精简 ~175 行），从 `FollowAlongPanel.tsx` 抽出顶栏工具条与复盘对比条（精简 ~185 行）。

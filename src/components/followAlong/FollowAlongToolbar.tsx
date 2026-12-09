@@ -27,6 +27,7 @@ export interface FollowAlongToolbarProps {
   songKey: HarmonicaKey;
   notationMode: 'fixed' | 'movable';
   showPracticeSettings: boolean;
+  showCurriculum?: boolean;
   fileInputRef: React.RefObject<HTMLInputElement>;
   onToggleCollapsed: () => void;
   onSelectSongOrCustom: (value: string) => void;
@@ -36,6 +37,7 @@ export interface FollowAlongToolbarProps {
   onChangeSongKey: (key: HarmonicaKey) => void;
   onChangeNotationMode: (mode: 'fixed' | 'movable') => void;
   onOpenImageImport: () => void;
+  onToggleCurriculum?: () => void;
   onTogglePracticeSettings: () => void;
   onTogglePractice: () => void;
   onToggleTheaterMode: () => void;
@@ -55,6 +57,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   songKey,
   notationMode,
   showPracticeSettings,
+  showCurriculum = false,
   fileInputRef,
   onToggleCollapsed,
   onSelectSongOrCustom,
@@ -64,6 +67,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   onChangeSongKey,
   onChangeNotationMode,
   onOpenImageImport,
+  onToggleCurriculum,
   onTogglePracticeSettings,
   onTogglePractice,
   onToggleTheaterMode,
@@ -117,7 +121,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".txt,.json,.harp-tab.json,.mid,.midi,audio/midi,text/plain,application/json"
+          accept=".txt,.json,.harp-tab.json,.mid,.midi,.abc,.xml,.musicxml,audio/midi,text/plain,application/json,application/xml,text/xml"
           onChange={onImportJianpuFile}
           className="hidden"
         />
@@ -188,6 +192,22 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
         >
           <span>图片识谱</span>
         </button>
+
+        {onToggleCurriculum && (
+          <button
+            type="button"
+            disabled={isPracticing || isCountingIn}
+            onClick={onToggleCurriculum}
+            title="打开 30 天分级练琴路径（入门/进阶/压音）"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 disabled:opacity-50 ${
+              showCurriculum
+                ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-emerald-400/60 hover:text-emerald-300'
+            }`}
+          >
+            <span>30天课程</span>
+          </button>
+        )}
 
         <button
           type="button"

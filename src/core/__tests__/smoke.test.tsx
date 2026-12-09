@@ -12,6 +12,7 @@ import { MetronomeProDrawer } from '../../components/metronome/MetronomeProDrawe
 import { ChromaticInfoRibbon } from '../../components/chromatic/ChromaticInfoRibbon';
 import { FollowAlongToolbar } from '../../components/followAlong/FollowAlongToolbar';
 import { FollowAlongReviewBar } from '../../components/followAlong/FollowAlongReviewBar';
+import { CurriculumDrawer } from '../../components/followAlong/CurriculumDrawer';
 import { DEFAULT_SECTION_MAP } from '../metronomePresets';
 
 describe('UI component SSR smoke tests', () => {
@@ -286,5 +287,17 @@ describe('UI component SSR smoke tests', () => {
       />,
     );
     expect(followReviewHtml).toContain('92 分');
+
+    const curriculumHtml = renderToStaticMarkup(
+      <CurriculumDrawer
+        completedDays={[1, 2]}
+        activeDay={3}
+        onSelectLesson={() => {}}
+        onToggleCompleteDay={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(curriculumHtml).toContain('30 天分级练琴路径');
+    expect(curriculumHtml).toContain('已完成 2/30');
   });
 });

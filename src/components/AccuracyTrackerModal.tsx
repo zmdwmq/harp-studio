@@ -21,6 +21,7 @@ interface AccuracyTrackerModalProps {
   todayMetroBars?: number;
   onResetToday: () => void;
   onClearHistory: () => void;
+  onLaunchWeakHoleDrill?: () => void;
   onClose: () => void;
 }
 
@@ -31,6 +32,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   todayMetroBars = 0,
   onResetToday,
   onClearHistory,
+  onLaunchWeakHoleDrill,
   onClose,
 }) => {
   const recentHistory = history.slice(-7);
@@ -47,6 +49,14 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
       }),
     [history, stats.totalFrames, dailyGoalFrames, todayMetroBars],
   );
+  const stabilitySummary = React.useMemo(() => {
+    if (holeStats.length === 0) return null;
+    const meanAbs = Math.round(
+      holeStats.reduce((sum, h) => sum + h.avgAbsCents, 0) / holeStats.length,
+    );
+    const label = meanAbs <= 8 ? '极稳' : meanAbs <= 15 ? '良好' : '需稳音';
+    return { meanAbs, label };
+  }, [holeStats]);
 
   return (
     <div
@@ -201,6 +211,29 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                 ))}
               </div>
             )}
+            {(stabilitySummary || weeklyReport.songTrends.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-2 text-[11px]">
+                {stabilitySummary && (
+                  <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-sky-300">
+                    单音稳定度：{stabilitySummary.label} (均偏 ±{stabilitySummary.meanAbs}¢)
+                  </span>
+                )}
+                {weeklyReport.songTrends.map((s) => (
+                  <span
+                    key={s.id}
+                    className="rounded-md border border-white/[0.06] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300"
+                    title={`练习 ${s.playCount} 遍 · 最高 ${s.bestScore} 分 (${s.bestGrade})`}
+                  >
+                    <span className="font-mono text-amber-300">{s.bestScore}分({s.bestGrade})</span>
+                    {s.deltaScore !== 0 && (
+                      <span className={`ml-1 font-mono ${s.deltaScore > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {s.deltaScore > 0 ? `+${s.deltaScore}↑` : `${s.deltaScore}↓`}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 近期趋势 */}
@@ -240,12 +273,23 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
           {/* 孔位偏差诊断 */}
           <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-slate-200">
-                孔位准音偏差 & 调琴诊断（按平均偏差降序）
-              </span>
-              <span className="text-[10px] text-slate-500">
-                长期偏高/偏低可辅助排查气息控制或簧片走音
-              </span>
+              <div>
+                <span className="font-semibold text-slate-200">
+                  孔位准音偏差 & 调琴诊断（按平均偏差降序）
+                </span>
+                <div className="text-[10px] text-slate-500">
+                  长期偏高/偏低可辅助排查气息控制或簧片走音
+                </div>
+              </div>
+              {holeStats.length > 0 && onLaunchWeakHoleDrill && (
+                <button
+                  type="button"
+                  onClick={onLaunchWeakHoleDrill}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
+                >
+                  🎯 生成薄弱孔专项跟吹
+                </button>
+              )}
             </div>
 
             {holeStats.length === 0 ? (

@@ -11,6 +11,9 @@ import {
 import { runSettingsMigrations, SETTINGS_SCHEMA_VERSION } from '../storageMigration';
 import { buildDiagnosticsBundle, recordDiagnosticEvent } from '../diagnostics';
 import { checkForAppUpdate } from '../appUpdater';
+import { buildWeakHoleDrillPlan, selectWeakestHoleStats } from '../weakHoleDrill';
+import { abcToJianpu, musicXmlToJianpu } from '../scoreImporter';
+import { GRADED_30_DAY_CURRICULUM } from '../gradedCurriculum';
 import {
   createAccuracyTrackerPlugin,
   parseJsonPlugin,
@@ -1134,5 +1137,71 @@ describe('metronomePresets & compound time helpers', () => {
     const res = await checkForAppUpdate();
     expect(res.supported).toBe(false);
     expect(res.available).toBe(false);
+  });
+
+  it('selects weakest holes and generates a playable Follow-Along drill', () => {
+    const stats = [
+      { key: '4_blow', label: '4孔吹', frames: 20, avgCents: 2, avgAbsCents: 4, inTunePct: 92 },
+      { key: '3_draw_bend', label: '3孔压音', frames: 18, avgCents: -24, avgAbsCents: 25, inTunePct: 45 },
+      { key: '2_draw', label: '2孔吸', frames: 16, avgCents: -15, avgAbsCents: 16, inTunePct: 68 },
+    ];
+    const weakest = selectWeakestHoleStats(stats, 2);
+    expect(weakest.map((w) => w.key)).toEqual(['3_draw_bend', '2_draw']);
+
+    const plan = buildWeakHoleDrillPlan({
+      holeStats: stats,
+      harmonicaType: 'diatonic10',
+      harpKey: 'C',
+    });
+    expect(plan).not.toBeNull();
+    expect(plan?.weakLabels).toEqual(['3孔压音', '2孔吸']);
+    expect(plan?.notation).toContain('|');
+    expect(plan?.songKey).toBe('C');
+    expect(buildWeakHoleDrillPlan({ holeStats: [], harmonicaType: 'diatonic10', harpKey: 'C' })).toBeNull();
+  });
+
+  it('imports ABC and MusicXML scores into playable Jianpu notation', () => {
+    const abc = [
+      'X:1',
+      'T:Twinkle ABC',
+      'M:4/4',
+      'L:1/4',
+      'Q:1/4=84',
+      'K:G',
+      'G G d d | e e d2 |',
+    ].join('\n');
+    const abcRes = abcToJianpu(abc);
+    expect(abcRes.title).toBe('Twinkle ABC');
+    expect(abcRes.songKey).toBe('G');
+    expect(abcRes.bpm).toBe(84);
+    expect(abcRes.noteCount).toBe(7);
+    expect(abcRes.notation).toContain('|');
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+      <score-partwise version="3.1">
+        <work><work-title>Ode XML</work-title></work>
+        <part id="P1">
+          <measure number="1">
+            <attributes><divisions>2</divisions><key><fifths>0</fifths></key></attributes>
+            <sound tempo="96"/>
+            <note><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration></note>
+            <note><pitch><step>F</step><octave>5</octave></pitch><duration>2</duration></note>
+            <note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration></note>
+          </measure>
+        </part>
+      </score-partwise>`;
+    const xmlRes = musicXmlToJianpu(xml);
+    expect(xmlRes.title).toBe('Ode XML');
+    expect(xmlRes.songKey).toBe('C');
+    expect(xmlRes.bpm).toBe(96);
+    expect(xmlRes.noteCount).toBe(3);
+    expect(xmlRes.notation).toBe('3 4 5(2)');
+  });
+
+  it('provides a complete 30-day graded curriculum across 3 tiers', () => {
+    expect(GRADED_30_DAY_CURRICULUM).toHaveLength(30);
+    expect(GRADED_30_DAY_CURRICULUM.filter((d) => d.tier === 'beginner')).toHaveLength(10);
+    expect(GRADED_30_DAY_CURRICULUM.filter((d) => d.tier === 'intermediate')).toHaveLength(10);
+    expect(GRADED_30_DAY_CURRICULUM.filter((d) => d.tier === 'advanced')).toHaveLength(10);
   });
 });

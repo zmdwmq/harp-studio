@@ -17,6 +17,14 @@ export interface PracticeStreakResult {
   practicedToday: boolean;
 }
 
+export interface SongProgressTrendItem {
+  id: string;
+  bestScore: number;
+  bestGrade: string;
+  playCount: number;
+  deltaScore: number;
+}
+
 export interface WeeklyPracticeReport {
   activeDays: number;
   weeklyFrames: number;
@@ -27,6 +35,7 @@ export interface WeeklyPracticeReport {
   followAlongSongs: number;
   followAlongPlays: number;
   followAlongBestAvg: number;
+  songTrends: SongProgressTrendItem[];
   todayMetroBars: number;
   topDetectedKeys: DetectedKeyUsageItem[];
   streak: PracticeStreakResult;
@@ -159,6 +168,21 @@ export function buildWeeklyPracticeReport(params: {
   const goal = Math.max(50, params.dailyGoalFrames);
   const todayGoalPct = Math.min(100, Math.round((params.todayFrames / goal) * 100));
 
+  const songTrends: SongProgressTrendItem[] = Object.entries(params.pbMap)
+    .map(([id, item]) => {
+      const scores = Array.isArray(item.lastScores) ? item.lastScores : [];
+      const deltaScore = scores.length >= 2 ? scores[scores.length - 1] - scores[0] : 0;
+      return {
+        id,
+        bestScore: item.bestScore || 0,
+        bestGrade: item.bestGrade || 'C',
+        playCount: item.playCount || 0,
+        deltaScore,
+      };
+    })
+    .sort((a, b) => b.playCount - a.playCount || b.bestScore - a.bestScore)
+    .slice(0, 4);
+
   return {
     activeDays,
     weeklyFrames,
@@ -169,6 +193,7 @@ export function buildWeeklyPracticeReport(params: {
     followAlongSongs,
     followAlongPlays,
     followAlongBestAvg,
+    songTrends,
     todayMetroBars: params.todayMetroBars,
     topDetectedKeys: params.detectedKeys.slice(0, 3),
     streak: computePracticeStreak(params.history, todayKey),
