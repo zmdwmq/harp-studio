@@ -31,6 +31,8 @@ export interface IPlatformAdapter {
   ): Promise<SaveAudioResult>;
   openProjectFile(): Promise<OpenedProjectFile | null>;
   saveProjectFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult>;
+  openHarpPackFile(): Promise<OpenedProjectFile | null>;
+  saveHarpPackFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult>;
 }
 
 declare global {
@@ -123,20 +125,11 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
     return { saved: true, filePath: defaultName };
   }
 
-  async openProjectFile(): Promise<OpenedProjectFile | null> {
-    if (isTauriRuntime()) {
-      const res = await invoke<TauriOpenedFile | null>('open_project_file');
-      if (!res) return null;
-      return {
-        name: res.name,
-        path: res.path,
-        data: new Uint8Array(res.data),
-      };
-    }
+  private openBinaryFileWeb(accept: string): Promise<OpenedProjectFile | null> {
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.harpproj,application/json,application/gzip';
+      input.accept = accept;
       input.onchange = async () => {
         const file = input.files?.[0];
         if (!file) {
@@ -149,13 +142,7 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
     });
   }
 
-  async saveProjectFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult> {
-    if (isTauriRuntime()) {
-      return invoke<SaveAudioResult>('save_project_file', {
-        defaultName,
-        data: Array.from(data),
-      });
-    }
+  private saveBinaryFileWeb(defaultName: string, data: Uint8Array): SaveAudioResult {
     const blob = new Blob([data.slice().buffer], { type: 'application/gzip' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -164,6 +151,52 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
     a.click();
     URL.revokeObjectURL(url);
     return { saved: true, filePath: defaultName };
+  }
+
+  async openProjectFile(): Promise<OpenedProjectFile | null> {
+    if (isTauriRuntime()) {
+      const res = await invoke<TauriOpenedFile | null>('open_project_file');
+      if (!res) return null;
+      return {
+        name: res.name,
+        path: res.path,
+        data: new Uint8Array(res.data),
+      };
+    }
+    return this.openBinaryFileWeb('.harpproj,application/json,application/gzip');
+  }
+
+  async saveProjectFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult> {
+    if (isTauriRuntime()) {
+      return invoke<SaveAudioResult>('save_project_file', {
+        defaultName,
+        data: Array.from(data),
+      });
+    }
+    return this.saveBinaryFileWeb(defaultName, data);
+  }
+
+  async openHarpPackFile(): Promise<OpenedProjectFile | null> {
+    if (isTauriRuntime()) {
+      const res = await invoke<TauriOpenedFile | null>('open_harppack_file');
+      if (!res) return null;
+      return {
+        name: res.name,
+        path: res.path,
+        data: new Uint8Array(res.data),
+      };
+    }
+    return this.openBinaryFileWeb('.harppack,application/gzip,application/json');
+  }
+
+  async saveHarpPackFile(defaultName: string, data: Uint8Array): Promise<SaveAudioResult> {
+    if (isTauriRuntime()) {
+      return invoke<SaveAudioResult>('save_harppack_file', {
+        defaultName,
+        data: Array.from(data),
+      });
+    }
+    return this.saveBinaryFileWeb(defaultName, data);
   }
 }
 

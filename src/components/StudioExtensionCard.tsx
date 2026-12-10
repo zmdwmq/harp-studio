@@ -308,11 +308,26 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
               chromaticTuning={chromaticTuning}
               customHolesC={activePluginHolesC}
               bpm={metroBpm}
+              beatsPerBar={metroBeats}
+              a4Hz={engine.getA4Hz()}
+              backingBeatGrid={track?.beatGrid ?? null}
               isRecording={isRecording}
               micActive={micActive}
               match={meter.match}
               tracks={tracks}
               onPreviewTrackRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
+              onGetTrackPcm={(id) => engine.getTrackPcm(id)}
+              onDecodeAudioFile={(buf) => engine.decodeAudioFileToMono(buf)}
+              onApplyDetectedKey={(k) => {
+                onChangeHarpKey(k);
+                engine.setHarmonicaConfig(
+                  harpType,
+                  k,
+                  diatonicTuning,
+                  chromaticTuning,
+                  activePluginHolesC
+                );
+              }}
               onEnsureMic={ensureMic}
               onSendToFollowAlong={onSendChromaticToFollow}
               onSetVideoSubtitle={onSubtitleStateChange}

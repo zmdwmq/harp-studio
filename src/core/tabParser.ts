@@ -82,6 +82,14 @@ export function parseJianpuTab(
       measureIndex++;
       continue;
     }
+    if (raw === '-') {
+      const prev = notes[notes.length - 1];
+      if (prev && !prev.isRest) {
+        prev.durationBeats += 1;
+        cursorBeat += 1;
+      }
+      continue;
+    }
     const chordMatch = raw.match(/^\[([A-G][#b]?(?:m|maj|min|dim|aug|sus)?[0-9]?)\]$/);
     if (chordMatch) {
       pendingChord = chordMatch[1];

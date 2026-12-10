@@ -31,12 +31,19 @@ import {
   loadCustomIrFromArrayBuffer,
   setActiveCustomIr,
 } from '../core/reverbIrLibrary';
-import { HarpProjectFile, RecordedPitchPoint } from '../core/projectSerializer';
+import {
+  BackingSectionMarker,
+  HarpProjectFile,
+  RecordedPitchPoint,
+  SongLinkedScore,
+  SongProjectMeta,
+} from '../core/projectSerializer';
 import {
   computeWaveformPeaks,
   deserializeEngineProject,
   serializeEngineProject,
 } from './audioEngineProjectIO';
+import { audioBufferToWavBase64 } from '../core/projectSerializer';
 import {
   BackingPitchEngineStatus,
   BackingProcessor,
@@ -125,6 +132,14 @@ export type {
 };
 export type AudioEngineState = 'idle' | 'ready' | 'recording' | 'error';
 
+export interface AudioMemoryStats {
+  backingRawBytes: number;
+  backingCacheBytes: number;
+  tracksBytes: number;
+  undoRetainedBytes: number;
+  totalBytes: number;
+}
+
 export interface AudioInputDevice {
   deviceId: string;
   label: string;
@@ -193,7 +208,12 @@ export class AudioEngine {
   private calibratingChunks: Float32Array[] = [];
   private tracks: InternalHarpTrack[] = [];
   private trackSeq = 1;
-  private readonly trackHistory = new TrackUndoHistory<InternalHarpTrack>(15);
+  private readonly trackHistory = new TrackUndoHistory<InternalHarpTrack>(
+    12,
+    128 * 1024 * 1024,
+    (tr) => tr.buffer.length * Math.max(1, tr.buffer.numberOfChannels) * 4,
+    (tr) => tr.buffer
+  );
 
   // 可调参数
   private presetRegistry: Map<string, DspPreset> = new Map(
@@ -938,6 +958,12 @@ export class AudioEngine {
 
   async loadBackingTrack(name: string, arrayBuffer: ArrayBuffer): Promise<BackingTrackInfo> {
     this.stopPlayback();
+    if (this.hqRenderTimer !== null) {
+      window.clearTimeout(this.hqRenderTimer);
+      this.hqRenderTimer = null;
+    }
+    this.backingProcessor.clearCache();
+    this.backingUsingHqBuffer = false;
     const ctx = this.ensureContext();
     const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
     this.backingTrackName = name;
@@ -1266,6 +1292,52 @@ export class AudioEngine {
       durationSec: t.durationSec,
       peaks: t.peaks,
       pitchTrack: t.pitchTrack,
+    };
+  }
+
+  getA4Hz(): number {
+    return this.a4Hz;
+  }
+
+  private mixAudioBufferToMono(buffer: AudioBuffer): Float32Array {
+    if (buffer.numberOfChannels <= 1) {
+      return buffer.getChannelData(0).slice();
+    }
+    const len = buffer.length;
+    const chCount = buffer.numberOfChannels;
+    const mono = new Float32Array(len);
+    for (let c = 0; c < chCount; c++) {
+      const ch = buffer.getChannelData(c);
+      for (let i = 0; i < len; i++) {
+        mono[i] += ch[i];
+      }
+    }
+    const inv = 1 / chCount;
+    for (let i = 0; i < len; i++) {
+      mono[i] *= inv;
+    }
+    return mono;
+  }
+
+  getTrackPcm(id: string): { samples: Float32Array; sampleRate: number; durationSec: number } | null {
+    const target = this.tracks.find((t) => t.id === id);
+    if (!target) return null;
+    return {
+      samples: this.mixAudioBufferToMono(target.buffer),
+      sampleRate: target.buffer.sampleRate,
+      durationSec: target.buffer.duration,
+    };
+  }
+
+  async decodeAudioFileToMono(
+    arrayBuffer: ArrayBuffer
+  ): Promise<{ samples: Float32Array; sampleRate: number; durationSec: number }> {
+    const ctx = this.ensureContext();
+    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+    return {
+      samples: this.mixAudioBufferToMono(decoded),
+      sampleRate: decoded.sampleRate,
+      durationSec: decoded.duration,
     };
   }
 
@@ -2116,7 +2188,14 @@ export class AudioEngine {
     };
   }
 
-  exportProjectData(customPresets: DspPreset[]): HarpProjectFile {
+  exportProjectData(
+    customPresets: DspPreset[],
+    extras?: {
+      songMeta?: SongProjectMeta;
+      linkedScore?: SongLinkedScore;
+      sectionMarkers?: BackingSectionMarker[];
+    }
+  ): HarpProjectFile {
     return serializeEngineProject({
       harmonicaType: this.harmonicaType,
       harmonicaKey: this.harmonicaKey,
@@ -2129,9 +2208,69 @@ export class AudioEngine {
       loopEnabled: this.loopEnabled,
       loopA: this.loopA,
       loopB: this.loopB,
+      vocalCutStrength: this.backingProcessor.getVocalCut(),
+      harpPocketMode: this.harpPocketMode,
+      hqPitchEnabled: this.backingProcessor.isHqEnabled(),
+      beatGrid: this.backingBeatGrid,
+      sectionMarkers: extras?.sectionMarkers,
+      songMeta: extras?.songMeta,
+      linkedScore: extras?.linkedScore,
       tracks: this.tracks,
       customPresets,
     });
+  }
+
+  exportHarpPackMedia(): {
+    backingTrack: { name: string; wavBase64: string } | null;
+    referenceTrack: { name: string; wavBase64: string } | null;
+  } {
+    const rawBacking = this.backingProcessor.getRawBuffer();
+    const audible = this.getAudibleTracks();
+    const firstTrack = audible[0] ?? this.tracks[0] ?? null;
+    return {
+      backingTrack: rawBacking
+        ? {
+            name: this.backingTrackName || 'backing.wav',
+            wavBase64: audioBufferToWavBase64(rawBacking),
+          }
+        : null,
+      referenceTrack: firstTrack
+        ? {
+            name: `${firstTrack.name}.wav`,
+            wavBase64: audioBufferToWavBase64(firstTrack.buffer),
+          }
+        : null,
+    };
+  }
+
+  getMemoryStats(): AudioMemoryStats {
+    const bp = this.backingProcessor.getCacheMemoryBytes();
+    const tracksBytes = this.tracks.reduce(
+      (sum, tr) => sum + tr.buffer.length * Math.max(1, tr.buffer.numberOfChannels) * 4,
+      0
+    );
+    const undoRetainedBytes = this.trackHistory.getUniqueRetainedBytes(this.tracks);
+    const backingCacheBytes = bp.vocalCutBytes + bp.hqBytes;
+    return {
+      backingRawBytes: bp.rawBytes,
+      backingCacheBytes,
+      tracksBytes,
+      undoRetainedBytes,
+      totalBytes: bp.totalBytes + tracksBytes + undoRetainedBytes,
+    };
+  }
+
+  releaseUnusedCaches(): number {
+    const before = this.getMemoryStats();
+    this.backingProcessor.clearCache();
+    this.backingUsingHqBuffer = false;
+    this.trackHistory.clear();
+    if (!this.isRecording) {
+      this.recordedChunks = [];
+      this.recordedPitchFrames = [];
+    }
+    const after = this.getMemoryStats();
+    return Math.max(0, before.totalBytes - after.totalBytes);
   }
 
   async loadProjectData(project: HarpProjectFile): Promise<{
@@ -2139,6 +2278,12 @@ export class AudioEngine {
     tracks: HarpTrackMeta[];
   }> {
     this.stopPlayback(true);
+    if (this.hqRenderTimer !== null) {
+      window.clearTimeout(this.hqRenderTimer);
+      this.hqRenderTimer = null;
+    }
+    this.releaseUnusedCaches();
+    this.backingProcessor.setBackingBuffer(null);
     const ctx = this.ensureContext();
 
     this.harmonicaType = project.harmonicaType;
@@ -2148,15 +2293,24 @@ export class AudioEngine {
     this.a4Hz = restored.a4Hz;
     this.backingTrackName = restored.backingTrackName;
     this.backingProcessor.setBackingBuffer(restored.backingBuffer);
-    this.backingBeatGrid = restored.backingBuffer
-      ? analyzeBackingBeatGrid(
-          restored.backingBuffer.getChannelData(0),
-          restored.backingBuffer.sampleRate,
-          restored.backingBuffer.duration
-        )
-      : null;
+    this.backingBeatGrid =
+      project.beatGrid ??
+      (restored.backingBuffer
+        ? analyzeBackingBeatGrid(
+            restored.backingBuffer.getChannelData(0),
+            restored.backingBuffer.sampleRate,
+            restored.backingBuffer.duration
+          )
+        : null);
 
     const bp = project.backingParams;
+    this.backingProcessor.setVocalCut(
+      typeof bp.vocalCutStrength === 'number' ? bp.vocalCutStrength : 0
+    );
+    this.harpPocketMode = bp.harpPocketMode ?? 'off';
+    if (typeof bp.hqPitchEnabled === 'boolean') {
+      this.backingProcessor.setHqEnabled(bp.hqPitchEnabled);
+    }
     this.setBackingVolume(bp.volume);
     this.setTempoAndPitch(bp.tempoRate, bp.pitchSemitones);
     this.setLoop(bp.loopEnabled, bp.loopA, bp.loopB);

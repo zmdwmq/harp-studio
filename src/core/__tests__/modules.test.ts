@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NoiseGateProcessor } from '../noiseGate';
 import { encodeWav } from '../wavEncoder';
 import {
+  CURRENT_PROJECT_SCHEMA_VERSION,
   base64ToArrayBuffer,
   compressProjectJson,
   decompressProjectBytes,
@@ -1165,7 +1166,7 @@ describe('metronomePresets & compound time helpers', () => {
       ],
     };
     const res = migrateProjectData(legacy);
-    expect(res.project.version).toBe(1);
+    expect(res.project.version).toBe(CURRENT_PROJECT_SCHEMA_VERSION);
     expect(res.project.harmonicaType).toBe('diatonic10');
     expect(res.project.a4Hz).toBe(465);
     expect(res.project.backingParams.volume).toBe(0.8);

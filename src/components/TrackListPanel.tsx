@@ -20,6 +20,7 @@ import {
   ShieldAlert,
   GitMerge,
   Plus,
+  Award,
 } from 'lucide-react';
 import { HarpTrackMeta } from '../audio/AudioEngine';
 import { DspPreset, DspPresetId } from '../core/dspPresets';
@@ -41,6 +42,7 @@ interface TrackListPanelProps {
   ) => void;
   onDeleteTrack: (id: string) => void;
   onSmartMasterTrack?: (id: string) => void;
+  onAnalyzeTrackTechnique?: (id: string) => void;
   onSplitTrackTakes?: (id: string) => void;
   onDenoiseTrack?: (id: string) => void;
   onDeclickTrack?: (id: string) => void;
@@ -64,6 +66,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   onUpdateTrack,
   onDeleteTrack,
   onSmartMasterTrack,
+  onAnalyzeTrackTechnique,
   onSplitTrackTakes,
   onDenoiseTrack,
   onDeclickTrack,
@@ -418,6 +421,18 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                     <SlidersHorizontal className="h-3 w-3" />
                     精修
                   </button>
+
+                  {onAnalyzeTrackTechnique && (
+                    <button
+                      type="button"
+                      onClick={() => onAnalyzeTrackTechnique(t.id)}
+                      title="分析此轨的颤音速率/幅度、压音落点与吐音起音清晰度"
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-1 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/25 transition"
+                    >
+                      <Award className="h-3 w-3" />
+                      技巧点评
+                    </button>
+                  )}
 
                   <button
                     onClick={() => onDeleteTrack(t.id)}

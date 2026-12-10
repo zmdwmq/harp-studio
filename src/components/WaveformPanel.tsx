@@ -165,66 +165,64 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   const loopBPct = track && track.durationSec > 0 ? (loopB / track.durationSec) * 100 : 100;
 
   const waveCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const bgCacheRef = React.useRef<HTMLCanvasElement | null>(null);
+  const fgCacheRef = React.useRef<HTMLCanvasElement | null>(null);
+  const [canvasSize, setCanvasSize] = React.useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
   React.useEffect(() => {
     const canvas = waveCanvasRef.current;
-    if (!canvas || !track || track.peaks.length === 0) return;
+    if (!canvas || typeof ResizeObserver === 'undefined') return;
+    const updateSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(48, Math.floor(rect.height));
+      setCanvasSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+    updateSize();
+    const obs = new ResizeObserver(updateSize);
+    obs.observe(canvas);
+    return () => obs.disconnect();
+  }, [track, focusStage]);
+
+  // 离屏预渲染静态包络与节拍网格（播放进度帧仅执行 blit，消除长曲目重绘抖动）
+  React.useEffect(() => {
+    const canvas = waveCanvasRef.current;
+    if (!canvas || typeof document === 'undefined' || !track || track.peaks.length === 0) return;
     const rect = canvas.getBoundingClientRect();
-    const w = Math.max(200, Math.floor(rect.width));
-    const h = Math.max(48, Math.floor(rect.height));
+    const w = canvasSize.w > 0 ? canvasSize.w : Math.max(200, Math.floor(rect.width));
+    const h = canvasSize.h > 0 ? canvasSize.h : Math.max(48, Math.floor(rect.height));
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    g.scale(dpr, dpr);
-    g.clearRect(0, 0, w, h);
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const bgCanvas = bgCacheRef.current ?? document.createElement('canvas');
+    const fgCanvas = fgCacheRef.current ?? document.createElement('canvas');
+    bgCacheRef.current = bgCanvas;
+    fgCacheRef.current = fgCanvas;
+    bgCanvas.width = targetW;
+    bgCanvas.height = targetH;
+    fgCanvas.width = targetW;
+    fgCanvas.height = targetH;
+
+    const bgCtx = bgCanvas.getContext('2d');
+    const fgCtx = fgCanvas.getContext('2d');
+    if (!bgCtx || !fgCtx) return;
 
     const midY = h / 2;
     const maxAmp = h * 0.42;
     const peaks = track.peaks;
     const stepX = w / Math.max(1, peaks.length - 1);
 
-    // 中心基准线
-    g.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(0, midY);
-    g.lineTo(w, midY);
-    g.stroke();
-
-    // 伴奏拍点与小节线网格
-    if (showBeatGrid && track.beatGrid && track.durationSec > 0) {
-      g.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-      g.lineWidth = 1;
-      for (const bt of track.beatGrid.beatTimesSec) {
-        const x = (bt / track.durationSec) * w;
-        if (x >= 0 && x <= w) {
-          g.beginPath();
-          g.moveTo(x, 0);
-          g.lineTo(x, h);
-          g.stroke();
-        }
-      }
-      g.strokeStyle = 'rgba(56, 189, 248, 0.34)';
-      g.lineWidth = 1.25;
-      for (const barT of track.beatGrid.barTimesSec) {
-        const x = (barT / track.durationSec) * w;
-        if (x >= 0 && x <= w) {
-          g.beginPath();
-          g.moveTo(x, 0);
-          g.lineTo(x, h);
-          g.stroke();
-        }
-      }
-    }
-
-    const drawEnvelope = (clipWidth: number, fill: string | CanvasGradient, stroke: string) => {
-      g.save();
-      g.beginPath();
-      g.rect(0, 0, clipWidth, h);
-      g.clip();
-
+    const drawWaveformShape = (
+      g: CanvasRenderingContext2D,
+      fill: string | CanvasGradient,
+      stroke: string
+    ) => {
       g.beginPath();
       g.moveTo(0, midY);
       for (let i = 0; i < peaks.length; i++) {
@@ -243,22 +241,83 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       g.strokeStyle = stroke;
       g.lineWidth = 1;
       g.stroke();
-      g.restore();
     };
 
-    // 未播放背景包络
-    drawEnvelope(w, 'rgba(100, 116, 139, 0.28)', 'rgba(148, 163, 184, 0.35)');
+    // 1. 静态背景缓存（基准线 + 拍点/小节线 + 未播放包络）
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgCtx.clearRect(0, 0, w, h);
+    bgCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    bgCtx.lineWidth = 1;
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, midY);
+    bgCtx.lineTo(w, midY);
+    bgCtx.stroke();
 
-    // 已播放渐变包络
-    const progW = (progressPct / 100) * w;
-    if (progW > 0) {
-      const grad = g.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
-      grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.42)');
-      grad.addColorStop(1, 'rgba(56, 189, 248, 0.72)');
-      drawEnvelope(progW, grad, 'rgba(125, 211, 252, 0.9)');
+    if (showBeatGrid && track.beatGrid && track.durationSec > 0) {
+      const beatCount = track.beatGrid.beatTimesSec.length;
+      const avgBeatSpacingPx = beatCount > 0 ? w / beatCount : w;
+      if (avgBeatSpacingPx >= 3) {
+        bgCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        bgCtx.lineWidth = 1;
+        for (const bt of track.beatGrid.beatTimesSec) {
+          const x = (bt / track.durationSec) * w;
+          if (x >= 0 && x <= w) {
+            bgCtx.beginPath();
+            bgCtx.moveTo(x, 0);
+            bgCtx.lineTo(x, h);
+            bgCtx.stroke();
+          }
+        }
+      }
+      bgCtx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+      bgCtx.lineWidth = 1.25;
+      for (const barT of track.beatGrid.barTimesSec) {
+        const x = (barT / track.durationSec) * w;
+        if (x >= 0 && x <= w) {
+          bgCtx.beginPath();
+          bgCtx.moveTo(x, 0);
+          bgCtx.lineTo(x, h);
+          bgCtx.stroke();
+        }
+      }
     }
-  }, [track, progressPct, showBeatGrid]);
+    drawWaveformShape(bgCtx, 'rgba(100, 116, 139, 0.28)', 'rgba(148, 163, 184, 0.35)');
+
+    // 2. 静态已播放前景缓存
+    fgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fgCtx.clearRect(0, 0, w, h);
+    const grad = fgCtx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
+    grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.42)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.72)');
+    drawWaveformShape(fgCtx, grad, 'rgba(125, 211, 252, 0.9)');
+  }, [track, showBeatGrid, canvasSize.w, canvasSize.h]);
+
+  // 播放进度合成：仅执行 2 次离屏画布图像拷贝，零路径重算
+  React.useEffect(() => {
+    const canvas = waveCanvasRef.current;
+    const bgCanvas = bgCacheRef.current;
+    const fgCanvas = fgCacheRef.current;
+    if (!canvas || !bgCanvas || !fgCanvas || !track || track.peaks.length === 0) return;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.width / dpr;
+    const h = canvas.height / dpr;
+    if (w <= 0 || h <= 0) return;
+
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.drawImage(bgCanvas, 0, 0, w, h);
+
+    const progW = Math.max(0, Math.min(w, (progressPct / 100) * w));
+    if (progW > 0.5) {
+      const srcW = Math.min(fgCanvas.width, Math.round(progW * dpr));
+      if (srcW > 0) {
+        g.drawImage(fgCanvas, 0, 0, srcW, fgCanvas.height, 0, 0, srcW / dpr, h);
+      }
+    }
+  }, [track, progressPct, showBeatGrid, canvasSize.w, canvasSize.h]);
 
   if (focusStage) {
     return (

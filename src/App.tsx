@@ -41,6 +41,7 @@ import { AppModalsLayer } from './components/AppModalsLayer';
 import { LoudnessPresetId } from './core/loudnessNormalizer';
 import { HarpPocketMode } from './core/mixPocket';
 import { snapTimeToBeatGrid } from './core/beatGridAnalyzer';
+import type { TechniqueCoachReport } from './core/techniqueCoach';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
 import { RecordingExportCard } from './components/RecordingExportCard';
 import type { PluginTabSong } from './core/pluginSystem';
@@ -469,6 +470,9 @@ export default function App() {
   );
   const [exportFormat, setExportFormat] = React.useState<'wav' | 'flac' | 'mp3' | 'video'>('wav');
   const [showVideoExportModal, setShowVideoExportModal] = React.useState(false);
+  const [showProjectHub, setShowProjectHub] = React.useState(false);
+  const [coachTrackId, setCoachTrackId] = React.useState<string | null>(null);
+  const [coachReport, setCoachReport] = React.useState<TechniqueCoachReport | null>(null);
   const [videoExportConfig, setVideoExportConfig] = React.useState<VideoExportConfig>(() =>
     loadSavedVideoExportConfig()
   );
@@ -813,6 +817,28 @@ export default function App() {
     setStatusMsg(`✨ 智能母带润色完成：${res.summary}`);
   };
 
+  const handleAnalyzeTrackTechnique = async (trackId: string) => {
+    const pcm = engine.getTrackPcm(trackId);
+    const meta = tracks.find((tr) => tr.id === trackId);
+    if (!pcm || pcm.samples.length === 0) {
+      setStatusMsg('当前音轨暂无可分析的音频数据');
+      return;
+    }
+    const { analyzeHarmonicaTechnique } = await import('./core/techniqueCoach');
+    const report = analyzeHarmonicaTechnique(pcm.samples, pcm.sampleRate, {
+      trackName: meta?.name ?? '录音轨',
+      harmonicaType: harpType,
+      harmonicaKey: harpKey,
+      diatonicTuning,
+      chromaticTuning,
+      customHolesC: activePluginTuning?.holesC,
+      a4Hz: engine.getA4Hz(),
+    });
+    setCoachTrackId(trackId);
+    setCoachReport(report);
+    setStatusMsg(`✓ 技巧诊断完成：${report.grade} 级 (${report.overallScore} 分) · ${report.summary}`);
+  };
+
   const handleSplitTrackTakes = (trackId: string) => {
     const res = engine.splitTrackIntoTakes(trackId);
     if (!res) return;
@@ -988,6 +1014,46 @@ export default function App() {
 
   const videoJianpuSubtitleRef = React.useRef<VideoJianpuSubtitle | undefined>(undefined);
 
+  const currentLinkedScore = React.useMemo(() => {
+    const tab =
+      [...injectedChromaticTabs, ...pluginTabs].find((it) => it.id === externalFollowTabId) ??
+      injectedChromaticTabs[0];
+    if (!tab) return null;
+    return {
+      title: tab.title,
+      bpm: tab.bpm,
+      key: tab.key ?? harpKey,
+      notation: tab.notation,
+      author: tab.author,
+    };
+  }, [injectedChromaticTabs, pluginTabs, externalFollowTabId, harpKey]);
+
+  const handleRestoreLinkedScore = React.useCallback(
+    (
+      score: { title: string; bpm: number; key: HarmonicaKey; notation: string; author?: string },
+      restoredType: HarmonicaType
+    ) => {
+      const id = `hub_score_${Date.now()}`;
+      setInjectedChromaticTabs([
+        {
+          id,
+          title: score.title,
+          bpm: score.bpm,
+          harmonicaType: restoredType,
+          key: score.key,
+          notation: score.notation,
+          author: score.author ?? '曲目工作区',
+        },
+      ]);
+      setExternalFollowTabId(id);
+      if (uiMode === 'simple') {
+        setUiMode('advanced');
+      }
+      selectStudioDockTab('follow');
+    },
+    [selectStudioDockTab, setUiMode, uiMode]
+  );
+
   const {
     videoExportProgress,
     cancelVideoExportRef: projectCancelVideoExportRef,
@@ -1000,6 +1066,22 @@ export default function App() {
     handleExportVideo,
     handleSaveProject,
     handleOpenProject,
+    hubConfig,
+    hubProjects,
+    hubLoading,
+    hubBusy,
+    activeSongId,
+    activeSongTitle,
+    refreshProjectHub,
+    handlePickHubDir,
+    handleResetHubDir,
+    handleOpenHubDir,
+    handleSaveToProjectHub,
+    handleOpenFromProjectHub,
+    handleDeleteFromProjectHub,
+    handleCycleHubMastery,
+    handleExportHarpPack,
+    handleImportHarpPack,
   } = useProjectAndExport({
     engine,
     t,
@@ -1027,6 +1109,16 @@ export default function App() {
     getVideoJianpuSubtitle: () => videoJianpuSubtitleRef.current,
     sectionMarkers,
     setSectionMarkers,
+    setVocalCutStrength,
+    setHarpPocketMode,
+    setHqPitchEnabled,
+    metroBpm,
+    setMetroBpm,
+    activePresetId: presetId,
+    allPresets,
+    onActivatePreset: handleSelectPreset,
+    activeScore: currentLinkedScore,
+    onRestoreLinkedScore: handleRestoreLinkedScore,
   });
 
   React.useEffect(() => {
@@ -1693,6 +1785,7 @@ export default function App() {
               onUpdateTrack={(id, patch) => setTracks(engine.updateTrack(id, patch))}
               onDeleteTrack={(id) => setTracks(engine.deleteTrack(id))}
               onSmartMasterTrack={handleSmartMasterTrack}
+              onAnalyzeTrackTechnique={(id) => void handleAnalyzeTrackTechnique(id)}
               onSplitTrackTakes={handleSplitTrackTakes}
               onDenoiseTrack={handleDenoiseTrack}
               onDeclickTrack={handleDeclickTrack}
@@ -1767,6 +1860,11 @@ export default function App() {
             }}
             onOpenProject={handleOpenProject}
             onSaveProject={handleSaveProject}
+            onOpenProjectHub={() => {
+              setShowProjectHub(true);
+              void refreshProjectHub();
+            }}
+            activeSongTitle={activeSongTitle}
             preRecordEnabled={preRecordEnabled}
             onChangePreRecordEnabled={setPreRecordEnabled}
             monitorEnabled={monitorEnabled}
@@ -1937,6 +2035,33 @@ export default function App() {
         tracks={tracks}
         jianpuSubtitle={videoJianpuSubtitleRef.current}
         videoExportProgress={videoExportProgress}
+        coachTrackId={coachTrackId}
+        coachReport={coachReport}
+        onSelectCoachTrack={(id) => void handleAnalyzeTrackTechnique(id)}
+        onCloseCoach={() => {
+          setCoachTrackId(null);
+          setCoachReport(null);
+        }}
+        showProjectHub={showProjectHub}
+        onCloseProjectHub={() => setShowProjectHub(false)}
+        hubConfig={hubConfig}
+        hubProjects={hubProjects}
+        activeSongId={activeSongId}
+        hubLoading={hubLoading}
+        hubBusy={hubBusy}
+        hasCurrentScore={Boolean(currentLinkedScore)}
+        onRefreshHub={() => void refreshProjectHub()}
+        onPickHubDir={() => void handlePickHubDir()}
+        onResetHubDir={() => void handleResetHubDir()}
+        onOpenHubDir={() => void handleOpenHubDir()}
+        onSaveToHub={(opts) => void handleSaveToProjectHub(opts)}
+        onOpenFromHub={(id) => void handleOpenFromProjectHub(id)}
+        onDeleteFromHub={(id) => void handleDeleteFromProjectHub(id)}
+        onCycleHubMastery={(id, next) => void handleCycleHubMastery(id, next)}
+        onExportHarpPack={(mode, title, artist, tags) =>
+          void handleExportHarpPack(mode, title, artist, tags)
+        }
+        onImportHarpPack={() => void handleImportHarpPack()}
         setStatusMsg={setStatusMsg}
       />
 

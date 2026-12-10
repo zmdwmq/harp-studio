@@ -2,6 +2,35 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-10] feat | M10 批 3：曲目与项目中心、`.harppack` 分享包、Schema v2 与诊断/冒烟升级（E3 · v0.61.0 M10 收口）
+- **工程 Schema v2 与 `.harppack` 分享包 (`projectSerializer.ts` / `harpPack.ts` / `AudioEngine.ts` / `audioEngineProjectIO.ts`)**：
+  - 将 `.harpproj` Schema 由 `v1` 升级至 `v2`（向下兼容历史 `v1`/无版本工程迁移），补齐消原唱强度、`harpPocketMode`、`hqPitchEnabled`、`beatGrid`、`songMeta` 与 `linkedScore` 持久化。
+  - 新增 `.harppack` 分享包格式与编解码模块，支持轻量分享（简谱/预设/段落）与完整分享（附带伴奏与示范音轨 WAV）导入导出。
+- **Rust 原生曲目中心与 Windows 文档安全存储 (`src-tauri/src/projects.rs` / `lib.rs` / `projectHubStorage.ts` / `ProjectHubModal.tsx` / `RecordingExportCard.tsx`)**：
+  - Windows Tauri 默认优先落盘至 `Documents\HarpStudio\Projects`，内置写入探针（遇受控文件夹访问拦截自动回退至 `AppData\projects` 并明确提示）、`.tmp/.bak` 原子替换防 OneDrive 冲突、磁盘目录对账扫描与自定义目录切换，Web 模式回退 IndexedDB。
+  - 懒加载 `ProjectHubModal` 提供按歌曲归档工作区、曲名/调性/标签/掌握度检索与 `.harppack` 一键导入导出。
+- **诊断包升级与全流程测试收敛 (`diagnostics.ts` / `modules.test.ts` / `pipelineIntegration.test.ts` / `smoke.test.tsx`)**：
+  - 诊断包新增 `audioMemory` 内存占用、`projectHub` 目录与回退状态、Schema 迁移警告及慢操作（`>= 250ms`）记录。
+  - 补充 Schema v1→v2 迁移、`.harppack` 压缩校验、诊断包构建集成测试及 `ProjectHubModal` SSR 冒烟测试，并新增 4 项 Rust `projects.rs` 单元测试。
+
+## [2026-12-10] feat | M10 批 2：口琴技巧教练（颤音/压音/吐音）与长曲目内存/渲染优化（E2）
+- **口琴演奏技巧教练 (`src/core/techniqueCoach.ts` / `TechniqueCoachModal.tsx` / `TrackListPanel.tsx`)**：
+  - 实现 10ms 精粒度 YIN 轨迹与 RMS 包络分析引擎 `analyzeHarmonicaTechnique()`（仅剔除孤立八度毛刺，完整保留颤音周期与压音滑入轨迹），输出三大维度评分与 S/A/B/C 分级：颤音（速率 Hz、音分幅度、周期规整度）、压音（滑入锁定耗时 ms、过冲 cents、保持抖动）、吐音起音（起音响应 ms、音头分离度与漏气占比）。
+  - 音轨通道条新增「技巧点评」入口，弹窗按需懒加载呈现三维 SVG 雷达图、压音落点轨迹图、颤音波形、可点击「定位重听」诊断片段，以及一键生成「薄弱孔专项跟吹训练」。
+- **长曲目渲染、内存预算与构建分包体检 (`WaveformPanel.tsx` / `trackEditorService.ts` / `backingProcessor.ts` / `AudioEngine.ts` / `vite.config.ts`)**：
+  - `WaveformPanel` 改为双离屏 Canvas 静态缓存（背景包络/拍点网格 + 前景已播渐变），播放进度帧仅做图像 blit 并在超长曲目密集节拍时自动稀疏细拍线，避免重绘卡顿。
+  - `TrackUndoHistory` 新增 128MB 唯一音频缓冲预算淘汰机制，`BackingProcessor` 与 `AudioEngine` 提供 `getCacheMemoryBytes()` / `getMemoryStats()` / `releaseUnusedCaches()`，切换工程或重新导入伴奏时清理定时器与历史缓冲。
+  - 细化 `vite.config.ts` `manualChunks` 拆分 `audio-codecs` 与 `practice-data`，缩小主入口体积；补充技巧教练 3 项 DSP 测试、内存预算测试及 SSR 冒烟测试，合计 102 项通过。
+
+## [2026-12-10] feat | M10 批 1：离线音频自动转简谱引擎与核心音频管线集成测试（E1）
+- **离线音频转简谱引擎 (`src/core/audioToJianpu.ts` / `tabParser.ts`)**：
+  - 新增 `transcribeAudioBufferToJianpu()`、`extractPitchContour()`、`formatQuantizedJianpu()` 与 `remapEventsToKey()`，支持 16kHz 盒式降采样 YIN 音高提取、孤立八度毛刺剔除、5 帧中值平滑，以及基于包络回落再起音的同音重复吹奏切分。
+  - 结合 M9 伴奏节拍网格与时值加权调性推断，生成带休止符 `0`、延音线 `-` 与小节线 `|` 的简谱，并扩展 `parseJianpuTab()` 解析独立 `-` 延音记号，与跟吹/视频字幕互通。
+- **音轨与外部音频导入接入 (`AudioEngine.ts` / `StudioExtensionCard.tsx` / `LiveTabTranscriberPanel.tsx`)**：
+  - 为 `AudioEngine` 增加只读 `getA4Hz()`、`getTrackPcm()` 与 `decodeAudioFileToMono()`；在复盘简谱轨新增「音频离线转简谱」、外部 WAV/MP3/FLAC 导入转谱、推测调性一键重排，以及节拍网格对齐/休止符/延音线切换。
+- **核心管线集成与冒烟测试 (`pipelineIntegration.test.ts` / `smoke.test.tsx`)**：
+  - 补齐离线转谱（同音切分、颤音保持、调性自动识别与重排）、M9 节拍网格、伴奏口琴中频让位（`mixPocket`）、`BackingProcessor` 降级与缓存失效、工程序列化迁移共 8 项集成测试及 `LiveTabTranscriberPanel` SSR 冒烟测试；4 组测试合计 98 项通过。
+
 ## [2026-12-10] feat | M9 批 4：伴奏节拍网格对齐、WASAPI 同采样率协商与 XRun 诊断（v0.60.0 · M9 收口）
 - **伴奏多频段节拍网格与一键联动 (`src/core/beatGridAnalyzer.ts` / `AudioEngine.ts` / `WaveformPanel.tsx` / `App.tsx`)**：
   - 新增 `analyzeBackingBeatGrid()` 与 `snapTimeToBeatGrid()`，通过 200Hz 低通+中高频双频段起音包络与梳状滤波测算 BPM、置信度、首拍相位 `firstBeatSec` 及全曲拍点/小节线。

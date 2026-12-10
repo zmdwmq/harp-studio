@@ -1,5 +1,5 @@
 import React from 'react';
-import { Circle, Download, FolderOpen, Play, Save, Square, Video, Volume2 } from 'lucide-react';
+import { Circle, Download, FolderOpen, Library, Play, Save, Square, Video, Volume2 } from 'lucide-react';
 import { isTauriRuntime } from '../adapters/platformAdapter';
 import { BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
 import { I18nDict } from '../core/i18n';
@@ -66,6 +66,8 @@ interface RecordingExportCardProps {
   onChangeBackingVol: (v: number) => void;
   onOpenProject: () => void;
   onSaveProject: () => void;
+  onOpenProjectHub?: () => void;
+  activeSongTitle?: string | null;
   preRecordEnabled?: boolean;
   onChangePreRecordEnabled?: (v: boolean) => void;
   monitorEnabled?: boolean;
@@ -134,6 +136,8 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onChangeBackingVol,
   onOpenProject,
   onSaveProject,
+  onOpenProjectHub,
+  activeSongTitle = null,
   preRecordEnabled = false,
   onChangePreRecordEnabled,
   monitorEnabled = false,
@@ -684,7 +688,18 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       </div>
 
       {!isElder && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenProjectHub && (
+            <button
+              type="button"
+              onClick={onOpenProjectHub}
+              title={activeSongTitle ? `当前曲目工作区：${activeSongTitle}` : '打开曲目与项目中心（按歌曲管理工程与 .harppack）'}
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition"
+            >
+              <Library className="h-3.5 w-3.5" />
+              <span>{activeSongTitle ? `曲目: ${activeSongTitle.slice(0, 8)}` : '曲目中心'}</span>
+            </button>
+          )}
           <button
             onClick={onOpenProject}
             className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-slate-500 transition"

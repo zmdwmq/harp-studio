@@ -1,9 +1,15 @@
+import { BackingBeatGrid } from '../core/beatGridAnalyzer';
 import { DspPreset, DspPresetId } from '../core/dspPresets';
 import { HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import { detectBackingKey } from '../core/keyDetector';
+import { HarpPocketMode } from '../core/mixPocket';
 import {
+  BackingSectionMarker,
+  CURRENT_PROJECT_SCHEMA_VERSION,
   HarpProjectFile,
   RecordedPitchPoint,
+  SongLinkedScore,
+  SongProjectMeta,
   audioBufferToWavBase64,
   base64ToArrayBuffer,
 } from '../core/projectSerializer';
@@ -54,11 +60,18 @@ export function serializeEngineProject(params: {
   loopEnabled: boolean;
   loopA: number;
   loopB: number;
+  vocalCutStrength?: number;
+  harpPocketMode?: HarpPocketMode;
+  hqPitchEnabled?: boolean;
+  beatGrid?: BackingBeatGrid | null;
+  sectionMarkers?: BackingSectionMarker[];
+  songMeta?: SongProjectMeta;
+  linkedScore?: SongLinkedScore;
   tracks: ProjectTrackSnapshot[];
   customPresets: DspPreset[];
 }): HarpProjectFile {
   return {
-    version: 1,
+    version: CURRENT_PROJECT_SCHEMA_VERSION,
     savedAt: new Date().toISOString(),
     harmonicaType: params.harmonicaType,
     harmonicaKey: params.harmonicaKey,
@@ -76,6 +89,9 @@ export function serializeEngineProject(params: {
       loopEnabled: params.loopEnabled,
       loopA: params.loopA,
       loopB: params.loopB,
+      vocalCutStrength: params.vocalCutStrength,
+      harpPocketMode: params.harpPocketMode,
+      hqPitchEnabled: params.hqPitchEnabled,
     },
     tracks: params.tracks.map((t) => ({
       id: t.id,
@@ -92,6 +108,10 @@ export function serializeEngineProject(params: {
       pitchTrack: t.pitchTrack,
     })),
     customPresets: params.customPresets,
+    sectionMarkers: params.sectionMarkers,
+    songMeta: params.songMeta,
+    linkedScore: params.linkedScore,
+    beatGrid: params.beatGrid,
   };
 }
 

@@ -40,26 +40,64 @@ export interface InternalHarpTrack extends TrackMetaSnapshot {
   buffer: AudioBuffer;
 }
 
-/** 音轨编辑撤销/重做栈（默认最多保留 15 步） */
+/** 音轨编辑撤销/重做栈（默认最多保留 12 步且限制独立音频缓存上限，避免长曲目内存飙升） */
 export class TrackUndoHistory<T extends { peaks: number[] }> {
   private undoStack: T[][] = [];
   private redoStack: T[][] = [];
   private readonly maxSteps: number;
+  private readonly maxRetainedBytes: number;
+  private readonly estimateItemBytes?: (item: T) => number;
+  private readonly getBufferKey?: (item: T) => unknown;
 
-  constructor(maxSteps = 15) {
-    this.maxSteps = maxSteps;
+  constructor(
+    maxSteps = 12,
+    maxRetainedBytes = 128 * 1024 * 1024,
+    estimateItemBytes?: (item: T) => number,
+    getBufferKey?: (item: T) => unknown
+  ) {
+    this.maxSteps = Math.max(1, maxSteps);
+    this.maxRetainedBytes = Math.max(0, maxRetainedBytes);
+    this.estimateItemBytes = estimateItemBytes;
+    this.getBufferKey = getBufferKey;
   }
 
   private cloneSnapshot(items: T[]): T[] {
     return items.map((item) => ({ ...item, peaks: [...item.peaks] }));
   }
 
+  getUniqueRetainedBytes(activeItems: T[] = []): number {
+    if (!this.estimateItemBytes) return 0;
+    const activeKeys = new Set<unknown>();
+    if (this.getBufferKey) {
+      for (const item of activeItems) {
+        activeKeys.add(this.getBufferKey(item));
+      }
+    }
+    const seen = new Set<unknown>();
+    let total = 0;
+    for (const stack of [this.undoStack, this.redoStack]) {
+      for (const snap of stack) {
+        for (const item of snap) {
+          const key = this.getBufferKey ? this.getBufferKey(item) : item;
+          if (activeKeys.has(key) || seen.has(key)) continue;
+          seen.add(key);
+          total += this.estimateItemBytes(item);
+        }
+      }
+    }
+    return total;
+  }
+
   push(items: T[]): void {
     this.undoStack.push(this.cloneSnapshot(items));
-    if (this.undoStack.length > this.maxSteps) {
+    this.redoStack = [];
+    while (
+      this.undoStack.length > 1 &&
+      (this.undoStack.length > this.maxSteps ||
+        (this.maxRetainedBytes > 0 && this.getUniqueRetainedBytes([]) > this.maxRetainedBytes))
+    ) {
       this.undoStack.shift();
     }
-    this.redoStack = [];
   }
 
   canUndo(): boolean {

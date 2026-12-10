@@ -1,5 +1,6 @@
 mod audio;
 mod dsp;
+mod projects;
 
 use audio::engine::{
     AudioDeviceEntry, NativeMeterFrame, RecordedPcmPayload, WasapiEngine, WasapiStatsSnapshot,
@@ -11,7 +12,12 @@ use dsp::flac_enc::encode_flac;
 use dsp::loudness::{normalize_audio_channels_to_lufs, LoudnessNormalizeResult};
 use dsp::pitch_yin::{detect_pitch_yin, YinResult};
 use dsp::time_stretch::process_backing_pitch_tempo;
-use serde::Serialize;
+use projects::{
+    atomic_write_bytes, delete_project_entry, load_project_bytes, reconcile_and_list_projects,
+    resolve_root_dir, save_project_entry, update_project_meta_entry, ProjectHubConfigSnapshot,
+    SongMetaPatch, SongProjectSummary,
+};
+use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -279,6 +285,220 @@ async fn save_project_file(
         saved: true,
         file_path: Some(path_to_string(&path_buf)),
     })
+}
+
+#[tauri::command]
+async fn open_harppack_file(app: tauri::AppHandle) -> Result<Option<OpenedFilePayload>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("导入 HarpStudio 练琴分享包 (.harppack)")
+            .add_filter("HarpStudio 分享包 (*.harppack)", &["harppack"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let Some(file_path) = picked else {
+        return Ok(None);
+    };
+    let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
+    let data = read_file_with_limit(&path_buf, MAX_PROJECT_FILE_BYTES, "分享包文件")?;
+    Ok(Some(OpenedFilePayload {
+        name: file_name_from_path(&path_buf),
+        path: path_to_string(&path_buf),
+        data,
+    }))
+}
+
+#[tauri::command]
+async fn save_harppack_file(
+    app: tauri::AppHandle,
+    default_name: String,
+    data: Vec<u8>,
+) -> Result<SaveResult, String> {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("导出 HarpStudio 练琴分享包 (.harppack)")
+            .set_file_name(&default_name)
+            .add_filter("HarpStudio 分享包 (*.harppack)", &["harppack"])
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let Some(file_path) = picked else {
+        return Ok(SaveResult {
+            saved: false,
+            file_path: None,
+        });
+    };
+    let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path_buf, data).map_err(|e| e.to_string())?;
+    Ok(SaveResult {
+        saved: true,
+        file_path: Some(path_to_string(&path_buf)),
+    })
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PersistedHubConfig {
+    custom_dir: Option<String>,
+}
+
+fn hub_config_file_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let app_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(app_dir.join("project_hub_config.json"))
+}
+
+fn read_custom_hub_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let cfg_path = hub_config_file_path(app).ok()?;
+    let bytes = std::fs::read(cfg_path).ok()?;
+    let parsed = serde_json::from_slice::<PersistedHubConfig>(&bytes).ok()?;
+    parsed
+        .custom_dir
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+}
+
+fn write_custom_hub_dir(app: &tauri::AppHandle, custom_dir: Option<&str>) -> Result<(), String> {
+    let cfg_path = hub_config_file_path(app)?;
+    let cfg = PersistedHubConfig {
+        custom_dir: custom_dir
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
+    };
+    let json = serde_json::to_vec_pretty(&cfg).map_err(|e| e.to_string())?;
+    atomic_write_bytes(&cfg_path, &json)
+}
+
+fn resolve_hub_config_for_app(app: &tauri::AppHandle) -> Result<ProjectHubConfigSnapshot, String> {
+    let app_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let fallback_app_dir = app_dir.join("projects");
+    let default_docs_dir = app
+        .path()
+        .document_dir()
+        .map(|d| d.join("HarpStudio").join("Projects"))
+        .unwrap_or_else(|_| fallback_app_dir.clone());
+    let custom = read_custom_hub_dir(app);
+    resolve_root_dir(custom.as_deref(), &default_docs_dir, &fallback_app_dir)
+}
+
+#[tauri::command]
+fn project_hub_get_config(app: tauri::AppHandle) -> Result<ProjectHubConfigSnapshot, String> {
+    resolve_hub_config_for_app(&app)
+}
+
+#[tauri::command]
+fn project_hub_set_dir(
+    app: tauri::AppHandle,
+    custom_dir: Option<String>,
+) -> Result<ProjectHubConfigSnapshot, String> {
+    write_custom_hub_dir(&app, custom_dir.as_deref())?;
+    resolve_hub_config_for_app(&app)
+}
+
+#[tauri::command]
+async fn project_hub_pick_dir(
+    app: tauri::AppHandle,
+) -> Result<Option<ProjectHubConfigSnapshot>, String> {
+    let app_clone = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app_clone
+            .dialog()
+            .file()
+            .set_title("选择曲目与项目中心存储文件夹")
+            .blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let Some(folder_path) = picked else {
+        return Ok(None);
+    };
+    let path_buf = folder_path.into_path().map_err(|e| e.to_string())?;
+    let path_str = path_to_string(&path_buf);
+    write_custom_hub_dir(&app, Some(&path_str))?;
+    Ok(Some(resolve_hub_config_for_app(&app)?))
+}
+
+#[tauri::command]
+fn project_hub_open_dir(app: tauri::AppHandle) -> Result<(), String> {
+    let cfg = resolve_hub_config_for_app(&app)?;
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(&cfg.root_dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn project_hub_list(app: tauri::AppHandle) -> Result<Vec<SongProjectSummary>, String> {
+    let cfg = resolve_hub_config_for_app(&app)?;
+    reconcile_and_list_projects(Path::new(&cfg.root_dir))
+}
+
+#[tauri::command]
+async fn project_hub_save(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<SongProjectSummary, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Expected raw binary payload for project_hub_save".to_string());
+    };
+    if bytes.len() < 4 {
+        return Err("Invalid project_hub_save payload header".to_string());
+    }
+    let meta_len = u32::from_le_bytes(bytes[0..4].try_into().map_err(|_| "Bad header")?) as usize;
+    if 4 + meta_len > bytes.len() {
+        return Err("Truncated project metadata header".to_string());
+    }
+    let summary =
+        serde_json::from_slice::<SongProjectSummary>(&bytes[4..4 + meta_len]).map_err(|e| e.to_string())?;
+    let project_bytes = bytes[4 + meta_len..].to_vec();
+    let cfg = resolve_hub_config_for_app(&app)?;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        save_project_entry(Path::new(&cfg.root_dir), summary, &project_bytes)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn project_hub_load(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<tauri::ipc::Response, String> {
+    let cfg = resolve_hub_config_for_app(&app)?;
+    let data = tauri::async_runtime::spawn_blocking(move || {
+        load_project_bytes(Path::new(&cfg.root_dir), &id)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(data))
+}
+
+#[tauri::command]
+fn project_hub_delete(app: tauri::AppHandle, id: String) -> Result<bool, String> {
+    let cfg = resolve_hub_config_for_app(&app)?;
+    delete_project_entry(Path::new(&cfg.root_dir), &id)
+}
+
+#[tauri::command]
+fn project_hub_update_meta(
+    app: tauri::AppHandle,
+    id: String,
+    patch: SongMetaPatch,
+) -> Result<Option<SongProjectSummary>, String> {
+    let cfg = resolve_hub_config_for_app(&app)?;
+    update_project_meta_entry(Path::new(&cfg.root_dir), &id, patch)
 }
 
 #[tauri::command]
@@ -708,6 +928,17 @@ pub fn run() {
             save_audio_file,
             open_project_file,
             save_project_file,
+            open_harppack_file,
+            save_harppack_file,
+            project_hub_get_config,
+            project_hub_set_dir,
+            project_hub_pick_dir,
+            project_hub_open_dir,
+            project_hub_list,
+            project_hub_save,
+            project_hub_load,
+            project_hub_delete,
+            project_hub_update_meta,
             window_minimize,
             window_is_maximized,
             window_toggle_maximize,

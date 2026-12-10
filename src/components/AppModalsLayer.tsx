@@ -5,7 +5,10 @@ import { exportDiagnosticsReport } from '../core/diagnostics';
 import type { ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import type { AppLocale, I18nDict } from '../core/i18n';
 import type { PedalActionId, PedalBindings } from '../core/pedalController';
-import type { PluginRegistryEntry, PluginTabSong, PluginTheme, createAccuracyTrackerPlugin } from '../core/pluginSystem';
+import type { HoleDiagnosticStat, PluginRegistryEntry, PluginTabSong, PluginTheme, createAccuracyTrackerPlugin } from '../core/pluginSystem';
+import type { SongMasteryLevel } from '../core/projectSerializer';
+import type { TechniqueCoachReport } from '../core/techniqueCoach';
+import type { ProjectHubConfig, SongProjectSummary } from '../adapters/projectHubStorage';
 import { APP_VERSION } from '../core/version';
 import type { VideoExportConfig } from '../core/videoExportPresets';
 import type { ThemePreference, UiMode } from './HeaderBar';
@@ -34,6 +37,12 @@ const ShortcutsModal = React.lazy(() =>
 );
 const VideoExportModal = React.lazy(() =>
   import('./VideoExportModal').then((m) => ({ default: m.VideoExportModal })),
+);
+const TechniqueCoachModal = React.lazy(() =>
+  import('./TechniqueCoachModal').then((m) => ({ default: m.TechniqueCoachModal })),
+);
+const ProjectHubModal = React.lazy(() =>
+  import('./ProjectHubModal').then((m) => ({ default: m.ProjectHubModal })),
 );
 
 const ONBOARDED_STORAGE_KEY = 'harpstudio_onboarded_v1';
@@ -95,6 +104,40 @@ export interface AppModalsLayerProps {
   tracks: HarpTrackMeta[];
   jianpuSubtitle?: VideoJianpuSubtitle;
   videoExportProgress: number | null;
+  coachTrackId?: string | null;
+  coachReport?: TechniqueCoachReport | null;
+  onSelectCoachTrack?: (id: string) => void;
+  onCloseCoach?: () => void;
+  showProjectHub?: boolean;
+  onCloseProjectHub?: () => void;
+  hubConfig?: ProjectHubConfig | null;
+  hubProjects?: SongProjectSummary[];
+  activeSongId?: string | null;
+  hubLoading?: boolean;
+  hubBusy?: boolean;
+  hasCurrentScore?: boolean;
+  onRefreshHub?: () => void;
+  onPickHubDir?: () => void;
+  onResetHubDir?: () => void;
+  onOpenHubDir?: () => void;
+  onSaveToHub?: (opts: {
+    id?: string;
+    title: string;
+    artist: string;
+    tags: string[];
+    mastery: SongMasteryLevel;
+    includeScore: boolean;
+  }) => void;
+  onOpenFromHub?: (id: string) => void;
+  onDeleteFromHub?: (id: string) => void;
+  onCycleHubMastery?: (id: string, next: SongMasteryLevel) => void;
+  onExportHarpPack?: (
+    mode: 'light' | 'full',
+    title: string,
+    artist: string,
+    tags: string[]
+  ) => void;
+  onImportHarpPack?: () => void;
   setStatusMsg: (msg: string) => void;
 }
 
@@ -155,9 +198,71 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   tracks,
   jianpuSubtitle,
   videoExportProgress,
+  coachTrackId = null,
+  coachReport = null,
+  onSelectCoachTrack,
+  onCloseCoach,
+  showProjectHub = false,
+  onCloseProjectHub,
+  hubConfig = null,
+  hubProjects = [],
+  activeSongId = null,
+  hubLoading = false,
+  hubBusy = false,
+  hasCurrentScore = false,
+  onRefreshHub,
+  onPickHubDir,
+  onResetHubDir,
+  onOpenHubDir,
+  onSaveToHub,
+  onOpenFromHub,
+  onDeleteFromHub,
+  onCycleHubMastery,
+  onExportHarpPack,
+  onImportHarpPack,
   setStatusMsg,
-}) => (
-  <React.Suspense fallback={null}>
+}) => {
+  const launchWeakHoleDrillFromStats = async (
+    holeStats: HoleDiagnosticStat[],
+    author: string,
+    emptyMessage: string,
+    onDone: () => void,
+  ) => {
+    const { buildWeakHoleDrillPlan } = await import('../core/weakHoleDrill');
+    const plan = buildWeakHoleDrillPlan({
+      holeStats,
+      harmonicaType: harpType,
+      harpKey,
+      diatonicTuning,
+      chromaticTuning,
+      customHolesC: activePluginTuningHolesC,
+    });
+    if (!plan) {
+      setStatusMsg(emptyMessage);
+      return;
+    }
+    setInjectedChromaticTabs([
+      {
+        id: plan.id,
+        title: plan.title,
+        bpm: plan.bpm,
+        harmonicaType: harpType,
+        key: plan.songKey,
+        notation: plan.notation,
+        author,
+      },
+    ]);
+    setExternalFollowTabId(plan.id);
+    if (uiMode === 'simple') {
+      setUiMode('advanced');
+    }
+    selectStudioDockTab('follow');
+    onDone();
+    setStatusMsg(plan.summary);
+  };
+
+  return (
+    <React.Suspense fallback={null}>
     {showOnboarding && (
       <OnboardingModal
         locale={locale}
@@ -187,6 +292,15 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
             harmonicaType: harpType,
             harmonicaKey: harpKey,
             locale,
+            audioMemory: engine.getMemoryStats(),
+            projectHub: hubConfig
+              ? {
+                  rootDir: hubConfig.rootDir,
+                  usingFallback: hubConfig.usingFallback,
+                  fallbackReason: hubConfig.fallbackReason,
+                  projectCount: hubProjects.length,
+                }
+              : null,
           });
           if (res.saved) {
             setStatusMsg(
@@ -238,39 +352,14 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
           bumpAccuracyDashboardTick();
           setStatusMsg('[准音统计插件] 已清空全部历史打卡与孔位诊断记录');
         }}
-        onLaunchWeakHoleDrill={async () => {
-          const { buildWeakHoleDrillPlan } = await import('../core/weakHoleDrill');
-          const plan = buildWeakHoleDrillPlan({
-            holeStats: accuracyTracker.getAllHoleStats(),
-            harmonicaType: harpType,
-            harpKey,
-            diatonicTuning,
-            chromaticTuning,
-            customHolesC: activePluginTuningHolesC,
-          });
-          if (!plan) {
-            setStatusMsg('[准音统计插件] 暂无足够孔位偏差样本，吹奏几个音符后再试');
-            return;
-          }
-          setInjectedChromaticTabs([
-            {
-              id: plan.id,
-              title: plan.title,
-              bpm: plan.bpm,
-              harmonicaType: harpType,
-              key: plan.songKey,
-              notation: plan.notation,
-              author: '准音诊断专项',
-            },
-          ]);
-          setExternalFollowTabId(plan.id);
-          if (uiMode === 'simple') {
-            setUiMode('advanced');
-          }
-          selectStudioDockTab('follow');
-          setShowAccuracyDashboard(false);
-          setStatusMsg(plan.summary);
-        }}
+        onLaunchWeakHoleDrill={() =>
+          void launchWeakHoleDrillFromStats(
+            accuracyTracker.getAllHoleStats(),
+            '准音诊断专项',
+            '[准音统计插件] 暂无足够孔位偏差样本，吹奏几个音符后再试',
+            () => setShowAccuracyDashboard(false),
+          )
+        }
         onClose={() => setShowAccuracyDashboard(false)}
       />
     )}
@@ -324,5 +413,60 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
         isExporting={videoExportProgress !== null}
       />
     )}
+
+    {coachTrackId && coachReport && onCloseCoach && (
+      <TechniqueCoachModal
+        open={Boolean(coachTrackId && coachReport)}
+        onClose={onCloseCoach}
+        tracks={tracks}
+        selectedTrackId={coachTrackId}
+        onSelectTrack={(id) => onSelectCoachTrack?.(id)}
+        report={coachReport}
+        onPreviewRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
+        onGenerateWeakDrill={(stats) =>
+          void launchWeakHoleDrillFromStats(
+            stats,
+            '技巧教练专项',
+            '暂无足够压音/偏差孔位样本，先多吹几个压音后再试',
+            onCloseCoach,
+          )
+        }
+      />
+    )}
+
+    {showProjectHub && onCloseProjectHub && (
+      <ProjectHubModal
+        open={showProjectHub}
+        onClose={onCloseProjectHub}
+        config={hubConfig}
+        projects={hubProjects}
+        activeProjectId={activeSongId}
+        isLoading={hubLoading}
+        isBusy={hubBusy}
+        canSaveCurrent={Boolean(track || tracks.length > 0)}
+        defaultTitle={
+          track
+            ? track.name.replace(/\.[^.]+$/, '')
+            : tracks[0]?.name || '我的口琴曲目'
+        }
+        hasCurrentScore={hasCurrentScore}
+        onRefresh={() => onRefreshHub?.()}
+        onPickDir={() => onPickHubDir?.()}
+        onResetDefaultDir={() => onResetHubDir?.()}
+        onOpenDir={() => onOpenHubDir?.()}
+        onSaveCurrentSong={(opts) => onSaveToHub?.(opts)}
+        onOpenSong={(id) => {
+          onOpenFromHub?.(id);
+          onCloseProjectHub();
+        }}
+        onDeleteSong={(id) => onDeleteFromHub?.(id)}
+        onCycleMastery={(id, next) => onCycleHubMastery?.(id, next)}
+        onExportHarpPack={(mode, title, artist, tags) =>
+          onExportHarpPack?.(mode, title, artist, tags)
+        }
+        onImportHarpPack={() => onImportHarpPack?.()}
+      />
+    )}
   </React.Suspense>
-);
+  );
+};

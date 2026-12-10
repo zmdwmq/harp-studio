@@ -11,7 +11,12 @@ import {
   Download,
   Video,
   Volume2,
+  AudioLines,
+  Upload,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
+import { BackingBeatGrid } from '../core/beatGridAnalyzer';
 import {
   ChromaticTuning,
   DiatonicTuning,
@@ -20,6 +25,12 @@ import {
   HarmonicaType,
   PitchMatchResult,
 } from '../core/harmonicaMap';
+import { DetectedKeyResult } from '../core/keyDetector';
+import {
+  formatQuantizedJianpu,
+  remapEventsToKey,
+  transcribeAudioBufferToJianpu,
+} from '../core/audioToJianpu';
 import {
   LiveTabTranscriberSession,
   QuantizeGrid,
@@ -45,11 +56,21 @@ interface LiveTabTranscriberPanelProps {
   chromaticTuning: ChromaticTuning;
   customHolesC?: HarmonicaHole[];
   bpm: number;
+  beatsPerBar?: number;
+  a4Hz?: number;
+  backingBeatGrid?: BackingBeatGrid | null;
   isRecording: boolean;
   micActive: boolean;
   match: PitchMatchResult | null;
   tracks: HarpTrackMeta[];
   onPreviewTrackRegion: (trackId: string, startSec: number, endSec: number) => void;
+  onGetTrackPcm?: (
+    trackId: string
+  ) => { samples: Float32Array; sampleRate: number; durationSec: number } | null;
+  onDecodeAudioFile?: (
+    arrayBuffer: ArrayBuffer
+  ) => Promise<{ samples: Float32Array; sampleRate: number; durationSec: number }>;
+  onApplyDetectedKey?: (key: HarmonicaKey) => void;
   onEnsureMic: () => Promise<void>;
   onSendToFollowAlong: (tab: PluginTabSong) => void;
   onSetVideoSubtitle: (sub: VideoJianpuSubtitle) => void;
@@ -65,11 +86,17 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   chromaticTuning,
   customHolesC,
   bpm,
+  beatsPerBar = 4,
+  a4Hz = 440,
+  backingBeatGrid = null,
   isRecording,
   micActive,
   match,
   tracks,
   onPreviewTrackRegion,
+  onGetTrackPcm,
+  onDecodeAudioFile,
+  onApplyDetectedKey,
   onEnsureMic,
   onSendToFollowAlong,
   onSetVideoSubtitle,
@@ -78,6 +105,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   const sessionRef = React.useRef<LiveTabTranscriberSession>(new LiveTabTranscriberSession());
   const startTimeRef = React.useRef<number>(0);
   const wasRecordingRef = React.useRef<boolean>(false);
+  const audioFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -94,6 +122,18 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   const [auditionTrackId, setAuditionTrackId] = React.useState<string>('');
   const [quantizeGrid, setQuantizeGrid] = React.useState<QuantizeGrid>('1/8');
   const [selectedEventId, setSelectedEventId] = React.useState<string | null>(null);
+  const [isAnalyzingAudio, setIsAnalyzingAudio] = React.useState(false);
+  const [useBackingBeatGrid, setUseBackingBeatGrid] = React.useState(true);
+  const [includeRests, setIncludeRests] = React.useState(true);
+  const [useDashNotation, setUseDashNotation] = React.useState(true);
+  const [transcriptionMeta, setTranscriptionMeta] = React.useState<{
+    sourceLabel: string;
+    effectiveKey: HarmonicaKey;
+    detectedKey: DetectedKeyResult | null;
+    bpm: number;
+    firstBeatSec: number;
+    usedBeatGrid: boolean;
+  } | null>(null);
 
   const activeCapture = isRecording || manualCapture;
 
@@ -125,6 +165,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
       startTimeRef.current = performance.now();
       setManualCapture(false);
       setVideoSubApplied(false);
+      setTranscriptionMeta(null);
       setEvents([]);
     } else if (!isRecording && wasRecordingRef.current) {
       const elapsedSec = (performance.now() - startTimeRef.current) / 1000;
@@ -155,6 +196,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
       sessionRef.current.reset();
       startTimeRef.current = performance.now();
       setVideoSubApplied(false);
+      setTranscriptionMeta(null);
       setEvents([]);
       setManualCapture(true);
       onStatusMessage('已开启自由吹奏记谱采集，吹奏结束后点击停止即可生成复盘简谱');
@@ -167,14 +209,43 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
     }
   };
 
-  const displayEvents = React.useMemo(
-    () => (activeCapture ? events : smoothAndQuantizeEvents(events, bpm, quantizeGrid)),
-    [activeCapture, events, bpm, quantizeGrid]
-  );
-  const notation = React.useMemo(
-    () => transcribeEventsToNotation(displayEvents, bpm, quantizeGrid),
-    [displayEvents, bpm, quantizeGrid]
-  );
+  const effectiveBpm = transcriptionMeta?.bpm ?? bpm;
+  const effectiveKey = transcriptionMeta?.effectiveKey ?? harmonicaKey;
+  const effectiveBeatsPerBar =
+    transcriptionMeta?.usedBeatGrid && backingBeatGrid ? backingBeatGrid.beatsPerBar : beatsPerBar;
+  const effectiveFirstBeatSec = transcriptionMeta?.usedBeatGrid
+    ? transcriptionMeta.firstBeatSec
+    : undefined;
+
+  const quantizedBundle = React.useMemo(() => {
+    if (activeCapture) {
+      const liveNotation = transcribeEventsToNotation(events, effectiveBpm, quantizeGrid);
+      return {
+        events,
+        notation: liveNotation,
+        displayNotation: liveNotation,
+      };
+    }
+    return formatQuantizedJianpu(events, {
+      bpm: effectiveBpm,
+      beatsPerBar: effectiveBeatsPerBar,
+      firstBeatSec: effectiveFirstBeatSec,
+      quantizeGrid,
+      includeRests,
+    });
+  }, [
+    activeCapture,
+    events,
+    effectiveBpm,
+    effectiveBeatsPerBar,
+    effectiveFirstBeatSec,
+    quantizeGrid,
+    includeRests,
+  ]);
+
+  const displayEvents = quantizedBundle.events;
+  const notation = quantizedBundle.notation;
+  const shownNotation = useDashNotation ? quantizedBundle.displayNotation : quantizedBundle.notation;
   const summary = React.useMemo(() => computeIntonationSummary(displayEvents), [displayEvents]);
   const selectedTrack = React.useMemo(
     () => tracks.find((t) => t.id === auditionTrackId) ?? null,
@@ -199,9 +270,112 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
       customHolesC
     );
     setEvents(extracted);
+    setTranscriptionMeta(null);
     setSelectedEventId(null);
     setVideoSubApplied(false);
     onStatusMessage(`✓ 已从音轨「${selectedTrack.name}」直读提取 ${extracted.length} 个音符`);
+  };
+
+  const handleTranscribeSelectedTrack = async () => {
+    if (!selectedTrack || !onGetTrackPcm || isAnalyzingAudio) return;
+    const pcm = onGetTrackPcm(selectedTrack.id);
+    if (!pcm || pcm.samples.length === 0) {
+      onStatusMessage('当前音轨暂无可分析的音频波形数据');
+      return;
+    }
+    setIsAnalyzingAudio(true);
+    try {
+      await new Promise((r) => setTimeout(r, 12));
+      const res = transcribeAudioBufferToJianpu(pcm.samples, pcm.sampleRate, {
+        harmonicaType,
+        harmonicaKey,
+        diatonicTuning,
+        chromaticTuning,
+        customHolesC,
+        a4Hz,
+        fallbackBpm: bpm,
+        beatsPerBar,
+        beatGrid: useBackingBeatGrid ? backingBeatGrid : null,
+        quantizeGrid,
+        autoDetectKey: false,
+        includeRests,
+      });
+      setEvents(res.rawEvents);
+      setSelectedEventId(null);
+      setVideoSubApplied(false);
+      setTranscriptionMeta({
+        sourceLabel: `音轨「${selectedTrack.name}」`,
+        effectiveKey: res.effectiveKey,
+        detectedKey: res.detectedKey,
+        bpm: res.bpm,
+        firstBeatSec: res.firstBeatSec,
+        usedBeatGrid: res.usedBeatGrid,
+      });
+      onStatusMessage(
+        res.events.length > 0
+          ? `✓ 已从音轨「${selectedTrack.name}」离线转谱 ${res.events.length} 音（${res.bpm} BPM${res.usedBeatGrid ? ' · 已对齐节拍网格' : ''}）`
+          : `未能从音轨「${selectedTrack.name}」识别出稳定口琴音高`
+      );
+    } finally {
+      setIsAnalyzingAudio(false);
+    }
+  };
+
+  const handleImportAudioFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onDecodeAudioFile || isAnalyzingAudio) return;
+    setIsAnalyzingAudio(true);
+    try {
+      onStatusMessage(`正在离线解码并识别「${file.name}」音高与简谱...`);
+      const buf = await file.arrayBuffer();
+      const pcm = await onDecodeAudioFile(buf);
+      const res = transcribeAudioBufferToJianpu(pcm.samples, pcm.sampleRate, {
+        harmonicaType,
+        harmonicaKey,
+        diatonicTuning,
+        chromaticTuning,
+        customHolesC,
+        a4Hz,
+        fallbackBpm: bpm,
+        beatsPerBar,
+        beatGrid: null,
+        quantizeGrid,
+        autoDetectKey: false,
+        includeRests,
+      });
+      setEvents(res.rawEvents);
+      setSelectedEventId(null);
+      setVideoSubApplied(false);
+      setTranscriptionMeta({
+        sourceLabel: file.name,
+        effectiveKey: res.effectiveKey,
+        detectedKey: res.detectedKey,
+        bpm: res.bpm,
+        firstBeatSec: res.firstBeatSec,
+        usedBeatGrid: false,
+      });
+      onStatusMessage(
+        res.events.length > 0
+          ? `✓ 已从音频「${file.name}」转出 ${res.events.length} 音（估算 ${res.bpm} BPM${res.detectedKey ? ` · 推测 ${res.detectedKey.recommendedPos1Key} 调` : ''}）`
+          : `未能从「${file.name}」检测到清晰单音，请确认音频包含口琴独奏旋律`
+      );
+    } catch (err) {
+      onStatusMessage(`音频转谱失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsAnalyzingAudio(false);
+    }
+  };
+
+  const handleApplyRecommendedKey = () => {
+    const nextKey = transcriptionMeta?.detectedKey?.recommendedPos1Key;
+    if (!nextKey) return;
+    setEvents((prev) =>
+      remapEventsToKey(prev, harmonicaType, nextKey, diatonicTuning, chromaticTuning, customHolesC)
+    );
+    setTranscriptionMeta((prev) => (prev ? { ...prev, effectiveKey: nextKey } : prev));
+    onApplyDetectedKey?.(nextKey);
+    onStatusMessage(`✓ 已将转谱与口琴调性同步切换为 ${nextKey} 调并重排孔位`);
   };
 
   const handleTransposeSelected = (delta: number) => {
@@ -213,7 +387,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
               ev,
               delta,
               harmonicaType,
-              harmonicaKey,
+              effectiveKey,
               diatonicTuning,
               chromaticTuning,
               customHolesC
@@ -226,7 +400,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   const handleMergeSelectedWithNext = () => {
     if (!selectedEventId) return;
     setEvents((prev) => {
-      const base = smoothAndQuantizeEvents(prev, bpm, quantizeGrid);
+      const base = smoothAndQuantizeEvents(prev, effectiveBpm, quantizeGrid);
       const idx = base.findIndex((e) => e.id === selectedEventId);
       if (idx < 0 || idx >= base.length - 1) return prev;
       const cur = base[idx];
@@ -243,17 +417,14 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
 
   const handleDeleteSelected = () => {
     if (!selectedEventId) return;
-    setEvents((prev) => {
-      const base = smoothAndQuantizeEvents(prev, bpm, quantizeGrid);
-      return base.filter((e) => e.id !== selectedEventId);
-    });
+    setEvents((prev) => prev.filter((e) => e.id !== selectedEventId));
     setSelectedEventId(null);
   };
 
   const handleCopy = async () => {
     if (displayEvents.length === 0) return;
     const bdLine = displayEvents.map((e) => e.bdCode).join(' ');
-    const text = `【HarpStudio 复盘简谱 (${harmonicaKey}调)】\n简谱: ${notation}\n孔位: ${bdLine}`;
+    const text = `【HarpStudio 复盘简谱 (${effectiveKey}调 · ${effectiveBpm} BPM)】\n简谱: ${shownNotation}\n孔位: ${bdLine}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -266,12 +437,12 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
 
   const handleExportLrc = () => {
     if (displayEvents.length === 0) return;
-    const lrc = transcribeEventsToLrc(displayEvents, harmonicaKey, `复盘简谱 (${harmonicaKey}调)`);
+    const lrc = transcribeEventsToLrc(displayEvents, effectiveKey, `复盘简谱 (${effectiveKey}调)`);
     const blob = new Blob([lrc], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `harpstudio-tab-${harmonicaKey}.lrc`;
+    a.download = `harpstudio-tab-${effectiveKey}.lrc`;
     a.click();
     URL.revokeObjectURL(url);
     onStatusMessage(`✓ 已导出 LRC 时间轴简谱 (${displayEvents.length} 音)`);
@@ -282,34 +453,38 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
     const notes = transcribeEventsToVideoNotes(
       displayEvents,
       harmonicaType,
-      harmonicaKey,
+      effectiveKey,
       diatonicTuning,
       chromaticTuning,
-      bpm,
+      effectiveBpm,
       customHolesC
     );
     onSetVideoSubtitle({
-      songTitle: `即兴复盘 (${harmonicaKey}调)`,
-      bpm,
-      songKey: harmonicaKey,
+      songTitle: transcriptionMeta?.sourceLabel
+        ? `${transcriptionMeta.sourceLabel.replace(/\.[^.]+$/, '')} (${effectiveKey}调)`
+        : `即兴复盘 (${effectiveKey}调)`,
+      bpm: effectiveBpm,
+      songKey: effectiveKey,
       notes,
       displayMode: 'movable',
       offsetSec: 0,
     });
     setVideoSubApplied(true);
-    onStatusMessage('✓ 已将复盘简谱设为 720p 视频导出字幕轨，直接点击「视频」即可带谱出片');
+    onStatusMessage('✓ 已将复盘简谱设为视频导出字幕轨，直接点击「视频」即可带谱出片');
   };
 
   const handleSendToStage = () => {
     if (!notation) return;
     onSendToFollowAlong({
       id: `live-tx-${Date.now()}`,
-      title: `复盘简谱 (${harmonicaKey}调 · ${displayEvents.length}音)`,
-      bpm,
+      title: transcriptionMeta?.sourceLabel
+        ? `${transcriptionMeta.sourceLabel.replace(/\.[^.]+$/, '')} (${effectiveKey}调 · ${displayEvents.length}音)`
+        : `复盘简谱 (${effectiveKey}调 · ${displayEvents.length}音)`,
+      bpm: effectiveBpm,
       harmonicaType,
-      key: harmonicaKey,
+      key: effectiveKey,
       notation,
-      author: '边录边记插件',
+      author: transcriptionMeta ? '离线音频转简谱' : '边录边记插件',
     });
   };
 
@@ -349,6 +524,13 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
         </button>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <input
+            ref={audioFileInputRef}
+            type="file"
+            accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg"
+            className="hidden"
+            onChange={(e) => void handleImportAudioFile(e)}
+          />
           {!isRecording && (
             <button
               type="button"
@@ -361,6 +543,18 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
             >
               <Radio className="h-3 w-3" />
               {manualCapture ? '停止记谱' : '自由吹奏记谱'}
+            </button>
+          )}
+          {onDecodeAudioFile && (
+            <button
+              type="button"
+              disabled={isAnalyzingAudio || activeCapture}
+              onClick={() => audioFileInputRef.current?.click()}
+              title="导入口琴独奏音频 (WAV/MP3/FLAC) 离线自动转简谱"
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+            >
+              {isAnalyzingAudio ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+              导入音频转简谱
             </button>
           )}
           <button
@@ -411,6 +605,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
             onClick={() => {
               sessionRef.current.reset();
               setVideoSubApplied(false);
+              setTranscriptionMeta(null);
               setEvents([]);
             }}
             title="清空当前复盘记录"
@@ -423,33 +618,93 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
 
       {!collapsed &&
         (displayEvents.length === 0 ? (
-          <div className="space-y-2 rounded-lg border border-dashed border-[#283042] bg-[#0c0e14] py-4 px-3 text-center text-xs text-slate-500">
-            <p>点击主面板「开始录音」或右上角「自由吹奏记谱」，吹奏的每个口琴音符都会自动转成简谱与音准复盘。</p>
-            {tracks.some((t) => t.pitchTrack && t.pitchTrack.length > 0) && (
+          <div className="space-y-2.5 rounded-lg border border-dashed border-[#283042] bg-[#0c0e14] py-4 px-3 text-center text-xs text-slate-500">
+            <p>
+              点击主面板「开始录音」、右上角「自由吹奏记谱」，或直接「导入音频 / 从已录音轨离线转谱」，均可自动切分节奏并生成标准简谱。
+            </p>
+            {(tracks.length > 0 || onDecodeAudioFile) && (
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                <select
-                  value={auditionTrackId}
-                  onChange={(e) => setAuditionTrackId(e.target.value)}
-                  className="rounded border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-200"
-                >
-                  {tracks.map((tr) => (
-                    <option key={tr.id} value={tr.id}>
-                      {tr.name} ({tr.pitchTrack?.length ?? 0} 帧轨迹)
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleExtractFromTrack}
-                  className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25 transition"
-                >
-                  从音轨轨迹直读简谱
-                </button>
+                {tracks.length > 0 && (
+                  <>
+                    <select
+                      value={auditionTrackId}
+                      onChange={(e) => setAuditionTrackId(e.target.value)}
+                      className="rounded border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-200"
+                    >
+                      {tracks.map((tr) => (
+                        <option key={tr.id} value={tr.id}>
+                          {tr.name} ({tr.durationSec.toFixed(1)}s{tr.pitchTrack?.length ? ` · ${tr.pitchTrack.length}帧` : ''})
+                        </option>
+                      ))}
+                    </select>
+                    {onGetTrackPcm && (
+                      <button
+                        type="button"
+                        disabled={isAnalyzingAudio || !selectedTrack}
+                        onClick={() => void handleTranscribeSelectedTrack()}
+                        className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+                      >
+                        <AudioLines className="h-3.5 w-3.5" />
+                        音频离线转简谱
+                      </button>
+                    )}
+                    {selectedTrack?.pitchTrack && selectedTrack.pitchTrack.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleExtractFromTrack}
+                        className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25 transition"
+                      >
+                        直读录音轨迹
+                      </button>
+                    )}
+                  </>
+                )}
+                {onDecodeAudioFile && (
+                  <button
+                    type="button"
+                    disabled={isAnalyzingAudio}
+                    onClick={() => audioFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    导入 WAV/MP3/FLAC 转简谱
+                  </button>
+                )}
               </div>
             )}
           </div>
         ) : (
           <div className="space-y-3">
+            {transcriptionMeta && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-sky-200">
+                  <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+                  <span>
+                    离线转谱来源：<strong className="text-white">{transcriptionMeta.sourceLabel}</strong>
+                  </span>
+                  <span className="rounded bg-[#0c0e14] px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                    {transcriptionMeta.bpm} BPM
+                    {transcriptionMeta.usedBeatGrid ? ' · 已对齐节拍网格' : ''}
+                  </span>
+                  {transcriptionMeta.detectedKey && (
+                    <span className="rounded bg-[#0c0e14] px-1.5 py-0.5 text-[10px] text-amber-300">
+                      推测调性：{transcriptionMeta.detectedKey.recommendedPos1Key} 调 (置信度{' '}
+                      {Math.round(transcriptionMeta.detectedKey.confidence * 100)}%)
+                    </span>
+                  )}
+                </div>
+                {transcriptionMeta.detectedKey &&
+                  transcriptionMeta.detectedKey.recommendedPos1Key !== transcriptionMeta.effectiveKey && (
+                    <button
+                      type="button"
+                      onClick={handleApplyRecommendedKey}
+                      className="rounded border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-500/30 transition"
+                    >
+                      切换并重排为 {transcriptionMeta.detectedKey.recommendedPos1Key} 调
+                    </button>
+                  )}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2 text-[11px] sm:grid-cols-4">
               <div>
                 <span className="text-slate-500">捕获音符</span>
@@ -479,10 +734,10 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1">
                   <Volume2 className="h-3.5 w-3.5 text-sky-400" />
-                  点击音符胶囊可微调/回听：
+                  点击音符微调/回听：
                 </span>
                 <label className="inline-flex items-center gap-1 text-[11px] text-slate-300">
-                  <span className="text-slate-500">节拍量化</span>
+                  <span className="text-slate-500">量化</span>
                   <select
                     value={quantizeGrid}
                     onChange={(e) => setQuantizeGrid(e.target.value as QuantizeGrid)}
@@ -494,6 +749,35 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                     <option value="triplet">三连音</option>
                     <option value="raw">原始时值</option>
                   </select>
+                </label>
+                {backingBeatGrid && (
+                  <label className="inline-flex items-center gap-1 cursor-pointer select-none text-[10px] text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={useBackingBeatGrid}
+                      onChange={(e) => setUseBackingBeatGrid(e.target.checked)}
+                      className="rounded border-[#283042] bg-[#0c0e14] accent-emerald-500"
+                    />
+                    对齐拍点网格
+                  </label>
+                )}
+                <label className="inline-flex items-center gap-1 cursor-pointer select-none text-[10px] text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={includeRests}
+                    onChange={(e) => setIncludeRests(e.target.checked)}
+                    className="rounded border-[#283042] bg-[#0c0e14] accent-sky-500"
+                  />
+                  休止符 0
+                </label>
+                <label className="inline-flex items-center gap-1 cursor-pointer select-none text-[10px] text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={useDashNotation}
+                    onChange={(e) => setUseDashNotation(e.target.checked)}
+                    className="rounded border-[#283042] bg-[#0c0e14] accent-amber-500"
+                  />
+                  延音线 -
                 </label>
               </div>
               {tracks.length > 0 && (
@@ -509,6 +793,16 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                       </option>
                     ))}
                   </select>
+                  {onGetTrackPcm && (
+                    <button
+                      type="button"
+                      disabled={isAnalyzingAudio}
+                      onClick={() => void handleTranscribeSelectedTrack()}
+                      className="rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+                    >
+                      离线转谱
+                    </button>
+                  )}
                   {selectedTrack?.pitchTrack && selectedTrack.pitchTrack.length > 0 && (
                     <button
                       type="button"
@@ -611,10 +905,12 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
               </div>
             )}
 
-            {notation && (
+            {shownNotation && (
               <div className="rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2 font-mono text-xs text-slate-300 break-words">
-                <span className="mr-2 text-[10px] uppercase text-slate-500">简谱:</span>
-                {notation}
+                <span className="mr-2 text-[10px] uppercase text-slate-500">
+                  简谱 ({effectiveKey}调):
+                </span>
+                {shownNotation}
               </div>
             )}
           </div>

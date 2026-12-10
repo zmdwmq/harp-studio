@@ -7,7 +7,21 @@ import {
   getVideoExportFileSuffix,
 } from '../core/videoExportPresets';
 import { platformAdapter } from '../adapters/platformAdapter';
-import { DspPreset } from '../core/dspPresets';
+import {
+  ProjectHubConfig,
+  SongProjectSummary,
+  deleteHubProject,
+  getProjectHubConfig,
+  listHubProjects,
+  loadHubProjectBytes,
+  makeSafeProjectId,
+  openProjectHubDir,
+  pickProjectHubDir,
+  saveHubProject,
+  setProjectHubDir,
+  updateHubProjectMeta,
+} from '../adapters/projectHubStorage';
+import { DspPreset, DspPresetId } from '../core/dspPresets';
 import { HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import { AppLocale, I18nDict } from '../core/i18n';
 import {
@@ -16,9 +30,15 @@ import {
   evaluateLoudnessReport,
   formatExportLoudnessSummary,
 } from '../core/loudnessNormalizer';
+import { HarpPocketMode } from '../core/mixPocket';
 import { PluginTheme } from '../core/pluginSystem';
+import { recordSchemaMigration, recordSlowOperation } from '../core/diagnostics';
 import {
   BackingSectionMarker,
+  SongLinkedScore,
+  SongMasteryLevel,
+  SongProjectMeta,
+  base64ToArrayBuffer,
   compressProjectJson,
   decompressProjectBytes,
   migrateProjectData,
@@ -98,6 +118,16 @@ interface UseProjectAndExportArgs {
   getVideoJianpuSubtitle?: () => VideoJianpuSubtitle | undefined;
   sectionMarkers?: BackingSectionMarker[];
   setSectionMarkers?: React.Dispatch<React.SetStateAction<BackingSectionMarker[]>>;
+  setVocalCutStrength?: React.Dispatch<React.SetStateAction<number>>;
+  setHarpPocketMode?: React.Dispatch<React.SetStateAction<HarpPocketMode>>;
+  setHqPitchEnabled?: React.Dispatch<React.SetStateAction<boolean>>;
+  metroBpm?: number;
+  setMetroBpm?: React.Dispatch<React.SetStateAction<number>>;
+  activePresetId?: DspPresetId;
+  allPresets?: DspPreset[];
+  onActivatePreset?: (preset: DspPreset) => void;
+  activeScore?: SongLinkedScore | null;
+  onRestoreLinkedScore?: (score: SongLinkedScore, restoredType: HarmonicaType) => void;
 }
 
 export function useProjectAndExport(args: UseProjectAndExportArgs) {
@@ -128,6 +158,16 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     getVideoJianpuSubtitle,
     sectionMarkers,
     setSectionMarkers,
+    setVocalCutStrength,
+    setHarpPocketMode,
+    setHqPitchEnabled,
+    metroBpm = 100,
+    setMetroBpm,
+    activePresetId,
+    allPresets = [],
+    onActivatePreset,
+    activeScore = null,
+    onRestoreLinkedScore,
   } = args;
 
   const [videoExportProgress, setVideoExportProgress] = React.useState<number | null>(null);
@@ -135,6 +175,13 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
   const [loudnessReport, setLoudnessReport] = React.useState<LoudnessSelfCheckReport | null>(null);
   const [isCheckingLoudness, setIsCheckingLoudness] = React.useState(false);
   const [lastExportLoudnessSummary, setLastExportLoudnessSummary] = React.useState<string | null>(null);
+
+  const [hubConfig, setHubConfig] = React.useState<ProjectHubConfig | null>(null);
+  const [hubProjects, setHubProjects] = React.useState<SongProjectSummary[]>([]);
+  const [hubLoading, setHubLoading] = React.useState(false);
+  const [hubBusy, setHubBusy] = React.useState(false);
+  const [activeSongId, setActiveSongId] = React.useState<string | null>(null);
+  const [activeSongTitle, setActiveSongTitle] = React.useState<string | null>(null);
 
   const handleCheckMixLoudness = React.useCallback(async () => {
     setIsCheckingLoudness(true);
@@ -303,29 +350,15 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     [engine, videoExportProgress, track, tracks, pluginThemes, themePref, locale, t, setStatusMsg]
   );
 
-  const handleSaveProject = React.useCallback(async () => {
-    setStatusMsg(t.status.projSaving);
-    const proj = engine.exportProjectData(customPresets);
-    if (sectionMarkers && sectionMarkers.length > 0) {
-      proj.sectionMarkers = sectionMarkers;
-    }
-    const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Project';
-    const compressed = await compressProjectJson(JSON.stringify(proj));
-    const result = await platformAdapter.saveProjectFile(`${baseName}.harpproj`, compressed);
-    setStatusMsg(
-      result.saved
-        ? `${t.status.projSaved}${result.filePath ?? `${baseName}.harpproj`}`
-        : t.status.projSaveCanceled
-    );
-  }, [engine, customPresets, sectionMarkers, track, t, setStatusMsg]);
-
-  const handleOpenProject = React.useCallback(async () => {
-    const file = await platformAdapter.openProjectFile();
-    if (!file) return;
-    try {
-      const jsonText = await decompressProjectBytes(file.data);
+  const restoreProjectFromBytes = React.useCallback(
+    async (bytes: Uint8Array, sourceLabel: string) => {
+      const t0 = performance.now();
+      const jsonText = await decompressProjectBytes(bytes);
       const rawParsed = JSON.parse(jsonText) as unknown;
-      const { project: parsed } = migrateProjectData(rawParsed);
+      const { project: parsed, warnings } = migrateProjectData(rawParsed);
+      if (warnings.length > 0) {
+        recordSchemaMigration('harpproj', warnings);
+      }
       if (Array.isArray(parsed.customPresets) && parsed.customPresets.length > 0) {
         const merged = [...customPresets];
         for (const cp of parsed.customPresets) {
@@ -346,31 +379,371 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       setLoopEnabled(parsed.backingParams.loopEnabled);
       setLoopA(parsed.backingParams.loopA);
       setLoopB(parsed.backingParams.loopB);
+      setVocalCutStrength?.(parsed.backingParams.vocalCutStrength ?? 0);
+      setHarpPocketMode?.(parsed.backingParams.harpPocketMode ?? 'off');
+      if (typeof parsed.backingParams.hqPitchEnabled === 'boolean') {
+        setHqPitchEnabled?.(parsed.backingParams.hqPitchEnabled);
+      }
       setSectionMarkers?.(Array.isArray(parsed.sectionMarkers) ? parsed.sectionMarkers : []);
+      const restoredBpm =
+        parsed.songMeta?.bpm ?? parsed.linkedScore?.bpm ?? restored.backingInfo?.beatGrid?.bpm;
+      if (typeof restoredBpm === 'number' && Number.isFinite(restoredBpm)) {
+        setMetroBpm?.(Math.min(240, Math.max(40, Math.round(restoredBpm))));
+      }
+      if (parsed.linkedScore) {
+        onRestoreLinkedScore?.(parsed.linkedScore, parsed.harmonicaType);
+      }
+      if (parsed.songMeta) {
+        setActiveSongId(parsed.songMeta.id);
+        setActiveSongTitle(parsed.songMeta.title);
+      } else {
+        setActiveSongId(null);
+        setActiveSongTitle(null);
+      }
       setCurrentTimeSec(0);
       setIsPlaying(false);
+      recordSlowOperation('openProject', performance.now() - t0, sourceLabel);
+      return { parsed, restored };
+    },
+    [
+      customPresets,
+      engine,
+      onRestoreLinkedScore,
+      setA4Hz,
+      setBackingVol,
+      setCustomPresets,
+      setCurrentTimeSec,
+      setHarpKey,
+      setHarpPocketMode,
+      setHarpType,
+      setHqPitchEnabled,
+      setIsPlaying,
+      setLoopA,
+      setLoopB,
+      setLoopEnabled,
+      setMetroBpm,
+      setPitchSemitones,
+      setSectionMarkers,
+      setTempoRate,
+      setTrack,
+      setTracks,
+      setVocalCutStrength,
+    ]
+  );
+
+  const handleSaveProject = React.useCallback(async () => {
+    const t0 = performance.now();
+    setStatusMsg(t.status.projSaving);
+    const proj = engine.exportProjectData(customPresets, {
+      sectionMarkers,
+      linkedScore: activeScore ?? undefined,
+    });
+    const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Project';
+    const compressed = await compressProjectJson(JSON.stringify(proj));
+    const result = await platformAdapter.saveProjectFile(`${baseName}.harpproj`, compressed);
+    recordSlowOperation('saveProject', performance.now() - t0, `${compressed.byteLength} bytes`);
+    setStatusMsg(
+      result.saved
+        ? `${t.status.projSaved}${result.filePath ?? `${baseName}.harpproj`}`
+        : t.status.projSaveCanceled
+    );
+  }, [engine, customPresets, sectionMarkers, activeScore, track, t, setStatusMsg]);
+
+  const handleOpenProject = React.useCallback(async () => {
+    const file = await platformAdapter.openProjectFile();
+    if (!file) return;
+    try {
+      const { restored } = await restoreProjectFromBytes(file.data, file.name);
       setStatusMsg(`${t.status.projRestored}${file.name} (${restored.tracks.length} ${t.trackUnit})`);
     } catch (err) {
       setStatusMsg(`${t.status.projOpenError}${String(err)}`);
     }
+  }, [restoreProjectFromBytes, t, setStatusMsg]);
+
+  const refreshProjectHub = React.useCallback(async () => {
+    setHubLoading(true);
+    try {
+      const [cfg, items] = await Promise.all([getProjectHubConfig(), listHubProjects()]);
+      setHubConfig(cfg);
+      setHubProjects(items);
+    } catch (err) {
+      setStatusMsg(`曲目中心扫描失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setHubLoading(false);
+    }
+  }, [setStatusMsg]);
+
+  const handlePickHubDir = React.useCallback(async () => {
+    const nextCfg = await pickProjectHubDir();
+    if (nextCfg) {
+      setHubConfig(nextCfg);
+      const items = await listHubProjects();
+      setHubProjects(items);
+      setStatusMsg(`✓ 曲目中心目录已切换至：${nextCfg.rootDir}`);
+    }
+  }, [setStatusMsg]);
+
+  const handleResetHubDir = React.useCallback(async () => {
+    const nextCfg = await setProjectHubDir(null);
+    setHubConfig(nextCfg);
+    const items = await listHubProjects();
+    setHubProjects(items);
+    setStatusMsg(
+      nextCfg.usingFallback
+        ? `已尝试恢复默认文档目录（受限已自动回退）：${nextCfg.rootDir}`
+        : `✓ 已恢复默认文档曲目目录：${nextCfg.rootDir}`
+    );
+  }, [setStatusMsg]);
+
+  const handleOpenHubDir = React.useCallback(async () => {
+    try {
+      await openProjectHubDir();
+    } catch (err) {
+      setStatusMsg(`打开目录失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [setStatusMsg]);
+
+  const handleSaveToProjectHub = React.useCallback(
+    async (opts: {
+      id?: string;
+      title: string;
+      artist: string;
+      tags: string[];
+      mastery: SongMasteryLevel;
+      includeScore: boolean;
+    }) => {
+      if (hubBusy) return;
+      setHubBusy(true);
+      const t0 = performance.now();
+      try {
+        const cfg = engine.getHarmonicaConfig();
+        const existing = opts.id ? hubProjects.find((p) => p.id === opts.id) : null;
+        const songId = existing?.id || makeSafeProjectId(opts.title);
+        const cleanTitle = opts.title.trim() || (track ? track.name.replace(/\.[^.]+$/, '') : '未命名曲目');
+        const effectiveBpm = Math.round(track?.beatGrid?.bpm ?? metroBpm);
+        const now = new Date().toISOString();
+        const linkedScore = opts.includeScore && activeScore ? activeScore : undefined;
+        const songMeta: SongProjectMeta = {
+          id: songId,
+          title: cleanTitle,
+          artist: opts.artist.trim() || undefined,
+          tags: opts.tags,
+          bpm: effectiveBpm,
+          mastery: opts.mastery,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+        };
+        const proj = engine.exportProjectData(customPresets, {
+          sectionMarkers,
+          songMeta,
+          linkedScore,
+        });
+        const compressed = await compressProjectJson(JSON.stringify(proj));
+        const summary: SongProjectSummary = {
+          id: songId,
+          title: cleanTitle,
+          artist: opts.artist.trim(),
+          harmonicaType: cfg.harmonicaType,
+          harmonicaKey: cfg.harmonicaKey,
+          bpm: effectiveBpm,
+          trackCount: tracks.length,
+          hasBacking: Boolean(track),
+          hasScore: Boolean(linkedScore),
+          tags: opts.tags,
+          mastery: opts.mastery,
+          fileBytes: compressed.byteLength,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+          discoveredFromDisk: false,
+        };
+        const saved = await saveHubProject(summary, compressed);
+        setActiveSongId(saved.id);
+        setActiveSongTitle(saved.title);
+        await refreshProjectHub();
+        recordSlowOperation('saveHubProject', performance.now() - t0, `${cleanTitle} (${compressed.byteLength}B)`);
+        setStatusMsg(`✓ 已保存曲目工作区「${saved.title}」(${(compressed.byteLength / 1024).toFixed(0)} KB)`);
+      } catch (err) {
+        setStatusMsg(`保存到曲目中心失败：${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        setHubBusy(false);
+      }
+    },
+    [
+      hubBusy,
+      engine,
+      hubProjects,
+      track,
+      metroBpm,
+      activeScore,
+      customPresets,
+      sectionMarkers,
+      tracks.length,
+      refreshProjectHub,
+      setStatusMsg,
+    ]
+  );
+
+  const handleOpenFromProjectHub = React.useCallback(
+    async (id: string) => {
+      if (hubBusy) return;
+      setHubBusy(true);
+      try {
+        const bytes = await loadHubProjectBytes(id);
+        const { parsed, restored } = await restoreProjectFromBytes(bytes, `hub:${id}`);
+        const item = hubProjects.find((p) => p.id === id);
+        if (!parsed.songMeta && item) {
+          setActiveSongId(item.id);
+          setActiveSongTitle(item.title);
+        }
+        setStatusMsg(
+          `✓ 已打开曲目工作区「${parsed.songMeta?.title ?? item?.title ?? id}」(${restored.tracks.length} 轨)`
+        );
+      } catch (err) {
+        setStatusMsg(`打开曲目失败：${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        setHubBusy(false);
+      }
+    },
+    [hubBusy, hubProjects, restoreProjectFromBytes, setStatusMsg]
+  );
+
+  const handleDeleteFromProjectHub = React.useCallback(
+    async (id: string) => {
+      if (hubBusy) return;
+      setHubBusy(true);
+      try {
+        await deleteHubProject(id);
+        if (activeSongId === id) {
+          setActiveSongId(null);
+          setActiveSongTitle(null);
+        }
+        await refreshProjectHub();
+        setStatusMsg('已从曲目中心与磁盘删除该工程');
+      } catch (err) {
+        setStatusMsg(`删除失败：${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        setHubBusy(false);
+      }
+    },
+    [hubBusy, activeSongId, refreshProjectHub, setStatusMsg]
+  );
+
+  const handleCycleHubMastery = React.useCallback(
+    async (id: string, next: SongMasteryLevel) => {
+      try {
+        const updated = await updateHubProjectMeta(id, { mastery: next });
+        if (updated) {
+          setHubProjects((prev) => prev.map((p) => (p.id === id ? updated : p)));
+        }
+      } catch (err) {
+        setStatusMsg(`更新掌握度失败：${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [setStatusMsg]
+  );
+
+  const handleExportHarpPack = React.useCallback(
+    async (mode: 'light' | 'full', title: string, artist: string, tags: string[]) => {
+      if (hubBusy) return;
+      setHubBusy(true);
+      try {
+        const cfg = engine.getHarmonicaConfig();
+        const presetObj = activePresetId ? allPresets.find((p) => p.id === activePresetId) : undefined;
+        const media = mode === 'full' ? engine.exportHarpPackMedia() : { backingTrack: null, referenceTrack: null };
+        const cleanTitle = title.trim() || (track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Share');
+        const { buildHarpPack, compressHarpPack } = await import('../core/harpPack');
+        const pack = buildHarpPack({
+          title: cleanTitle,
+          artist,
+          harmonicaType: cfg.harmonicaType,
+          harmonicaKey: cfg.harmonicaKey,
+          diatonicTuning: cfg.diatonicTuning,
+          chromaticTuning: cfg.chromaticTuning,
+          bpm: Math.round(track?.beatGrid?.bpm ?? metroBpm),
+          tags,
+          sectionMarkers,
+          linkedScore: activeScore ?? undefined,
+          dspPreset: presetObj,
+          backingTrack: media.backingTrack,
+          referenceTrack: media.referenceTrack,
+        });
+        const bytes = await compressHarpPack(pack);
+        const fileName = `${cleanTitle.replace(/[\\/:*?"<>|]/g, '_')}.harppack`;
+        const saveRes = await platformAdapter.saveHarpPackFile(fileName, bytes);
+        setStatusMsg(
+          saveRes.saved
+            ? `✓ 已导出${mode === 'full' ? '完整' : '轻量'}分享包：${saveRes.filePath ?? fileName}`
+            : '已取消导出分享包'
+        );
+      } catch (err) {
+        setStatusMsg(`导出 .harppack 失败：${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        setHubBusy(false);
+      }
+    },
+    [hubBusy, engine, activePresetId, allPresets, track, metroBpm, sectionMarkers, activeScore, setStatusMsg]
+  );
+
+  const handleImportHarpPack = React.useCallback(async () => {
+    const file = await platformAdapter.openHarpPackFile();
+    if (!file) return;
+    setHubBusy(true);
+    try {
+      const { decompressHarpPack } = await import('../core/harpPack');
+      const { pack, warnings } = await decompressHarpPack(file.data);
+      if (warnings.length > 0) {
+        recordSchemaMigration('harppack', warnings);
+      }
+      setHarpType(pack.harmonicaType);
+      setHarpKey(pack.harmonicaKey);
+      engine.setHarmonicaConfig(
+        pack.harmonicaType,
+        pack.harmonicaKey,
+        pack.diatonicTuning ?? 'richter',
+        pack.chromaticTuning ?? 'solo'
+      );
+      setMetroBpm?.(pack.bpm);
+      setSectionMarkers?.(pack.sectionMarkers ?? []);
+      if (pack.dspPreset) {
+        const merged = [...customPresets.filter((p) => p.id !== pack.dspPreset!.id), pack.dspPreset];
+        setCustomPresets(merged);
+        engine.registerCustomPresets(merged);
+        onActivatePreset?.(pack.dspPreset);
+      }
+      if (pack.linkedScore) {
+        onRestoreLinkedScore?.(pack.linkedScore, pack.harmonicaType);
+      }
+      if (pack.backingTrack) {
+        const ab = base64ToArrayBuffer(pack.backingTrack.wavBase64);
+        const info = await engine.loadBackingTrack(pack.backingTrack.name, ab);
+        setTrack(info);
+      }
+      if (pack.referenceTrack) {
+        const ab = base64ToArrayBuffer(pack.referenceTrack.wavBase64);
+        await engine.importTrackFromFile(pack.referenceTrack.name, ab);
+        setTracks(engine.getTracks());
+      }
+      setActiveSongTitle(pack.title);
+      setStatusMsg(
+        `✓ 已导入分享包「${pack.title}」(${pack.harmonicaKey}调 · ${pack.bpm} BPM${pack.linkedScore ? ' · 含简谱' : ''})`
+      );
+    } catch (err) {
+      setStatusMsg(`导入 .harppack 失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setHubBusy(false);
+    }
   }, [
     engine,
     customPresets,
-    t,
     setCustomPresets,
+    onActivatePreset,
+    onRestoreLinkedScore,
     setHarpType,
     setHarpKey,
-    setA4Hz,
+    setMetroBpm,
+    setSectionMarkers,
     setTrack,
     setTracks,
-    setBackingVol,
-    setTempoRate,
-    setPitchSemitones,
-    setLoopEnabled,
-    setLoopA,
-    setLoopB,
-    setCurrentTimeSec,
-    setIsPlaying,
     setStatusMsg,
   ]);
 
@@ -386,5 +759,21 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     handleExportVideo,
     handleSaveProject,
     handleOpenProject,
+    hubConfig,
+    hubProjects,
+    hubLoading,
+    hubBusy,
+    activeSongId,
+    activeSongTitle,
+    refreshProjectHub,
+    handlePickHubDir,
+    handleResetHubDir,
+    handleOpenHubDir,
+    handleSaveToProjectHub,
+    handleOpenFromProjectHub,
+    handleDeleteFromProjectHub,
+    handleCycleHubMastery,
+    handleExportHarpPack,
+    handleImportHarpPack,
   };
 }

@@ -1,5 +1,7 @@
+import { BackingBeatGrid } from './beatGridAnalyzer';
 import { DspPreset, DspPresetId } from './dspPresets';
 import { BreathAction, HarmonicaKey, HarmonicaType } from './harmonicaMap';
+import { HarpPocketMode } from './mixPocket';
 import { encodeWav } from './wavEncoder';
 
 export interface BackingSectionMarker {
@@ -33,7 +35,29 @@ export interface SerializedTrack {
   pitchTrack?: RecordedPitchPoint[];
 }
 
-export const CURRENT_PROJECT_SCHEMA_VERSION = 1;
+export const CURRENT_PROJECT_SCHEMA_VERSION = 2;
+
+export type SongMasteryLevel = 'learning' | 'practicing' | 'mastered';
+
+export interface SongLinkedScore {
+  title: string;
+  bpm: number;
+  key: HarmonicaKey;
+  notation: string;
+  author?: string;
+}
+
+export interface SongProjectMeta {
+  id: string;
+  title: string;
+  artist?: string;
+  tags?: string[];
+  bpm?: number;
+  mastery?: SongMasteryLevel;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export interface HarpProjectFile {
   version: number;
@@ -52,10 +76,16 @@ export interface HarpProjectFile {
     loopEnabled: boolean;
     loopA: number;
     loopB: number;
+    vocalCutStrength?: number;
+    harpPocketMode?: HarpPocketMode;
+    hqPitchEnabled?: boolean;
   };
   tracks: SerializedTrack[];
   customPresets: DspPreset[];
   sectionMarkers?: BackingSectionMarker[];
+  songMeta?: SongProjectMeta;
+  linkedScore?: SongLinkedScore;
+  beatGrid?: BackingBeatGrid | null;
 }
 
 export interface MigratedProjectResult {
@@ -81,7 +111,9 @@ export function migrateProjectData(raw: unknown): MigratedProjectResult {
     throw new Error(`Project created by newer schema v${rawVersion} (current v${CURRENT_PROJECT_SCHEMA_VERSION})`);
   }
   if (rawVersion === undefined) {
-    warnings.push('Legacy unversioned project migrated to v1');
+    warnings.push('Legacy unversioned project migrated to v2');
+  } else if (rawVersion === 1) {
+    warnings.push('Migrated project schema v1 -> v2');
   }
 
   let harmonicaType = (typeof obj.harmonicaType === 'string' ? obj.harmonicaType : 'diatonic10') as HarmonicaType;
@@ -137,6 +169,70 @@ export function migrateProjectData(raw: unknown): MigratedProjectResult {
     ? (obj.sectionMarkers as BackingSectionMarker[])
     : undefined;
 
+  const vocalCutStrength =
+    bp.vocalCutStrength !== undefined
+      ? Math.min(1, Math.max(0, numOr(bp.vocalCutStrength, 0)))
+      : undefined;
+  const rawPocket = bp.harpPocketMode;
+  const harpPocketMode: HarpPocketMode | undefined =
+    rawPocket === 'off' || rawPocket === 'gentle' || rawPocket === 'solo' ? rawPocket : undefined;
+  const hqPitchEnabled = typeof bp.hqPitchEnabled === 'boolean' ? bp.hqPitchEnabled : undefined;
+
+  const rawSongMeta =
+    obj.songMeta && typeof obj.songMeta === 'object' && !Array.isArray(obj.songMeta)
+      ? (obj.songMeta as Record<string, unknown>)
+      : null;
+  const songMeta: SongProjectMeta | undefined =
+    rawSongMeta && typeof rawSongMeta.id === 'string' && typeof rawSongMeta.title === 'string'
+      ? {
+          id: rawSongMeta.id,
+          title: rawSongMeta.title,
+          artist: typeof rawSongMeta.artist === 'string' ? rawSongMeta.artist : undefined,
+          tags: Array.isArray(rawSongMeta.tags)
+            ? rawSongMeta.tags.filter((tg): tg is string => typeof tg === 'string')
+            : undefined,
+          bpm: typeof rawSongMeta.bpm === 'number' && Number.isFinite(rawSongMeta.bpm)
+            ? Math.min(240, Math.max(40, rawSongMeta.bpm))
+            : undefined,
+          mastery:
+            rawSongMeta.mastery === 'learning' ||
+            rawSongMeta.mastery === 'practicing' ||
+            rawSongMeta.mastery === 'mastered'
+              ? rawSongMeta.mastery
+              : 'learning',
+          notes: typeof rawSongMeta.notes === 'string' ? rawSongMeta.notes : undefined,
+          createdAt: typeof rawSongMeta.createdAt === 'string' ? rawSongMeta.createdAt : undefined,
+          updatedAt: typeof rawSongMeta.updatedAt === 'string' ? rawSongMeta.updatedAt : undefined,
+        }
+      : undefined;
+
+  const rawLinkedScore =
+    obj.linkedScore && typeof obj.linkedScore === 'object' && !Array.isArray(obj.linkedScore)
+      ? (obj.linkedScore as Record<string, unknown>)
+      : null;
+  const linkedScore: SongLinkedScore | undefined =
+    rawLinkedScore && typeof rawLinkedScore.notation === 'string'
+      ? {
+          title: typeof rawLinkedScore.title === 'string' ? rawLinkedScore.title : '关联简谱',
+          bpm: Math.min(240, Math.max(40, numOr(rawLinkedScore.bpm, 100))),
+          key: (typeof rawLinkedScore.key === 'string' ? rawLinkedScore.key : harmonicaKey) as HarmonicaKey,
+          notation: rawLinkedScore.notation,
+          author: typeof rawLinkedScore.author === 'string' ? rawLinkedScore.author : undefined,
+        }
+      : undefined;
+
+  const rawBeatGrid =
+    obj.beatGrid && typeof obj.beatGrid === 'object' && !Array.isArray(obj.beatGrid)
+      ? (obj.beatGrid as Record<string, unknown>)
+      : null;
+  const beatGrid: BackingBeatGrid | null | undefined =
+    rawBeatGrid &&
+    typeof rawBeatGrid.bpm === 'number' &&
+    Array.isArray(rawBeatGrid.beatTimesSec) &&
+    Array.isArray(rawBeatGrid.barTimesSec)
+      ? (rawBeatGrid as unknown as BackingBeatGrid)
+      : undefined;
+
   return {
     project: {
       version: CURRENT_PROJECT_SCHEMA_VERSION,
@@ -152,10 +248,16 @@ export function migrateProjectData(raw: unknown): MigratedProjectResult {
         loopEnabled: Boolean(bp.loopEnabled),
         loopA: Math.max(0, numOr(bp.loopA, 0)),
         loopB: Math.max(0, numOr(bp.loopB, 0)),
+        vocalCutStrength,
+        harpPocketMode,
+        hqPitchEnabled,
       },
       tracks,
       customPresets,
       sectionMarkers,
+      songMeta,
+      linkedScore,
+      beatGrid,
     },
     warnings,
   };

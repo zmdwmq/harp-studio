@@ -119,6 +119,25 @@ export class BackingProcessor {
     this.setStatus('idle');
   }
 
+  getCacheMemoryBytes(): {
+    rawBytes: number;
+    vocalCutBytes: number;
+    hqBytes: number;
+    totalBytes: number;
+  } {
+    const bufferBytes = (buf: AudioBuffer | null | undefined) =>
+      buf ? buf.length * Math.max(1, buf.numberOfChannels) * 4 : 0;
+    const rawBytes = bufferBytes(this.backingBuffer);
+    const vocalCutBytes = bufferBytes(this.vocalCutCache?.buffer);
+    const hqBytes = bufferBytes(this.hqCache?.buffer);
+    return {
+      rawBytes,
+      vocalCutBytes,
+      hqBytes,
+      totalBytes: rawBytes + vocalCutBytes + hqBytes,
+    };
+  }
+
   getEffectiveBuffer(createCtx: () => BaseAudioContext): AudioBuffer | null {
     if (!this.backingBuffer) return null;
     if (this.vocalCutStrength <= 0.001 || this.backingBuffer.numberOfChannels < 2) {
