@@ -1,4 +1,9 @@
 import { DspPreset, ReverbType } from '../core/dspPresets';
+import {
+  buildCustomIrAudioBuffer,
+  generateAcousticIrChannels,
+  getActiveCustomIr,
+} from '../core/reverbIrLibrary';
 
 export interface DspChainHandle {
   input: AudioNode;
@@ -6,35 +11,20 @@ export interface DspChainHandle {
   applyParams(ctx: BaseAudioContext, preset: DspPreset): void;
 }
 
-/** 生成用于 ConvolverNode 的立体声混响脉冲响应（支持板式 Plate / 厅堂 Hall / 弹簧 Spring） */
+/** 生成用于 ConvolverNode 的立体声混响脉冲响应（支持声学 IR、经典算法与自定义 .wav IR） */
 export function createReverbImpulse(
   ctx: BaseAudioContext,
   decaySec: number,
-  reverbType: ReverbType = 'plate'
+  reverbType: ReverbType = 'warm_studio'
 ): AudioBuffer {
-  const rate = ctx.sampleRate;
-  const safeDecay = Math.max(0.2, decaySec);
-  const length = Math.max(1, Math.floor(rate * safeDecay));
-  const impulse = ctx.createBuffer(2, length, rate);
-  const lpAlpha = reverbType === 'hall' ? 0.25 : reverbType === 'spring' ? 0.42 : 0.35;
-
-  for (let ch = 0; ch < 2; ch++) {
-    const data = impulse.getChannelData(ch);
-    let lp = 0;
-    for (let i = 0; i < length; i++) {
-      const t = i / rate;
-      const norm = i / length;
-      let env = Math.pow(1 - norm, reverbType === 'hall' ? 2.1 : 2.5);
-      if (reverbType === 'hall') {
-        env *= Math.min(1, t / 0.035);
-      } else if (reverbType === 'spring') {
-        env *= 0.72 + 0.28 * Math.sin(2 * Math.PI * 44 * t + ch * 0.7);
-      }
-      const white = Math.random() * 2 - 1;
-      lp = lp + lpAlpha * (white - lp);
-      data[i] = lp * env;
-    }
+  if (reverbType === 'custom_ir') {
+    const customBuf = buildCustomIrAudioBuffer(ctx);
+    if (customBuf) return customBuf;
   }
+  const { left, right } = generateAcousticIrChannels(ctx.sampleRate, decaySec, reverbType);
+  const impulse = ctx.createBuffer(2, left.length, ctx.sampleRate);
+  impulse.copyToChannel(new Float32Array(left), 0);
+  impulse.copyToChannel(new Float32Array(right), 1);
   return impulse;
 }
 
@@ -152,6 +142,7 @@ export function createDspChain(ctx: BaseAudioContext, initialPreset: DspPreset):
 
   let lastDecay = initialPreset.reverbDecaySec;
   let lastReverbType: ReverbType = initialReverbType;
+  let lastCustomIrName = getActiveCustomIr()?.name ?? initialPreset.customIrName ?? '';
 
   return {
     input: highPass,
@@ -174,10 +165,14 @@ export function createDspChain(ctx: BaseAudioContext, initialPreset: DspPreset):
       delayWet.gain.value = p.delayMs > 0 ? 0.32 : 0;
 
       const nextType: ReverbType = p.reverbType ?? 'plate';
-      if (Math.abs(lastDecay - p.reverbDecaySec) > 0.05 || lastReverbType !== nextType) {
+      const activeCustomName = getActiveCustomIr()?.name ?? p.customIrName ?? '';
+      const irChanged =
+        nextType === 'custom_ir' && (lastReverbType !== 'custom_ir' || lastCustomIrName !== activeCustomName);
+      if (Math.abs(lastDecay - p.reverbDecaySec) > 0.05 || lastReverbType !== nextType || irChanged) {
         convolver.buffer = createReverbImpulse(targetCtx, p.reverbDecaySec, nextType);
         lastDecay = p.reverbDecaySec;
         lastReverbType = nextType;
+        lastCustomIrName = activeCustomName;
       }
     },
   };

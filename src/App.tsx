@@ -10,20 +10,19 @@ import {
 } from 'lucide-react';
 import {
   AudioEngine,
-  AudioInputDevice,
-  AudioOutputDevice,
+  BackingPitchEngineStatus,
   BackingTrackInfo,
   HarpTrackMeta,
   MeterAndPitchFrame,
   getDefaultBeatPattern,
 } from './audio/AudioEngine';
-import { InputChannelMode } from './audio/recorderWorklet';
 import type { VideoJianpuSubtitle } from './audio/VideoExporter';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
 import { TRANSLATIONS } from './core/i18n';
 import { APP_VERSION } from './core/version';
 import { useRecordingStudio } from './hooks/useRecordingStudio';
+import { useAudioDevicesAndMonitor } from './hooks/useAudioDevicesAndMonitor';
 import {
   DEFAULT_METRONOME_PREFS,
   PracticeRoutinePreset,
@@ -38,35 +37,11 @@ import { TrackListPanel } from './components/TrackListPanel';
 import { PresetPanel } from './components/PresetPanel';
 import { MetronomeBar } from './components/MetronomeBar';
 import { ScrollingTipsTicker } from './components/ScrollingTipsTicker';
-import { exportDiagnosticsReport } from './core/diagnostics';
-import { buildWeakHoleDrillPlan } from './core/weakHoleDrill';
+import { AppModalsLayer } from './components/AppModalsLayer';
 import { LoudnessPresetId } from './core/loudnessNormalizer';
+import { HarpPocketMode } from './core/mixPocket';
+import { snapTimeToBeatGrid } from './core/beatGridAnalyzer';
 import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
-
-const HelpModal = React.lazy(() =>
-  import('./components/HelpAndOnboarding').then((m) => ({ default: m.HelpModal })),
-);
-const OnboardingModal = React.lazy(() =>
-  import('./components/HelpAndOnboarding').then((m) => ({ default: m.OnboardingModal })),
-);
-const CircleOfFifthsModal = React.lazy(() =>
-  import('./components/CircleOfFifthsModal').then((m) => ({ default: m.CircleOfFifthsModal })),
-);
-const PluginManagerModal = React.lazy(() =>
-  import('./components/PluginManagerModal').then((m) => ({ default: m.PluginManagerModal })),
-);
-const AccuracyTrackerModal = React.lazy(() =>
-  import('./components/AccuracyTrackerModal').then((m) => ({ default: m.AccuracyTrackerModal })),
-);
-const PedalConfigModal = React.lazy(() =>
-  import('./components/PedalConfigModal').then((m) => ({ default: m.PedalConfigModal })),
-);
-const ShortcutsModal = React.lazy(() =>
-  import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })),
-);
-const VideoExportModal = React.lazy(() =>
-  import('./components/VideoExportModal').then((m) => ({ default: m.VideoExportModal })),
-);
 import { RecordingExportCard } from './components/RecordingExportCard';
 import type { PluginTabSong } from './core/pluginSystem';
 import {
@@ -78,12 +53,11 @@ import {
 import { usePluginSystem } from './hooks/usePluginSystem';
 import { usePedalController } from './hooks/usePedalController';
 import { loadLocalePreference, useAppPreferences } from './hooks/useAppPreferences';
-import { resolveThemeVideoColors, useProjectAndExport } from './hooks/useProjectAndExport';
+import { useProjectAndExport } from './hooks/useProjectAndExport';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useMetronomeController } from './hooks/useMetronomeController';
 
 const CUSTOM_PRESETS_STORAGE_KEY = 'harpstudio_custom_presets_v1';
-const ONBOARDED_STORAGE_KEY = 'harpstudio_onboarded_v1';
 
 function loadCustomPresets(): DspPreset[] {
   try {
@@ -94,10 +68,6 @@ function loadCustomPresets(): DspPreset[] {
   } catch {
     return [];
   }
-}
-
-function isLikelyBluetoothDevice(label?: string): boolean {
-  return /bluetooth|hands-free|hfp|ag audio|airpods|buds|wh-1000|freebuds|蓝牙/i.test(label ?? '');
 }
 
 export default function App() {
@@ -114,13 +84,6 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = React.useState(false);
   const splitContainerRef = React.useRef<HTMLDivElement | null>(null);
 
-  const [devices, setDevices] = React.useState<AudioInputDevice[]>([]);
-  const [selectedDeviceId, setSelectedDeviceId] = React.useState<string>('');
-  const [outputDevices, setOutputDevices] = React.useState<AudioOutputDevice[]>([]);
-  const [selectedOutputDeviceId, setSelectedOutputDeviceId] = React.useState<string>('');
-  const [micActive, setMicActive] = React.useState(false);
-  const [monitorEnabled, setMonitorEnabled] = React.useState(false);
-  const [monitorFxMode, setMonitorFxMode] = React.useState<'dry' | 'warm' | 'hall'>('hall');
   const [harpType, setHarpType] = React.useState<HarmonicaType>('diatonic10');
   const [harpKey, setHarpKey] = React.useState<HarmonicaKey>('C');
   const [diatonicTuning, setDiatonicTuning] = React.useState<DiatonicTuning>('richter');
@@ -290,6 +253,46 @@ export default function App() {
     setSplitRatio,
   } = useAppPreferences(pluginThemes);
 
+  const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
+  const [isRecording, setIsRecording] = React.useState(false);
+  const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
+  const ensureMicRef = React.useRef<() => Promise<void>>(async () => {});
+
+  const {
+    devices,
+    selectedDeviceId,
+    outputDevices,
+    selectedOutputDeviceId,
+    micActive,
+    monitorEnabled,
+    monitorFxMode,
+    audioBackend,
+    inputChannelMode,
+    setInputChannelMode,
+    wasapiBufferFrames,
+    wasapiStats,
+    handleToggleMic,
+    handleSelectDevice,
+    handleSelectOutputDevice,
+    handleTestAudioOutput,
+    handleToggleMonitor,
+    handleChangeMonitorFxMode,
+    handleChangeAudioBackend,
+    handleChangeWasapiBufferFrames,
+  } = useAudioDevicesAndMonitor({
+    engine,
+    t,
+    isRecording,
+    cancelVideoExportRef,
+    setStatusMsg,
+  });
+
+  React.useEffect(() => {
+    ensureMicRef.current = async () => {
+      if (!micActive) await handleToggleMic();
+    };
+  }, [micActive, handleToggleMic]);
+
   const {
     metroEnabled,
     setMetroEnabled,
@@ -420,9 +423,6 @@ export default function App() {
       setStatusMsg('当前音色所属插件已停用，已自动切换回清亮民谣预设');
     }
   }, [allPresets, presetId, engine]);
-  const [isRecording, setIsRecording] = React.useState(false);
-  const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
-  const ensureMicRef = React.useRef<() => Promise<void>>(async () => {});
   const [loudnessPresetId, setLoudnessPresetId] = React.useState<LoudnessPresetId>(() => {
     try {
       const saved = localStorage.getItem('harpstudio_loudness_preset_v1');
@@ -447,25 +447,26 @@ export default function App() {
       // ignore
     }
   }, [engine, loudnessPresetId]);
-  const [audioBackend, setAudioBackend] = React.useState<'webaudio' | 'wasapi'>('webaudio');
-  const [inputChannelMode, setInputChannelMode] = React.useState<InputChannelMode>(() => {
+  const [harpPocketMode, setHarpPocketMode] = React.useState<HarpPocketMode>(() => {
     try {
-      const saved = localStorage.getItem('harpstudio_input_ch_v1');
-      if (saved === 'ch1' || saved === 'ch2' || saved === 'mix') return saved;
+      const saved = localStorage.getItem('harpstudio_harp_pocket_v1');
+      if (saved === 'off' || saved === 'gentle' || saved === 'solo') return saved;
     } catch {
       // ignore
     }
-    return 'ch1';
+    return 'off';
   });
-  const [wasapiBufferFrames, setWasapiBufferFrames] = React.useState<number>(() => {
+  React.useEffect(() => {
+    engine.setHarpPocketMode(harpPocketMode);
     try {
-      const saved = Number(localStorage.getItem('harpstudio_wasapi_buf_v1'));
-      if ([0, 128, 256, 512].includes(saved)) return saved;
+      localStorage.setItem('harpstudio_harp_pocket_v1', harpPocketMode);
     } catch {
       // ignore
     }
-    return 0;
-  });
+  }, [engine, harpPocketMode]);
+  const [customIrInfo, setCustomIrInfo] = React.useState<{ name: string; durationSec: number } | null>(
+    () => engine.getCustomReverbIrInfo()
+  );
   const [exportFormat, setExportFormat] = React.useState<'wav' | 'flac' | 'mp3' | 'video'>('wav');
   const [showVideoExportModal, setShowVideoExportModal] = React.useState(false);
   const [videoExportConfig, setVideoExportConfig] = React.useState<VideoExportConfig>(() =>
@@ -476,6 +477,12 @@ export default function App() {
   }, [videoExportConfig]);
   const [showRecSettings, setShowRecSettings] = React.useState(false);
   const [vocalCutStrength, setVocalCutStrength] = React.useState(0);
+  const [showBeatGrid, setShowBeatGrid] = React.useState(true);
+  const [snapLoopToBeat, setSnapLoopToBeat] = React.useState(false);
+  const [hqPitchEnabled, setHqPitchEnabled] = React.useState(() => engine.getBackingHqEngineEnabled());
+  const [backingEngineStatus, setBackingEngineStatus] = React.useState<BackingPitchEngineStatus>(() =>
+    engine.getBackingEngineStatus()
+  );
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
   const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
   const [externalFollowTabId, setExternalFollowTabId] = React.useState<string | null>(null);
@@ -567,15 +574,6 @@ export default function App() {
   });
 
   React.useEffect(() => {
-    engine.setInputChannelMode(inputChannelMode);
-    try {
-      localStorage.setItem('harpstudio_input_ch_v1', inputChannelMode);
-    } catch {
-      // ignore
-    }
-  }, [engine, inputChannelMode]);
-
-  React.useEffect(() => {
     engine.registerCustomPresets([...pluginPresets, ...customPresets]);
     try {
       localStorage.setItem(CUSTOM_PRESETS_STORAGE_KEY, JSON.stringify(customPresets));
@@ -583,9 +581,6 @@ export default function App() {
       // ignore
     }
   }, [engine, pluginPresets, customPresets]);
-
-  const isRecordingRef = React.useRef(false);
-  isRecordingRef.current = isRecording;
 
   React.useEffect(() => {
     engine.setOnBeatCallback((beat, meta) => {
@@ -615,38 +610,11 @@ export default function App() {
       setIsPlaying(false);
       setCurrentTimeSec(0);
     });
-    const refreshDeviceLists = (notifyChange = false) => {
-      if (notifyChange && isRecordingRef.current) {
-        return;
-      }
-      void engine.listInputDevices(!notifyChange).then((list) => {
-        setDevices(list);
-        if (list.length > 0 && (!selectedDeviceId || !list.some((d) => d.deviceId === selectedDeviceId))) {
-          setSelectedDeviceId(list[0].deviceId);
-        }
-        void engine.listOutputDevices().then((outs) => {
-          setOutputDevices(outs);
-          if (outs.length > 0 && (!selectedOutputDeviceId || !outs.some((d) => d.deviceId === selectedOutputDeviceId))) {
-            setSelectedOutputDeviceId(outs[0].deviceId);
-          }
-          if (notifyChange) {
-            setStatusMsg('🔌 检测到音频设备变动，已自动刷新输入/输出列表');
-          }
-        });
-      });
-    };
-    refreshDeviceLists(false);
-    const onDeviceChange = () => refreshDeviceLists(true);
-    navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange);
+    engine.setOnBackingEngineStatusChange(setBackingEngineStatus);
     return () => {
-      navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange);
-      cancelVideoExportRef.current?.();
-      engine.setMetronomeConfig({ enabled: false });
-      engine.setOnBeatCallback(null);
-      engine.setOnPlaybackEndedCallback(null);
-      engine.stopMic();
+      engine.setOnBackingEngineStatusChange(null);
     };
-  }, [engine]);
+  }, [engine, pluginManager]);
 
   React.useEffect(() => {
     let rafId = 0;
@@ -678,39 +646,6 @@ export default function App() {
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [engine, pluginManager, micActive, isPlaying, isRecording, loopEnabled, metroAbLockEnabled, metroEnabled, metroBeat1OffsetMs, syncLiveRecordingPeaks]);
-
-  const handleToggleMic = async () => {
-    if (micActive) {
-      engine.stopMic();
-      setMicActive(false);
-      setStatusMsg(t.status.micClosed);
-    } else {
-      try {
-        const inLabel = devices.find((d) => d.deviceId === selectedDeviceId)?.label;
-        await engine.startMic(selectedDeviceId || undefined, inLabel);
-        setMicActive(true);
-        setStatusMsg(t.status.micConnected);
-      } catch (err) {
-        setStatusMsg(`${t.status.micError}${String(err)}`);
-      }
-    }
-  };
-  ensureMicRef.current = async () => {
-    if (!micActive) await handleToggleMic();
-  };
-
-  const handleSelectDevice = async (nextId: string) => {
-    setSelectedDeviceId(nextId);
-    if (micActive) {
-      try {
-        const devName = devices.find((d) => d.deviceId === nextId)?.label ?? t.defaultMic;
-        await engine.startMic(nextId || undefined, devName);
-        setStatusMsg(`${t.status.micSwitched}${devName}`);
-      } catch (err) {
-        setStatusMsg(`${t.status.micSwitchError}${String(err)}`);
-      }
-    }
-  };
 
   const handleImportTrack = async () => {
     const file = await platformAdapter.openAudioFile();
@@ -825,6 +760,41 @@ export default function App() {
       handleSelectPreset(BUILTIN_DSP_PRESETS.bright_folk);
     }
     setStatusMsg(t.status.templateDeleted);
+  };
+
+  const handleImportCustomIr = async () => {
+    const file = await platformAdapter.openAudioFile();
+    if (!file) return;
+    try {
+      const info = await engine.importCustomReverbIr(file.name, file.data);
+      setCustomIrInfo(info);
+      const nextParams: DspPreset = {
+        ...editingParams,
+        reverbType: 'custom_ir',
+        customIrName: info.name,
+        reverbWet: editingParams.reverbWet > 0.02 ? editingParams.reverbWet : 0.22,
+      };
+      setEditingParams(nextParams);
+      engine.applyCustomDspParams(nextParams);
+      setStatusMsg(`✓ 已导入自定义卷积 IR「${info.name}」(${info.durationSec.toFixed(2)}s)`);
+    } catch (err) {
+      setStatusMsg(`导入自定义 IR 失败：${String(err)}`);
+    }
+  };
+
+  const handleClearCustomIr = () => {
+    engine.clearCustomReverbIr();
+    setCustomIrInfo(null);
+    if (editingParams.reverbType === 'custom_ir') {
+      const nextParams: DspPreset = {
+        ...editingParams,
+        reverbType: 'warm_studio',
+        customIrName: undefined,
+      };
+      setEditingParams(nextParams);
+      engine.applyCustomDspParams(nextParams);
+    }
+    setStatusMsg('已清除自定义卷积 IR，切回木质棚录空间');
   };
 
   const handleSmartMasterTrack = (trackId: string) => {
@@ -1020,7 +990,7 @@ export default function App() {
 
   const {
     videoExportProgress,
-    cancelVideoExportRef,
+    cancelVideoExportRef: projectCancelVideoExportRef,
     loudnessReport,
     isCheckingLoudness,
     lastExportLoudnessSummary,
@@ -1059,6 +1029,12 @@ export default function App() {
     setSectionMarkers,
   });
 
+  React.useEffect(() => {
+    cancelVideoExportRef.current = () => {
+      projectCancelVideoExportRef.current?.();
+    };
+  }, [projectCancelVideoExportRef]);
+
   const handleAddSectionMarker = (marker: BackingSectionMarker) => {
     setSectionMarkers((prev) => [...prev, marker].sort((a, b) => a.startSec - b.startSec));
     setStatusMsg(`已标记段落「${marker.label}」(${marker.startSec.toFixed(1)}s–${marker.endSec.toFixed(1)}s)`);
@@ -1076,6 +1052,29 @@ export default function App() {
     setCurrentTimeSec(startSec);
     if (isPlaying) engine.startPlayback(startSec, false);
     setStatusMsg(`已将 A-B 循环吸附到段落「${label}」(${startSec.toFixed(1)}s–${endSec.toFixed(1)}s)`);
+  };
+
+  const handleAlignMetronomeToGrid = () => {
+    const grid = track?.beatGrid;
+    if (!grid) {
+      setStatusMsg('当前伴奏未生成节拍网格，请先导入含节奏的伴奏');
+      return;
+    }
+    const safeTempo = Math.max(0.25, tempoRate);
+    const adjustedBpm = Math.max(40, Math.min(220, Math.round(grid.bpm * safeTempo)));
+    const beat1OffsetMs = Math.round((grid.firstBeatSec / safeTempo) * 1000);
+    setMetroBpm(adjustedBpm);
+    setMetroBeat1OffsetMs(beat1OffsetMs);
+    engine.setMetronomeConfig({ bpm: adjustedBpm });
+    engine.resyncMetronomeBeatOne(beat1OffsetMs);
+    setSyncedTempoBus((prev) => ({
+      bpm: adjustedBpm,
+      isSwing: metroSubdivision === 'swing',
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+    setStatusMsg(
+      `✓ 已按伴奏网格对齐：${adjustedBpm} BPM · 首拍偏移 ${beat1OffsetMs}ms（已同步节拍器与练琴插件）`
+    );
   };
 
   const pluginHostContext: PluginHostContext = {
@@ -1196,42 +1195,13 @@ export default function App() {
         onSelectDevice={handleSelectDevice}
         outputDevices={outputDevices}
         selectedOutputDeviceId={selectedOutputDeviceId}
-        onSelectOutputDevice={(id) => {
-          setSelectedOutputDeviceId(id);
-          const outLabel = outputDevices.find((d) => d.deviceId === id)?.label;
-          void engine.setOutputDevice(id, outLabel).then(({ ok, wasapiFallback }) => {
-            if (wasapiFallback && audioBackend === 'wasapi' && isTauriRuntime()) {
-              setStatusMsg('⚠️ 未在 WASAPI 中匹配到所选输出设备，原生耳返已回退到系统默认输出');
-            } else if (ok && monitorEnabled && isLikelyBluetoothDevice(outLabel)) {
-              setStatusMsg('⚠️ 当前输出为蓝牙设备，耳返可能延迟 120–250ms；建议改用有线耳机');
-            } else {
-              setStatusMsg(ok ? '已切换音频输出设备' : '当前环境不支持切换输出设备，请在系统设置中更改');
-            }
-          });
-        }}
-        onTestAudioOutput={() => {
-          void engine.playTestTone().then(() => {
-            setStatusMsg('已发送测试提示音（若仍无声请检查系统音量合成器是否静音/锁在 1）');
-          });
-        }}
+        onSelectOutputDevice={handleSelectOutputDevice}
+        onTestAudioOutput={handleTestAudioOutput}
         micActive={micActive}
         onToggleMic={handleToggleMic}
         meter={meter}
         monitorEnabled={monitorEnabled}
-        onToggleMonitor={() => {
-          const next = !monitorEnabled;
-          setMonitorEnabled(next);
-          engine.setMonitorEnabled(next);
-          if (next) {
-            const outLabel = outputDevices.find((d) => d.deviceId === selectedOutputDeviceId)?.label;
-            const inLabel = devices.find((d) => d.deviceId === selectedDeviceId)?.label;
-            if (isLikelyBluetoothDevice(outLabel) || isLikelyBluetoothDevice(inLabel)) {
-              setStatusMsg('⚠️ 检测到蓝牙音频设备，无线传输会带来 120–250ms 延迟；建议插有线耳机');
-            } else if (audioBackend === 'wasapi' && isTauriRuntime()) {
-              setStatusMsg('✓ 已开启 WASAPI 原生低延迟耳返直通');
-            }
-          }
-        }}
+        onToggleMonitor={handleToggleMonitor}
         themePref={themePref}
         pluginThemes={pluginThemes}
         onChangeTheme={setThemePref}
@@ -1241,30 +1211,11 @@ export default function App() {
         onOpenPedal={() => setShowPedal(true)}
         midiDeviceCount={midiDevices.length}
         audioBackend={audioBackend}
-        onChangeAudioBackend={(backend) => {
-          setAudioBackend(backend);
-          engine.setAudioBackend(backend);
-          if (micActive) {
-            void engine.startMic(selectedDeviceId || undefined);
-          }
-          setStatusMsg(
-            backend === 'wasapi'
-              ? '✓ 已切换为原生 WASAPI (cpal) 低延迟采集引擎'
-              : '已切换回 WebAudio 实时效果链引擎'
-          );
-        }}
+        onChangeAudioBackend={handleChangeAudioBackend}
         inputChannelMode={inputChannelMode}
         onChangeInputChannelMode={setInputChannelMode}
         wasapiBufferFrames={wasapiBufferFrames}
-        onChangeWasapiBufferFrames={(frames) => {
-          setWasapiBufferFrames(frames);
-          try {
-            localStorage.setItem('harpstudio_wasapi_buf_v1', String(frames));
-          } catch {
-            // ignore
-          }
-          void engine.setWasapiBufferFrames(frames, selectedDeviceId || undefined);
-        }}
+        onChangeWasapiBufferFrames={handleChangeWasapiBufferFrames}
         onOpenHelp={() => setShowHelp(true)}
         focusStage={focusStage}
         onToggleFocusStage={() => {
@@ -1350,13 +1301,35 @@ export default function App() {
             engine.setBackingVocalCut(v);
           }}
           isBackingStereo={engine.isBackingStereo()}
+          hqPitchEnabled={hqPitchEnabled}
+          onToggleHqPitch={(enabled) => {
+            setHqPitchEnabled(enabled);
+            engine.setBackingHqEngineEnabled(enabled);
+            setStatusMsg(
+              enabled
+                ? '✓ 已启用高音质伴奏变调变速引擎（Phase Vocoder）'
+                : '已切换为实时伴奏模式（Worklet）'
+            );
+          }}
+          backingEngineStatus={backingEngineStatus}
+          showBeatGrid={showBeatGrid}
+          onToggleBeatGrid={setShowBeatGrid}
+          snapLoopToBeat={snapLoopToBeat}
+          onToggleSnapLoopToBeat={setSnapLoopToBeat}
+          onAlignMetronomeToGrid={handleAlignMetronomeToGrid}
           onSetLoopA={() => {
-            setLoopA(currentTimeSec);
-            engine.setLoop(loopEnabled, currentTimeSec, loopB);
+            const snapped = snapLoopToBeat
+              ? snapTimeToBeatGrid(currentTimeSec, track?.beatGrid)
+              : currentTimeSec;
+            setLoopA(snapped);
+            engine.setLoop(loopEnabled, snapped, loopB);
           }}
           onSetLoopB={() => {
-            setLoopB(currentTimeSec);
-            engine.setLoop(loopEnabled, loopA, currentTimeSec);
+            const snapped = snapLoopToBeat
+              ? snapTimeToBeatGrid(currentTimeSec, track?.beatGrid)
+              : currentTimeSec;
+            setLoopB(snapped);
+            engine.setLoop(loopEnabled, loopA, snapped);
           }}
           onToggleLoop={() => {
             const next = !loopEnabled;
@@ -1706,6 +1679,9 @@ export default function App() {
             onChangeParams={handleChangeDspParams}
             onSaveCustomPreset={handleSaveCustomPreset}
             onDeleteCustomPreset={handleDeleteCustomPreset}
+            customIrInfo={customIrInfo}
+            onImportCustomIr={() => void handleImportCustomIr()}
+            onClearCustomIr={handleClearCustomIr}
           />
 
           {multitrackRackPluginEnabled && (
@@ -1756,6 +1732,8 @@ export default function App() {
             isCheckingLoudness={isCheckingLoudness}
             onCheckMixLoudness={() => void handleCheckMixLoudness()}
             lastExportLoudnessSummary={lastExportLoudnessSummary}
+            harpPocketMode={harpPocketMode}
+            onChangeHarpPocketMode={setHarpPocketMode}
             isSamplingNoise={isSamplingNoise}
             hasNoiseProfile={hasNoiseProfile}
             onCaptureNoiseProfile={() => void handleCaptureNoiseProfile()}
@@ -1798,12 +1776,7 @@ export default function App() {
               engine.setMonitorVolume(v);
             }}
             monitorFxMode={monitorFxMode}
-            onChangeMonitorFxMode={(mode) => {
-              setMonitorFxMode(mode);
-              if (mode === 'dry') engine.setMonitorFx(false, 0);
-              else if (mode === 'warm') engine.setMonitorFx(true, 0);
-              else engine.setMonitorFx(true, 0.14);
-            }}
+            onChangeMonitorFxMode={handleChangeMonitorFxMode}
             measuredLatencyMs={engine.getMeasuredRoundTripMs()}
             isGainChecking={isGainChecking}
             gainCheckHint={gainCheckHint}
@@ -1826,18 +1799,16 @@ export default function App() {
           {isTauriRuntime() && (
             <button
               type="button"
-              onClick={() => {
-                const next = audioBackend === 'wasapi' ? 'webaudio' : 'wasapi';
-                setAudioBackend(next);
-                engine.setAudioBackend(next);
-                if (micActive) void engine.startMic(selectedDeviceId || undefined);
-                setStatusMsg(
-                  next === 'wasapi'
-                    ? '✓ 已切换为原生 WASAPI (cpal) 低延迟采集引擎'
-                    : '已切换回 WebAudio 实时效果链引擎'
-                );
-              }}
-              title="点击切换音频采集引擎"
+              onClick={() => handleChangeAudioBackend(audioBackend === 'wasapi' ? 'webaudio' : 'wasapi')}
+              title={
+                wasapiStats && audioBackend === 'wasapi'
+                  ? `点击切换音频采集引擎 | 采集 ${wasapiStats.captureSampleRate}Hz · 耳返 ${
+                      wasapiStats.monitorSampleRate > 0 ? `${wasapiStats.monitorSampleRate}Hz` : '待机'
+                    }${wasapiStats.sampleRateMatched ? ' (同频直通)' : ' (重采样)'} · XRun ${
+                      wasapiStats.captureOverruns + wasapiStats.monitorOverruns + wasapiStats.monitorUnderruns
+                    }`
+                  : '点击切换音频采集引擎'
+              }
               className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
                 audioBackend === 'wasapi'
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
@@ -1846,16 +1817,22 @@ export default function App() {
             >
               <Cpu className="h-3 w-3" />
               {audioBackend === 'wasapi' ? 'WASAPI' : 'WebAudio'}
+              {wasapiStats &&
+                audioBackend === 'wasapi' &&
+                wasapiStats.captureOverruns +
+                  wasapiStats.monitorOverruns +
+                  wasapiStats.monitorUnderruns >
+                  0 && (
+                  <span className="ml-0.5 rounded bg-amber-500/25 px-1 text-[9px] font-mono text-amber-300">
+                    XRun {wasapiStats.captureOverruns + wasapiStats.monitorOverruns + wasapiStats.monitorUnderruns}
+                  </span>
+                )}
             </button>
           )}
 
           <button
             type="button"
-            onClick={() => {
-              const next = !monitorEnabled;
-              setMonitorEnabled(next);
-              engine.setMonitorEnabled(next);
-            }}
+            onClick={handleToggleMonitor}
             title={t.monitorTip}
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
               monitorEnabled
@@ -1900,176 +1877,68 @@ export default function App() {
           <ScrollingTipsTicker locale={locale} />
         </div>
       </footer>
-      <React.Suspense fallback={null}>
-        {showOnboarding && (
-          <OnboardingModal
-            locale={locale}
-            onClose={() => {
-              setShowOnboarding(false);
-              try {
-                localStorage.setItem(ONBOARDED_STORAGE_KEY, '1');
-              } catch {
-                // ignore
-              }
-            }}
-          />
-        )}
-
-        {showHelp && (
-          <HelpModal
-            locale={locale}
-            onClose={() => setShowHelp(false)}
-            onReplayTour={() => setShowOnboarding(true)}
-            onExportDiagnostics={async () => {
-              const res = await exportDiagnosticsReport({
-                audioBackend: engine.getAudioBackend(),
-                measuredRoundTripMs: engine.getMeasuredRoundTripMs(),
-                micActive,
-                monitorEnabled,
-                monitorFxMode,
-                harmonicaType: harpType,
-                harmonicaKey: harpKey,
-                locale,
-              });
-              if (res.saved) {
-                setStatusMsg(
-                  locale === 'en'
-                    ? `Diagnostics exported: ${res.filePath ?? 'diagnostics.json'}`
-                    : locale === 'ja'
-                      ? `診断ログを書き出しました: ${res.filePath ?? 'diagnostics.json'}`
-                      : `已导出诊断包：${res.filePath ?? 'diagnostics.json'}`,
-                );
-              }
-            }}
-          />
-        )}
-
-        {showCircleOfFifths && (
-          <CircleOfFifthsModal
-            locale={locale}
-            harpKey={harpKey}
-            onClose={() => setShowCircleOfFifths(false)}
-          />
-        )}
-
-        {showPlugins && (
-          <PluginManagerModal
-            locale={locale}
-            entries={pluginEntries}
-            onTogglePlugin={(id, en) => {
-              pluginManager.setEnabled(id, en);
-              persistUserPlugins();
-            }}
-            onInstallScript={handleInstallPluginScript}
-            onImportJsonPlugin={handleImportJsonPlugin}
-            onExportJsonPlugin={handleExportJsonPlugin}
-            onUninstallPlugin={handleUninstallPlugin}
-            onClose={() => setShowPlugins(false)}
-          />
-        )}
-
-        {showAccuracyDashboard && accuracyTracker && (
-          <AccuracyTrackerModal
-            stats={accuracyTracker.getStats()}
-            history={accuracyTracker.getHistory()}
-            holeStats={accuracyTracker.getAllHoleStats()}
-            todayMetroBars={todayMetroBars}
-            onResetToday={() => {
-              accuracyTracker.reset();
-              setAccuracyDashboardTick((t) => t + 1);
-              setStatusMsg('[准音统计插件] 已重置今日统计');
-            }}
-            onClearHistory={() => {
-              accuracyTracker.clearHistory();
-              setAccuracyDashboardTick((t) => t + 1);
-              setStatusMsg('[准音统计插件] 已清空全部历史打卡与孔位诊断记录');
-            }}
-            onLaunchWeakHoleDrill={() => {
-              const plan = buildWeakHoleDrillPlan({
-                holeStats: accuracyTracker.getAllHoleStats(),
-                harmonicaType: harpType,
-                harpKey,
-                diatonicTuning,
-                chromaticTuning,
-                customHolesC: activePluginTuning?.holesC,
-              });
-              if (!plan) {
-                setStatusMsg('[准音统计插件] 暂无足够孔位偏差样本，吹奏几个音符后再试');
-                return;
-              }
-              setInjectedChromaticTabs([
-                {
-                  id: plan.id,
-                  title: plan.title,
-                  bpm: plan.bpm,
-                  harmonicaType: harpType,
-                  key: plan.songKey,
-                  notation: plan.notation,
-                  author: '准音诊断专项',
-                },
-              ]);
-              setExternalFollowTabId(plan.id);
-              if (uiMode === 'simple') {
-                setUiMode('advanced');
-              }
-              selectStudioDockTab('follow');
-              setShowAccuracyDashboard(false);
-              setStatusMsg(plan.summary);
-            }}
-            onClose={() => setShowAccuracyDashboard(false)}
-          />
-        )}
-
-        {showPedal && (
-          <PedalConfigModal
-            open={showPedal}
-            onClose={() => setShowPedal(false)}
-            bindings={pedalBindings}
-            learningAction={learningPedalAction}
-            onStartLearn={setLearningPedalAction}
-            onChangeBindings={updatePedalBindings}
-            midiSupported={midiSupported}
-            midiDevices={midiDevices}
-          />
-        )}
-
-        {showShortcuts && (
-          <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} uiMode={uiMode} />
-        )}
-
-        {showVideoExportModal && (
-          <VideoExportModal
-            open={showVideoExportModal}
-            onClose={() => setShowVideoExportModal(false)}
-            config={videoExportConfig}
-            onChangeConfig={setVideoExportConfig}
-            onStartExport={() => {
-              setShowVideoExportModal(false);
-              void handleExportVideo(videoExportConfig);
-            }}
-            harmonicaType={harpType}
-            harmonicaKey={harpKey}
-            diatonicTuning={diatonicTuning}
-            chromaticTuning={chromaticTuning}
-            customHolesC={activePluginTuning?.holesC}
-            title={
-              track ? track.name.replace(/\.[^.]+$/, '') : tracks[0]?.name || 'HarpStudio_Cover'
-            }
-            subtitle={`${harpKey} · ${t.harpTypes[harpType]}`}
-            versionText={APP_VERSION}
-            themeColors={resolveThemeVideoColors(themePref, pluginThemes)}
-            labels={
-              locale === 'en'
-                ? { playingText: '♪ Playing...', holePrefix: 'Hole' }
-                : locale === 'ja'
-                  ? { playingText: '♪ 演奏中...', holePrefix: '穴' }
-                  : { playingText: '♪ 吹奏中...', holePrefix: '孔' }
-            }
-            jianpuSubtitle={videoJianpuSubtitleRef.current}
-            isExporting={videoExportProgress !== null}
-          />
-        )}
-      </React.Suspense>
+      <AppModalsLayer
+        engine={engine}
+        locale={locale}
+        t={t}
+        uiMode={uiMode}
+        setUiMode={setUiMode}
+        themePref={themePref}
+        pluginThemes={pluginThemes}
+        harpType={harpType}
+        harpKey={harpKey}
+        diatonicTuning={diatonicTuning}
+        chromaticTuning={chromaticTuning}
+        activePluginTuningHolesC={activePluginTuning?.holesC}
+        micActive={micActive}
+        monitorEnabled={monitorEnabled}
+        monitorFxMode={monitorFxMode}
+        showOnboarding={showOnboarding}
+        setShowOnboarding={setShowOnboarding}
+        showHelp={showHelp}
+        setShowHelp={setShowHelp}
+        showCircleOfFifths={showCircleOfFifths}
+        setShowCircleOfFifths={setShowCircleOfFifths}
+        showPlugins={showPlugins}
+        setShowPlugins={setShowPlugins}
+        pluginEntries={pluginEntries}
+        onTogglePlugin={(id, en) => {
+          pluginManager.setEnabled(id, en);
+          persistUserPlugins();
+        }}
+        onInstallPluginScript={handleInstallPluginScript}
+        onImportJsonPlugin={handleImportJsonPlugin}
+        onExportJsonPlugin={handleExportJsonPlugin}
+        onUninstallPlugin={handleUninstallPlugin}
+        showAccuracyDashboard={showAccuracyDashboard}
+        setShowAccuracyDashboard={setShowAccuracyDashboard}
+        accuracyTracker={accuracyTracker}
+        todayMetroBars={todayMetroBars}
+        bumpAccuracyDashboardTick={() => setAccuracyDashboardTick((v) => v + 1)}
+        setInjectedChromaticTabs={setInjectedChromaticTabs}
+        setExternalFollowTabId={setExternalFollowTabId}
+        selectStudioDockTab={selectStudioDockTab}
+        showPedal={showPedal}
+        setShowPedal={setShowPedal}
+        pedalBindings={pedalBindings}
+        learningPedalAction={learningPedalAction}
+        setLearningPedalAction={setLearningPedalAction}
+        updatePedalBindings={updatePedalBindings}
+        midiSupported={midiSupported}
+        midiDevices={midiDevices}
+        showShortcuts={showShortcuts}
+        setShowShortcuts={setShowShortcuts}
+        showVideoExportModal={showVideoExportModal}
+        setShowVideoExportModal={setShowVideoExportModal}
+        videoExportConfig={videoExportConfig}
+        setVideoExportConfig={setVideoExportConfig}
+        handleExportVideo={handleExportVideo}
+        track={track}
+        tracks={tracks}
+        jianpuSubtitle={videoJianpuSubtitleRef.current}
+        videoExportProgress={videoExportProgress}
+        setStatusMsg={setStatusMsg}
+      />
 
       {toastVisible && (
         <div className="hs-fade-in fixed bottom-11 right-5 z-40 flex max-w-sm items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#141821]/95 px-4 py-2 text-xs text-slate-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.75)] backdrop-blur-md">

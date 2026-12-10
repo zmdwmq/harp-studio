@@ -1,4 +1,9 @@
 import { DspPreset, DspPresetId } from '../core/dspPresets';
+import {
+  HarpPocketMode,
+  applyHarpPocketToBacking,
+  buildHarpSidechainGuide,
+} from '../core/mixPocket';
 import { NoiseGateProcessor } from '../core/noiseGate';
 import { createDspChain } from './DspChain';
 import { createPitchShifterNode, ensurePitchShifterWorklet } from './pitchShifterWorklet';
@@ -16,12 +21,14 @@ export interface OfflineMixTrackInput {
 export interface OfflineMixParams {
   onlyTracks: boolean;
   backingBuffer: AudioBuffer | null;
+  backingPreProcessed?: boolean;
   backingVolume: number;
   tempoRate: number;
   pitchSemitones: number;
   audibleTracks: OfflineMixTrackInput[];
   resolvePreset: (id: DspPresetId) => DspPreset;
   noiseGate?: { enabled: boolean; thresholdDb: number };
+  harpPocketMode?: HarpPocketMode;
 }
 
 /** 非破坏性噪声门处理：返回经过噪声门处理的 AudioBuffer 副本（不修改原干声） */
@@ -72,18 +79,84 @@ export async function renderOfflineMix(params: OfflineMixParams): Promise<AudioB
   const {
     onlyTracks,
     backingBuffer,
+    backingPreProcessed = false,
     backingVolume,
     tempoRate,
     pitchSemitones,
     audibleTracks,
     resolvePreset,
+    harpPocketMode = 'off',
   } = params;
 
   if (onlyTracks && audibleTracks.length === 0) return null;
   if (!onlyTracks && audibleTracks.length === 0 && !backingBuffer) return null;
 
   const sampleRate = audibleTracks[0]?.buffer.sampleRate ?? backingBuffer?.sampleRate ?? 48000;
-  const backingDur = !onlyTracks && backingBuffer ? backingBuffer.duration / tempoRate : 0;
+  let effectiveBacking = backingBuffer;
+  let effectivePreProcessed = backingPreProcessed;
+
+  // 若开启「口琴中频让位」且同时有伴奏与可听口琴轨，先确保伴奏已完成变调变速对齐，再执行侧链中频让位
+  if (!onlyTracks && effectiveBacking && audibleTracks.length > 0 && harpPocketMode !== 'off') {
+    const needsRealTimeStretch =
+      !effectivePreProcessed &&
+      (Math.abs(tempoRate - 1) > 0.002 || Math.abs(pitchSemitones) > 0.01);
+    if (needsRealTimeStretch) {
+      const stretchDur = Math.max(0.5, effectiveBacking.duration / Math.max(0.25, tempoRate));
+      const stretchFrames = Math.ceil(stretchDur * effectiveBacking.sampleRate);
+      const stretchOffline = new OfflineAudioContext(
+        Math.min(2, effectiveBacking.numberOfChannels),
+        stretchFrames,
+        effectiveBacking.sampleRate
+      );
+      await ensurePitchShifterWorklet(stretchOffline);
+      const sSrc = stretchOffline.createBufferSource();
+      sSrc.buffer = effectiveBacking;
+      sSrc.playbackRate.value = tempoRate;
+      const pNode = createPitchShifterNode(stretchOffline, tempoRate, pitchSemitones);
+      if (pNode) {
+        sSrc.detune.value = 0;
+        sSrc.connect(pNode);
+        pNode.connect(stretchOffline.destination);
+      } else {
+        sSrc.detune.value = pitchSemitones * 100;
+        sSrc.connect(stretchOffline.destination);
+      }
+      sSrc.start(0);
+      effectiveBacking = await stretchOffline.startRendering();
+      effectivePreProcessed = true;
+    }
+
+    const bSr = effectiveBacking.sampleRate;
+    const bChCount = Math.min(2, effectiveBacking.numberOfChannels);
+    const bChannels: Float32Array[] = [];
+    for (let c = 0; c < bChCount; c++) {
+      bChannels.push(effectiveBacking.getChannelData(c));
+    }
+    const harpGuide = buildHarpSidechainGuide(
+      audibleTracks.map((t) => ({
+        samples: t.buffer.getChannelData(0),
+        sampleRate: t.buffer.sampleRate,
+        offsetMs: t.offsetMs ?? 0,
+        volume: t.volume,
+      })),
+      effectiveBacking.length,
+      bSr
+    );
+    const pocketed = applyHarpPocketToBacking(bChannels, harpGuide, bSr, harpPocketMode);
+    const pocketCtx = new OfflineAudioContext(bChCount, effectiveBacking.length, bSr);
+    const pocketBuf = pocketCtx.createBuffer(bChCount, effectiveBacking.length, bSr);
+    for (let c = 0; c < bChCount; c++) {
+      pocketBuf.copyToChannel(new Float32Array(pocketed[c]), c);
+    }
+    effectiveBacking = pocketBuf;
+  }
+
+  const backingDur =
+    !onlyTracks && effectiveBacking
+      ? effectivePreProcessed
+        ? effectiveBacking.duration
+        : effectiveBacking.duration / tempoRate
+      : 0;
   const maxTrackDur = audibleTracks.reduce(
     (m, t) => Math.max(m, Math.max(0, t.buffer.duration + (t.offsetMs ?? 0) / 1000)),
     0
@@ -92,22 +165,30 @@ export async function renderOfflineMix(params: OfflineMixParams): Promise<AudioB
   const totalFrames = Math.ceil(totalDur * sampleRate);
 
   const offline = new OfflineAudioContext(2, totalFrames, sampleRate);
-  await ensurePitchShifterWorklet(offline);
+  if (!effectivePreProcessed) {
+    await ensurePitchShifterWorklet(offline);
+  }
 
-  if (!onlyTracks && backingBuffer) {
+  if (!onlyTracks && effectiveBacking) {
     const bSrc = offline.createBufferSource();
-    bSrc.buffer = backingBuffer;
-    bSrc.playbackRate.value = tempoRate;
+    bSrc.buffer = effectiveBacking;
     const bGain = offline.createGain();
     bGain.gain.value = backingVolume;
-    const pitchNode = createPitchShifterNode(offline, tempoRate, pitchSemitones);
-    if (pitchNode) {
+    if (effectivePreProcessed) {
+      bSrc.playbackRate.value = 1.0;
       bSrc.detune.value = 0;
-      bSrc.connect(pitchNode);
-      pitchNode.connect(bGain);
-    } else {
-      bSrc.detune.value = pitchSemitones * 100;
       bSrc.connect(bGain);
+    } else {
+      bSrc.playbackRate.value = tempoRate;
+      const pitchNode = createPitchShifterNode(offline, tempoRate, pitchSemitones);
+      if (pitchNode) {
+        bSrc.detune.value = 0;
+        bSrc.connect(pitchNode);
+        pitchNode.connect(bGain);
+      } else {
+        bSrc.detune.value = pitchSemitones * 100;
+        bSrc.connect(bGain);
+      }
     }
     bGain.connect(offline.destination);
     bSrc.start(0);

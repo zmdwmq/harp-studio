@@ -1,18 +1,22 @@
 mod audio;
 mod dsp;
 
-use audio::engine::{AudioDeviceEntry, NativeMeterFrame, RecordedPcmPayload, WasapiEngine};
+use audio::engine::{
+    AudioDeviceEntry, NativeMeterFrame, RecordedPcmPayload, WasapiEngine, WasapiStatsSnapshot,
+};
 use dsp::denoise::{
     apply_spectral_noise_reduction, estimate_noise_profile, estimate_noise_profile_auto,
 };
 use dsp::flac_enc::encode_flac;
 use dsp::loudness::{normalize_audio_channels_to_lufs, LoudnessNormalizeResult};
 use dsp::pitch_yin::{detect_pitch_yin, YinResult};
+use dsp::time_stretch::process_backing_pitch_tempo;
 use serde::Serialize;
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
@@ -100,6 +104,7 @@ struct NativeDiagnosticsSnapshot {
     log_dir: String,
     wasapi_inputs: Vec<AudioDeviceEntry>,
     wasapi_outputs: Vec<AudioDeviceEntry>,
+    wasapi_stats: WasapiStatsSnapshot,
     recent_logs: Vec<String>,
     last_panic: Option<String>,
 }
@@ -373,6 +378,89 @@ fn dsp_encode_flac(channels: Vec<Vec<f32>>, sample_rate: usize) -> Result<Vec<u8
     encode_flac(&channels, sample_rate)
 }
 
+static LATEST_STRETCH_JOB_ID: AtomicU32 = AtomicU32::new(0);
+const MAX_STRETCH_IPC_BYTES: usize = 256 * 1024 * 1024;
+
+#[tauri::command]
+async fn dsp_process_backing_pitch_tempo(
+    request: tauri::ipc::Request<'_>,
+) -> Result<tauri::ipc::Response, String> {
+    let bytes = match request.body() {
+        tauri::ipc::InvokeBody::Raw(raw) => raw.clone(),
+        tauri::ipc::InvokeBody::Json(_) => {
+            return Err("Expected binary raw payload for dsp_process_backing_pitch_tempo".to_string());
+        }
+    };
+    if bytes.len() < 24 || bytes.len() > MAX_STRETCH_IPC_BYTES {
+        return Err(format!("Invalid stretch payload size: {}", bytes.len()));
+    }
+    let ch_count = u32::from_le_bytes(bytes[0..4].try_into().map_err(|_| "bad header")?) as usize;
+    let frames = u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| "bad header")?) as usize;
+    let _sample_rate = u32::from_le_bytes(bytes[8..12].try_into().map_err(|_| "bad header")?);
+    let tempo_rate = f32::from_le_bytes(bytes[12..16].try_into().map_err(|_| "bad header")?);
+    let pitch_semitones = f32::from_le_bytes(bytes[16..20].try_into().map_err(|_| "bad header")?);
+    let job_id = u32::from_le_bytes(bytes[20..24].try_into().map_err(|_| "bad header")?);
+
+    if !(1..=2).contains(&ch_count) || frames == 0 {
+        return Err("Invalid channel count or frame length".to_string());
+    }
+    let expected_bytes = 24usize
+        .checked_add(
+            ch_count
+                .checked_mul(frames)
+                .and_then(|n| n.checked_mul(4))
+                .ok_or_else(|| "Payload dimension overflow".to_string())?,
+        )
+        .ok_or_else(|| "Payload size overflow".to_string())?;
+    if bytes.len() != expected_bytes {
+        return Err(format!(
+            "Stretch payload mismatch: got {}, expected {}",
+            bytes.len(),
+            expected_bytes
+        ));
+    }
+
+    LATEST_STRETCH_JOB_ID.store(job_id, Ordering::SeqCst);
+
+    let mut channels = Vec::with_capacity(ch_count);
+    let mut offset = 24usize;
+    for _ in 0..ch_count {
+        let mut ch = Vec::with_capacity(frames);
+        for _ in 0..frames {
+            let v = f32::from_le_bytes([
+                bytes[offset],
+                bytes[offset + 1],
+                bytes[offset + 2],
+                bytes[offset + 3],
+            ]);
+            ch.push(v);
+            offset += 4;
+        }
+        channels.push(ch);
+    }
+
+    let processed = tauri::async_runtime::spawn_blocking(move || {
+        process_backing_pitch_tempo(&channels, tempo_rate, pitch_semitones, &|| {
+            LATEST_STRETCH_JOB_ID.load(Ordering::Relaxed) != job_id
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let out_ch = processed.len();
+    let out_frames = processed.first().map(|c| c.len()).unwrap_or(0);
+    let mut out_bytes = Vec::with_capacity(12 + out_ch * out_frames * 4);
+    out_bytes.extend_from_slice(&(out_ch as u32).to_le_bytes());
+    out_bytes.extend_from_slice(&(out_frames as u32).to_le_bytes());
+    out_bytes.extend_from_slice(&job_id.to_le_bytes());
+    for ch in processed {
+        for sample in ch {
+            out_bytes.extend_from_slice(&sample.to_le_bytes());
+        }
+    }
+    Ok(tauri::ipc::Response::new(out_bytes))
+}
+
 #[tauri::command]
 fn audio_list_input_devices(
     engine: State<'_, WasapiEngine>,
@@ -465,6 +553,11 @@ fn audio_set_monitor_fx(
     engine.set_monitor_fx(eq_enabled, reverb_mix);
 }
 
+#[tauri::command]
+fn audio_get_stats(engine: State<'_, WasapiEngine>) -> WasapiStatsSnapshot {
+    engine.get_stats()
+}
+
 #[cfg(target_os = "windows")]
 fn run_windows_ocr(png_bytes: &[u8]) -> Result<String, String> {
     use windows::core::{Interface, HSTRING};
@@ -554,6 +647,7 @@ fn collect_diagnostics(
         log_dir: path_to_string(&dir),
         wasapi_inputs: inputs,
         wasapi_outputs: outputs,
+        wasapi_stats: engine.get_stats(),
         recent_logs,
         last_panic,
     })
@@ -624,6 +718,7 @@ pub fn run() {
             dsp_denoise_channel,
             dsp_normalize_lufs,
             dsp_encode_flac,
+            dsp_process_backing_pitch_tempo,
             audio_list_input_devices,
             audio_list_output_devices,
             audio_start_capture,
@@ -639,6 +734,7 @@ pub fn run() {
             audio_set_monitor_volume,
             audio_set_monitor_output_device,
             audio_set_monitor_fx,
+            audio_get_stats,
             ocr_header_meta,
             app_log_event,
             collect_diagnostics,

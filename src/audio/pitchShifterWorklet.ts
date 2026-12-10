@@ -1,5 +1,6 @@
 /**
  * 立体声颗粒移调 AudioWorklet（支持实时 AudioContext 与离线 OfflineAudioContext）
+ * 升级为 4-Grain Hann 窗重叠 + 4 点 Catmull-Rom 三次插值，降低实时试听颗粒感。
  * 将移调（pitchFactor）与变速（playbackRate）彻底解耦：
  * - playbackRate = tempoRate
  * - pitchFactor = 2^(semitones/12) / tempoRate
@@ -23,13 +24,28 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
     this.phase = 0;
   }
 
-  readInterpolated(buf, idx) {
+  readCatmullRom(buf, idx) {
     const size = this.bufSize;
-    let i0 = Math.floor(idx);
-    const frac = idx - i0;
-    i0 = ((i0 % size) + size) % size;
-    const i1 = (i0 + 1) % size;
-    return buf[i0] * (1 - frac) + buf[i1] * frac;
+    const i1Base = Math.floor(idx);
+    const t = idx - i1Base;
+    const i1 = ((i1Base % size) + size) % size;
+    const i0 = (i1 - 1 + size) % size;
+    const i2 = (i1 + 1) % size;
+    const i3 = (i1 + 2) % size;
+
+    const p0 = buf[i0];
+    const p1 = buf[i1];
+    const p2 = buf[i2];
+    const p3 = buf[i3];
+
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return 0.5 * (
+      (2 * p1) +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+    );
   }
 
   process(inputs, outputs, parameters) {
@@ -58,8 +74,8 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
     }
 
     const win = this.windowSize;
-    // 相位步进速率：当 factor > 1（升调），读指针相对写指针加速追赶
     const phaseStep = (1 - factor) / win;
+    const twoPi = 2 * Math.PI;
 
     for (let i = 0; i < frameCount; i++) {
       for (let ch = 0; ch < numChannels; ch++) {
@@ -67,21 +83,29 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
         this.buffers[ch][this.writeIdx] = src[i];
       }
 
-      const p1 = this.phase;
-      const p2 = (this.phase + 0.5) % 1.0;
+      const p0 = this.phase;
+      const p1 = (p0 + 0.25) % 1.0;
+      const p2 = (p0 + 0.5) % 1.0;
+      const p3 = (p0 + 0.75) % 1.0;
 
-      // 三角交叉淡化窗（能量恒定）
-      const w1 = 1 - Math.abs(2 * p1 - 1);
-      const w2 = 1 - Math.abs(2 * p2 - 1);
+      // 4-Grain Hann 窗：四路叠加总权重恒为 2.0，末尾乘 0.5 归一化
+      const w0 = 0.5 * (1 - Math.cos(twoPi * p0));
+      const w1 = 0.5 * (1 - Math.cos(twoPi * p1));
+      const w2 = 0.5 * (1 - Math.cos(twoPi * p2));
+      const w3 = 0.5 * (1 - Math.cos(twoPi * p3));
 
-      const delay1 = p1 * win + 32;
-      const delay2 = p2 * win + 32;
+      const d0 = p0 * win + 32;
+      const d1 = p1 * win + 32;
+      const d2 = p2 * win + 32;
+      const d3 = p3 * win + 32;
 
       for (let ch = 0; ch < output.length; ch++) {
         const buf = this.buffers[Math.min(ch, 1)];
-        const s1 = this.readInterpolated(buf, this.writeIdx - delay1);
-        const s2 = this.readInterpolated(buf, this.writeIdx - delay2);
-        output[ch][i] = s1 * w1 + s2 * w2;
+        const s0 = this.readCatmullRom(buf, this.writeIdx - d0);
+        const s1 = this.readCatmullRom(buf, this.writeIdx - d1);
+        const s2 = this.readCatmullRom(buf, this.writeIdx - d2);
+        const s3 = this.readCatmullRom(buf, this.writeIdx - d3);
+        output[ch][i] = (s0 * w0 + s1 * w1 + s2 * w2 + s3 * w3) * 0.5;
       }
 
       this.writeIdx = (this.writeIdx + 1) % this.bufSize;

@@ -97,6 +97,71 @@ export async function dspEncodeFlacRust(
   return new Uint8Array(bytes);
 }
 
+export async function dspProcessBackingPitchTempoRust(
+  channels: Float32Array[],
+  sampleRate: number,
+  tempoRate: number,
+  pitchSemitones: number,
+  jobId: number
+): Promise<Float32Array[] | null> {
+  if (!isTauriRuntime() || channels.length === 0) return null;
+  const chCount = Math.min(2, channels.length);
+  const frames = channels[0].length;
+  if (frames === 0) return channels.slice(0, chCount);
+
+  const reqBuf = new ArrayBuffer(24 + chCount * frames * 4);
+  const view = new DataView(reqBuf);
+  view.setUint32(0, chCount, true);
+  view.setUint32(4, frames, true);
+  view.setUint32(8, Math.max(8000, Math.round(sampleRate)), true);
+  view.setFloat32(12, tempoRate, true);
+  view.setFloat32(16, pitchSemitones, true);
+  view.setUint32(20, jobId >>> 0, true);
+
+  let byteOffset = 24;
+  for (let c = 0; c < chCount; c++) {
+    const src = channels[c];
+    const dst = new Float32Array(reqBuf, byteOffset, frames);
+    dst.set(src.length === frames ? src : src.subarray(0, frames));
+    byteOffset += frames * 4;
+  }
+
+  try {
+    const respBuf = await invoke<ArrayBuffer>(
+      'dsp_process_backing_pitch_tempo',
+      new Uint8Array(reqBuf)
+    );
+    if (!(respBuf instanceof ArrayBuffer) || respBuf.byteLength < 12) {
+      throw new Error('Invalid stretch response buffer');
+    }
+    const respView = new DataView(respBuf);
+    const outCh = respView.getUint32(0, true);
+    const outFrames = respView.getUint32(4, true);
+    const respJobId = respView.getUint32(8, true);
+    if (respJobId !== (jobId >>> 0)) {
+      return null;
+    }
+    const expectedLen = 12 + outCh * outFrames * 4;
+    if (respBuf.byteLength < expectedLen || outCh === 0) {
+      throw new Error('Truncated stretch response buffer');
+    }
+    const outChannels: Float32Array[] = [];
+    let readOffset = 12;
+    for (let c = 0; c < outCh; c++) {
+      const slice = new Float32Array(respBuf, readOffset, outFrames);
+      outChannels.push(new Float32Array(slice));
+      readOffset += outFrames * 4;
+    }
+    return outChannels;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('CANCELED')) {
+      return null;
+    }
+    throw err;
+  }
+}
+
 export async function wasapiListInputDevices(): Promise<WasapiDeviceEntry[]> {
   if (!isTauriRuntime()) return [];
   return invoke<WasapiDeviceEntry[]>('audio_list_input_devices');
@@ -174,6 +239,25 @@ export async function wasapiSetMonitorFx(eqEnabled: boolean, reverbMix: number):
   await invoke<void>('audio_set_monitor_fx', { eqEnabled, reverbMix });
 }
 
+export interface WasapiStatsSnapshot {
+  captureSampleRate: number;
+  monitorSampleRate: number;
+  sampleRateMatched: boolean;
+  requestedBufferFrames: number;
+  captureOverruns: number;
+  monitorOverruns: number;
+  monitorUnderruns: number;
+}
+
+export async function wasapiGetStats(): Promise<WasapiStatsSnapshot | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invoke<WasapiStatsSnapshot>('audio_get_stats');
+  } catch {
+    return null;
+  }
+}
+
 export interface NativeDiagnosticsSnapshot {
   appVersion: string;
   os: string;
@@ -181,6 +265,7 @@ export interface NativeDiagnosticsSnapshot {
   logDir: string;
   wasapiInputs: WasapiDeviceEntry[];
   wasapiOutputs: WasapiDeviceEntry[];
+  wasapiStats?: WasapiStatsSnapshot;
   recentLogs: string[];
   lastPanic: string | null;
 }

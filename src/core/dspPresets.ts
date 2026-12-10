@@ -4,7 +4,82 @@
 
 export type BuiltInPresetId = 'dry' | 'bright_folk' | 'warm_chromatic' | 'chicago_blues';
 export type DspPresetId = BuiltInPresetId | (string & {});
-export type ReverbType = 'plate' | 'hall' | 'spring';
+export type ReverbType =
+  | 'plate'
+  | 'hall'
+  | 'spring'
+  | 'warm_studio'
+  | 'concert_hall'
+  | 'intimate_club'
+  | 'vintage_amp_cab'
+  | 'custom_ir';
+
+export interface ReverbSpaceOption {
+  id: ReverbType;
+  label: string;
+  shortBadge: string;
+  category: 'acoustic' | 'classic';
+  description: string;
+}
+
+export const REVERB_SPACE_OPTIONS: ReverbSpaceOption[] = [
+  {
+    id: 'warm_studio',
+    label: '木质棚录',
+    shortBadge: 'STUDIO',
+    category: 'acoustic',
+    description: '密集木质早期反射 + 温暖中低频阻尼，适合日常独奏与流行翻奏',
+  },
+  {
+    id: 'concert_hall',
+    label: '大音乐厅',
+    shortBadge: 'HALL',
+    category: 'acoustic',
+    description: '宽声场早期反射 + 柔和预包络与空气感长尾，适合半音阶抒情',
+  },
+  {
+    id: 'intimate_club',
+    label: '爵士酒馆',
+    shortBadge: 'CLUB',
+    category: 'acoustic',
+    description: '紧凑近场木质共鸣短尾，保留口琴贴脸质感',
+  },
+  {
+    id: 'vintage_amp_cab',
+    label: '音箱箱体',
+    shortBadge: 'AMP CAB',
+    category: 'acoustic',
+    description: '电子管吉他音箱纸盆谐振 + 短弹簧余韵，适合芝加哥布鲁斯',
+  },
+  {
+    id: 'custom_ir',
+    label: '自定义 IR',
+    shortBadge: 'CUSTOM',
+    category: 'acoustic',
+    description: '使用用户导入的本地 .wav 声学脉冲响应',
+  },
+  {
+    id: 'plate',
+    label: '板式 Plate',
+    shortBadge: 'PLATE',
+    category: 'classic',
+    description: '经典致密金属板式混响',
+  },
+  {
+    id: 'hall',
+    label: '厅堂 Hall',
+    shortBadge: 'HALL',
+    category: 'classic',
+    description: '经典算法厅堂混响',
+  },
+  {
+    id: 'spring',
+    label: '弹簧 Spring',
+    shortBadge: 'SPRING',
+    category: 'classic',
+    description: '经典复古弹簧混响',
+  },
+];
 
 export interface DspPreset {
   id: DspPresetId;
@@ -23,6 +98,7 @@ export interface DspPreset {
   reverbWet: number; // 0 ~ 1
   reverbDecaySec: number;
   reverbType?: ReverbType;
+  customIrName?: string;
   preDelayMs?: number;
   delayMs: number;
   delayFeedback: number;
@@ -62,7 +138,7 @@ export const BUILTIN_DSP_PRESETS: Record<BuiltInPresetId, DspPreset> = {
     overdriveAmount: 0,
     reverbWet: 0.18,
     reverbDecaySec: 1.4,
-    reverbType: 'plate',
+    reverbType: 'warm_studio',
     preDelayMs: 16,
     delayMs: 0,
     delayFeedback: 0,
@@ -82,7 +158,7 @@ export const BUILTIN_DSP_PRESETS: Record<BuiltInPresetId, DspPreset> = {
     overdriveAmount: 0,
     reverbWet: 0.24,
     reverbDecaySec: 1.8,
-    reverbType: 'hall',
+    reverbType: 'concert_hall',
     preDelayMs: 24,
     delayMs: 0,
     delayFeedback: 0,
@@ -102,7 +178,7 @@ export const BUILTIN_DSP_PRESETS: Record<BuiltInPresetId, DspPreset> = {
     overdriveAmount: 0.65,
     reverbWet: 0.14,
     reverbDecaySec: 1.1,
-    reverbType: 'spring',
+    reverbType: 'vintage_amp_cab',
     preDelayMs: 20,
     delayMs: 95,
     delayFeedback: 0.16,

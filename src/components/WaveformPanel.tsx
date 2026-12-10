@@ -14,7 +14,8 @@ import {
   ChevronUp,
   Minimize2,
 } from 'lucide-react';
-import { BackingTrackInfo } from '../audio/AudioEngine';
+import { BackingPitchEngineStatus, BackingTrackInfo } from '../audio/AudioEngine';
+import { isTauriRuntime } from '../adapters/platformAdapter';
 import { BackingSectionMarker } from '../core/projectSerializer';
 import {
   HARMONICA_POSITIONS,
@@ -62,6 +63,14 @@ interface WaveformPanelProps {
   vocalCutStrength?: number;
   onVocalCutChange?: (strength: number) => void;
   isBackingStereo?: boolean;
+  hqPitchEnabled?: boolean;
+  onToggleHqPitch?: (enabled: boolean) => void;
+  backingEngineStatus?: BackingPitchEngineStatus;
+  showBeatGrid?: boolean;
+  onToggleBeatGrid?: (v: boolean) => void;
+  snapLoopToBeat?: boolean;
+  onToggleSnapLoopToBeat?: (v: boolean) => void;
+  onAlignMetronomeToGrid?: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -105,6 +114,14 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   vocalCutStrength = 0,
   onVocalCutChange,
   isBackingStereo = true,
+  hqPitchEnabled = true,
+  onToggleHqPitch,
+  backingEngineStatus = 'idle',
+  showBeatGrid = true,
+  onToggleBeatGrid,
+  snapLoopToBeat = false,
+  onToggleSnapLoopToBeat,
+  onAlignMetronomeToGrid,
 }) => {
   const [songKeyIdx, setSongKeyIdx] = React.useState(0);
   const [harpPosition, setHarpPosition] = React.useState<number>(1);
@@ -176,6 +193,32 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
     g.lineTo(w, midY);
     g.stroke();
 
+    // 伴奏拍点与小节线网格
+    if (showBeatGrid && track.beatGrid && track.durationSec > 0) {
+      g.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      g.lineWidth = 1;
+      for (const bt of track.beatGrid.beatTimesSec) {
+        const x = (bt / track.durationSec) * w;
+        if (x >= 0 && x <= w) {
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x, h);
+          g.stroke();
+        }
+      }
+      g.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+      g.lineWidth = 1.25;
+      for (const barT of track.beatGrid.barTimesSec) {
+        const x = (barT / track.durationSec) * w;
+        if (x >= 0 && x <= w) {
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x, h);
+          g.stroke();
+        }
+      }
+    }
+
     const drawEnvelope = (clipWidth: number, fill: string | CanvasGradient, stroke: string) => {
       g.save();
       g.beginPath();
@@ -215,7 +258,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       grad.addColorStop(1, 'rgba(56, 189, 248, 0.72)');
       drawEnvelope(progW, grad, 'rgba(125, 211, 252, 0.9)');
     }
-  }, [track, progressPct]);
+  }, [track, progressPct, showBeatGrid]);
 
   if (focusStage) {
     return (
@@ -584,6 +627,122 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               <span>调性换算</span>
             </button>
           </div>
+
+          {track?.beatGrid && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-sky-300">节拍网格 (Beat Grid):</span>
+                <span className="font-mono text-slate-300">
+                  ~{track.beatGrid.bpm.toFixed(1)} BPM · 首拍 {track.beatGrid.firstBeatSec.toFixed(2)}s
+                </span>
+                <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-mono text-sky-300">
+                  置信 {Math.round(track.beatGrid.confidence * 100)}%
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onToggleBeatGrid && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleBeatGrid(!showBeatGrid)}
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                      showBeatGrid
+                        ? 'border-sky-500/50 bg-sky-500/20 text-sky-300'
+                        : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    拍点网格
+                  </button>
+                )}
+                {onToggleSnapLoopToBeat && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleSnapLoopToBeat(!snapLoopToBeat)}
+                    title="开启后设 A / 设 B 自动吸附至最近伴奏拍点"
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                      snapLoopToBeat
+                        ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                        : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    AB 按拍吸附
+                  </button>
+                )}
+                {onAlignMetronomeToGrid && (
+                  <button
+                    type="button"
+                    onClick={onAlignMetronomeToGrid}
+                    title="按当前伴奏网格自动同步节拍器 BPM、第 1 拍相位以及动态简谱/半音阶跟吹速度"
+                    className="rounded-md border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
+                  >
+                    对齐节拍器 &amp; 跟吹
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {onToggleHqPitch && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-slate-300">变调变速引擎:</span>
+                <button
+                  type="button"
+                  onClick={() => onToggleHqPitch(true)}
+                  disabled={!isTauriRuntime()}
+                  title={
+                    isTauriRuntime()
+                      ? '拖动时先用实时引擎试听，停手后自动切入 Rust 相干相位声码器高音质版本，导出全程高音质'
+                      : '高音质 Phase Vocoder 引擎仅在 Windows 桌面端可用'
+                  }
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition disabled:opacity-45 ${
+                    hqPitchEnabled && isTauriRuntime()
+                      ? 'border-sky-500/50 bg-sky-500/20 text-sky-300'
+                      : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  高音质引擎 (Phase Vocoder)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleHqPitch(false)}
+                  title="始终使用轻量实时 Worklet，便于 A/B 盲听对比"
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                    !hqPitchEnabled || !isTauriRuntime()
+                      ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
+                      : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  实时模式 (Worklet)
+                </button>
+              </div>
+
+              {(Math.abs(pitchSemitones) > 0.01 || Math.abs(tempoRate - 1) > 0.002) && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#141821] px-2.5 py-0.5 text-[10px]">
+                  {backingEngineStatus === 'rendering' ? (
+                    <>
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
+                      <span className="text-amber-300">高音质渲染中…</span>
+                    </>
+                  ) : backingEngineStatus === 'ready' ? (
+                    <>
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      <span className="text-emerald-300">高音质已就绪（播放与导出已启用）</span>
+                    </>
+                  ) : backingEngineStatus === 'error' ? (
+                    <>
+                      <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                      <span className="text-rose-300">高音质异常，已回退实时</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                      <span className="text-slate-300">实时模式</span>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {onVocalCutChange && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">

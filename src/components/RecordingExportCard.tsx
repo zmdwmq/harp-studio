@@ -9,6 +9,7 @@ import {
   LoudnessSelfCheckReport,
   getLoudnessPresetById,
 } from '../core/loudnessNormalizer';
+import { HARP_POCKET_PRESETS, HarpPocketMode } from '../core/mixPocket';
 
 import { UiMode } from './HeaderBar';
 
@@ -33,6 +34,8 @@ interface RecordingExportCardProps {
   isCheckingLoudness?: boolean;
   onCheckMixLoudness?: () => void;
   lastExportLoudnessSummary?: string | null;
+  harpPocketMode?: HarpPocketMode;
+  onChangeHarpPocketMode?: (mode: HarpPocketMode) => void;
   isSamplingNoise: boolean;
   hasNoiseProfile: boolean;
   onCaptureNoiseProfile: () => void;
@@ -99,6 +102,8 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   isCheckingLoudness = false,
   onCheckMixLoudness,
   lastExportLoudnessSummary = null,
+  harpPocketMode = 'off',
+  onChangeHarpPocketMode,
   isSamplingNoise,
   hasNoiseProfile,
   onCaptureNoiseProfile,
@@ -519,6 +524,36 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               {isCheckingLoudness ? '测算中...' : '响度自检'}
             </button>
           </div>
+          {onChangeHarpPocketMode && (
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-1.5">
+              <div className="flex flex-wrap items-center gap-1">
+                <span
+                  className="mr-0.5 text-[10px] font-medium text-slate-400"
+                  title="口琴演奏时自动对伴奏 1.2kHz–3.8kHz 中频温柔让位（试听混音与导出同步生效）"
+                >
+                  伴奏让位:
+                </span>
+                {HARP_POCKET_PRESETS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={opt.description}
+                    onClick={() => onChangeHarpPocketMode(opt.id)}
+                    className={`rounded-lg px-2 py-0.5 text-[10px] font-medium transition ${
+                      harpPocketMode === opt.id
+                        ? 'border border-sky-500/45 bg-sky-500/20 text-sky-300'
+                        : 'border border-transparent text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[10px] text-slate-500">
+                {harpPocketMode === 'off' ? '原频响混音' : '已启用中频让位'}
+              </span>
+            </div>
+          )}
           {loudnessReport && (
             <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-1 text-[10px]">
               <span className="font-mono text-slate-300">

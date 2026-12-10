@@ -1,11 +1,11 @@
 import React from 'react';
-import { Sparkles, Sliders, Save, Trash2, Power } from 'lucide-react';
+import { Sparkles, Sliders, Save, Trash2, Power, Upload } from 'lucide-react';
 import {
   BUILTIN_DSP_PRESETS,
   BuiltInPresetId,
   DspPreset,
   DspPresetId,
-  ReverbType,
+  REVERB_SPACE_OPTIONS,
 } from '../core/dspPresets';
 import { I18nDict } from '../core/i18n';
 
@@ -19,6 +19,9 @@ interface PresetPanelProps {
   onChangeParams: (next: DspPreset) => void;
   onSaveCustomPreset: (name: string) => void;
   onDeleteCustomPreset: (id: DspPresetId) => void;
+  customIrInfo?: { name: string; durationSec: number } | null;
+  onImportCustomIr?: () => void;
+  onClearCustomIr?: () => void;
 }
 
 export const PresetPanel: React.FC<PresetPanelProps> = ({
@@ -31,6 +34,9 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
   onChangeParams,
   onSaveCustomPreset,
   onDeleteCustomPreset,
+  customIrInfo = null,
+  onImportCustomIr,
+  onClearCustomIr,
 }) => {
   const [showTuner, setShowTuner] = React.useState(false);
   const [customName, setCustomName] = React.useState('');
@@ -159,7 +165,8 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
                 <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                   {p.reverbWet > 0 && (
                     <span className="rounded-full border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[9px] font-mono text-slate-400">
-                      {(p.reverbType ?? 'plate').toUpperCase()}
+                      {REVERB_SPACE_OPTIONS.find((opt) => opt.id === (p.reverbType ?? 'plate'))
+                        ?.shortBadge ?? 'PLATE'}
                     </span>
                   )}
                   {(p.delayMs ?? 0) > 0 && (
@@ -301,30 +308,77 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.delayFeedback ?? 0}
               onChange={(v) => updateField('delayFeedback', v)}
             />
-            <div className="flex items-center gap-2 sm:col-span-2">
-              <span className="w-20 text-[11px] text-slate-400">混响空间</span>
-              <div className="flex gap-1.5">
-                {(
-                  [
-                    ['plate', '板式 Plate'],
-                    ['hall', '厅堂 Hall'],
-                    ['spring', '弹簧 Spring'],
-                  ] as [ReverbType, string][]
-                ).map(([type, label]) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => updateField('reverbType', type)}
-                    className={`rounded-md border px-2.5 py-0.5 text-[11px] transition ${
-                      (editingParams.reverbType ?? 'plate') === type
-                        ? 'border-sky-400 bg-sky-500/20 text-sky-300 font-semibold'
-                        : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+            <div className="space-y-2 sm:col-span-2">
+              <div className="flex flex-wrap items-start gap-2">
+                <span className="w-20 pt-1 text-[11px] text-slate-400">声学空间</span>
+                <div className="flex flex-1 flex-wrap gap-1.5">
+                  {REVERB_SPACE_OPTIONS.filter((opt) => opt.category === 'acoustic').map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      title={opt.description}
+                      onClick={() => updateField('reverbType', opt.id)}
+                      className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
+                        (editingParams.reverbType ?? 'plate') === opt.id
+                          ? 'border-sky-400 bg-sky-500/20 text-sky-300 font-semibold'
+                          : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              <div className="flex flex-wrap items-start gap-2">
+                <span className="w-20 pt-1 text-[11px] text-slate-400">经典算法</span>
+                <div className="flex flex-1 flex-wrap gap-1.5">
+                  {REVERB_SPACE_OPTIONS.filter((opt) => opt.category === 'classic').map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      title={opt.description}
+                      onClick={() => updateField('reverbType', opt.id)}
+                      className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
+                        (editingParams.reverbType ?? 'plate') === opt.id
+                          ? 'border-sky-400 bg-sky-500/20 text-sky-300 font-semibold'
+                          : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {onImportCustomIr && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#141821]/80 px-2.5 py-1.5 text-[11px]">
+                  <span className="truncate text-slate-400">
+                    {customIrInfo
+                      ? `已载入 IR：${customIrInfo.name} (${customIrInfo.durationSec.toFixed(2)}s)`
+                      : '可导入本地真实房间 / 音箱 .wav 脉冲响应 (≤6s)'}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={onImportCustomIr}
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 hover:bg-emerald-500/25 transition"
+                    >
+                      <Upload className="h-3 w-3" />
+                      导入 .wav IR
+                    </button>
+                    {customIrInfo && onClearCustomIr && (
+                      <button
+                        type="button"
+                        onClick={onClearCustomIr}
+                        className="rounded-md border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 text-[10px] text-rose-300 hover:bg-rose-500/20 transition"
+                      >
+                        清除
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

@@ -17,6 +17,7 @@ const JSON_STORAGE_KEYS = [
   'harpstudio_imported_jianpu_v1',
   'harpstudio_ear_stats_v1',
   'harpstudio_detected_keys_v1',
+  'harpstudio_custom_ir_v1',
 ];
 
 export interface SettingsMigrationReport {

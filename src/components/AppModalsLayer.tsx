@@ -1,0 +1,328 @@
+import React from 'react';
+import type { AudioEngine, BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
+import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
+import { exportDiagnosticsReport } from '../core/diagnostics';
+import type { ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
+import type { AppLocale, I18nDict } from '../core/i18n';
+import type { PedalActionId, PedalBindings } from '../core/pedalController';
+import type { PluginRegistryEntry, PluginTabSong, PluginTheme, createAccuracyTrackerPlugin } from '../core/pluginSystem';
+import { APP_VERSION } from '../core/version';
+import type { VideoExportConfig } from '../core/videoExportPresets';
+import type { ThemePreference, UiMode } from './HeaderBar';
+import { resolveThemeVideoColors } from '../hooks/useProjectAndExport';
+
+const HelpModal = React.lazy(() =>
+  import('./HelpAndOnboarding').then((m) => ({ default: m.HelpModal })),
+);
+const OnboardingModal = React.lazy(() =>
+  import('./HelpAndOnboarding').then((m) => ({ default: m.OnboardingModal })),
+);
+const CircleOfFifthsModal = React.lazy(() =>
+  import('./CircleOfFifthsModal').then((m) => ({ default: m.CircleOfFifthsModal })),
+);
+const PluginManagerModal = React.lazy(() =>
+  import('./PluginManagerModal').then((m) => ({ default: m.PluginManagerModal })),
+);
+const AccuracyTrackerModal = React.lazy(() =>
+  import('./AccuracyTrackerModal').then((m) => ({ default: m.AccuracyTrackerModal })),
+);
+const PedalConfigModal = React.lazy(() =>
+  import('./PedalConfigModal').then((m) => ({ default: m.PedalConfigModal })),
+);
+const ShortcutsModal = React.lazy(() =>
+  import('./ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })),
+);
+const VideoExportModal = React.lazy(() =>
+  import('./VideoExportModal').then((m) => ({ default: m.VideoExportModal })),
+);
+
+const ONBOARDED_STORAGE_KEY = 'harpstudio_onboarded_v1';
+
+export interface AppModalsLayerProps {
+  engine: AudioEngine;
+  locale: AppLocale;
+  t: I18nDict;
+  uiMode: UiMode;
+  setUiMode: (mode: UiMode) => void;
+  themePref: ThemePreference;
+  pluginThemes: PluginTheme[];
+  harpType: HarmonicaType;
+  harpKey: HarmonicaKey;
+  diatonicTuning: DiatonicTuning;
+  chromaticTuning: ChromaticTuning;
+  activePluginTuningHolesC?: HarmonicaHole[];
+  micActive: boolean;
+  monitorEnabled: boolean;
+  monitorFxMode: 'dry' | 'warm' | 'hall';
+  showOnboarding: boolean;
+  setShowOnboarding: (v: boolean) => void;
+  showHelp: boolean;
+  setShowHelp: (v: boolean) => void;
+  showCircleOfFifths: boolean;
+  setShowCircleOfFifths: (v: boolean) => void;
+  showPlugins: boolean;
+  setShowPlugins: (v: boolean) => void;
+  pluginEntries: PluginRegistryEntry[];
+  onTogglePlugin: (id: string, enabled: boolean) => void;
+  onInstallPluginScript: (code: string) => Promise<void>;
+  onImportJsonPlugin: (jsonText: string) => void;
+  onExportJsonPlugin: (id: string) => void;
+  onUninstallPlugin: (id: string) => void;
+  showAccuracyDashboard: boolean;
+  setShowAccuracyDashboard: (v: boolean) => void;
+  accuracyTracker: ReturnType<typeof createAccuracyTrackerPlugin> | null;
+  todayMetroBars: number;
+  bumpAccuracyDashboardTick: () => void;
+  setInjectedChromaticTabs: (tabs: PluginTabSong[]) => void;
+  setExternalFollowTabId: (id: string | null) => void;
+  selectStudioDockTab: (tab: 'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none') => void;
+  showPedal: boolean;
+  setShowPedal: (v: boolean) => void;
+  pedalBindings: PedalBindings;
+  learningPedalAction: PedalActionId | null;
+  setLearningPedalAction: (a: PedalActionId | null) => void;
+  updatePedalBindings: (b: PedalBindings) => void;
+  midiSupported: boolean;
+  midiDevices: string[];
+  showShortcuts: boolean;
+  setShowShortcuts: (v: boolean) => void;
+  showVideoExportModal: boolean;
+  setShowVideoExportModal: (v: boolean) => void;
+  videoExportConfig: VideoExportConfig;
+  setVideoExportConfig: React.Dispatch<React.SetStateAction<VideoExportConfig>>;
+  handleExportVideo: (cfg: VideoExportConfig) => Promise<void>;
+  track: BackingTrackInfo | null;
+  tracks: HarpTrackMeta[];
+  jianpuSubtitle?: VideoJianpuSubtitle;
+  videoExportProgress: number | null;
+  setStatusMsg: (msg: string) => void;
+}
+
+export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
+  engine,
+  locale,
+  t,
+  uiMode,
+  setUiMode,
+  themePref,
+  pluginThemes,
+  harpType,
+  harpKey,
+  diatonicTuning,
+  chromaticTuning,
+  activePluginTuningHolesC,
+  micActive,
+  monitorEnabled,
+  monitorFxMode,
+  showOnboarding,
+  setShowOnboarding,
+  showHelp,
+  setShowHelp,
+  showCircleOfFifths,
+  setShowCircleOfFifths,
+  showPlugins,
+  setShowPlugins,
+  pluginEntries,
+  onTogglePlugin,
+  onInstallPluginScript,
+  onImportJsonPlugin,
+  onExportJsonPlugin,
+  onUninstallPlugin,
+  showAccuracyDashboard,
+  setShowAccuracyDashboard,
+  accuracyTracker,
+  todayMetroBars,
+  bumpAccuracyDashboardTick,
+  setInjectedChromaticTabs,
+  setExternalFollowTabId,
+  selectStudioDockTab,
+  showPedal,
+  setShowPedal,
+  pedalBindings,
+  learningPedalAction,
+  setLearningPedalAction,
+  updatePedalBindings,
+  midiSupported,
+  midiDevices,
+  showShortcuts,
+  setShowShortcuts,
+  showVideoExportModal,
+  setShowVideoExportModal,
+  videoExportConfig,
+  setVideoExportConfig,
+  handleExportVideo,
+  track,
+  tracks,
+  jianpuSubtitle,
+  videoExportProgress,
+  setStatusMsg,
+}) => (
+  <React.Suspense fallback={null}>
+    {showOnboarding && (
+      <OnboardingModal
+        locale={locale}
+        onClose={() => {
+          setShowOnboarding(false);
+          try {
+            localStorage.setItem(ONBOARDED_STORAGE_KEY, '1');
+          } catch {
+            // ignore
+          }
+        }}
+      />
+    )}
+
+    {showHelp && (
+      <HelpModal
+        locale={locale}
+        onClose={() => setShowHelp(false)}
+        onReplayTour={() => setShowOnboarding(true)}
+        onExportDiagnostics={async () => {
+          const res = await exportDiagnosticsReport({
+            audioBackend: engine.getAudioBackend(),
+            measuredRoundTripMs: engine.getMeasuredRoundTripMs(),
+            micActive,
+            monitorEnabled,
+            monitorFxMode,
+            harmonicaType: harpType,
+            harmonicaKey: harpKey,
+            locale,
+          });
+          if (res.saved) {
+            setStatusMsg(
+              locale === 'en'
+                ? `Diagnostics exported: ${res.filePath ?? 'diagnostics.json'}`
+                : locale === 'ja'
+                  ? `診断ログを書き出しました: ${res.filePath ?? 'diagnostics.json'}`
+                  : `已导出诊断包：${res.filePath ?? 'diagnostics.json'}`,
+            );
+          }
+        }}
+      />
+    )}
+
+    {showCircleOfFifths && (
+      <CircleOfFifthsModal
+        locale={locale}
+        harpKey={harpKey}
+        onClose={() => setShowCircleOfFifths(false)}
+      />
+    )}
+
+    {showPlugins && (
+      <PluginManagerModal
+        locale={locale}
+        entries={pluginEntries}
+        onTogglePlugin={onTogglePlugin}
+        onInstallScript={onInstallPluginScript}
+        onImportJsonPlugin={onImportJsonPlugin}
+        onExportJsonPlugin={onExportJsonPlugin}
+        onUninstallPlugin={onUninstallPlugin}
+        onClose={() => setShowPlugins(false)}
+      />
+    )}
+
+    {showAccuracyDashboard && accuracyTracker && (
+      <AccuracyTrackerModal
+        stats={accuracyTracker.getStats()}
+        history={accuracyTracker.getHistory()}
+        holeStats={accuracyTracker.getAllHoleStats()}
+        todayMetroBars={todayMetroBars}
+        onResetToday={() => {
+          accuracyTracker.reset();
+          bumpAccuracyDashboardTick();
+          setStatusMsg('[准音统计插件] 已重置今日统计');
+        }}
+        onClearHistory={() => {
+          accuracyTracker.clearHistory();
+          bumpAccuracyDashboardTick();
+          setStatusMsg('[准音统计插件] 已清空全部历史打卡与孔位诊断记录');
+        }}
+        onLaunchWeakHoleDrill={async () => {
+          const { buildWeakHoleDrillPlan } = await import('../core/weakHoleDrill');
+          const plan = buildWeakHoleDrillPlan({
+            holeStats: accuracyTracker.getAllHoleStats(),
+            harmonicaType: harpType,
+            harpKey,
+            diatonicTuning,
+            chromaticTuning,
+            customHolesC: activePluginTuningHolesC,
+          });
+          if (!plan) {
+            setStatusMsg('[准音统计插件] 暂无足够孔位偏差样本，吹奏几个音符后再试');
+            return;
+          }
+          setInjectedChromaticTabs([
+            {
+              id: plan.id,
+              title: plan.title,
+              bpm: plan.bpm,
+              harmonicaType: harpType,
+              key: plan.songKey,
+              notation: plan.notation,
+              author: '准音诊断专项',
+            },
+          ]);
+          setExternalFollowTabId(plan.id);
+          if (uiMode === 'simple') {
+            setUiMode('advanced');
+          }
+          selectStudioDockTab('follow');
+          setShowAccuracyDashboard(false);
+          setStatusMsg(plan.summary);
+        }}
+        onClose={() => setShowAccuracyDashboard(false)}
+      />
+    )}
+
+    {showPedal && (
+      <PedalConfigModal
+        open={showPedal}
+        onClose={() => setShowPedal(false)}
+        bindings={pedalBindings}
+        learningAction={learningPedalAction}
+        onStartLearn={setLearningPedalAction}
+        onChangeBindings={updatePedalBindings}
+        midiSupported={midiSupported}
+        midiDevices={midiDevices}
+      />
+    )}
+
+    {showShortcuts && (
+      <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} uiMode={uiMode} />
+    )}
+
+    {showVideoExportModal && (
+      <VideoExportModal
+        open={showVideoExportModal}
+        onClose={() => setShowVideoExportModal(false)}
+        config={videoExportConfig}
+        onChangeConfig={setVideoExportConfig}
+        onStartExport={() => {
+          setShowVideoExportModal(false);
+          void handleExportVideo(videoExportConfig);
+        }}
+        harmonicaType={harpType}
+        harmonicaKey={harpKey}
+        diatonicTuning={diatonicTuning}
+        chromaticTuning={chromaticTuning}
+        customHolesC={activePluginTuningHolesC}
+        title={
+          track ? track.name.replace(/\.[^.]+$/, '') : tracks[0]?.name || 'HarpStudio_Cover'
+        }
+        subtitle={`${harpKey} · ${t.harpTypes[harpType]}`}
+        versionText={APP_VERSION}
+        themeColors={resolveThemeVideoColors(themePref, pluginThemes)}
+        labels={
+          locale === 'en'
+            ? { playingText: '♪ Playing...', holePrefix: 'Hole' }
+            : locale === 'ja'
+              ? { playingText: '♪ 演奏中...', holePrefix: '穴' }
+              : { playingText: '♪ 吹奏中...', holePrefix: '孔' }
+        }
+        jianpuSubtitle={jianpuSubtitle}
+        isExporting={videoExportProgress !== null}
+      />
+    )}
+  </React.Suspense>
+);

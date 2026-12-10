@@ -1,105 +1,17 @@
+use super::monitor_dsp::{MonitorDspState, MonitorResampleState, write_monitor_output};
+use super::ring_buffer::SpscRing;
 use crate::dsp::pitch_yin::detect_pitch_yin;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde::Serialize;
-use std::cell::UnsafeCell;
 use std::collections::VecDeque;
 use std::f32::consts::PI;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 const RING_CAPACITY: usize = 2048;
 const REC_RING_CAPACITY: usize = 1 << 17; // 131072 samples (~2.7s @ 48kHz), power of 2
 const MONITOR_RING_CAPACITY: usize = 1 << 13; // 8192 samples (~170ms @ 48kHz), power of 2
-
-/// 单生产者单消费者无锁环形缓冲（音频回调线程零锁零分配写入，后台线程消费）
-struct SpscRing {
-    buf: Box<[UnsafeCell<f32>]>,
-    mask: usize,
-    head: AtomicUsize,
-    tail: AtomicUsize,
-}
-
-unsafe impl Sync for SpscRing {}
-unsafe impl Send for SpscRing {}
-
-impl SpscRing {
-    fn new(capacity_pow2: usize) -> Self {
-        debug_assert!(capacity_pow2.is_power_of_two());
-        let mut vec = Vec::with_capacity(capacity_pow2);
-        for _ in 0..capacity_pow2 {
-            vec.push(UnsafeCell::new(0.0));
-        }
-        Self {
-            buf: vec.into_boxed_slice(),
-            mask: capacity_pow2 - 1,
-            head: AtomicUsize::new(0),
-            tail: AtomicUsize::new(0),
-        }
-    }
-
-    #[inline]
-    fn push(&self, val: f32) {
-        let tail = self.tail.load(Ordering::Relaxed);
-        let head = self.head.load(Ordering::Acquire);
-        if tail.wrapping_sub(head) > self.mask {
-            return; // buffer full, drop rather than block audio thread
-        }
-        unsafe {
-            *self.buf[tail & self.mask].get() = val;
-        }
-        self.tail.store(tail.wrapping_add(1), Ordering::Release);
-    }
-
-    fn drain_into(&self, out: &mut Vec<f32>) {
-        let mut head = self.head.load(Ordering::Relaxed);
-        let tail = self.tail.load(Ordering::Acquire);
-        let avail = tail.wrapping_sub(head);
-        if avail == 0 {
-            return;
-        }
-        out.reserve(avail);
-        while head != tail {
-            let val = unsafe { *self.buf[head & self.mask].get() };
-            out.push(val);
-            head = head.wrapping_add(1);
-        }
-        self.head.store(head, Ordering::Release);
-    }
-
-    fn is_empty(&self) -> bool {
-        self.head.load(Ordering::Acquire) == self.tail.load(Ordering::Acquire)
-    }
-
-    fn clear(&self) {
-        let tail = self.tail.load(Ordering::Acquire);
-        self.head.store(tail, Ordering::Release);
-    }
-
-    #[inline]
-    fn pop(&self) -> Option<f32> {
-        let head = self.head.load(Ordering::Relaxed);
-        let tail = self.tail.load(Ordering::Acquire);
-        if head == tail {
-            return None;
-        }
-        let val = unsafe { *self.buf[head & self.mask].get() };
-        self.head.store(head.wrapping_add(1), Ordering::Release);
-        Some(val)
-    }
-
-    /// 若缓冲积压超过 max_keep 采样，则快进丢弃旧样本，防止耳返延迟随时间漂移
-    #[inline]
-    fn skip_to_max(&self, max_keep: usize) {
-        let head = self.head.load(Ordering::Relaxed);
-        let tail = self.tail.load(Ordering::Acquire);
-        let avail = tail.wrapping_sub(head);
-        if avail > max_keep {
-            self.head
-                .store(tail.wrapping_sub(max_keep), Ordering::Release);
-        }
-    }
-}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,6 +37,18 @@ pub struct NativeMeterFrame {
 pub struct RecordedPcmPayload {
     pub samples: Vec<f32>,
     pub sample_rate: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WasapiStatsSnapshot {
+    pub capture_sample_rate: u32,
+    pub monitor_sample_rate: u32,
+    pub sample_rate_matched: bool,
+    pub requested_buffer_frames: u32,
+    pub capture_overruns: u64,
+    pub monitor_overruns: u64,
+    pub monitor_underruns: u64,
 }
 
 struct CaptureShared {
@@ -154,6 +78,8 @@ pub struct WasapiEngine {
     channel_mode: Arc<AtomicU8>,
     buffer_frames: AtomicU32,
     pre_record_enabled: Arc<AtomicBool>,
+    monitor_sample_rate: Arc<AtomicU32>,
+    monitor_underruns: Arc<AtomicU64>,
 }
 
 impl Default for WasapiEngine {
@@ -171,6 +97,8 @@ impl Default for WasapiEngine {
             channel_mode: Arc::new(AtomicU8::new(0)),
             buffer_frames: AtomicU32::new(0),
             pre_record_enabled: Arc::new(AtomicBool::new(false)),
+            monitor_sample_rate: Arc::new(AtomicU32::new(0)),
+            monitor_underruns: Arc::new(AtomicU64::new(0)),
         }
     }
 }
@@ -401,6 +329,36 @@ impl WasapiEngine {
         self.buffer_frames.store(frames, Ordering::Relaxed);
     }
 
+    pub fn get_stats(&self) -> WasapiStatsSnapshot {
+        let (capture_sample_rate, capture_overruns, monitor_overruns) = {
+            let guard = self
+                .capture_shared
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Some(s) = guard.as_ref() {
+                (
+                    s.sample_rate,
+                    s.rec_ring.overrun_count(),
+                    s.monitor_ring.overrun_count(),
+                )
+            } else {
+                (0, 0, 0)
+            }
+        };
+        let monitor_sample_rate = self.monitor_sample_rate.load(Ordering::Relaxed);
+        let sample_rate_matched = capture_sample_rate > 0
+            && (monitor_sample_rate == 0 || monitor_sample_rate == capture_sample_rate);
+        WasapiStatsSnapshot {
+            capture_sample_rate,
+            monitor_sample_rate,
+            sample_rate_matched,
+            requested_buffer_frames: self.buffer_frames.load(Ordering::Relaxed),
+            capture_overruns,
+            monitor_overruns,
+            monitor_underruns: self.monitor_underruns.load(Ordering::Relaxed),
+        }
+    }
+
     pub fn set_pre_record_enabled(&self, enabled: bool) {
         self.pre_record_enabled.store(enabled, Ordering::Relaxed);
         if !enabled {
@@ -478,6 +436,7 @@ impl WasapiEngine {
     }
 
     fn stop_monitor_output(&self) {
+        self.monitor_sample_rate.store(0, Ordering::Relaxed);
         if let Some(flag) = self
             .monitor_stop_flag
             .lock()
@@ -499,6 +458,8 @@ impl WasapiEngine {
     fn start_monitor_output(&self, shared: Arc<CaptureShared>) -> Result<(), String> {
         self.stop_monitor_output();
         shared.monitor_ring.clear();
+        shared.monitor_ring.reset_overruns();
+        self.monitor_underruns.store(0, Ordering::Relaxed);
 
         let host = cpal::default_host();
         let target_name = self
@@ -519,9 +480,12 @@ impl WasapiEngine {
         }
         .ok_or_else(|| "未找到可用的 WASAPI 音频输出设备".to_string())?;
 
-        let config = device.default_output_config().map_err(|e| e.to_string())?;
-        let out_sr = config.sample_rate().0;
         let in_sr = shared.sample_rate.max(1);
+        let config = pick_matching_output_config(&device, in_sr)
+            .or_else(|| device.default_output_config().ok())
+            .ok_or_else(|| "无法获取 WASAPI 输出设备配置".to_string())?;
+        let out_sr = config.sample_rate().0;
+        self.monitor_sample_rate.store(out_sr, Ordering::Relaxed);
         let channels = config.channels() as usize;
         let sample_format = config.sample_format();
         let base_config: cpal::StreamConfig = config.into();
@@ -538,6 +502,7 @@ impl WasapiEngine {
         let gain_bits = Arc::clone(&self.monitor_gain_bits);
         let eq_flag = Arc::clone(&self.monitor_eq_enabled);
         let reverb_bits = Arc::clone(&self.monitor_reverb_mix_bits);
+        let underruns = Arc::clone(&self.monitor_underruns);
         let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), String>>();
 
         let handle = thread::spawn(move || {
@@ -553,6 +518,9 @@ impl WasapiEngine {
                 gain_bits: Arc::clone(&gain_bits),
                 eq_flag: Arc::clone(&eq_flag),
                 reverb_bits: Arc::clone(&reverb_bits),
+                underrun_count: Arc::clone(&underruns),
+                had_signal: false,
+                last_raw: 0.0,
                 dsp: MonitorDspState::new(out_sr),
             };
 
@@ -566,7 +534,7 @@ impl WasapiEngine {
                             write_monitor_output(
                                 data,
                                 channels,
-                                &shared_cb,
+                                &shared_cb.monitor_ring,
                                 &mut local_state,
                                 |v| v,
                             );
@@ -580,7 +548,7 @@ impl WasapiEngine {
                             write_monitor_output(
                                 data,
                                 channels,
-                                &shared_cb,
+                                &shared_cb.monitor_ring,
                                 &mut local_state,
                                 |v| (v * i16::MAX as f32) as i16,
                             );
@@ -594,7 +562,7 @@ impl WasapiEngine {
                             write_monitor_output(
                                 data,
                                 channels,
-                                &shared_cb,
+                                &shared_cb.monitor_ring,
                                 &mut local_state,
                                 |v| ((v * 0.5 + 0.5) * u16::MAX as f32) as u16,
                             );
@@ -913,164 +881,31 @@ fn push_mono_samples<T: Copy>(
     }
 }
 
-/// 预分配的零堆分配实时耳返 DSP（90Hz 高通防喷 + 轻微清晰度提升 + 4-Comb/2-Allpass 房间短混响）
-#[derive(Clone)]
-struct MonitorDspState {
-    hp_alpha: f32,
-    hp_prev_in: f32,
-    hp_prev_out: f32,
-    pres_lp_alpha: f32,
-    pres_lp_prev: f32,
-    comb_bufs: [Vec<f32>; 4],
-    comb_idx: [usize; 4],
-    comb_lp: [f32; 4],
-    ap_bufs: [Vec<f32>; 2],
-    ap_idx: [usize; 2],
-}
+/// 优先为耳返输出流协商与输入流一致的采样率（避免 44.1k<->48k 实时线性重采样损耗与漂移）
+fn pick_matching_output_config(
+    device: &cpal::Device,
+    target_sr: u32,
+) -> Option<cpal::SupportedStreamConfig> {
+    let ranges = device.supported_output_configs().ok()?;
+    let target = cpal::SampleRate(target_sr);
+    let mut best: Option<(u8, cpal::SupportedStreamConfig)> = None;
 
-impl MonitorDspState {
-    fn new(sample_rate: u32) -> Self {
-        let sr = sample_rate.max(8000) as f32;
-        let rc_hp = 1.0 / (2.0 * PI * 90.0);
-        let dt = 1.0 / sr;
-        let hp_alpha = rc_hp / (rc_hp + dt);
-
-        let rc_pres = 1.0 / (2.0 * PI * 1800.0);
-        let pres_lp_alpha = dt / (rc_pres + dt);
-
-        let scale = sr / 48_000.0;
-        let comb_lens = [
-            ((823.0 * scale) as usize).max(32),
-            ((997.0 * scale) as usize).max(32),
-            ((1213.0 * scale) as usize).max(32),
-            ((1451.0 * scale) as usize).max(32),
-        ];
-        let ap_lens = [
-            ((211.0 * scale) as usize).max(16),
-            ((307.0 * scale) as usize).max(16),
-        ];
-
-        Self {
-            hp_alpha,
-            hp_prev_in: 0.0,
-            hp_prev_out: 0.0,
-            pres_lp_alpha,
-            pres_lp_prev: 0.0,
-            comb_bufs: [
-                vec![0.0; comb_lens[0]],
-                vec![0.0; comb_lens[1]],
-                vec![0.0; comb_lens[2]],
-                vec![0.0; comb_lens[3]],
-            ],
-            comb_idx: [0; 4],
-            comb_lp: [0.0; 4],
-            ap_bufs: [vec![0.0; ap_lens[0]], vec![0.0; ap_lens[1]]],
-            ap_idx: [0; 2],
-        }
-    }
-
-    #[inline]
-    fn process_sample(&mut self, input: f32, eq_enabled: bool, reverb_mix: f32) -> f32 {
-        let mut sig = input;
-        if eq_enabled {
-            let hp = self.hp_alpha * (self.hp_prev_out + sig - self.hp_prev_in);
-            self.hp_prev_in = sig;
-            self.hp_prev_out = hp;
-            self.pres_lp_prev += self.pres_lp_alpha * (hp - self.pres_lp_prev);
-            sig = hp + 0.16 * (hp - self.pres_lp_prev);
-        }
-
-        if reverb_mix <= 0.001 {
-            return sig;
-        }
-
-        let mut wet = 0.0f32;
-        for c in 0..4 {
-            let idx = self.comb_idx[c];
-            let buf = &mut self.comb_bufs[c];
-            let delayed = buf[idx];
-            self.comb_lp[c] = delayed * 0.72 + self.comb_lp[c] * 0.28;
-            buf[idx] = sig * 0.25 + self.comb_lp[c] * 0.72;
-            self.comb_idx[c] = if idx + 1 >= buf.len() { 0 } else { idx + 1 };
-            wet += delayed;
-        }
-        wet *= 0.28;
-
-        for a in 0..2 {
-            let idx = self.ap_idx[a];
-            let buf = &mut self.ap_bufs[a];
-            let buf_out = buf[idx];
-            let next_in = wet + buf_out * 0.5;
-            buf[idx] = next_in;
-            self.ap_idx[a] = if idx + 1 >= buf.len() { 0 } else { idx + 1 };
-            wet = buf_out - wet * 0.5;
-        }
-
-        sig * (1.0 - reverb_mix * 0.45) + wet * reverb_mix
-    }
-}
-
-#[derive(Clone)]
-struct MonitorResampleState {
-    in_sr: u32,
-    out_sr: u32,
-    pos: f64,
-    prev: f32,
-    curr: f32,
-    initialized: bool,
-    max_keep_samples: usize,
-    gain_bits: Arc<AtomicU32>,
-    eq_flag: Arc<AtomicBool>,
-    reverb_bits: Arc<AtomicU32>,
-    dsp: MonitorDspState,
-}
-
-fn write_monitor_output<T: Copy>(
-    data: &mut [T],
-    channels: usize,
-    shared: &CaptureShared,
-    state: &mut MonitorResampleState,
-    convert: impl Fn(f32) -> T,
-) {
-    shared.monitor_ring.skip_to_max(state.max_keep_samples);
-    let gain = f32::from_bits(state.gain_bits.load(Ordering::Relaxed));
-    let eq_enabled = state.eq_flag.load(Ordering::Relaxed);
-    let reverb_mix = f32::from_bits(state.reverb_bits.load(Ordering::Relaxed));
-    let ch = channels.max(1);
-
-    if state.in_sr == state.out_sr {
-        for frame in data.chunks_mut(ch) {
-            let raw = shared.monitor_ring.pop().unwrap_or(0.0);
-            let proc_s = state.dsp.process_sample(raw, eq_enabled, reverb_mix);
-            let out = convert((proc_s * gain).clamp(-0.98, 0.98));
-            for slot in frame.iter_mut() {
-                *slot = out;
+    for range in ranges {
+        if range.min_sample_rate().0 <= target_sr && target_sr <= range.max_sample_rate().0 {
+            let fmt_score: u8 = match range.sample_format() {
+                cpal::SampleFormat::F32 => 4,
+                cpal::SampleFormat::I16 => 2,
+                cpal::SampleFormat::U16 => 1,
+                _ => 0,
+            };
+            let ch_score: u8 = if range.channels() == 2 { 2 } else { 0 };
+            let score = fmt_score + ch_score;
+            if best.as_ref().is_none_or(|(s, _)| score > *s) {
+                best = Some((score, range.with_sample_rate(target)));
             }
         }
-        return;
     }
-
-    let step = state.in_sr as f64 / state.out_sr.max(1) as f64;
-    for frame in data.chunks_mut(ch) {
-        if !state.initialized {
-            state.prev = shared.monitor_ring.pop().unwrap_or(0.0);
-            state.curr = shared.monitor_ring.pop().unwrap_or(state.prev);
-            state.initialized = true;
-        }
-        while state.pos >= 1.0 {
-            state.pos -= 1.0;
-            state.prev = state.curr;
-            state.curr = shared.monitor_ring.pop().unwrap_or(0.0);
-        }
-        let frac = state.pos as f32;
-        let interp = state.prev + (state.curr - state.prev) * frac;
-        state.pos += step;
-        let proc_s = state.dsp.process_sample(interp, eq_enabled, reverb_mix);
-        let out = convert((proc_s * gain).clamp(-0.98, 0.98));
-        for slot in frame.iter_mut() {
-            *slot = out;
-        }
-    }
+    best.map(|(_, cfg)| cfg)
 }
 
 /// 标准化浏览器 / WebView2 传入的设备名称（剥离 "Default - " / "Communications - " 等前缀）
@@ -1119,51 +954,6 @@ where
 mod tests {
     use super::*;
 
-    fn make_test_shared(sample_rate: u32) -> CaptureShared {
-        CaptureShared {
-            ring: Mutex::new(VecDeque::with_capacity(RING_CAPACITY)),
-            rec_ring: SpscRing::new(64),
-            monitor_ring: SpscRing::new(1024),
-            pre_buffer: Mutex::new(VecDeque::new()),
-            recorded_samples: Mutex::new(Vec::new()),
-            sample_rate,
-            stop_flag: AtomicBool::new(false),
-            recording: AtomicBool::new(false),
-            pre_record_enabled: Arc::new(AtomicBool::new(false)),
-            monitor_enabled: Arc::new(AtomicBool::new(true)),
-            channel_mode: Arc::new(AtomicU8::new(0)),
-        }
-    }
-
-    #[test]
-    fn spsc_ring_fifo_wrap_and_skip_to_max() {
-        let ring = SpscRing::new(8);
-        for i in 1..=8 {
-            ring.push(i as f32);
-        }
-        // Buffer full (capacity = 8), 9th item is dropped rather than blocking
-        ring.push(99.0);
-        assert_eq!(ring.pop(), Some(1.0));
-        assert_eq!(ring.pop(), Some(2.0));
-
-        // Wrap around
-        ring.push(9.0);
-        ring.push(10.0);
-        let mut drained = Vec::new();
-        ring.drain_into(&mut drained);
-        assert_eq!(drained, vec![3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]);
-        assert!(ring.is_empty());
-
-        // skip_to_max trims oldest stale samples
-        for i in 1..=6 {
-            ring.push(i as f32);
-        }
-        ring.skip_to_max(2);
-        assert_eq!(ring.pop(), Some(5.0));
-        assert_eq!(ring.pop(), Some(6.0));
-        assert_eq!(ring.pop(), None);
-    }
-
     #[test]
     fn normalize_device_query_strips_browser_prefixes() {
         assert_eq!(normalize_device_query(""), "");
@@ -1180,80 +970,14 @@ mod tests {
     }
 
     #[test]
-    fn write_monitor_output_passthrough_gain_clamp_and_resample() {
-        let shared = make_test_shared(48_000);
-        shared.monitor_ring.push(0.25);
-        shared.monitor_ring.push(0.90);
-        let gain_bits = Arc::new(AtomicU32::new(1.5f32.to_bits()));
-        let eq_off = Arc::new(AtomicBool::new(false));
-        let rev_zero = Arc::new(AtomicU32::new(0.0f32.to_bits()));
-        let mut state = MonitorResampleState {
-            in_sr: 48_000,
-            out_sr: 48_000,
-            pos: 0.0,
-            prev: 0.0,
-            curr: 0.0,
-            initialized: false,
-            max_keep_samples: 512,
-            gain_bits,
-            eq_flag: Arc::clone(&eq_off),
-            reverb_bits: Arc::clone(&rev_zero),
-            dsp: MonitorDspState::new(48_000),
-        };
-        let mut out = vec![0.0f32; 6]; // 3 stereo frames
-        write_monitor_output(&mut out, 2, &shared, &mut state, |v| v);
-        assert!((out[0] - 0.375).abs() < 1e-6);
-        assert_eq!(out[0], out[1]);
-        // 0.90 * 1.5 = 1.35 -> clamped to 0.98
-        assert!((out[2] - 0.98).abs() < 1e-6);
-        // Underrun outputs silence 0.0
-        assert_eq!(out[4], 0.0);
-
-        // Resampling 48k -> 24k (step = 2.0) consumes ~2 samples per output frame
-        for i in 0..10 {
-            shared.monitor_ring.push(i as f32 * 0.1);
-        }
-        let gain_unity = Arc::new(AtomicU32::new(1.0f32.to_bits()));
-        let mut resamp_state = MonitorResampleState {
-            in_sr: 48_000,
-            out_sr: 24_000,
-            pos: 0.0,
-            prev: 0.0,
-            curr: 0.0,
-            initialized: false,
-            max_keep_samples: 512,
-            gain_bits: gain_unity,
-            eq_flag: eq_off,
-            reverb_bits: rev_zero,
-            dsp: MonitorDspState::new(24_000),
-        };
-        let mut out_rs = vec![0.0f32; 4]; // 4 mono frames
-        write_monitor_output(&mut out_rs, 1, &shared, &mut resamp_state, |v| v);
-        assert!((out_rs[0] - 0.0).abs() < 1e-6);
-        assert!((out_rs[1] - 0.2).abs() < 1e-6);
-        assert!((out_rs[2] - 0.4).abs() < 1e-6);
-        assert!((out_rs[3] - 0.6).abs() < 1e-6);
-    }
-
-    #[test]
-    fn monitor_dsp_attenuates_dc_and_generates_clean_reverb_tail() {
-        let mut dsp = MonitorDspState::new(48_000);
-        let mut dc_out = 0.0f32;
-        for _ in 0..4800 {
-            dc_out = dsp.process_sample(0.5, true, 0.0);
-        }
-        assert!(dc_out.abs() < 0.01);
-
-        let mut dsp_rev = MonitorDspState::new(48_000);
-        let mut tail_energy = 0.0f32;
-        for i in 0..3000 {
-            let inp = if i == 0 { 0.8 } else { 0.0 };
-            let y = dsp_rev.process_sample(inp, true, 0.25);
-            assert!(y.is_finite());
-            if i > 800 {
-                tail_energy += y * y;
-            }
-        }
-        assert!(tail_energy > 1e-5);
+    fn default_wasapi_stats_reports_zero_xruns() {
+        let engine = WasapiEngine::default();
+        let stats = engine.get_stats();
+        assert_eq!(stats.capture_sample_rate, 0);
+        assert_eq!(stats.monitor_sample_rate, 0);
+        assert!(!stats.sample_rate_matched);
+        assert_eq!(stats.capture_overruns, 0);
+        assert_eq!(stats.monitor_overruns, 0);
+        assert_eq!(stats.monitor_underruns, 0);
     }
 }

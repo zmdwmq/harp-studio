@@ -160,22 +160,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     return () => window.removeEventListener('mousedown', onDocClick);
   }, [openMenu]);
 
-  React.useEffect(() => {
-    if (!window.harpDesktop?.setTitleBarTheme) return;
-    const resolved: 'dark' | 'light' | 'vintage' =
-      themePref === 'light'
-        ? 'light'
-        : themePref === 'vintage'
-          ? 'vintage'
-          : themePref === 'dark'
-            ? 'dark'
-            : typeof window !== 'undefined' &&
-                window.matchMedia?.('(prefers-color-scheme: light)').matches
-              ? 'light'
-              : 'dark';
-    window.harpDesktop.setTitleBarTheme(resolved);
-  }, [themePref]);
-
   const activePluginTuning = selectedPluginTuningId
     ? pluginTunings.find((pt) => pt.id === selectedPluginTuningId)
     : undefined;
@@ -201,18 +185,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     window.addEventListener('resize', syncMaximized);
     return () => window.removeEventListener('resize', syncMaximized);
   }, [isTauri]);
-  const isElectron =
-    !isTauri && typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron');
-  const isMacElectron =
-    isElectron && typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
-
   return (
     <header
       ref={headerRef}
       data-tauri-drag-region={isTauri ? true : undefined}
-      className={`hs-titlebar-drag relative z-30 flex flex-nowrap items-start justify-between gap-3 border-b border-[#283042] bg-[#141821] py-2.5 backdrop-blur-md ${
-        isMacElectron ? 'pl-20 pr-5' : isElectron ? 'pl-5 pr-36' : 'px-5'
-      }`}
+      className="hs-titlebar-drag relative z-30 flex flex-nowrap items-start justify-between gap-3 border-b border-[#283042] bg-[#141821] px-5 py-2.5 backdrop-blur-md"
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
       {/* 左侧：品牌标识 + 简洁/高级切换 */}
@@ -637,6 +614,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     <option value={512}>512 samples (~10.7ms)</option>
                     <option value={256}>256 samples (~5.3ms)</option>
                     <option value={128}>128 samples (~2.7ms 超低延迟)</option>
+                    <option value={64}>64 samples (~1.3ms 极速声卡)</option>
                   </select>
                 </label>
               )}

@@ -2,6 +2,43 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-10] feat | M9 批 4：伴奏节拍网格对齐、WASAPI 同采样率协商与 XRun 诊断（v0.60.0 · M9 收口）
+- **伴奏多频段节拍网格与一键联动 (`src/core/beatGridAnalyzer.ts` / `AudioEngine.ts` / `WaveformPanel.tsx` / `App.tsx`)**：
+  - 新增 `analyzeBackingBeatGrid()` 与 `snapTimeToBeatGrid()`，通过 200Hz 低通+中高频双频段起音包络与梳状滤波测算 BPM、置信度、首拍相位 `firstBeatSec` 及全曲拍点/小节线。
+  - 波形区新增拍点/小节线网格渲染、AB 循环按拍吸附开关与一键「对齐节拍器 & 跟吹」（同步 BPM、首拍偏移与跟吹/半音阶总线）。
+- **WASAPI 低抖动底层与 XRun 诊断 (`src-tauri/src/audio/` / `src-tauri/src/lib.rs` / `HeaderBar.tsx` / `useAudioDevicesAndMonitor.ts`)**：
+  - 耳返输出流优先协商与输入流一致的采样率，新增 `64` 帧超低缓冲选项、`6.8kHz` 耳返防刺耳柔化及欠载平滑衰减掩蔽（替代硬静音咔哒声）。
+  - 新增 `WasapiStatsSnapshot`（`captureOverruns` / `monitorOverruns` / `monitorUnderruns` / `sampleRateMatched`）与 `audio_get_stats` 命令，接入底栏状态胶囊与诊断包。
+- **M9 收口**：同步递增版本号至 `v0.60.0`，标记 `roadmap.md` M9 全部完成。
+
+## [2026-12-10] feat | M9 批 3：真实声学卷积 IR 混响、自定义 WAV IR 与伴奏口琴中频让位（v0.59.0）
+- **声学卷积 IR 与自定义 `.wav` IR (`src/core/reverbIrLibrary.ts` / `dspPresets.ts` / `DspChain.ts` / `PresetPanel.tsx`)**：
+  - 新增 `warm_studio`（木质棚录）、`concert_hall`（大音乐厅）、`intimate_club`（爵士酒馆）与 `vintage_amp_cab`（电子管音箱箱体）4 套确定性物理声学 IR（含早期反射抽头与 RMS 归一化），并将默认内置预设对应至对应声学空间（保留经典 `plate/hall/spring` 可选）。
+  - 支持导入本地 `.wav` 脉冲响应（自动限长 ≤6s 与归一化并持久化至 `localStorage`，纳入 `storageMigration.ts` 保护）。
+- **伴奏「口琴中频让位」(Harp Pocket) (`src/core/mixPocket.ts` / `mixRenderer.ts` / `AudioEngine.ts` / `RecordingExportCard.tsx`)**：
+  - 新增「关闭 / 柔和贴合 (-2.5dB) / 独奏突出 (-4.5dB)」三档动态侧链让位，以 15ms/180ms 平滑包络精准衰减伴奏 `2.15kHz` 口琴核心泛音带并完整保留低频鼓点贝斯，试听混音、响度自检与 WAV/FLAC/MP3/视频导出一致生效。
+- **版本与文档同步**：同步递增版本号至 `v0.59.0`，更新 `roadmap.md`、`dsp-presets.md` 与 `audio-engine.md`。
+
+## [2026-12-10] feat | M9 批 2：Rust 相干相位声码器高质量伴奏移调变速引擎（v0.58.0）
+- **Rust 高音质变调变速内核 (`src-tauri/src/dsp/time_stretch.rs` / `src-tauri/src/lib.rs`)**：
+  - 实现 2048 点周期 Hann 窗 + Identity Phase Locking 相干相位声码器 + 谱通量瞬态相位复位 + 8-tap Lanczos-4 重采样，支持立体声 `std::thread::scope` 双核并行与按 `job_id` 原子取消。
+  - 新增零 JSON 原始二进制 IPC 命令 `dsp_process_backing_pitch_tempo` 与桥接函数 `dspProcessBackingPitchTempoRust`（`src/adapters/tauriDspBridge.ts`）。
+- **双层无缝管线与实时 Worklet 升级 (`pitchShifterWorklet.ts` / `backingProcessor.ts` / `mixRenderer.ts` / `AudioEngine.ts`)**：
+  - 将实时 `PitchShifterWorklet` 升级为 4-Grain Hann 窗重叠 + 4 点 Catmull-Rom 三次插值。
+  - 实现「拖动实时试听 → 停手 350ms 后台升格高音质（非录音状态下无缝切换）→ WAV/FLAC/MP3/视频导出及响度自检全程走高音质」双层体系。
+- **UI 与架构决策留痕 (`WaveformPanel.tsx` / `App.tsx` / `adr-005-time-stretch-engine.md`)**：
+  - 波形区混音抽屉新增「高音质引擎 (Phase Vocoder) / 实时模式 (Worklet)」A/B 盲听切换与实时渲染状态胶囊；同步递增版本号至 `v0.58.0`。
+
+## [2026-12-09] refactor | M9 批 1：架构瘦身、大文件模块化拆分与 Electron/Capacitor 遗留清理
+- **冻结旧端遗留清理 (`package.json` / `tsconfig.json` / `vite.config.ts` / `platformAdapter.ts` / `HeaderBar.tsx`)**：
+  - 彻底删除已冻结的 `electron/`、`dist-electron/`、`android/`、`capacitor.config.ts` 与 `.github/workflows/mac-dmg.yml` / `android-apk.yml`（Git 历史完整留底），卸载 Electron 与 Capacitor 相关 npm 依赖并同步 `package-lock.json`。
+  - 精简 `vite.config.ts`、`tsconfig.json`、`platformAdapter.ts` 与 `HeaderBar.tsx`，移除 `window.harpDesktop` / `isElectron` 死代码分支。
+- **核心大文件模块化拆分**：
+  - `src/audio/AudioEngine.ts` 拆出 `backingProcessor.ts`、`trackEditorService.ts` 与 `exportPipeline.ts`。
+  - `src/App.tsx` 拆出 `src/hooks/useAudioDevicesAndMonitor.ts` 与 `src/components/AppModalsLayer.tsx`。
+  - `src-tauri/src/audio/engine.rs` 拆出 `ring_buffer.rs` 与 `monitor_dsp.rs`。
+- **Wiki 同步**：更新 `wiki/overview/roadmap.md`（登记 M9 四批规划并标记批 1 完成）、`wiki/architecture/video-and-pedal.md`、`wiki/architecture/audio-engine.md` 与 `wiki/index.md`；本批不单独发版，随 M9 批 2 合并发布 `v0.58.0`。
+
 ## [2026-12-09] feat | M8 批 3（伴奏 Mid-Side 消原唱 & ONNX 离线人声分离评估 ADR-004）
 - **零依赖伴奏消原唱 (`src/core/vocalCut.ts` / `AudioEngine.ts` / `WaveformPanel.tsx` / `App.tsx`)**：
   - 新增互补三频段 `applyMidSideVocalCut()`，仅衰减立体声中置通道 `180Hz–5.5kHz` 人声频段，保留低频鼓点贝斯与两侧伴奏；支持在波形区「原调 / 变速」抽屉内一键切换 `原曲 / 轻度 / 标准 / 强力` 或 `0–100%` 实时滑动，试听、响度自检与全格式导出同步生效。

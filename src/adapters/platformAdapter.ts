@@ -35,18 +35,6 @@ export interface IPlatformAdapter {
 
 declare global {
   interface Window {
-    harpDesktop?: {
-      platform: string;
-      openAudioFile: () => Promise<OpenedAudioFile | null>;
-      saveAudioFile: (
-        defaultName: string,
-        data: Uint8Array,
-        format?: 'wav' | 'mp3' | 'flac' | 'webm' | 'mp4'
-      ) => Promise<SaveAudioResult>;
-      openProjectFile: () => Promise<OpenedProjectFile | null>;
-      saveProjectFile: (defaultName: string, data: Uint8Array) => Promise<SaveAudioResult>;
-      setTitleBarTheme?: (theme: 'dark' | 'light' | 'vintage') => void;
-    };
     __TAURI_INTERNALS__?: unknown;
   }
 }
@@ -70,8 +58,7 @@ interface TauriOpenedFile {
 
 class DesktopOrWebAdapter implements IPlatformAdapter {
   get platformName(): string {
-    if (isTauriRuntime()) return 'tauri-win32';
-    return window.harpDesktop?.platform ?? 'web';
+    return isTauriRuntime() ? 'tauri-win32' : 'web';
   }
 
   async openAudioFile(): Promise<OpenedAudioFile | null> {
@@ -84,10 +71,7 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
         data: new Uint8Array(res.data).buffer,
       };
     }
-    if (window.harpDesktop) {
-      return window.harpDesktop.openAudioFile();
-    }
-    // Web / 移动端预览兜底方案
+    // Web / 预览兜底方案
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
@@ -119,9 +103,6 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
         format,
       });
     }
-    if (window.harpDesktop) {
-      return window.harpDesktop.saveAudioFile(defaultName, data, format);
-    }
     const mime =
       format === 'mp4'
         ? 'video/mp4'
@@ -152,9 +133,6 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
         data: new Uint8Array(res.data),
       };
     }
-    if (window.harpDesktop) {
-      return window.harpDesktop.openProjectFile();
-    }
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
@@ -177,9 +155,6 @@ class DesktopOrWebAdapter implements IPlatformAdapter {
         defaultName,
         data: Array.from(data),
       });
-    }
-    if (window.harpDesktop) {
-      return window.harpDesktop.saveProjectFile(defaultName, data);
     }
     const blob = new Blob([data.slice().buffer], { type: 'application/gzip' });
     const url = URL.createObjectURL(blob);

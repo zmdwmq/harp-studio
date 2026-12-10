@@ -22,6 +22,11 @@ import {
   resolveVideoDimensions,
 } from '../videoExportPresets';
 import { applyMidSideVocalCut } from '../vocalCut';
+import { TrackUndoHistory } from '../../audio/trackEditorService';
+import { BackingProcessor, needsBackingPitchTempo } from '../../audio/backingProcessor';
+import { generateAcousticIrChannels, normalizeIrChannels } from '../reverbIrLibrary';
+import { applyHarpPocketToBacking, buildHarpSidechainGuide } from '../mixPocket';
+import { analyzeBackingBeatGrid, snapTimeToBeatGrid } from '../beatGridAnalyzer';
 import {
   createAccuracyTrackerPlugin,
   parseJsonPlugin,
@@ -354,11 +359,11 @@ describe('earTraining', () => {
   });
 });
 
-describe('dspPresets v0.38 reverb & delay defaults', () => {
+describe('dspPresets v0.59 acoustic IR & delay defaults', () => {
   it('defines reverbType, preDelayMs, and delay parameters on built-in presets', () => {
-    expect(BUILTIN_DSP_PRESETS.bright_folk.reverbType).toBe('plate');
-    expect(BUILTIN_DSP_PRESETS.warm_chromatic.reverbType).toBe('hall');
-    expect(BUILTIN_DSP_PRESETS.chicago_blues.reverbType).toBe('spring');
+    expect(BUILTIN_DSP_PRESETS.bright_folk.reverbType).toBe('warm_studio');
+    expect(BUILTIN_DSP_PRESETS.warm_chromatic.reverbType).toBe('concert_hall');
+    expect(BUILTIN_DSP_PRESETS.chicago_blues.reverbType).toBe('vintage_amp_cab');
     expect(BUILTIN_DSP_PRESETS.chicago_blues.delayMs).toBe(95);
     expect(BUILTIN_DSP_PRESETS.chicago_blues.preDelayMs).toBe(20);
   });
@@ -1389,5 +1394,146 @@ describe('metronomePresets & compound time helpers', () => {
     const cutSide = applyMidSideVocalCut(sideL, sideR, sr, { strength: 1.0 });
     expect(rms(cutSide.left)).toBeCloseTo(rms(sideL), 4);
     expect(rms(cutSide.right)).toBeCloseTo(rms(sideR), 4);
+  });
+
+  it('tracks undo/redo history capped at maxSteps and manages BackingProcessor state', () => {
+    const history = new TrackUndoHistory<{ id: string; peaks: number[] }>(2);
+    expect(history.canUndo()).toBe(false);
+    expect(history.canRedo()).toBe(false);
+
+    history.push([{ id: 't1', peaks: [0.1] }]);
+    history.push([{ id: 't2', peaks: [0.2] }]);
+    history.push([{ id: 't3', peaks: [0.3] }]); // caps at 2 snapshots (t2, t3)
+    expect(history.canUndo()).toBe(true);
+
+    const prev1 = history.undo([{ id: 'cur', peaks: [0.4] }]);
+    expect(prev1?.[0].id).toBe('t3');
+    expect(history.canRedo()).toBe(true);
+
+    const prev2 = history.undo([{ id: 't3', peaks: [0.3] }]);
+    expect(prev2?.[0].id).toBe('t2');
+    expect(history.canUndo()).toBe(false);
+
+    const redone = history.redo([{ id: 't2', peaks: [0.2] }]);
+    expect(redone?.[0].id).toBe('t3');
+
+    history.push([{ id: 't4', peaks: [0.5] }]);
+    expect(history.canRedo()).toBe(false);
+
+    const bp = new BackingProcessor();
+    expect(bp.getRawBuffer()).toBeNull();
+    expect(bp.isStereo()).toBe(false);
+    expect(bp.setVocalCut(0.65)).toBe(true);
+    expect(bp.setVocalCut(0.65)).toBe(false);
+    expect(bp.getVocalCut()).toBe(0.65);
+
+    expect(needsBackingPitchTempo(1.0, 0)).toBe(false);
+    expect(needsBackingPitchTempo(0.75, 0)).toBe(true);
+    expect(needsBackingPitchTempo(1.0, 3)).toBe(true);
+
+    bp.setHqEnabled(false);
+    expect(bp.isHqEnabled()).toBe(false);
+    expect(bp.getStatus()).toBe('realtime');
+    bp.setHqEnabled(true);
+    expect(bp.isHqEnabled()).toBe(true);
+    expect(bp.getStatus()).toBe('idle');
+    bp.setHqEnabled(false);
+  });
+
+  it('generates normalized, stereo-decorrelated acoustic IRs and clamps custom IRs to 6s', () => {
+    const spaces = [
+      'warm_studio',
+      'concert_hall',
+      'intimate_club',
+      'vintage_amp_cab',
+      'plate',
+      'hall',
+      'spring',
+    ] as const;
+
+    for (const space of spaces) {
+      const { left, right } = generateAcousticIrChannels(24000, 1.5, space);
+      expect(left.length).toBeGreaterThan(1000);
+      expect(right.length).toBe(left.length);
+      let diff = 0;
+      for (let i = 0; i < left.length; i++) {
+        expect(Number.isFinite(left[i])).toBe(true);
+        expect(Number.isFinite(right[i])).toBe(true);
+        diff += Math.abs(left[i] - right[i]);
+      }
+      expect(diff).toBeGreaterThan(0.1);
+    }
+
+    const longRaw = new Float32Array(24000 * 8).fill(0.5);
+    longRaw[10] = Number.NaN;
+    const norm = normalizeIrChannels([longRaw], 24000, 0.08);
+    expect(norm[0].length).toBe(24000 * 6);
+    expect(Number.isFinite(norm[0][10])).toBe(true);
+  });
+
+  it('ducks backing 2.15kHz mid-band during harp phrases while preserving 80Hz bass', () => {
+    const sr = 24000;
+    const len = sr; // 1s
+    const rms = (arr: Float32Array, start = 4000) => {
+      let s = 0;
+      for (let i = start; i < arr.length; i++) s += arr[i] * arr[i];
+      return Math.sqrt(s / (arr.length - start));
+    };
+
+    const backingMid = new Float32Array(len);
+    const backingBass = new Float32Array(len);
+    const harpTone = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      backingMid[i] = 0.5 * Math.sin((2 * Math.PI * 2150 * i) / sr);
+      backingBass[i] = 0.5 * Math.sin((2 * Math.PI * 80 * i) / sr);
+      harpTone[i] = 0.4 * Math.sin((2 * Math.PI * 523.25 * i) / sr);
+    }
+
+    const guide = buildHarpSidechainGuide(
+      [{ samples: harpTone, sampleRate: sr, offsetMs: 0, volume: 1.0 }],
+      len,
+      sr
+    );
+    const offOut = applyHarpPocketToBacking([backingMid], guide, sr, 'off');
+    expect(rms(offOut[0])).toBeCloseTo(rms(backingMid), 5);
+
+    const gentleOut = applyHarpPocketToBacking([backingMid], guide, sr, 'gentle');
+    const soloOut = applyHarpPocketToBacking([backingMid], guide, sr, 'solo');
+    expect(rms(gentleOut[0])).toBeLessThan(rms(backingMid) * 0.85);
+    expect(rms(soloOut[0])).toBeLessThan(rms(gentleOut[0]));
+
+    const soloBass = applyHarpPocketToBacking([backingBass], guide, sr, 'solo');
+    expect(rms(soloBass[0])).toBeGreaterThan(rms(backingBass) * 0.75);
+  });
+
+  it('extracts BPM, firstBeatSec, and beat/bar grid from synthetic 120 BPM pulse track and snaps loop points', () => {
+    const sr = 22050;
+    const durSec = 8;
+    const samples = new Float32Array(sr * durSec);
+    const firstOffsetSec = 0.15;
+    const beatPeriodSec = 0.5; // 120 BPM
+
+    for (let t = firstOffsetSec; t < durSec - 0.1; t += beatPeriodSec) {
+      const startIdx = Math.floor(t * sr);
+      const kickLen = Math.floor(0.08 * sr);
+      for (let i = 0; i < kickLen && startIdx + i < samples.length; i++) {
+        const env = Math.exp((-i / sr) * 45);
+        samples[startIdx + i] += 0.85 * Math.sin((2 * Math.PI * 75 * i) / sr) * env;
+      }
+    }
+
+    const grid = analyzeBackingBeatGrid(samples, sr, durSec, 4);
+    expect(grid).not.toBeNull();
+    expect(Math.abs(grid!.bpm - 120)).toBeLessThan(2);
+    expect(Math.abs(grid!.firstBeatSec - firstOffsetSec)).toBeLessThan(0.03);
+    expect(grid!.beatTimesSec.length).toBeGreaterThanOrEqual(14);
+    expect(grid!.barTimesSec.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < grid!.beatTimesSec.length; i++) {
+      expect(grid!.beatTimesSec[i]).toBeGreaterThan(grid!.beatTimesSec[i - 1]);
+    }
+
+    const snapped = snapTimeToBeatGrid(grid!.beatTimesSec[2] + 0.04, grid);
+    expect(snapped).toBe(grid!.beatTimesSec[2]);
+    expect(snapTimeToBeatGrid(1.23, null)).toBe(1.23);
   });
 });

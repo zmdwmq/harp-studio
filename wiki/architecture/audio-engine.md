@@ -38,7 +38,7 @@
   - 单轨 STFT 频谱降噪：`dsp_denoise_channel`
   - 成品导出响度标准化（`-14 LUFS` / `-1.0 dBFS` 软限幅）：`dsp_normalize_lufs`
 - **WASAPI 原生音频通道与干声录制（`cpal 0.15`）**：
-  - `WasapiEngine`（`src-tauri/src/audio/engine.rs`）提供原生输入/输出设备枚举、独立采集线程、Rust YIN 实时帧轮询（`audio_poll_meter_frame`）、原生测试音输出（`audio_play_test_tone`）及直接干声录制回传（`audio_stop_recording`）。
+  - `WasapiEngine`（`src-tauri/src/audio/engine.rs`）提供原生输入/输出设备枚举、同采样率协商、独立采集线程、Rust YIN 实时帧轮询（`audio_poll_meter_frame`）、原子级 XRun 统计（`audio_get_stats`）、原生测试音输出（`audio_play_test_tone`）及直接干声录制回传（`audio_stop_recording`）。
 
 ## 4. 独立节拍器与练琴辅助合成器（2026-12-04 更新）
 
@@ -49,14 +49,22 @@
 - **导音与和弦持续音 (`guideSynth.ts` / `chordDroneSynth.ts`)**：
   - `GuideMelodySynth` 提供三角波单音试听/引导与清脆柔和的强弱拍脉冲（`playMetronomeClick`）；
   - `ChordDroneSynth` 提供低通滤波温和三角/正弦和弦 Pad，支持在 `ii-V-I` 与转调突击中随步实时切换根音与和弦属性。
-- **工程序列化拆分 (`audioEngineProjectIO.ts`)**：
-  - 将 `AudioEngine` 中的 `.harpproj` 工程导出/导入与波形峰值计算抽离为独立纯函数模块，降低主引擎文件复杂度。
+- **工程序列化与引擎模块化拆分（M9 批 1 更新）**：
+  - [audioEngineProjectIO.ts](../../src/audio/audioEngineProjectIO.ts)：将 `.harpproj` 工程导出/导入与波形峰值计算抽离为独立纯函数模块。
+  - [backingProcessor.ts](../../src/audio/backingProcessor.ts)：独立托管伴奏缓存、Mid-Side 消原唱缓存、Rust 相干相位声码器高音质变调变速缓存与 BPM 估算入口（详见 [ADR-005](../decisions/adr-005-time-stretch-engine.md)）。
+  - [time_stretch.rs](../../src-tauri/src/dsp/time_stretch.rs)：Rust 原生 2048 点 Identity Phase Locking 相位声码器 + 谱通量瞬态复位 + Lanczos-4 重采样，经 Tauri 2 二进制 IPC（`dsp_process_backing_pitch_tempo`）支持后台异步渲染与旧任务即时取消；搭配升级为 4-Grain Hann 窗 + Catmull-Rom 插值的实时 Worklet（[pitchShifterWorklet.ts](../../src/audio/pitchShifterWorklet.ts)），实现「实时拖动 + 停手升格高音质 + 高音质导出」双层管线。
+  - [trackEditorService.ts](../../src/audio/trackEditorService.ts)：独立托管单轨精修（降噪、静音、裁剪、消咔哒、压呼吸、防喷麦、Comping、智能母带、Take 切分）及 15 步 `TrackUndoHistory` 撤销重做栈。
+  - [reverbIrLibrary.ts](../../src/core/reverbIrLibrary.ts) & [DspChain.ts](../../src/audio/DspChain.ts)：内置木质棚录/大音乐厅/爵士酒馆/电子管音箱箱体声学 IR（早期反射+模态谐振+RMS 归一化）与自定义 `.wav` IR 导入持久化。
+  - [mixPocket.ts](../../src/core/mixPocket.ts) & [mixRenderer.ts](../../src/audio/mixRenderer.ts)：实现「口琴中频让位（Harp Pocket）」三档动态侧链衰减，在试听混音与全格式导出/响度自检路径一致生效。
+  - [exportPipeline.ts](../../src/audio/exportPipeline.ts)：独立托管离线混音渲染、多平台 LUFS 自检/标准化与 WAV/MP3/FLAC 编码。
+  - Rust 原生 WASAPI 引擎拆分为 [ring_buffer.rs](../../src-tauri/src/audio/ring_buffer.rs)（`SpscRing`）、[monitor_dsp.rs](../../src-tauri/src/audio/monitor_dsp.rs)（`MonitorDspState` 与重采样输出）与 [engine.rs](../../src-tauri/src/audio/engine.rs)（WASAPI 采集/监听调度）。
 
 ## 5. 录音管线深化与专业录棚特性（2026-12-07 更新）
 
 - **高吞吐、低抖动双后端采集**：
   - **WebAudio (`src/audio/recorderWorklet.ts`)**：`DryRecorderProcessor` 内部按 2048 采样点聚合分块并通过 `Transferable` 零拷贝传回主线程（降低 GC 与通信开销），停止时自动 `flush` 尾帧；支持 `ch1` / `ch2` / `mix` 多通道声卡输入切换。
-  - **WASAPI Rust (`src-tauri/src/audio/engine.rs`)**：`WasapiEngine` 采用无锁单生产者单消费者环形缓冲 `SpscRing`（`131072` 采样点），音频回调线程零锁零分配写入，由后台线程每 8ms 排空；支持 `cpal::BufferSize::Fixed`（`128 / 256 / 512` 帧或系统默认）与 `ch1 / ch2 / mix` 通道选择。
+  - **WASAPI Rust (`src-tauri/src/audio/engine.rs`)**：`WasapiEngine` 采用无锁单生产者单消费者环形缓冲 `SpscRing`（`131072` 采样点），音频回调线程零锁零分配写入，由后台线程每 8ms 排空；支持 `cpal::BufferSize::Fixed`（`64 / 128 / 256 / 512` 帧或系统默认）与 `ch1 / ch2 / mix` 通道选择；耳返输出流优先协商与采集一致的采样率、`6.8kHz` 防刺耳柔化与欠载平滑衰减，并暴露 `captureOverruns / monitorOverruns / monitorUnderruns` 至底栏与诊断包。
+  - **多频段节拍网格 ([beatGridAnalyzer.ts](../../src/core/beatGridAnalyzer.ts))**：融合 `200Hz` 低通与中高频起音包络提取 BPM、置信度与首拍相位 `firstBeatSec`，在 [WaveformPanel.tsx](../../src/components/WaveformPanel.tsx) 绘制拍点/小节线网格，支持 AB 循环按拍吸附与一键对齐节拍器/跟吹总线。
   - **WASAPI 闭环对齐**：WASAPI 后端已完整打通伴奏同步录音 `-latencyCompensationMs` 偏移补偿、一键环回延迟校准、1.2s 环境底噪采样与 A-B Punch-In 局部补录（含 `120ms` post-roll 精确采样裁剪）。
 - **非破坏性降噪门与录音辅助**：
   - 干声轨始终保存 100% 原始 PCM；`NoiseGateProcessor` 通过 `applyNoiseGateToBuffer` 在回放与离线混音导出时非破坏性应用，支持事后随时调参或旁路。
