@@ -2,6 +2,19 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-10] refactor & polish | M11：体验打磨、全链路闭环、二次瘦身与 DOM 交互测试（v0.62.0）
+- **批 1（工作流闭环与长辈模式全链路）**：
+  - `HeaderBar.tsx` + `App.tsx` 新增「全部 / 练琴 / 录音」3 态工作区视图聚焦胶囊（记忆上次状态，`elder` 模式自动简化保留主练+曲目库）。
+  - `LiveTabTranscriberPanel.tsx` + `StudioExtensionCard.tsx` + `AppModalsLayer.tsx` 打通「入库曲目中心」，支持纯离线转谱简谱直接保存为曲目工作区。
+  - 新增 `techniqueHistory.ts`（仅 `import type`，不影响懒加载分包），在 `TechniqueCoachModal` 展示「与上次同曲目/诊断对比」及近期走势，在 `ProjectHubModal` 卡片呈现最近技巧评分徽章；补齐 `RecordingExportCard` / `ProjectHubModal` / `TechniqueCoachModal` / `WaveformPanel` 长辈模式适配并修复 `ScrollingTipsTicker.tsx` 重复灯泡图标。
+- **批 2（三语文档翻新、快捷键补齐与项目中心抛光）**：
+  - 全面更新 `HelpAndOnboarding.tsx`（4 步新手引导 + 10 节三语指南）与 `ScrollingTipsTicker.tsx` 三语小提示；升级 `useGlobalShortcuts.ts` / `i18n.ts` / `ShortcutsModal.tsx`，新增 `Ctrl+Shift+P` 曲目中心与 `G` 节拍吸附并纳入新弹窗 `Esc`/防误触保护。
+  - 新增 `projectHubPrefs.ts` 并升级 `ProjectHubModal.tsx`，提供星标收藏置顶、4 维排序、曲库总览、清单 `.json` 备份与一键清空筛选；将 `App.tsx` 底部状态栏重构为三栏对称网格，修复居中偏移。
+- **批 3（架构二次瘦身、主包压线与 `jsdom` DOM 交互测试）**：
+  - Rust：`src-tauri/src/lib.rs` 拆分出 `src-tauri/src/file_io.rs`（文件对话框与 `project_hub_*` IPC 命令）。
+  - 前端：`AudioEngine.ts` 抽离 `src/audio/recordingOrchestrator.ts`；`App.tsx` 抽离 `src/hooks/useTrackEditingActions.ts` 与 `src/components/AppFooterBar.tsx`；懒加载 `LiveTabTranscriberPanel` 并优化 `vite.config.ts` 分包，消除 `audio-engine <-> audio-codecs` 循环依赖并将主入口压至 400 kB 以内。
+  - 引入 `jsdom` devDependency 并新增 `src/core/__tests__/uiInteractions.test.tsx`，覆盖工作区视图切换、项目中心筛选/收藏/排序/长辈模式、技巧教练重听/专项训练及全局快捷键 DOM 交互回归。
+
 ## [2026-12-10] feat | M10 批 3：曲目与项目中心、`.harppack` 分享包、Schema v2 与诊断/冒烟升级（E3 · v0.61.0 M10 收口）
 - **工程 Schema v2 与 `.harppack` 分享包 (`projectSerializer.ts` / `harpPack.ts` / `AudioEngine.ts` / `audioEngineProjectIO.ts`)**：
   - 将 `.harpproj` Schema 由 `v1` 升级至 `v2`（向下兼容历史 `v1`/无版本工程迁移），补齐消原唱强度、`harpPocketMode`、`hqPitchEnabled`、`beatGrid`、`songMeta` 与 `linkedScore` 持久化。

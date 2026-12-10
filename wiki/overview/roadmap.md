@@ -58,3 +58,8 @@
 - [x] **批 1（离线音频自动转简谱 + 核心链路集成测试，穿插 E1）**：`audioToJianpu.ts` 离线 YIN 轨迹提取、5 帧中值平滑、同音吐音包络再起音切分、节拍网格对齐量化（含休止符 `0` / 延音线 `-` / 小节线 `|`）与时值加权调性推断；接入 `LiveTabTranscriberPanel` 支持音轨与外部音频导入转谱；补充核心管线集成与渲染冒烟测试
 - [x] **批 2（口琴技巧教练：颤音 / 压音 / 吐音 + 长曲目内存与渲染体检，穿插 E2）**：基于音高与包络曲线分析颤音速率/幅度、压音过渡平滑度与吐音清晰度，提供评分卡与片段回听；优化长伴奏/多轨内存与 Canvas 渲染性能
 - [x] **批 3（曲目与项目中心 + `.harppack` 分享包 + 冒烟与诊断升级，穿插 E3）**：升级 `.harpproj` Schema v2，Windows 默认存储于 `Documents\HarpStudio\Projects`（受控文件夹拦截时自动回退至 `AppData`），支持一键 `.harppack` 分享包与完整流程冒烟/诊断增强
+
+## M11：体验打磨与质量收敛（已完成 ✅，v0.62.0）
+- [x] **批 1（工作流闭环 + 长辈模式全链路 + 工作区视图聚焦）**：顶栏新增「全部 / 练琴 / 录音」3 态工作区视图胶囊；打通离线转简谱一键「入库曲目中心」；新建 `techniqueHistory.ts` 持久化技巧教练得分并联动曲目卡片徽章与进步对比；补齐 `RecordingExportCard` / `ProjectHubModal` / `TechniqueCoachModal` / `WaveformPanel` 长辈模式全链路并修复底部状态栏重复灯泡图标
+- [x] **批 2（三语帮助/快捷键全面翻新 + 项目中心排序收藏抛光）**：全面升级 `HelpAndOnboarding.tsx` 与 `ScrollingTipsTicker.tsx` 三语文档（覆盖 M8–M11 全部特性与 SmartScreen/文档回退指引）；补齐 `Ctrl+Shift+P` / `G` 全局快捷键与新弹窗 `Esc`/防误触；`ProjectHubModal` 新增星标收藏、4 维排序、曲库总览、清单 `.json` 备份与筛选一键重置，修复底部状态栏三栏对称居中
+- [x] **批 3（架构二次瘦身 + 主包压线 + DOM 交互测试）**：从 `lib.rs` 拆出 `file_io.rs`，从 `AudioEngine.ts` 抽离 `recordingOrchestrator.ts`，从 `App.tsx` 抽离 `useTrackEditingActions.ts` 与 `AppFooterBar.tsx`；懒加载 `LiveTabTranscriberPanel` 并优化 `vite.config.ts` 分包策略消除循环依赖且将主入口包压至 400 kB 以内；引入 `jsdom` 新增 `uiInteractions.test.tsx` 真实 DOM 交互回归测试

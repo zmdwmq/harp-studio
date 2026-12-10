@@ -7,56 +7,56 @@ import { APP_VERSION } from '../core/version';
 const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
   zh: [
     {
-      title: '1. 选择你的口琴与图谱',
-      desc: '在顶部栏选择「十孔布鲁斯（12调）」「半音阶（12/14/16孔）」或「24孔复音」。舞台区支持「简谱 / 音名」「标准音高 / 口琴音高(-8va)」切换、把位与布鲁斯音阶高亮、实时音高轨迹图以及「调琴频率监测」，舞台与多轨机架均支持折叠收起。',
+      title: '1. 选择你的口琴、护眼模式与工作区视角',
+      desc: '顶部栏支持选择十孔布鲁斯（12 调）、半音阶（12/14/16 孔）或 24 孔复音，并可切换「全部 / 练琴 / 录音」视图胶囊，或开启「长辈模式」大字护眼。舞台区支持简谱/音名、-8va 切换、把位音阶高亮、实时音高轨迹与调琴频率监测。',
     },
     {
-      title: '2. 连接麦克风 / 声卡与脚踏',
-      desc: '点击「开启麦克风」即可看到实时输入电平与孔位高亮。使用带硬件监听的声卡请保持「耳返：关」。双手持琴时可点右上角「全局设置」进入「脚踏开关映射」，一键绑定 MIDI 或蓝牙翻谱脚踏控制录音与切歌。',
+      title: '2. 声卡、WASAPI 低抖动耳返与脚踏控制',
+      desc: '点击「开启麦克风」查看实时电平与孔位高亮。桌面端支持 WASAPI 64~512 帧低延迟采集与同频直通耳返；使用带硬件监听的声卡请保持「耳返：关」。双手持琴时可在「全局设置 → 脚踏开关映射」绑定 MIDI / 蓝牙翻谱脚踏。',
     },
     {
-      title: '3. 伴奏测调、节拍器拓展与多轨叠录',
-      desc: '导入伴奏后自动测调并推荐把位；展开波形区「混音 / 段落」可调升降调、倍速与段落标记。高级模式节拍器支持 Tap 测速、点击 LED 改重音、Gap Click 静音稳拍、阶梯自动提速与同步伴奏倍速，多轨支持「母带」与「A-B 局部补录」。',
+      title: '3. 节拍网格、Phase Vocoder 伴奏与真实混响',
+      desc: '导入伴奏自动测调并生成节拍网格（一键对齐节拍器/跟吹）；「混音 / 段落」抽屉支持相干相位声码器（Phase Vocoder）高音质升降调/变速、Mid-Side 伴奏消原唱、段落标签与 AB 吸附；音色支持真实声学卷积 IR（含自定义 .wav IR）与口琴中频让位。',
     },
     {
-      title: '4. 简谱跟吹、12调基本功、实时扒谱与出片',
-      desc: '底部工作台支持切换「动态简谱」「半音阶12调」「听音压音」「实时扒谱」插件（统一采用 B吹/D吸 + Slide 徽标）。录完可导出 WAV/MP3 或带简谱字幕的 720p 视频，并通过「插件」从本地或在线仓库扩展。',
+      title: '4. 离线转简谱、技巧教练、曲目中心与出片',
+      desc: '「复盘简谱轨」支持导入音轨或外部音频离线自动转简谱并一键入库；音轨「技巧点评」从颤音/压音/吐音三维打分并记录进步曲线；「曲目中心」集中管理工程并支持轻量/完整 .harppack 分享包互通，还能导出 -16/-14/-12 LUFS 多平台成品与 1080p / 剪映叠加视频。',
     },
   ],
   en: [
     {
-      title: '1. Harmonica Stage, Scales & Pitch Curve',
-      desc: 'Select 10-hole Diatonic (12 keys), Chromatic (12/14/16-hole), or 24-hole Tremolo. Toggle Jianpu/Notes, Standard/Harmonica (-8va) octave, Position & Blues scale highlights, live Pitch Curve, and Reed Tuner. Both the stage and track rack are collapsible.',
+      title: '1. Harmonica Stage, Comfort Mode & Workspace Focus',
+      desc: 'Select 10-hole Diatonic (12 keys), Chromatic (12/14/16-hole), or 24-hole Tremolo, switch the top All / Practice / Record view capsule, or enable Comfort Mode for large fonts. The stage supports Jianpu/Notes, -8va, Position/Blues scales, live Pitch Curve, and Reed Tuner.',
     },
     {
-      title: '2. Mic, Interface & Foot Pedals',
-      desc: 'Click "Enable Mic" for live VU metering and hole highlighting (keep Software Monitor OFF for hardware-monitoring interfaces). Open top-right "Settings" -> "Pedal Mapping" to bind MIDI or Bluetooth page-turner pedals.',
+      title: '2. Mic, WASAPI Direct Monitor & Foot Pedals',
+      desc: 'Enable Mic for live VU metering and hole tracking. Desktop supports WASAPI 64–512 frame low-latency capture & direct monitor FX (keep Software Monitor OFF on hardware-monitoring interfaces). Bind MIDI or Bluetooth pedals in Settings -> Pedal Mapping.',
     },
     {
-      title: '3. Key Detection, Pro Metronome & Overdubs',
-      desc: 'Backing tracks auto-detect key & position; expand "Mix / Sections" on the waveform for transpose, tempo, and markers. Advanced Metronome offers Tap Tempo, clickable LED accents, Gap Click mute bars, Speed Trainer ramp, Smart Master & A-B Punch-In.',
+      title: '3. Beat Grid, Phase Vocoder & Acoustic IR Reverb',
+      desc: 'Backing tracks auto-detect key & generate a Beat Grid (aligning Metronome/Follow-Along). Mix/Sections offers Phase Vocoder HQ pitch/tempo, Mid-Side Vocal Cut & section markers, paired with acoustic convolution IR reverb (custom .wav IR supported) and Harmonica Mid-Pocket ducking.',
     },
     {
-      title: '4. Follow-Along, Chromatic 12-Key, Live Tab & Export',
-      desc: 'Switch tabs in the studio dock for Follow-Along (unified B/D + Slide notation), Chromatic 12-Key Mastery, Ear Training, or Live Tab Transcriber. Export WAV/MP3 or 720p subtitled videos anytime.',
+      title: '4. Offline Audio-to-Tab, Technique Coach & Song Hub',
+      desc: 'Transcribe audio files or tracks into Jianpu offline, review Vibrato/Bend/Articulation progression with Technique Coach, organize workspaces in the Song & Project Hub (with light/full .harppack bundles), and export platform-loudness (-16/-14/-12 LUFS) 1080p or overlay videos.',
     },
   ],
   ja: [
     {
-      title: '1. ハーモニカ表示・音階・音程軌跡',
-      desc: '10ホールズ（12調）、クロマチック（12/14/16穴）、24穴複音を選択可能。数字譜/音名、標準/-8va表記、ポジション＆ブルース音階強調、リアルタイム音程軌跡、調律チューナーに対応し、ステージとトラック欄は折りたたみ可能です。',
+      title: '1. ハーモニカ表示・シニアモード・ビュー切替',
+      desc: '10ホールズ（12調）・クロマチック（12/14/16穴）・24穴複音を選択でき、上部の「全部 / 練琴 / 録音」切替や大きな文字の「シニアモード」に対応。ステージでは数字譜/音名、-8va、ポジション＆ブルース音階強調、リアルタイム音程軌跡とチューナーが使えます。',
     },
     {
-      title: '2. マイク・I/F・フットペダル連携',
-      desc: '「マイク接続」でリアルタイム表示（ハードウェアモニター使用時はモニターOFF）。右上の「設定」内のペダル設定からMIDI/Bluetoothペダルを学習登録できます。',
+      title: '2. マイク・WASAPI 低遅延モニター・ペダル連携',
+      desc: '「マイク接続」でリアルタイム表示。Windows版はWASAPI 64〜512フレーム低遅延＆直通モニター（防噴/ショートリバーブ）に対応（I/Fのダイレクトモニター使用時はOFF）。設定からMIDI/Bluetoothペダルも登録できます。',
     },
     {
-      title: '3. 伴奏キー判定・高機能メトロノーム・重ね録り',
-      desc: '伴奏読込時にキー自動判定；波形の「Mix / セクション」で移調・速度・マーカーを調整可能。アドバンス版のメトロノームはTap計測、LEDクリック強弱、ミュート小節訓練、自動加速、A-Bパンチインに対応します。',
+      title: '3. ビートグリッド・Phase Vocoder・畳み込みリバーブ',
+      desc: '伴奏読込時にキー＆ビートグリッドを自動検出しメトロノームと同期。「Mix / セクション」でPhase Vocoder高音質移調/速度、Mid-Sideボーカル低減、さらに実録音畳み込みIRリバーブやハーモニカ帯域自動ダッキングが利用可能です。',
     },
     {
-      title: '4. 動的譜面・12キー・リアルタイム採譜・動画出力',
-      desc: '下部ドックで「動的譜面（統一B/D+Slide表記）」「クロマチック12キー」「聴音訓練」「リアルタイム採譜」を切替可能。WAV/MP3や字幕付き720p動画を書き出せます。',
+      title: '4. オフライン採譜・演奏コーチ・曲ハブ・動画書き出し',
+      desc: '音声ファイルやトラックから自動で数字譜を採譜し曲ハブへ直接登録。演奏コーチがビブラート/ベンド/タンギングをスコア比較し、曲ハブでプロジェクト管理や .harppack 共有、マルチプラットフォーム音量(-16/-14/-12 LUFS)の1080p・クロマキー動画書き出しまで完結します。',
     },
   ],
 };
@@ -227,14 +227,18 @@ export const HelpModal: React.FC<{
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
-              {isEn ? '2. Simple vs Advanced Mode' : isJa ? '2. シンプル / アドバンスモード' : '二、简洁模式 vs 高级模式'}
+              {isEn
+                ? '2. Workspace Modes, View Capsule & Beat-Grid HQ Backing'
+                : isJa
+                  ? '2. 表示モード・ビュー切替・ビートグリッド伴奏'
+                  : '二、界面模式、视图聚焦与高音质节拍伴奏'}
             </h3>
             <p>
               {isEn
-                ? 'Simple Mode keeps only backing playback, hole visualizer, presets, and recording/export. Advanced Mode unlocks Mix / Sections drawer (Key Helper 1–12 positions, Transpose/Tempo, Section Markers), AB Loop, Pro Metronome (Tap Tempo, clickable LED accents/mutes, 2/4 backbeat, Gap Click mute bars, Speed Trainer auto-ramp, Bar/Timer goals & Backing Tempo Sync), Multi-Track Overdubbing, and the 8-band Tone Customizer.'
+                ? 'Switch top "Simple / Advanced / Comfort" modes, or use the "All / Practice / Record" view capsule to focus on practice or recording without clutter. Expand "Mix / Sections" on the waveform for Phase Vocoder HQ pitch/tempo, Mid-Side Vocal Cut, Beat Grid alignment (press G to snap A-B loops), Section Markers, and Key Conversion (1–12 positions). Advanced Metronome adds Tap Tempo, clickable LED accents, 2/4 backbeat, Gap Click, and Speed Trainer.'
                 : isJa
-                  ? 'シンプルモードは伴奏・穴位置・音色・録音のみを表示します。アドバンスモードではMix/セクション（移調12ポジション・速度・マーカー）、ABループ、高機能メトロノーム（Tap・LED強弱切替・2/4バックビート・ミュート小節・自動ステップ加速・タイマー・伴奏速度同期）、重ね録り、詳細トーン調整が使えます。'
-                  : '「简洁模式」专注日常吹奏与快速出片；切到「高级模式」可展开波形「混音 / 段落」抽屉（含十孔 1~12 全把位换算、升降调/变速与段落标记）、AB 循环、拓展版节拍器（Tap 测速、点击 LED 改强弱/静音、2/4 反拍、Gap Click 静音稳拍、自动阶梯提速、小节/计时提醒与同步伴奏倍速）、多轨叠录机架及 8 参数调音台。'}
+                  ? '「シンプル / アドバンス / シニア」切替に加え、上部の「全部 / 練琴 / 録音」カプセルで練習・録音どちらかに素早く集中できます。波形の「Mix / セクション」ではPhase Vocoder高音質移調・速度変更、Mid-Sideボーカル低減、ビートグリッド吸着（Gキー）、マーカー、1〜12ポジション移調計算に対応。高機能メトロノームはTap・LED強弱・2/4・ミュート小節・自動加速を搭載しています。'
+                  : '顶部可切换「简洁 / 高级 / 长辈模式」，并通过「全部 / 练琴 / 录音」胶囊一键屏蔽暂不需要的半边界面。展开波形「混音 / 段落」可使用 Rust 相干相位声码器（Phase Vocoder）高音质升降调变速、Mid-Side 伴奏消原唱、自动测拍网格（按 G 切换 AB 按拍吸附，一键同步节拍器与跟吹）、段落标签与 1~12 把位换算。高级节拍器支持 Tap 测速、LED 重音矩阵、2/4 反拍、Gap Click 与自动提速。'}
             </p>
           </section>
 
@@ -258,17 +262,17 @@ export const HelpModal: React.FC<{
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
               {isEn
-                ? '4. Studio Recording, Calibration & Video Export'
+                ? '4. WASAPI Recording, Convolution Reverb & 1080p/Overlay Video Export'
                 : isJa
-                  ? '4. 録音強化・遅延補正・動画書き出し'
-                  : '四、专业录音、延迟校准、预录与一键出片'}
+                  ? '4. WASAPI 録音・畳み込みリバーブ・1080p/合成動画出力'
+                  : '四、WASAPI 专业录音、多平台响度与 1080p/剪映视频出片'}
             </h3>
             <p>
               {isEn
-                ? 'Select input channels (Ch1/Ch2/Mix) and WASAPI buffer size (128/256/512) in Settings. Use "Gain Check (3s)" to verify mic headroom, toggle "2s Pre-record" to catch missed starts, and enable non-destructive Noise Gate. Enable Count-in or "Auto Calibrate" to align overdubs, use "A-B Punch-In" to fix a single phrase, or run "Loop Take" to record multiple passes automatically. Recorded tracks display a live waveform strip and save your hole/bend pitch trajectory. Click "Video" to render a 720p WebM video.'
+                ? 'Select Ch1/Ch2/Mix and WASAPI buffers (64–512 frames) with matched-rate direct monitoring (Dry/Clear/Short Hall) and XRun stats in Settings. Use Gain Check (3s), 2s Pre-record, Noise Gate, Auto Calibrate, A-B Punch-In, and Loop Take Lanes. Tone supports acoustic convolution IR reverb (with custom .wav IR import) and Harmonica Mid-Pocket ducking. Export WAV/FLAC/MP3 or 1080p/720p MP4/WebM & CapCut green/black overlay videos with -14 / -16 / -12 LUFS presets and pre-export loudness check.'
                 : isJa
-                  ? '「設定」で入力チャンネル（Ch1/Ch2/Mix）とWASAPIバッファ（128/256/512）を選択できます。「音量チェック(3s)」で適正入力を確認し、「2秒プリレコード」や非破壊ノイズゲートも利用可能。カウントイン・自動遅延補正・A-Bパンチインに加え、A-B区間の連続「ループTake録音」、リアルタイム録音波形、演奏孔位置の軌跡保存、720p WebM動画書き出しに対応しています。'
-                  : '在右上角「全局设置」可切换声卡输入通道（Ch1/Ch2/Mix）与 WASAPI 缓冲帧数（128/256/512）。录音面板支持「3秒试音定标」、「2秒预录缓冲」、非破坏性降噪门与 Cue 监听音量调节；勾选「预备拍」与「一键校准」可自动对齐叠录延迟，高级模式支持「A-B 局部补录」与「循环多遍叠录 (Loop Take)」，录音时显示实时波形并自动保存吹奏孔位轨迹至工程。点击「720p视频」可一键出片。'}
+                  ? '「設定」でCh1/Ch2/MixやWASAPIバッファ（64〜512フレーム）、同レート直通モニター＆XRun統計を利用可能。音量チェック・2秒プリレコード・自動補正・A-Bパンチイン・Loop Take連続録音に対応。音色には畳み込みIRリバーブ（.wav IR読込可）とハーモニカ中音域ダッキングを搭載し、-14/-16/-12 LUFSプリセット＆事前チェック付きでWAV/FLAC/MP3や1080p・クロマキー動画を書き出せます。'
+                  : '在右上角「全局设置」可切换输入通道（Ch1/Ch2/Mix）与 WASAPI 低抖动缓冲（64~512 帧），支持同采样率直通耳返（纯干声/防喷清晰/短混响）与 XRun 丢帧监测。支持 3 秒试音定标、2 秒预录、A-B 补录与 Loop Take 多遍叠录；调音台支持真实声学卷积 IR 混响（含自定义 .wav IR 导入）与伴奏「口琴中频让位」。导出支持 B 站 -14 / 抖音 -16 / 网易云 -12 LUFS 预设与导出前响度自检，可出片 WAV/FLAC/MP3 及 1080p 舞台 / 剪映绿幕纯黑叠加视频。'}
             </p>
           </section>
 
@@ -325,14 +329,48 @@ export const HelpModal: React.FC<{
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
-              {isEn ? '8. Why is there an echo? (Hardware Monitoring)' : isJa ? '8. エコーが聞こえる場合' : '八、常见问题：为什么耳机里有回声？'}
+              {isEn
+                ? '8. Offline Audio-to-Jianpu & Technique Coach'
+                : isJa
+                  ? '8. オフライン音声採譜 & 演奏テクニックコーチ'
+                  : '八、离线音频转简谱与口琴技巧教练'}
             </h3>
             <p>
               {isEn
-                ? 'If your audio interface (e.g. Yamaha AG06mk2) already provides direct hardware monitoring to your headphones, keep Software Monitor OFF in HarpStudio.'
+                ? 'Inside "Live Tab Transcriber", import WAV/MP3/FLAC harmonica solo recordings or click "Offline Transcribe" on any recorded track to extract YIN pitch contours, split repeated-note tonguing re-attacks, snap to beat grids, infer key signatures, edit notes inline, send straight to Follow-Along, or archive directly into the Song Hub. Click "Coach" on any track in the multi-track rack to score Vibrato rate/depth, Bend lock/overshoot, and Tonguing clarity, compare with previous takes, and launch weak-hole targeted drills.'
                 : isJa
-                  ? 'Yamaha AG06mk2 などのダイレクトモニター機能がある機器をご使用の場合、アプリ側の「モニター」は OFF にしてください。'
-                  : '如果您使用的是雅马哈 AG06mk2 等带硬件直接监听的声卡，请保持右上角「耳返：关」，否则声卡监听与电脑延迟监听叠加会产生回声。'}
+                  ? '「リアルタイム採譜」では WAV/MP3/FLAC ファイルや録音トラックからオフラインで数字譜を自動生成し（タンギング再アタック分割・ビートグリッド吸着・キー推定対応）、音符単位の微調整や曲ハブへの一発登録が可能です。トラック欄の「テクニック診断」ではビブラート・ベンド・タンギングを採点し、前回との成長比較や弱点ホール集中練習へ直接つなげます。'
+                  : '在「复盘简谱轨」支持直接导入 WAV/MP3/FLAC 独奏音频或对已录音轨执行「离线转简谱」：自动提取 YIN 轨迹、识别同音吐音重起音、对齐伴奏拍点网格并推断调性，支持单音微调/回听、发到跟吹或点击「入库曲目中心」归档。在多轨机架点「技巧点评」可唤醒口琴技巧教练，评估颤音速率/幅度、压音落点平滑度与吐音清晰度，展示与上次成绩对比，并可一键针对薄弱孔生成专项跟吹训练。'}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
+            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+              {isEn
+                ? '9. Song & Project Hub, .harppack Sharing & Comfort Mode'
+                : isJa
+                  ? '9. 曲・プロジェクトハブ、.harppack 共有とシニアモード'
+                  : '九、曲目与项目中心、.harppack 分享包与长辈模式'}
+            </h3>
+            <p>
+              {isEn
+                ? 'Press Ctrl+Shift+P (or click "Song Hub") to manage one workspace per song—storing backing tracks, multi-track recordings, section markers, presets, and linked Jianpu scores. On Windows, libraries default to Documents\\HarpStudio\\Projects (with automatic safe fallback to AppData if Defender Controlled Folder Access blocks writes), support Favorites, multi-mode sorting, catalog JSON backup, and light/full .harppack sharing bundles. Comfort Mode enlarges fonts/buttons and links straight to "My Song Library".'
+                : isJa
+                  ? 'Ctrl+Shift+P（または「曲ハブ」）で1曲ごとのワークスペースを管理し、お気に入り・並び替え・カタログJSONバックアップ、さらに軽量/フルの .harppack 共有パッケージの入出力が可能です。Windows版は既定で Documents\\HarpStudio\\Projects に保存（フォルダ保護で書き込み制限時は自動で AppData へ安全フォールバック）。シニアモードでも「マイ曲ライブラリ」へ直接アクセスできます。'
+                  : '按 Ctrl+Shift+P 或点右下角「曲目中心」，可按歌曲集中管理伴奏、多轨录音、段落标记、混音预设与关联简谱。Windows 默认安全存储在「文档\\HarpStudio\\Projects」（若系统受控文件夹拦截写入会自动回退至 AppData 并提示），支持收藏星标、多维排序、曲目目录备份、一键导出轻量/完整 .harppack 分享包与琴友互通。长辈模式亦提供大字大按钮的「我的曲目库」直达入口。'}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
+            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+              {isEn ? '10. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '10. よくある質問（エコー・SmartScreen）' : '十、常见问题：耳机回声与首次安装拦截'}
+            </h3>
+            <p>
+              {isEn
+                ? '1) If your audio interface (e.g. Yamaha AG06mk2) already provides direct hardware monitoring, keep Software Monitor OFF in HarpStudio. 2) If Windows SmartScreen warns on first install (while code-signing is pending), verify the SHA256SUMS.txt checksum and choose "More info -> Run anyway".'
+                : isJa
+                  ? '① Yamaha AG06mk2 等のダイレクトモニター付き I/F を使用時はアプリ側のモニターを OFF にしてください。② Windows SmartScreen が表示された場合は、リリースの SHA256SUMS.txt を確認のうえ「詳細情報 → 実行」で起動できます。'
+                  : '① 使用雅马哈 AG06mk2 等带硬件直通监听的声卡时，请保持右上角「耳返：关」，避免监听叠加产生回声。② 新版本未购买 EV 商业签名时若遇 Windows SmartScreen 拦截提示，可核对发布页 SHA256SUMS.txt 后点「更多信息 → 仍要运行」；如「我的文档」被安全软件保护，曲目中心会自动回退至 AppData 安全存储。'}
             </p>
           </section>
         </div>

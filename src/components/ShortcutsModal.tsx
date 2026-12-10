@@ -28,7 +28,10 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose, t
     { keys: ['['], label: s.bpmDown, scope: s.scopeMetronome },
     { keys: [']'], label: s.bpmUp, scope: s.scopeMetronome },
     { keys: ['F'], label: s.focusStage, scope: s.scopeGlobal },
+    { keys: ['G'], label: s.toggleBeatSnap, scope: s.scopeGlobal },
     { keys: ['R'], label: s.toggleRecord, scope: s.scopeRecording },
+    { keys: ['Ctrl', 'Shift', 'P'], label: s.openProjectHub, scope: s.scopeProject },
+    { keys: ['Ctrl', 'Z / Y'], label: s.undoRedo, scope: s.scopeProject },
     { keys: ['?'], label: s.toggleHelp, scope: s.scopeGlobal },
     { keys: ['Esc'], label: s.closeModal, scope: s.scopeModal },
   ];
@@ -39,7 +42,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose, t
       onClick={onClose}
     >
       <div
-        className="hs-fade-in w-full max-w-lg rounded-2xl border border-[#283042] bg-[#141821] p-5 shadow-2xl"
+        className="hs-fade-in max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#283042] bg-[#141821] p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

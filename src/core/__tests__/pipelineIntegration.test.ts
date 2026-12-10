@@ -28,6 +28,19 @@ import {
 } from '../projectSerializer';
 import { parseJianpuTab } from '../tabParser';
 import { analyzeHarmonicaTechnique } from '../techniqueCoach';
+import {
+  computeTechniqueDelta,
+  createTechniqueHistoryEntry,
+  getLatestSongTechniqueEntry,
+  recordTechniqueHistoryEntry,
+  type TechniqueHistoryEntry,
+} from '../techniqueHistory';
+import {
+  buildProjectHubCatalogJson,
+  sortHubProjects,
+  summarizeProjectHub,
+  toggleFavoriteProjectId,
+} from '../projectHubPrefs';
 
 interface SynthNoteSpec {
   midi: number | null; // null = rest
@@ -691,5 +704,193 @@ describe('M10-E1: Core Audio Pipeline Integration Tests', () => {
     expect(bundle.schemaMigrations.some((m) => m.kind === 'harpproj')).toBe(true);
     expect(bundle.audioContext.audioMemory?.totalBytes).toBe(7680);
     expect(bundle.audioContext.projectHub?.projectCount).toBe(3);
+  });
+
+  it('16. TechniqueHistory tracks score progression, song matching, and deduplicates updates', () => {
+    const mockReportA = {
+      trackName: 'Take 1',
+      durationSec: 4,
+      harmonicaType: 'diatonic10' as const,
+      harmonicaKey: 'C' as const,
+      overallScore: 76,
+      grade: 'B' as const,
+      vibrato: { score: 74, detectedCount: 1, sustainedCount: 1, avgRateHz: 5.1, avgDepthCents: 24, regularityPct: 78, instances: [] },
+      bend: { score: 72, detectedCount: 1, avgLockTimeMs: 120, avgOvershootCents: 22, avgHoldStabilityCents: 12, avgAccuracyCents: 11, instances: [] },
+      articulation: { score: 82, noteCount: 6, avgAttackMs: 42, crispAttackPct: 80, separationPct: 79, airLeakPct: 5, muddySpots: [] },
+      highlights: [],
+      weakHoleStats: [
+        { key: '4_draw_bend', label: '4 孔压音 (C#5)', frames: 18, avgCents: -20, avgAbsCents: 20, inTunePct: 65 },
+      ],
+      summary: 'mock A',
+    };
+    const mockReportB = {
+      ...mockReportA,
+      overallScore: 88,
+      grade: 'A' as const,
+      vibrato: { ...mockReportA.vibrato, score: 86 },
+      bend: { ...mockReportA.bend, score: 84 },
+      articulation: { ...mockReportA.articulation, score: 94 },
+    };
+
+    const e1 = createTechniqueHistoryEntry(mockReportA, {
+      songId: 'song_jasmine',
+      songTitle: '茉莉花',
+      trackName: 'Take 1',
+      harmonicaType: 'diatonic10',
+      harmonicaKey: 'C',
+    });
+    const otherSong: TechniqueHistoryEntry = {
+      ...createTechniqueHistoryEntry(mockReportA, {
+        songId: 'song_other',
+        songTitle: '送别',
+        trackName: 'Take 1',
+        harmonicaType: 'chromatic12',
+        harmonicaKey: 'C',
+      }),
+      overallScore: 70,
+    };
+    const e2 = createTechniqueHistoryEntry(mockReportB, {
+      songId: 'song_jasmine',
+      songTitle: '茉莉花',
+      trackName: 'Take 2',
+      harmonicaType: 'diatonic10',
+      harmonicaKey: 'C',
+    });
+
+    let history = recordTechniqueHistoryEntry(e1, []);
+    history = recordTechniqueHistoryEntry(otherSong, history);
+    history = recordTechniqueHistoryEntry(e2, history);
+    // Re-recording same id deduplicates cleanly
+    history = recordTechniqueHistoryEntry(e2, history);
+    expect(history).toHaveLength(3);
+    expect(history[0].id).toBe(e2.id);
+
+    const byId = getLatestSongTechniqueEntry(history, 'song_jasmine', '其他名称');
+    expect(byId?.id).toBe(e2.id);
+    const byTitle = getLatestSongTechniqueEntry(history, null, ' 茉莉花 ');
+    expect(byTitle?.id).toBe(e2.id);
+
+    // Same-song comparison prefers e1 (+12 overall) rather than otherSong (+18)
+    const sameSongDelta = computeTechniqueDelta(history, e2);
+    expect(sameSongDelta?.sameSong).toBe(true);
+    expect(sameSongDelta?.overallDelta).toBe(12);
+    expect(sameSongDelta?.vibratoDelta).toBe(12);
+    expect(sameSongDelta?.bendDelta).toBe(12);
+    expect(sameSongDelta?.articulationDelta).toBe(12);
+
+    // New unseen song falls back to latest global entry
+    const unseen = createTechniqueHistoryEntry(mockReportB, {
+      songId: 'song_new',
+      songTitle: '新曲子',
+      trackName: 'Take 1',
+      harmonicaType: 'diatonic10',
+      harmonicaKey: 'G',
+    });
+    const fallbackDelta = computeTechniqueDelta(history, unseen);
+    expect(fallbackDelta?.sameSong).toBe(false);
+    expect(fallbackDelta?.previousEntry.id).toBe(e2.id);
+  });
+
+  it('17. ProjectHubPrefs handles favorite pinning, 4-mode sorting, summary, and catalog JSON backup', () => {
+    const sampleProjects = [
+      {
+        id: 'p_beta',
+        title: '送别',
+        artist: '李叔同',
+        harmonicaType: 'chromatic12',
+        harmonicaKey: 'C',
+        bpm: 80,
+        trackCount: 1,
+        hasBacking: true,
+        hasScore: true,
+        tags: [],
+        mastery: 'learning' as const,
+        fileBytes: 1000,
+        createdAt: '2026-12-08T00:00:00Z',
+        updatedAt: '2026-12-10T03:00:00Z',
+        discoveredFromDisk: false,
+      },
+      {
+        id: 'p_alpha',
+        title: '茉莉花',
+        artist: '民歌',
+        harmonicaType: 'diatonic10',
+        harmonicaKey: 'A',
+        bpm: 92,
+        trackCount: 2,
+        hasBacking: true,
+        hasScore: true,
+        tags: [],
+        mastery: 'mastered' as const,
+        fileBytes: 2500,
+        createdAt: '2026-12-09T00:00:00Z',
+        updatedAt: '2026-12-10T01:00:00Z',
+        discoveredFromDisk: false,
+      },
+      {
+        id: 'p_gamma',
+        title: '月亮代表我的心',
+        artist: '邓丽君',
+        harmonicaType: 'chromatic12',
+        harmonicaKey: 'F',
+        bpm: 72,
+        trackCount: 1,
+        hasBacking: false,
+        hasScore: true,
+        tags: [],
+        mastery: 'practicing' as const,
+        fileBytes: 1500,
+        createdAt: '2026-12-10T00:00:00Z',
+        updatedAt: '2026-12-10T02:00:00Z',
+        discoveredFromDisk: false,
+      },
+    ];
+    const techHistory: TechniqueHistoryEntry[] = [
+      {
+        id: 'th_alpha',
+        timestamp: '2026-12-10T01:30:00Z',
+        songId: 'p_alpha',
+        songTitle: '茉莉花',
+        trackName: 'Take 1',
+        harmonicaType: 'diatonic10',
+        harmonicaKey: 'A',
+        overallScore: 94,
+        grade: 'S',
+        vibratoScore: 92,
+        bendScore: 95,
+        hasBend: true,
+        articulationScore: 95,
+        weakHoles: [],
+      },
+    ];
+
+    let favs = toggleFavoriteProjectId('p_alpha', []);
+    expect(favs).toEqual(['p_alpha']);
+    // Unfavoriting removes id cleanly
+    expect(toggleFavoriteProjectId('p_alpha', favs)).toEqual([]);
+
+    // Pin p_gamma while verifying other modes within non-favorite group
+    favs = ['p_gamma'];
+    const byUpdated = sortHubProjects(sampleProjects, 'updated_desc', favs, techHistory);
+    expect(byUpdated.map((p) => p.id)).toEqual(['p_gamma', 'p_beta', 'p_alpha']);
+
+    const byKey = sortHubProjects(sampleProjects, 'key_asc', [], techHistory);
+    expect(byKey.map((p) => p.harmonicaKey)).toEqual(['A', 'C', 'F']);
+
+    const byScore = sortHubProjects(sampleProjects, 'score_desc', [], techHistory);
+    expect(byScore[0].id).toBe('p_alpha');
+
+    const summary = summarizeProjectHub(sampleProjects, favs);
+    expect(summary).toEqual({
+      totalCount: 3,
+      favoriteCount: 1,
+      masteredCount: 1,
+      totalBytes: 5000,
+    });
+
+    const json = JSON.parse(buildProjectHubCatalogJson(sampleProjects, favs, techHistory));
+    expect(json.summary.totalCount).toBe(3);
+    expect(json.projects.find((p: { id: string }) => p.id === 'p_gamma').favorite).toBe(true);
+    expect(json.projects.find((p: { id: string }) => p.id === 'p_alpha').latestTechniqueScore.grade).toBe('S');
   });
 });

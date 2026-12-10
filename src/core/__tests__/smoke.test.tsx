@@ -29,6 +29,8 @@ describe('UI component SSR smoke tests', () => {
       );
       expect(html).toContain(t.shortcutsModal.title);
       expect(html).toContain('Space');
+      expect(html).toContain('Ctrl');
+      expect(html).toContain('G');
     }
   });
 
@@ -126,11 +128,18 @@ describe('UI component SSR smoke tests', () => {
     expect(advHtml).toContain('响度自检');
 
     const elderHtml = renderToStaticMarkup(
-      <RecordingExportCard {...commonProps} uiMode="elder" loudnessPresetId="douyin" />
+      <RecordingExportCard
+        {...commonProps}
+        uiMode="elder"
+        loudnessPresetId="douyin"
+        onOpenProjectHub={() => {}}
+        activeSongTitle="茉莉花"
+      />
     );
     expect(elderHtml).not.toContain('MP4');
     expect(elderHtml).not.toContain('响度自检');
     expect(elderHtml).toContain('WAV');
+    expect(elderHtml).toContain('我的曲目库');
 
     const trackerHtml = renderToStaticMarkup(
       <AccuracyTrackerModal
@@ -154,6 +163,9 @@ describe('UI component SSR smoke tests', () => {
     );
     expect(helpHtml).toContain('检查更新');
     expect(helpHtml).toContain('导出诊断包');
+    expect(helpHtml).toContain('Phase Vocoder');
+    expect(helpHtml).toContain('技巧教练');
+    expect(helpHtml).toContain('.harppack');
 
     const metroDrawerHtml = renderToStaticMarkup(
       <MetronomeProDrawer
@@ -381,12 +393,14 @@ describe('UI component SSR smoke tests', () => {
         onDecodeAudioFile={async () => ({ samples: new Float32Array(0), sampleRate: 48000, durationSec: 0 })}
         onEnsureMic={async () => {}}
         onSendToFollowAlong={() => {}}
+        onSaveScoreToProjectHub={() => {}}
         onSetVideoSubtitle={() => {}}
         onStatusMessage={() => {}}
       />
     );
     expect(transcriberHtml).toContain('导入音频转简谱');
     expect(transcriberHtml).toContain('音频离线转简谱');
+    expect(transcriberHtml).toContain('入库曲目中心');
 
     const coachHtml = renderToStaticMarkup(
       <TechniqueCoachModal
@@ -497,10 +511,73 @@ describe('UI component SSR smoke tests', () => {
         }}
         onPreviewRegion={() => {}}
         onGenerateWeakDrill={() => {}}
+        currentEntryId="tech_now"
+        history={[
+          {
+            id: 'tech_now',
+            timestamp: '2026-12-10T04:00:00Z',
+            songId: 'song_demo',
+            songTitle: '茉莉花',
+            trackName: 'Take 1',
+            harmonicaType: 'diatonic10',
+            harmonicaKey: 'C',
+            overallScore: 86,
+            grade: 'A',
+            vibratoScore: 88,
+            bendScore: 82,
+            hasBend: true,
+            articulationScore: 88,
+            weakHoles: ['4 孔压音'],
+          },
+          {
+            id: 'tech_prev',
+            timestamp: '2026-12-09T04:00:00Z',
+            songId: 'song_demo',
+            songTitle: '茉莉花',
+            trackName: 'Take 0',
+            harmonicaType: 'diatonic10',
+            harmonicaKey: 'C',
+            overallScore: 78,
+            grade: 'B',
+            vibratoScore: 80,
+            bendScore: 75,
+            hasBend: true,
+            articulationScore: 80,
+            weakHoles: ['4 孔压音'],
+          },
+        ]}
       />
     );
     expect(coachHtml).toContain('口琴演奏技巧教练');
     expect(coachHtml).toContain('生成薄弱孔专项跟吹训练');
+    expect(coachHtml).toContain('与上次同曲目对比');
+
+    const elderCoachHtml = renderToStaticMarkup(
+      <TechniqueCoachModal
+        open={true}
+        onClose={() => {}}
+        tracks={[]}
+        selectedTrackId={null}
+        onSelectTrack={() => {}}
+        report={{
+          trackName: 'Take 1',
+          durationSec: 4.5,
+          harmonicaType: 'diatonic10',
+          harmonicaKey: 'C',
+          overallScore: 86,
+          grade: 'A',
+          vibrato: { score: 88, detectedCount: 1, sustainedCount: 1, avgRateHz: 5.4, avgDepthCents: 28, regularityPct: 84, instances: [] },
+          bend: { score: 100, detectedCount: 0, avgLockTimeMs: null, avgOvershootCents: null, avgHoldStabilityCents: null, avgAccuracyCents: null, instances: [] },
+          articulation: { score: 88, noteCount: 8, avgAttackMs: 32, crispAttackPct: 88, separationPct: 85, airLeakPct: 3.2, muddySpots: [] },
+          highlights: [],
+          weakHoleStats: [],
+          summary: '长音较稳',
+        }}
+        onPreviewRegion={() => {}}
+        elderMode={true}
+      />
+    );
+    expect(elderCoachHtml).toContain('演奏技巧点评');
 
     const hubHtml = renderToStaticMarkup(
       <ProjectHubModal
@@ -538,6 +615,24 @@ describe('UI component SSR smoke tests', () => {
         canSaveCurrent={true}
         defaultTitle="茉莉花"
         hasCurrentScore={true}
+        techniqueHistory={[
+          {
+            id: 'tech_hub_1',
+            timestamp: '2026-12-10T04:00:00Z',
+            songId: 'song_demo',
+            songTitle: '茉莉花',
+            trackName: 'Take 1',
+            harmonicaType: 'chromatic12',
+            harmonicaKey: 'C',
+            overallScore: 88,
+            grade: 'A',
+            vibratoScore: 87,
+            bendScore: 100,
+            hasBend: false,
+            articulationScore: 90,
+            weakHoles: [],
+          },
+        ]}
         onRefresh={() => {}}
         onPickDir={() => {}}
         onResetDefaultDir={() => {}}
@@ -554,5 +649,56 @@ describe('UI component SSR smoke tests', () => {
     expect(hubHtml).toContain('茉莉花');
     expect(hubHtml).toContain('自动回退 AppData');
     expect(hubHtml).toContain('导出轻量 .harppack');
+    expect(hubHtml).toContain('技巧 A · 88分');
+    expect(hubHtml).toContain('只看收藏');
+    expect(hubHtml).toContain('最近修改');
+    expect(hubHtml).toContain('导出清单备份');
+
+    const elderHubHtml = renderToStaticMarkup(
+      <ProjectHubModal
+        open={true}
+        onClose={() => {}}
+        config={null}
+        projects={[
+          {
+            id: 'song_demo',
+            title: '茉莉花',
+            artist: '民歌',
+            harmonicaType: 'chromatic12',
+            harmonicaKey: 'C',
+            bpm: 88,
+            trackCount: 2,
+            hasBacking: true,
+            hasScore: true,
+            tags: [],
+            mastery: 'practicing',
+            fileBytes: 2_500_000,
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T03:00:00Z',
+            discoveredFromDisk: false,
+          },
+        ]}
+        activeProjectId="song_demo"
+        isLoading={false}
+        isBusy={false}
+        canSaveCurrent={true}
+        defaultTitle="茉莉花"
+        hasCurrentScore={false}
+        elderMode={true}
+        onRefresh={() => {}}
+        onPickDir={() => {}}
+        onResetDefaultDir={() => {}}
+        onOpenDir={() => {}}
+        onSaveCurrentSong={() => {}}
+        onOpenSong={() => {}}
+        onDeleteSong={() => {}}
+        onCycleMastery={() => {}}
+        onExportHarpPack={() => {}}
+        onImportHarpPack={() => {}}
+      />
+    );
+    expect(elderHubHtml).toContain('我的曲目库');
+    expect(elderHubHtml).toContain('打开这首歌');
+    expect(elderHubHtml).not.toContain('导出轻量 .harppack');
   });
 });

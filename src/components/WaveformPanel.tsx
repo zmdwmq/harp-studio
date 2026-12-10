@@ -31,6 +31,7 @@ import { VOCAL_CUT_PRESETS } from '../core/vocalCut';
 interface WaveformPanelProps {
   t: I18nDict;
   compact?: boolean;
+  elderMode?: boolean;
   harpType: HarmonicaType;
   harpKey: HarmonicaKey;
   track: BackingTrackInfo | null;
@@ -82,6 +83,7 @@ function formatTime(sec: number): string {
 export const WaveformPanel: React.FC<WaveformPanelProps> = ({
   t,
   compact = false,
+  elderMode = false,
   harpType,
   harpKey,
   track,
@@ -389,9 +391,11 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
         <div className="flex items-center gap-3">
           <button
             onClick={onImportTrack}
-            className="inline-flex items-center gap-2 rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition"
+            className={`inline-flex items-center gap-2 rounded-lg bg-sky-500/15 font-medium text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition ${
+              elderMode ? 'px-3.5 py-2 text-sm font-semibold' : 'px-3 py-1.5 text-xs'
+            }`}
           >
-            <FolderOpen className="h-3.5 w-3.5" />
+            <FolderOpen className={elderMode ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
             {t.importBacking}
           </button>
           <span className="text-sm font-medium text-slate-200 truncate max-w-[260px]">
@@ -543,63 +547,75 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
             <button
               onClick={onTogglePlay}
               disabled={!track}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold active:scale-95 disabled:opacity-40 transition ${
+              className={`inline-flex items-center gap-1.5 rounded-md font-semibold active:scale-95 disabled:opacity-40 transition ${
+                elderMode ? 'px-3.5 py-2 text-sm' : 'px-3 py-1 text-xs'
+              } ${
                 isPlaying
                   ? 'bg-sky-500 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.45)]'
                   : 'bg-[#1b202c] text-slate-100 hover:bg-slate-700'
               }`}
             >
-              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {isPlaying ? <Pause className={elderMode ? 'h-4 w-4' : 'h-3.5 w-3.5'} /> : <Play className={elderMode ? 'h-4 w-4' : 'h-3.5 w-3.5'} />}
               {isPlaying ? t.pause : t.playBacking}
             </button>
             <button
               onClick={onStop}
               disabled={!track}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#1b202c] px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition"
+              className={`inline-flex items-center gap-1.5 rounded-md bg-[#1b202c] text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition ${
+                elderMode ? 'px-3.5 py-2 text-sm' : 'px-2.5 py-1 text-xs'
+              }`}
             >
-              <Square className="h-3.5 w-3.5" />
+              <Square className={elderMode ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
               {t.stop}
             </button>
           </div>
 
-          {!compact && (
+          {(!compact || elderMode) && (
             <div className="flex items-center gap-1 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 p-1">
               <button
                 onClick={onSetLoopA}
                 disabled={!track}
-                className="rounded-md bg-[#1b202c] px-2 py-1 text-xs text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition"
+                className={`rounded-md bg-[#1b202c] text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition ${
+                  elderMode ? 'px-3.5 py-2 text-sm' : 'px-2 py-1 text-xs'
+                }`}
               >
                 {t.setA} ({formatTime(loopA)})
               </button>
               <button
                 onClick={onSetLoopB}
                 disabled={!track}
-                className="rounded-md bg-[#1b202c] px-2 py-1 text-xs text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition"
+                className={`rounded-md bg-[#1b202c] text-slate-300 hover:bg-slate-700 active:scale-95 disabled:opacity-40 transition ${
+                  elderMode ? 'px-3.5 py-2 text-sm' : 'px-2 py-1 text-xs'
+                }`}
               >
                 {t.setB} ({formatTime(loopB)})
               </button>
               <button
                 onClick={onToggleLoop}
                 disabled={!track}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold active:scale-95 transition disabled:opacity-40 ${
+                className={`inline-flex items-center gap-1 rounded-md font-semibold active:scale-95 transition disabled:opacity-40 ${
+                  elderMode ? 'px-3.5 py-2 text-sm' : 'px-2.5 py-1 text-xs'
+                } ${
                   loopEnabled
                     ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/45 shadow-[0_0_10px_rgba(16,185,129,0.28)]'
                     : 'bg-[#1b202c] text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Repeat className="h-3 w-3" />
+                <Repeat className={elderMode ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
                 {t.abLoop}
               </button>
             </div>
           )}
         </div>
 
-        {!compact && (
+        {(!compact || elderMode) && (
           <button
             type="button"
             onClick={() => setShowMixDrawer((v) => !v)}
             title="展开/收起移调、变速、段落标签与调性换算"
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border font-medium transition ${
+              elderMode ? 'px-3.5 py-2 text-sm' : 'px-2.5 py-1 text-[11px]'
+            } ${
               showMixDrawer
                 ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
                 : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
@@ -610,8 +626,8 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               {pitchSemitones === 0 ? '原调' : `${pitchSemitones > 0 ? '+' : ''}${pitchSemitones}半音`}
               {' · '}
               {tempoRate.toFixed(2)}x
-              {vocalCutStrength > 0.001 ? ` · 消原唱 ${Math.round(vocalCutStrength * 100)}%` : ''}
-              {sectionMarkers.length > 0 ? ` · ${sectionMarkers.length}段落` : ''}
+              {!elderMode && vocalCutStrength > 0.001 ? ` · 消原唱 ${Math.round(vocalCutStrength * 100)}%` : ''}
+              {!elderMode && sectionMarkers.length > 0 ? ` · ${sectionMarkers.length}段落` : ''}
             </span>
             {showMixDrawer ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
@@ -619,12 +635,12 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       </div>
 
       {/* 进阶抽屉：移调变速 + 段落标签 + 调性换算 */}
-      {!compact && showMixDrawer && (
+      {(!compact || elderMode) && showMixDrawer && (
         <div className="hs-fade-in mt-3 space-y-2.5 rounded-xl border border-[#283042] bg-[#0c0e14]/90 p-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400">{t.pitchShift}</span>
+                <span className={`${elderMode ? 'text-sm' : 'text-xs'} text-slate-400`}>{t.pitchShift}</span>
                 <input
                   type="range"
                   min={-12}
@@ -632,13 +648,13 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
                   step={1}
                   value={pitchSemitones}
                   onChange={(e) => onPitchChange(Number(e.target.value))}
-                  className="w-24"
+                  className={elderMode ? 'w-28' : 'w-24'}
                 />
                 <button
                   type="button"
                   onClick={() => onPitchChange(0)}
                   title="点击复位为 0 半音"
-                  className={`w-14 text-left font-mono text-xs transition ${
+                  className={`w-14 text-left font-mono ${elderMode ? 'text-sm' : 'text-xs'} transition ${
                     pitchSemitones === 0 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
                   }`}
                 >
@@ -649,7 +665,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               <div className="h-3.5 w-px bg-white/[0.08]" />
 
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400">{t.tempoRate}</span>
+                <span className={`${elderMode ? 'text-sm' : 'text-xs'} text-slate-400`}>{t.tempoRate}</span>
                 <input
                   type="range"
                   min={0.5}
@@ -657,13 +673,13 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
                   step={0.05}
                   value={tempoRate}
                   onChange={(e) => onTempoChange(Number(e.target.value))}
-                  className="w-24"
+                  className={elderMode ? 'w-28' : 'w-24'}
                 />
                 <button
                   type="button"
                   onClick={() => onTempoChange(1)}
                   title="点击复位为 1.00x 原速"
-                  className={`w-12 text-left font-mono text-xs transition ${
+                  className={`w-12 text-left font-mono ${elderMode ? 'text-sm' : 'text-xs'} transition ${
                     tempoRate === 1 ? 'text-slate-400' : 'font-bold text-sky-300 hover:text-sky-200'
                   }`}
                 >
@@ -672,22 +688,24 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowKeyHelper((v) => !v)}
-              title="展开/收起伴奏调性与口琴把位换算助手"
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] transition ${
-                showKeyHelper
-                  ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                  : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Calculator className="h-3 w-3" />
-              <span>调性换算</span>
-            </button>
+            {!elderMode && (
+              <button
+                type="button"
+                onClick={() => setShowKeyHelper((v) => !v)}
+                title="展开/收起伴奏调性与口琴把位换算助手"
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] transition ${
+                  showKeyHelper
+                    ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
+                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Calculator className="h-3 w-3" />
+                <span>调性换算</span>
+              </button>
+            )}
           </div>
 
-          {track?.beatGrid && (
+          {!elderMode && track?.beatGrid && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-sky-300">节拍网格 (Beat Grid):</span>
@@ -740,7 +758,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
             </div>
           )}
 
-          {onToggleHqPitch && (
+          {!elderMode && onToggleHqPitch && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium text-slate-300">变调变速引擎:</span>
@@ -803,7 +821,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
             </div>
           )}
 
-          {onVocalCutChange && (
+          {!elderMode && onVocalCutChange && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium text-slate-300">伴奏消原唱 (Mid-Side):</span>
@@ -848,7 +866,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
             </div>
           )}
 
-          {track && onAddSectionMarker && (
+          {!elderMode && track && onAddSectionMarker && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
@@ -918,7 +936,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       )}
 
       {/* 初学者调性换算助手（高级模式按需展开） */}
-      {!compact && showKeyHelper && (
+      {!compact && !elderMode && showKeyHelper && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <Calculator className="h-3.5 w-3.5 text-sky-400" />

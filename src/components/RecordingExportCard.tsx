@@ -669,10 +669,18 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       </div>
     </div>
 
+    {isElder && lastExportLoudnessSummary && (
+      <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300">
+        ✓ 最近已导出成品 ({lastExportLoudnessSummary})
+      </div>
+    )}
+
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#283042] pt-3">
       <div className="flex flex-1 min-w-[160px] items-center gap-2">
         <Volume2 className="h-3.5 w-3.5 text-slate-400" />
-        <span className="text-xs text-slate-400 whitespace-nowrap">{t.backingVol}</span>
+        <span className={`${isElder ? 'text-sm font-medium' : 'text-xs'} text-slate-400 whitespace-nowrap`}>
+          {t.backingVol}
+        </span>
         <input
           type="range"
           min={0}
@@ -682,12 +690,25 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
           onChange={(e) => onChangeBackingVol(Number(e.target.value))}
           className="w-full"
         />
-        <span className="w-10 text-right font-mono text-xs text-slate-400">
+        <span className={`w-10 text-right font-mono ${isElder ? 'text-sm' : 'text-xs'} text-slate-400`}>
           {Math.round(backingVol * 100)}%
         </span>
       </div>
 
-      {!isElder && (
+      {isElder ? (
+        onOpenProjectHub && (
+          <button
+            type="button"
+            onClick={onOpenProjectHub}
+            className="inline-flex items-center gap-2 rounded-xl border border-sky-500/45 bg-sky-500/15 px-4 py-2.5 text-sm font-bold text-sky-200 hover:bg-sky-500/25 transition"
+          >
+            <Library className="h-4 w-4 shrink-0" />
+            <span>
+              {activeSongTitle ? `我的曲目库 · ${activeSongTitle.slice(0, 8)}` : '我的曲目库'}
+            </span>
+          </button>
+        )
+      ) : (
         <div className="flex flex-wrap items-center gap-2">
           {onOpenProjectHub && (
             <button

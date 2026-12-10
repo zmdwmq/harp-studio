@@ -14,6 +14,7 @@ import {
 import type { HarpTrackMeta } from '../audio/AudioEngine';
 import type { HoleDiagnosticStat } from '../core/pluginSystem';
 import type { TechniqueCoachReport, TechniqueSpot } from '../core/techniqueCoach';
+import { computeTechniqueDelta, type TechniqueHistoryEntry } from '../core/techniqueHistory';
 
 interface TechniqueCoachModalProps {
   open: boolean;
@@ -24,6 +25,9 @@ interface TechniqueCoachModalProps {
   report: TechniqueCoachReport | null;
   onPreviewRegion: (trackId: string, startSec: number, endSec: number) => void;
   onGenerateWeakDrill?: (holeStats: HoleDiagnosticStat[]) => void;
+  history?: TechniqueHistoryEntry[];
+  currentEntryId?: string | null;
+  elderMode?: boolean;
 }
 
 const GRADE_STYLE: Record<TechniqueCoachReport['grade'], string> = {
@@ -136,6 +140,26 @@ const TechniqueRadarSvg: React.FC<{
   );
 };
 
+function formatDeltaBadge(label: string, delta: number | null, elderMode: boolean): React.ReactNode {
+  if (delta === null) return null;
+  const sign = delta > 0 ? `+${delta}` : `${delta}`;
+  const cls =
+    delta > 0
+      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+      : delta < 0
+        ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+        : 'border-slate-600/50 bg-slate-700/20 text-slate-300';
+  return (
+    <span
+      className={`rounded-md border px-2 py-0.5 font-mono font-semibold ${
+        elderMode ? 'text-xs' : 'text-[11px]'
+      } ${cls}`}
+    >
+      {label} {sign}
+    </span>
+  );
+}
+
 export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
   open,
   onClose,
@@ -145,12 +169,20 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
   report,
   onPreviewRegion,
   onGenerateWeakDrill,
+  history = [],
+  currentEntryId = null,
+  elderMode = false,
 }) => {
   if (!open || !report) return null;
 
   const activeTrackId = selectedTrackId || tracks[0]?.id || '';
   const hasBend = report.bend.detectedCount > 0;
   const hasVib = report.vibrato.detectedCount > 0;
+  const currentEntry = currentEntryId
+    ? history.find((item) => item.id === currentEntryId) ?? history[0] ?? null
+    : history[0] ?? null;
+  const delta = currentEntry ? computeTechniqueDelta(history, currentEntry) : null;
+  const recentTrend = history.slice(0, 5).reverse();
 
   return (
     <div
@@ -168,10 +200,10 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
               <Award className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-slate-100">
-                口琴演奏技巧教练 · 颤音 / 压音 / 吐音深度点评
+              <h2 className={`${elderMode ? 'text-base' : 'text-sm'} font-bold text-slate-100`}>
+                {elderMode ? '演奏技巧点评' : '口琴演奏技巧教练 · 颤音 / 压音 / 吐音深度点评'}
               </h2>
-              <p className="text-[11px] text-slate-400">{report.summary}</p>
+              <p className={`${elderMode ? 'text-sm' : 'text-[11px]'} text-slate-400`}>{report.summary}</p>
             </div>
           </div>
 
@@ -206,112 +238,176 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
 
         {/* 主内容滚动区 */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* 雷达图 + 三大核心维度卡 */}
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
-            <div className="flex flex-col items-center justify-center rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
-              <TechniqueRadarSvg
-                vibratoScore={report.vibrato.score}
-                bendScore={report.bend.score}
-                articulationScore={report.articulation.score}
-                hasBend={hasBend}
-              />
+          {delta && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#283042] bg-[#0c0e14] px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`${elderMode ? 'text-sm' : 'text-xs'} font-semibold text-slate-200`}>
+                  {delta.sameSong ? '与上次同曲目对比' : '与上次诊断对比'}
+                </span>
+                <span className="font-mono text-[10px] text-slate-500">
+                  ({delta.previousEntry.timestamp.slice(0, 10)} · {delta.previousEntry.overallScore}分)
+                </span>
+                {formatDeltaBadge('综合', delta.overallDelta, elderMode)}
+                {!elderMode && (
+                  <>
+                    {formatDeltaBadge('颤音', delta.vibratoDelta, elderMode)}
+                    {formatDeltaBadge('压音', delta.bendDelta, elderMode)}
+                    {formatDeltaBadge('吐音', delta.articulationDelta, elderMode)}
+                  </>
+                )}
+              </div>
+              {recentTrend.length > 1 && (
+                <div className="flex items-center gap-1 font-mono text-[10px] text-slate-400">
+                  <span>近期:</span>
+                  {recentTrend.map((item, idx) => (
+                    <React.Fragment key={item.id}>
+                      {idx > 0 && <span className="text-slate-600">→</span>}
+                      <span
+                        className={`rounded px-1.5 py-0.5 ${
+                          currentEntry?.id === item.id
+                            ? 'bg-sky-500/20 font-bold text-sky-300'
+                            : 'bg-[#141821] text-slate-300'
+                        }`}
+                      >
+                        {item.grade} {item.overallScore}
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
             </div>
+          )}
+
+          {/* 雷达图 + 三大核心维度卡 */}
+          <div className={`grid grid-cols-1 gap-3 ${elderMode ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+            {!elderMode && (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
+                <TechniqueRadarSvg
+                  vibratoScore={report.vibrato.score}
+                  bendScore={report.bend.score}
+                  articulationScore={report.articulation.score}
+                  hasBend={hasBend}
+                />
+              </div>
+            )}
 
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+                <span className={`inline-flex items-center gap-1.5 ${elderMode ? 'text-sm' : 'text-xs'} font-semibold text-sky-300`}>
                   <Waves className="h-3.5 w-3.5" />
-                  颤音控制 (Vibrato)
+                  {elderMode ? '颤音表现' : '颤音控制 (Vibrato)'}
                 </span>
-                <span className="font-mono text-sm font-bold text-slate-100">
+                <span className={`font-mono ${elderMode ? 'text-base' : 'text-sm'} font-bold text-slate-100`}>
                   {report.vibrato.score} 分
                 </span>
               </div>
-              <div className="space-y-1 text-[11px] text-slate-300">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">平均速率（理想 4.5–6.5）</span>
-                  <span className="font-mono">
-                    {report.vibrato.avgRateHz !== null ? `${report.vibrato.avgRateHz} Hz` : '未触发'}
-                  </span>
+              {elderMode ? (
+                <p className="text-xs text-slate-300">
+                  {hasVib
+                    ? `气息波动自然（约 ${report.vibrato.avgRateHz ?? '—'} 次/秒），长音较稳`
+                    : `长音 ${report.vibrato.sustainedCount} 段，吹稳长音可慢慢加入颤音`}
+                </p>
+              ) : (
+                <div className="space-y-1 text-[11px] text-slate-300">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">平均速率（理想 4.5–6.5）</span>
+                    <span className="font-mono">
+                      {report.vibrato.avgRateHz !== null ? `${report.vibrato.avgRateHz} Hz` : '未触发'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">音高幅度</span>
+                    <span className="font-mono">
+                      {report.vibrato.avgDepthCents !== null ? `±${report.vibrato.avgDepthCents} c` : '—'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">周期规整度</span>
+                    <span className="font-mono">
+                      {hasVib ? `${report.vibrato.regularityPct}%` : `长音 ${report.vibrato.sustainedCount} 段`}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">音高幅度</span>
-                  <span className="font-mono">
-                    {report.vibrato.avgDepthCents !== null ? `±${report.vibrato.avgDepthCents} c` : '—'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">周期规整度</span>
-                  <span className="font-mono">
-                    {hasVib ? `${report.vibrato.regularityPct}%` : `长音 ${report.vibrato.sustainedCount} 段`}
-                  </span>
-                </div>
-              </div>
+              )}
             </div>
 
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                <span className={`inline-flex items-center gap-1.5 ${elderMode ? 'text-sm' : 'text-xs'} font-semibold text-amber-300`}>
                   <TrendingUp className="h-3.5 w-3.5" />
-                  压音落点 (Bend)
+                  {elderMode ? '压音准度' : '压音落点 (Bend)'}
                 </span>
-                <span className="font-mono text-sm font-bold text-slate-100">
+                <span className={`font-mono ${elderMode ? 'text-base' : 'text-sm'} font-bold text-slate-100`}>
                   {hasBend ? `${report.bend.score} 分` : '未含压音'}
                 </span>
               </div>
-              <div className="space-y-1 text-[11px] text-slate-300">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">滑入锁定耗时</span>
-                  <span className="font-mono">
-                    {report.bend.avgLockTimeMs !== null ? `${report.bend.avgLockTimeMs} ms` : '—'}
-                  </span>
+              {elderMode ? (
+                <p className="text-xs text-slate-300">
+                  {hasBend
+                    ? `共检测到 ${report.bend.detectedCount} 处压音，平均偏差约 ${report.bend.avgAccuracyCents ?? 0} 音分`
+                    : '本段未包含压音，可放心正常吹奏单音曲目'}
+                </p>
+              ) : (
+                <div className="space-y-1 text-[11px] text-slate-300">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">滑入锁定耗时</span>
+                    <span className="font-mono">
+                      {report.bend.avgLockTimeMs !== null ? `${report.bend.avgLockTimeMs} ms` : '—'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">压过头 (过冲)</span>
+                    <span className="font-mono">
+                      {report.bend.avgOvershootCents !== null ? `${report.bend.avgOvershootCents} c` : '—'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">保持抖动 / 准度</span>
+                    <span className="font-mono">
+                      {report.bend.avgHoldStabilityCents !== null
+                        ? `±${report.bend.avgHoldStabilityCents}c / ${report.bend.avgAccuracyCents}c`
+                        : '—'}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">压过头 (过冲)</span>
-                  <span className="font-mono">
-                    {report.bend.avgOvershootCents !== null ? `${report.bend.avgOvershootCents} c` : '—'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">保持抖动 / 准度</span>
-                  <span className="font-mono">
-                    {report.bend.avgHoldStabilityCents !== null
-                      ? `±${report.bend.avgHoldStabilityCents}c / ${report.bend.avgAccuracyCents}c`
-                      : '—'}
-                  </span>
-                </div>
-              </div>
+              )}
             </div>
 
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                <span className={`inline-flex items-center gap-1.5 ${elderMode ? 'text-sm' : 'text-xs'} font-semibold text-emerald-300`}>
                   <Wind className="h-3.5 w-3.5" />
-                  吐音清晰度 (Articulation)
+                  {elderMode ? '吐音与气息' : '吐音清晰度 (Articulation)'}
                 </span>
-                <span className="font-mono text-sm font-bold text-slate-100">
+                <span className={`font-mono ${elderMode ? 'text-base' : 'text-sm'} font-bold text-slate-100`}>
                   {report.articulation.score} 分
                 </span>
               </div>
-              <div className="space-y-1 text-[11px] text-slate-300">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">平均起音响应</span>
-                  <span className="font-mono">{report.articulation.avgAttackMs} ms</span>
+              {elderMode ? (
+                <p className="text-xs text-slate-300">
+                  音头清晰度 {report.articulation.separationPct}%，杂音漏气率 {report.articulation.airLeakPct}%
+                </p>
+              ) : (
+                <div className="space-y-1 text-[11px] text-slate-300">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">平均起音响应</span>
+                    <span className="font-mono">{report.articulation.avgAttackMs} ms</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">音头分离度</span>
+                    <span className="font-mono">{report.articulation.separationPct}%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">漏气杂音率</span>
+                    <span className="font-mono">{report.articulation.airLeakPct}%</span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">音头分离度</span>
-                  <span className="font-mono">{report.articulation.separationPct}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">漏气杂音率</span>
-                  <span className="font-mono">{report.articulation.airLeakPct}%</span>
-                </div>
-              </div>
+              )}
             </div>
           </div>
 
           {/* 压音落点曲线 */}
-          {hasBend && (
+          {!elderMode && hasBend && (
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
@@ -390,7 +486,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
           )}
 
           {/* 颤音波动曲线 */}
-          {hasVib && (
+          {!elderMode && hasVib && (
             <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
                 <Waves className="h-3.5 w-3.5" />
@@ -502,9 +598,11 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
                             spot.endSec + 0.15
                           )
                         }
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 transition"
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 font-semibold text-sky-300 hover:bg-sky-500/25 transition ${
+                          elderMode ? 'px-3.5 py-2 text-sm' : 'px-2.5 py-1 text-[11px]'
+                        }`}
                       >
-                        <Play className="h-3 w-3" />
+                        <Play className={elderMode ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
                         定位重听
                       </button>
                     )}
@@ -525,16 +623,20 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
               <button
                 type="button"
                 onClick={() => onGenerateWeakDrill(report.weakHoleStats)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/30 transition"
+                className={`inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/20 font-semibold text-amber-200 hover:bg-amber-500/30 transition ${
+                  elderMode ? 'px-4 py-2.5 text-sm' : 'px-3 py-1.5 text-xs'
+                }`}
               >
-                <Target className="h-3.5 w-3.5" />
+                <Target className={elderMode ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
                 生成薄弱孔专项跟吹训练 ({report.weakHoleStats.length} 孔)
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-[#283042] bg-[#141821] px-3 py-1.5 text-xs text-slate-300 hover:text-white transition"
+              className={`rounded-lg border border-[#283042] bg-[#141821] text-slate-300 hover:text-white transition ${
+                elderMode ? 'px-4 py-2.5 text-sm font-semibold' : 'px-3 py-1.5 text-xs'
+              }`}
             >
               关闭
             </button>

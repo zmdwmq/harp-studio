@@ -37,6 +37,7 @@ import { PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 
 export type ThemePreference = 'system' | 'dark' | 'light' | 'vintage' | (string & {});
 export type UiMode = 'simple' | 'advanced' | 'elder';
+export type WorkspaceView = 'all' | 'practice' | 'record';
 
 const HARMONICA_TYPE_IDS: HarmonicaType[] = [
   'diatonic10',
@@ -50,6 +51,8 @@ interface HeaderBarProps {
   t: I18nDict;
   uiMode: UiMode;
   onChangeUiMode: (mode: UiMode) => void;
+  workspaceView?: WorkspaceView;
+  onChangeWorkspaceView?: (view: WorkspaceView) => void;
   harpType: HarmonicaType;
   harpKey: HarmonicaKey;
   diatonicTuning: DiatonicTuning;
@@ -99,6 +102,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   t,
   uiMode,
   onChangeUiMode,
+  workspaceView = 'all',
+  onChangeWorkspaceView,
   harpType,
   harpKey,
   diatonicTuning,
@@ -286,6 +291,51 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             </div>
           )}
         </div>
+
+        {uiMode !== 'elder' && onChangeWorkspaceView && (
+          <div
+            className="hs-titlebar-no-drag inline-flex items-center rounded-full border border-[#283042] bg-[#0c0e14] p-0.5 text-[11px]"
+            role="group"
+            aria-label="工作区视图聚焦"
+          >
+            {(
+              [
+                {
+                  id: 'all' as WorkspaceView,
+                  label: '全部',
+                  tip: '完整工作台：练琴面板与右侧录音导出台同屏展示',
+                },
+                {
+                  id: 'practice' as WorkspaceView,
+                  label: '练琴',
+                  tip: '练琴聚焦：隐藏右栏录制控制台，专注波形/口琴/节拍与跟吹',
+                },
+                {
+                  id: 'record' as WorkspaceView,
+                  label: '录音',
+                  tip: '录音翻奏聚焦：隐藏练琴扩展卡，聚焦伴奏、调音台、多轨与导出',
+                },
+              ]
+            ).map((opt) => {
+              const active = workspaceView === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.tip}
+                  onClick={() => onChangeWorkspaceView(opt.id)}
+                  className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-medium transition ${
+                    active
+                      ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* 中间：口琴配置胶囊 + 麦克风与电平 */}

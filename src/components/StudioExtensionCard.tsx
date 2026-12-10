@@ -5,13 +5,15 @@ import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaHole, Harmonica
 import type { PluginTabSong } from '../core/pluginSystem';
 import { FollowAlongPanel } from './FollowAlongPanel';
 import { UiMode } from './HeaderBar';
-import { LiveTabTranscriberPanel } from './LiveTabTranscriberPanel';
 
 const ChromaticMasteryPanel = React.lazy(() =>
   import('./ChromaticMasteryPanel').then((m) => ({ default: m.ChromaticMasteryPanel })),
 );
 const EarTrainingPanel = React.lazy(() =>
   import('./EarTrainingPanel').then((m) => ({ default: m.EarTrainingPanel })),
+);
+const LiveTabTranscriberPanel = React.lazy(() =>
+  import('./LiveTabTranscriberPanel').then((m) => ({ default: m.LiveTabTranscriberPanel })),
 );
 
 export type StudioDockTab = 'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none';
@@ -51,6 +53,13 @@ interface StudioExtensionCardProps {
   onTargetCueChange: (cue: { hole: number; action: BreathAction } | null) => void;
   onStatusMessage: (msg: string) => void;
   onSendChromaticToFollow: (tab: PluginTabSong) => void;
+  onSaveScoreToProjectHub?: (payload: {
+    title: string;
+    notation: string;
+    bpm: number;
+    key: HarmonicaKey;
+    harmonicaType: HarmonicaType;
+  }) => void;
   onSubtitleStateChange: (sub: VideoJianpuSubtitle | undefined) => void;
   syncedTempo?: { bpm: number; isSwing: boolean; nonce: number } | null;
 }
@@ -90,6 +99,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   onTargetCueChange,
   onStatusMessage,
   onSendChromaticToFollow,
+  onSaveScoreToProjectHub,
   onSubtitleStateChange,
   syncedTempo,
 }) => {
@@ -298,41 +308,45 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
               </React.Suspense>
             )}
 
-          {liveTabTranscriberPluginEnabled && (
-            <LiveTabTranscriberPanel
-              embedded={studioDockTab !== 'all'}
-              visible={studioDockTab === 'transcriber' || studioDockTab === 'all'}
-              harmonicaType={harpType}
-              harmonicaKey={harpKey}
-              diatonicTuning={diatonicTuning}
-              chromaticTuning={chromaticTuning}
-              customHolesC={activePluginHolesC}
-              bpm={metroBpm}
-              beatsPerBar={metroBeats}
-              a4Hz={engine.getA4Hz()}
-              backingBeatGrid={track?.beatGrid ?? null}
-              isRecording={isRecording}
-              micActive={micActive}
-              match={meter.match}
-              tracks={tracks}
-              onPreviewTrackRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
-              onGetTrackPcm={(id) => engine.getTrackPcm(id)}
-              onDecodeAudioFile={(buf) => engine.decodeAudioFileToMono(buf)}
-              onApplyDetectedKey={(k) => {
-                onChangeHarpKey(k);
-                engine.setHarmonicaConfig(
-                  harpType,
-                  k,
-                  diatonicTuning,
-                  chromaticTuning,
-                  activePluginHolesC
-                );
-              }}
-              onEnsureMic={ensureMic}
-              onSendToFollowAlong={onSendChromaticToFollow}
-              onSetVideoSubtitle={onSubtitleStateChange}
-              onStatusMessage={onStatusMessage}
-            />
+          {liveTabTranscriberPluginEnabled &&
+            (studioDockTab === 'transcriber' || studioDockTab === 'all' || isRecording) && (
+            <React.Suspense fallback={null}>
+              <LiveTabTranscriberPanel
+                embedded={studioDockTab !== 'all'}
+                visible={studioDockTab === 'transcriber' || studioDockTab === 'all'}
+                harmonicaType={harpType}
+                harmonicaKey={harpKey}
+                diatonicTuning={diatonicTuning}
+                chromaticTuning={chromaticTuning}
+                customHolesC={activePluginHolesC}
+                bpm={metroBpm}
+                beatsPerBar={metroBeats}
+                a4Hz={engine.getA4Hz()}
+                backingBeatGrid={track?.beatGrid ?? null}
+                isRecording={isRecording}
+                micActive={micActive}
+                match={meter.match}
+                tracks={tracks}
+                onPreviewTrackRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
+                onGetTrackPcm={(id) => engine.getTrackPcm(id)}
+                onDecodeAudioFile={(buf) => engine.decodeAudioFileToMono(buf)}
+                onApplyDetectedKey={(k) => {
+                  onChangeHarpKey(k);
+                  engine.setHarmonicaConfig(
+                    harpType,
+                    k,
+                    diatonicTuning,
+                    chromaticTuning,
+                    activePluginHolesC
+                  );
+                }}
+                onEnsureMic={ensureMic}
+                onSendToFollowAlong={onSendChromaticToFollow}
+                onSaveScoreToProjectHub={onSaveScoreToProjectHub}
+                onSetVideoSubtitle={onSubtitleStateChange}
+                onStatusMessage={onStatusMessage}
+              />
+            </React.Suspense>
           )}
         </div>
       )}

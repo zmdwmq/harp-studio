@@ -114,6 +114,12 @@ import {
   setRecorderChannelMode,
 } from './recorderWorklet';
 import {
+  buildLoopTakeInternalTrack,
+  runGainCheckSession,
+  startLoopTakeSession,
+  startPunchInSession,
+} from './recordingOrchestrator';
+import {
   createPitchShifterNode,
   ensurePitchShifterWorklet,
   updatePitchShifterParams,
@@ -1695,113 +1701,61 @@ export class AudioEngine {
     onPhaseChange: (phase: 'preroll' | 'recording' | 'done') => void,
     onAutoStop: (track: HarpTrackMeta | null) => void
   ): { cancel: () => void } {
-    const ctx = this.ensureContext();
-    const safeA = Math.max(0, punchASec);
-    const safeB = Math.max(safeA + 0.3, punchBSec);
-    const startSec = Math.max(0, safeA - Math.max(0, preRollSec));
-    const rate = Math.max(0.25, this.tempoRate);
-    const preRollMs = ((safeA - startSec) / rate) * 1000;
-    const targetPunchSec = (safeB - safeA) / rate;
-    const punchDurMs = targetPunchSec * 1000;
-    const postRollSafetyMs = 120;
-    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
-
-    const prevLoop = this.loopEnabled;
-    if (prevLoop) {
-      this.setLoop(false, this.loopA, this.loopB);
-    }
-
-    let canceled = false;
-    let preTimer: number | null = null;
-    let stopTimer: number | null = null;
-
-    this.recordedChunks = [];
-    this.noiseGate.reset();
-    this.isRecording = false;
-    this.recordingWithPlayAlong = true;
-
-    onPhaseChange('preroll');
-    this.startPlayback(startSec, true);
-
-    const beginPunchRecord = () => {
-      if (canceled) return;
-      this.recordedChunks = [];
-      this.noiseGate.reset();
-      this.isRecording = true;
-      if (useWasapi) {
-        void wasapiStartRecording();
-      }
-      onPhaseChange('recording');
-
-      stopTimer = window.setTimeout(() => {
-        void (async () => {
-          if (canceled) return;
-          let meta: HarpTrackMeta | null = null;
-          if (useWasapi) {
-            this.isRecording = false;
-            this.stopPlayback(true);
-            const list = await this.stopNativeWasapiRecordingAndAddTrack(undefined, true);
-            meta = list && list.length > 0 ? list[list.length - 1] : null;
-          } else {
-            if (
-              this.recorderNode &&
-              typeof AudioWorkletNode !== 'undefined' &&
-              this.recorderNode instanceof AudioWorkletNode
-            ) {
-              flushRecorderWorklet(this.recorderNode);
-              await new Promise((r) => window.setTimeout(r, 25));
-            }
-            meta = this.stopRecording();
+    return startPunchInSession(
+      {
+        ensureContext: () => this.ensureContext(),
+        getTempoRate: () => this.tempoRate,
+        getAudioBackend: () => this.audioBackend,
+        getLoopState: () => ({ enabled: this.loopEnabled, a: this.loopA, b: this.loopB }),
+        setLoop: (en, a, b) => this.setLoop(en, a, b),
+        resetRecorderBuffers: (withPlayAlong) => {
+          this.recordedChunks = [];
+          this.noiseGate.reset();
+          this.recordingWithPlayAlong = withPlayAlong;
+        },
+        setIsRecording: (rec) => {
+          this.isRecording = rec;
+        },
+        startPlayback: (fromSec, includeTracks) => this.startPlayback(fromSec, includeTracks),
+        stopPlayback: (resetOffset) => this.stopPlayback(resetOffset),
+        stopNativeWasapiRecordingAndAddTrack: (name, suppressComp) =>
+          this.stopNativeWasapiRecordingAndAddTrack(name, suppressComp),
+        flushRecorderWorkletIfNeeded: async () => {
+          if (
+            this.recorderNode &&
+            typeof AudioWorkletNode !== 'undefined' &&
+            this.recorderNode instanceof AudioWorkletNode
+          ) {
+            flushRecorderWorklet(this.recorderNode);
+            await new Promise((r) => window.setTimeout(r, 25));
           }
-
-          if (meta) {
-            const created = this.tracks.find((t) => t.id === meta!.id);
-            if (created) {
-              // 按精确目标时长裁剪掉 post-roll 安全余量
-              const maxSamples = Math.max(1, Math.round(targetPunchSec * created.buffer.sampleRate));
-              if (created.buffer.length > maxSamples) {
-                const trimmed = ctx.createBuffer(1, maxSamples, created.buffer.sampleRate);
-                trimmed.copyToChannel(created.buffer.getChannelData(0).subarray(0, maxSamples), 0);
-                created.buffer = trimmed;
-                created.durationSec = trimmed.duration;
-                created.peaks = computeWaveformPeaks(trimmed, 80);
-              }
-              created.name = `补录 ${safeA.toFixed(1)}s-${safeB.toFixed(1)}s`;
-              created.offsetMs = Math.round(safeA * 1000) - this.latencyCompensationMs;
-              created.fadeInMs = 25;
-              created.fadeOutMs = 35;
-            }
+        },
+        stopRecording: () => this.stopRecording(),
+        finalizePunchTrack: (trackId, targetPunchSec, safeA, safeB) => {
+          const created = this.tracks.find((t) => t.id === trackId);
+          if (!created) return null;
+          const ctx = this.ensureContext();
+          const maxSamples = Math.max(1, Math.round(targetPunchSec * created.buffer.sampleRate));
+          if (created.buffer.length > maxSamples) {
+            const trimmed = ctx.createBuffer(1, maxSamples, created.buffer.sampleRate);
+            trimmed.copyToChannel(created.buffer.getChannelData(0).subarray(0, maxSamples), 0);
+            created.buffer = trimmed;
+            created.durationSec = trimmed.duration;
+            created.peaks = computeWaveformPeaks(trimmed, 80);
           }
-          if (prevLoop) {
-            this.setLoop(true, this.loopA, this.loopB);
-          }
-          onPhaseChange('done');
-          onAutoStop(meta ? this.getTracks().find((t) => t.id === meta!.id) ?? meta : null);
-        })();
-      }, punchDurMs + postRollSafetyMs);
-    };
-
-    if (preRollMs <= 15) {
-      beginPunchRecord();
-    } else {
-      preTimer = window.setTimeout(beginPunchRecord, preRollMs);
-    }
-
-    return {
-      cancel: () => {
-        canceled = true;
-        if (preTimer !== null) window.clearTimeout(preTimer);
-        if (stopTimer !== null) window.clearTimeout(stopTimer);
-        this.isRecording = false;
-        if (useWasapi) {
-          void wasapiStopRecording().catch(() => {});
-        }
-        this.stopPlayback(true);
-        if (prevLoop) {
-          this.setLoop(true, this.loopA, this.loopB);
-        }
+          created.name = `补录 ${safeA.toFixed(1)}s-${safeB.toFixed(1)}s`;
+          created.offsetMs = Math.round(safeA * 1000) - this.latencyCompensationMs;
+          created.fadeInMs = 25;
+          created.fadeOutMs = 35;
+          return this.toMeta(created);
+        },
       },
-    };
+      preRollSec,
+      punchASec,
+      punchBSec,
+      onPhaseChange,
+      onAutoStop
+    );
   }
 
   pollMeterAndPitch(): MeterAndPitchFrame {
@@ -1926,187 +1880,114 @@ export class AudioEngine {
     rmsDbfs: number;
     status: 'too_hot' | 'optimal' | 'too_quiet' | 'no_signal';
   }> {
-    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
-    if ((!useWasapi && !this.micStream) || this.isRecording || this.isCalibrating) {
-      return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
-    }
-    let merged: Float32Array;
-    if (useWasapi) {
-      this.isCalibrating = true;
-      try {
-        await wasapiStartRecording();
-        await new Promise((r) => window.setTimeout(r, durationMs));
-        const payload = await wasapiStopRecording();
-        if (payload.samples.length === 0) {
-          return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
-        }
-        merged = new Float32Array(payload.samples);
-      } catch {
-        return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
-      } finally {
-        this.isCalibrating = false;
-      }
-    } else {
-      this.calibratingChunks = [];
-      this.isCalibrating = true;
-      await new Promise((r) => window.setTimeout(r, durationMs));
-      this.isCalibrating = false;
-      const totalLen = this.calibratingChunks.reduce((acc, c) => acc + c.length, 0);
-      if (totalLen === 0) {
-        return { ok: false, peakDbfs: -96, rmsDbfs: -96, status: 'no_signal' };
-      }
-      merged = new Float32Array(totalLen);
-      let pos = 0;
-      for (const c of this.calibratingChunks) {
-        merged.set(c, pos);
-        pos += c.length;
-      }
-      this.calibratingChunks = [];
-    }
-
-    let peak = 0;
-    let sumSq = 0;
-    for (let i = 0; i < merged.length; i++) {
-      const av = Math.abs(merged[i]);
-      if (av > peak) peak = av;
-      sumSq += av * av;
-    }
-    const rms = Math.sqrt(sumSq / Math.max(1, merged.length));
-    const peakDbfs = peak > 1e-6 ? 20 * Math.log10(peak) : -96;
-    const rmsDbfs = rms > 1e-6 ? 20 * Math.log10(rms) : -96;
-    let status: 'too_hot' | 'optimal' | 'too_quiet' | 'no_signal' = 'optimal';
-    if (peak < 0.002) {
-      status = 'no_signal';
-    } else if (peakDbfs >= -1.5) {
-      status = 'too_hot';
-    } else if (peakDbfs < -18) {
-      status = 'too_quiet';
-    }
-    return {
-      ok: status !== 'no_signal',
-      peakDbfs: Number(peakDbfs.toFixed(1)),
-      rmsDbfs: Number(rmsDbfs.toFixed(1)),
-      status,
-    };
+    return runGainCheckSession(
+      {
+        getAudioBackend: () => this.audioBackend,
+        hasMicStream: () => Boolean(this.micStream),
+        isBusy: () => this.isRecording || this.isCalibrating,
+        setIsCalibrating: (v) => {
+          this.isCalibrating = v;
+        },
+        resetCalibratingChunks: () => {
+          this.calibratingChunks = [];
+        },
+        takeCalibratingChunks: () => {
+          const chunks = this.calibratingChunks;
+          this.calibratingChunks = [];
+          return chunks;
+        },
+      },
+      durationMs
+    );
   }
 
   /** AB 循环多遍叠录（Loop Take Lanes）：每遍循环结束自动切分并静音旧 Take，方便后续 Comping */
   startLoopTakeRecording(
     onTakeAdded: (tracks: HarpTrackMeta[], takeNumber: number) => void
   ): { stop: () => Promise<HarpTrackMeta | null> } {
-    const ctx = this.ensureContext();
-    const a = Math.max(0, this.loopA);
-    const b = Math.max(a + 0.5, this.loopB);
-    const rate = Math.max(0.25, this.tempoRate);
-    const spanMs = ((b - a) / rate) * 1000;
-    const useWasapi = this.audioBackend === 'wasapi' && isTauriRuntime();
+    return startLoopTakeSession(
+      {
+        ensureContext: () => this.ensureContext(),
+        getLoopState: () => ({ a: this.loopA, b: this.loopB }),
+        getTempoRate: () => this.tempoRate,
+        getAudioBackend: () => this.audioBackend,
+        setLoop: (en, a, b) => this.setLoop(en, a, b),
+        beginLoopTakeCapture: () => {
+          this.recordedChunks = [];
+          this.recordedPitchFrames = [];
+          this.liveRecordingPeaks = [];
+          this.recordingStartPerfMs = performance.now();
+          this.lastPitchLogPerfMs = 0;
+          this.recordingWithPlayAlong = true;
+        },
+        setIsRecording: (rec) => {
+          this.isRecording = rec;
+        },
+        startPlayback: (fromSec, includeTracks) => this.startPlayback(fromSec, includeTracks),
+        stopPlayback: (resetOffset) => this.stopPlayback(resetOffset),
+        flushRecorderWorkletIfNeeded: async () => {
+          if (
+            this.recorderNode &&
+            typeof AudioWorkletNode !== 'undefined' &&
+            this.recorderNode instanceof AudioWorkletNode
+          ) {
+            flushRecorderWorklet(this.recorderNode);
+            await new Promise((r) => window.setTimeout(r, 25));
+          }
+        },
+        consumeWebRecordedAndPitch: (clearLivePeaks) => {
+          const chunks = this.recordedChunks;
+          this.recordedChunks = [];
+          const pitchSnap = this.resetTakeTiming(clearLivePeaks);
+          return { chunks, pitchSnap };
+        },
+        resetTakeTiming: (clearLivePeaks) => {
+          const pitchSnap = [...this.recordedPitchFrames];
+          this.recordedPitchFrames = [];
+          this.recordingStartPerfMs = performance.now();
+          this.lastPitchLogPerfMs = 0;
+          if (clearLivePeaks) {
+            this.liveRecordingPeaks = [];
+          }
+          return pitchSnap;
+        },
+        commitLoopTakeTrack: (buf, pitchSnap, takeNumber, a, b, muteNewTrack, previousCreatedIds) => {
+          for (const prevId of previousCreatedIds) {
+            const prev = this.tracks.find((t) => t.id === prevId);
+            if (prev) prev.muted = true;
+          }
+          const newTrack = buildLoopTakeInternalTrack({
+            seq: this.trackSeq++,
+            takeNumber,
+            a,
+            b,
+            presetId: this.activePreset.id,
+            muted: muteNewTrack,
+            latencyCompensationMs: this.latencyCompensationMs,
+            buffer: buf,
+            pitchTrack: pitchSnap,
+          });
+          this.tracks.push(newTrack);
+          return {
+            id: newTrack.id,
+            meta: this.toMeta(newTrack),
+            tracks: this.getTracks(),
+          };
+        },
+      },
+      onTakeAdded
+    );
+  }
 
-    this.setLoop(true, a, b);
-    this.recordedChunks = [];
+  private resetTakeTiming(clearLivePeaks: boolean): RecordedPitchPoint[] {
+    const pitchSnap = [...this.recordedPitchFrames];
     this.recordedPitchFrames = [];
-    this.liveRecordingPeaks = [];
     this.recordingStartPerfMs = performance.now();
     this.lastPitchLogPerfMs = 0;
-    this.recordingWithPlayAlong = true;
-    this.isRecording = true;
-
-    if (useWasapi) {
-      void wasapiStartRecording();
+    if (clearLivePeaks) {
+      this.liveRecordingPeaks = [];
     }
-    this.startPlayback(a, true);
-
-    let takeIdx = 1;
-    let stopped = false;
-    const createdIds: string[] = [];
-
-    const finalizeCurrentTake = async (restartNext: boolean) => {
-      let buf: AudioBuffer | null = null;
-      if (useWasapi) {
-        const payload = await wasapiStopRecording().catch(() => null);
-        if (restartNext && !stopped) {
-          void wasapiStartRecording();
-        }
-        if (payload && payload.samples.length > 0 && payload.sampleRate > 0) {
-          buf = ctx.createBuffer(1, payload.samples.length, payload.sampleRate);
-          buf.copyToChannel(new Float32Array(payload.samples), 0);
-        }
-      } else {
-        const chunks = this.recordedChunks;
-        this.recordedChunks = [];
-        const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
-        if (totalLen > 0) {
-          const merged = new Float32Array(totalLen);
-          let off = 0;
-          for (const c of chunks) {
-            merged.set(c, off);
-            off += c.length;
-          }
-          buf = ctx.createBuffer(1, totalLen, ctx.sampleRate);
-          buf.copyToChannel(merged, 0);
-        }
-      }
-
-      const pitchSnap = [...this.recordedPitchFrames];
-      this.recordedPitchFrames = [];
-      this.recordingStartPerfMs = performance.now();
-      this.lastPitchLogPerfMs = 0;
-      if (restartNext) {
-        this.liveRecordingPeaks = [];
-      }
-
-      if (!buf) return null;
-      for (const prevId of createdIds) {
-        const prev = this.tracks.find((t) => t.id === prevId);
-        if (prev) prev.muted = true;
-      }
-
-      const seq = this.trackSeq++;
-      const currentTake = takeIdx++;
-      const newTrack: InternalHarpTrack = {
-        id: `track-${Date.now()}-${seq}`,
-        name: `Take ${currentTake} (${a.toFixed(1)}-${b.toFixed(1)}s)`,
-        presetId: this.activePreset.id,
-        volume: 1.0,
-        muted: restartNext,
-        solo: false,
-        offsetMs: Math.round(a * 1000) - this.latencyCompensationMs,
-        fadeInMs: 20,
-        fadeOutMs: 30,
-        durationSec: buf.duration,
-        peaks: computeWaveformPeaks(buf, 80),
-        buffer: buf,
-        pitchTrack: pitchSnap.length > 0 ? pitchSnap : undefined,
-      };
-      this.tracks.push(newTrack);
-      createdIds.push(newTrack.id);
-      onTakeAdded(this.getTracks(), currentTake);
-      return this.toMeta(newTrack);
-    };
-
-    const timer = window.setInterval(() => {
-      if (stopped) return;
-      void finalizeCurrentTake(true);
-    }, spanMs);
-
-    return {
-      stop: async () => {
-        if (stopped) return null;
-        stopped = true;
-        window.clearInterval(timer);
-        this.isRecording = false;
-        this.stopPlayback(true);
-        if (
-          !useWasapi &&
-          this.recorderNode &&
-          typeof AudioWorkletNode !== 'undefined' &&
-          this.recorderNode instanceof AudioWorkletNode
-        ) {
-          flushRecorderWorklet(this.recorderNode);
-          await new Promise((r) => window.setTimeout(r, 25));
-        }
-        return finalizeCurrentTake(false);
-      },
-    };
+    return pitchSnap;
   }
 
   private async renderMixToAudioBuffer(onlyTracks = false): Promise<AudioBuffer | null> {

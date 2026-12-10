@@ -15,6 +15,7 @@ import {
   Upload,
   Sparkles,
   Loader2,
+  Library,
 } from 'lucide-react';
 import { BackingBeatGrid } from '../core/beatGridAnalyzer';
 import {
@@ -73,6 +74,13 @@ interface LiveTabTranscriberPanelProps {
   onApplyDetectedKey?: (key: HarmonicaKey) => void;
   onEnsureMic: () => Promise<void>;
   onSendToFollowAlong: (tab: PluginTabSong) => void;
+  onSaveScoreToProjectHub?: (payload: {
+    title: string;
+    notation: string;
+    bpm: number;
+    key: HarmonicaKey;
+    harmonicaType: HarmonicaType;
+  }) => void;
   onSetVideoSubtitle: (sub: VideoJianpuSubtitle) => void;
   onStatusMessage: (msg: string) => void;
 }
@@ -99,6 +107,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   onApplyDetectedKey,
   onEnsureMic,
   onSendToFollowAlong,
+  onSaveScoreToProjectHub,
   onSetVideoSubtitle,
   onStatusMessage,
 }) => {
@@ -488,6 +497,22 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
     });
   };
 
+  const handleArchiveToHub = () => {
+    if (!notation || !onSaveScoreToProjectHub) return;
+    const rawTitle = transcriptionMeta?.sourceLabel
+      ? transcriptionMeta.sourceLabel
+          .replace(/^音轨「(.*)」$/, '$1')
+          .replace(/\.[^.]+$/, '')
+      : selectedTrack?.name || `复盘简谱_${effectiveKey}调`;
+    onSaveScoreToProjectHub({
+      title: rawTitle.trim() || `复盘简谱_${effectiveKey}调`,
+      notation,
+      bpm: effectiveBpm,
+      key: effectiveKey,
+      harmonicaType,
+    });
+  };
+
   return (
     <section
       className={`${
@@ -599,6 +624,18 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
             <Send className="h-3 w-3" />
             发到跟吹
           </button>
+          {onSaveScoreToProjectHub && (
+            <button
+              type="button"
+              disabled={!notation}
+              onClick={handleArchiveToHub}
+              title="将当前转出的简谱与调性/BPM 直接关联并归档到曲目与项目中心"
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+            >
+              <Library className="h-3 w-3" />
+              入库曲目中心
+            </button>
+          )}
           <button
             type="button"
             disabled={events.length === 0 || activeCapture}

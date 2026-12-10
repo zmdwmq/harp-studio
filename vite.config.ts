@@ -35,8 +35,7 @@ export default defineConfig({
           if (
             norm.includes('/node_modules/@breezystack/lamejs/') ||
             norm.endsWith('/src/core/mp3Encoder.ts') ||
-            norm.endsWith('/src/core/wavEncoder.ts') ||
-            norm.endsWith('/src/audio/VideoExporter.ts')
+            norm.endsWith('/src/core/wavEncoder.ts')
           ) {
             return 'audio-codecs';
           }
@@ -46,6 +45,17 @@ export default defineConfig({
             norm.endsWith('/src/core/i18n.ts')
           ) {
             return 'practice-data';
+          }
+          if (norm.includes('/src/audio/')) {
+            return 'audio-engine';
+          }
+          if (
+            norm.endsWith('/src/components/FollowAlongPanel.tsx') ||
+            norm.includes('/src/components/followAlong/') ||
+            norm.endsWith('/src/components/MetronomeBar.tsx') ||
+            norm.includes('/src/components/metronome/')
+          ) {
+            return 'practice-panels';
           }
           return undefined;
         },

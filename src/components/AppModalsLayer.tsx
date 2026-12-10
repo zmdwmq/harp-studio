@@ -8,6 +8,7 @@ import type { PedalActionId, PedalBindings } from '../core/pedalController';
 import type { HoleDiagnosticStat, PluginRegistryEntry, PluginTabSong, PluginTheme, createAccuracyTrackerPlugin } from '../core/pluginSystem';
 import type { SongMasteryLevel } from '../core/projectSerializer';
 import type { TechniqueCoachReport } from '../core/techniqueCoach';
+import type { TechniqueHistoryEntry } from '../core/techniqueHistory';
 import type { ProjectHubConfig, SongProjectSummary } from '../adapters/projectHubStorage';
 import { APP_VERSION } from '../core/version';
 import type { VideoExportConfig } from '../core/videoExportPresets';
@@ -106,6 +107,8 @@ export interface AppModalsLayerProps {
   videoExportProgress: number | null;
   coachTrackId?: string | null;
   coachReport?: TechniqueCoachReport | null;
+  techniqueHistory?: TechniqueHistoryEntry[];
+  coachEntryId?: string | null;
   onSelectCoachTrack?: (id: string) => void;
   onCloseCoach?: () => void;
   showProjectHub?: boolean;
@@ -113,6 +116,7 @@ export interface AppModalsLayerProps {
   hubConfig?: ProjectHubConfig | null;
   hubProjects?: SongProjectSummary[];
   activeSongId?: string | null;
+  hubDraftTitle?: string | null;
   hubLoading?: boolean;
   hubBusy?: boolean;
   hasCurrentScore?: boolean;
@@ -200,6 +204,8 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   videoExportProgress,
   coachTrackId = null,
   coachReport = null,
+  techniqueHistory = [],
+  coachEntryId = null,
   onSelectCoachTrack,
   onCloseCoach,
   showProjectHub = false,
@@ -207,6 +213,7 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   hubConfig = null,
   hubProjects = [],
   activeSongId = null,
+  hubDraftTitle = null,
   hubLoading = false,
   hubBusy = false,
   hasCurrentScore = false,
@@ -422,6 +429,9 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
         selectedTrackId={coachTrackId}
         onSelectTrack={(id) => onSelectCoachTrack?.(id)}
         report={coachReport}
+        history={techniqueHistory}
+        currentEntryId={coachEntryId}
+        elderMode={uiMode === 'elder'}
         onPreviewRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
         onGenerateWeakDrill={(stats) =>
           void launchWeakHoleDrillFromStats(
@@ -443,13 +453,16 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
         activeProjectId={activeSongId}
         isLoading={hubLoading}
         isBusy={hubBusy}
-        canSaveCurrent={Boolean(track || tracks.length > 0)}
+        canSaveCurrent={Boolean(track || tracks.length > 0 || hasCurrentScore)}
         defaultTitle={
-          track
+          hubDraftTitle ||
+          (track
             ? track.name.replace(/\.[^.]+$/, '')
-            : tracks[0]?.name || '我的口琴曲目'
+            : tracks[0]?.name || '我的口琴曲目')
         }
         hasCurrentScore={hasCurrentScore}
+        elderMode={uiMode === 'elder'}
+        techniqueHistory={techniqueHistory}
         onRefresh={() => onRefreshHub?.()}
         onPickDir={() => onPickHubDir?.()}
         onResetDefaultDir={() => onResetHubDir?.()}

@@ -23,6 +23,16 @@ export interface UseGlobalShortcutsOptions {
   showShortcuts: boolean;
   setShowShortcuts: React.Dispatch<React.SetStateAction<boolean>>;
   showOnboarding: boolean;
+  showProjectHub?: boolean;
+  onCloseProjectHub?: () => void;
+  onToggleProjectHub?: () => void;
+  showVideoExportModal?: boolean;
+  setShowVideoExportModal?: React.Dispatch<React.SetStateAction<boolean>>;
+  showCoach?: boolean;
+  onCloseCoach?: () => void;
+  showAccuracyDashboard?: boolean;
+  setShowAccuracyDashboard?: React.Dispatch<React.SetStateAction<boolean>>;
+  onToggleSnapLoopToBeat?: () => void;
   setFocusStage: React.Dispatch<React.SetStateAction<boolean>>;
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
   handleUndoTrackEdit: () => void;
@@ -69,6 +79,16 @@ export function useGlobalShortcuts({
   showShortcuts,
   setShowShortcuts,
   showOnboarding,
+  showProjectHub = false,
+  onCloseProjectHub,
+  onToggleProjectHub,
+  showVideoExportModal = false,
+  setShowVideoExportModal,
+  showCoach = false,
+  onCloseCoach,
+  showAccuracyDashboard = false,
+  setShowAccuracyDashboard,
+  onToggleSnapLoopToBeat,
   setFocusStage,
   setStatusMsg,
   handleUndoTrackEdit,
@@ -107,18 +127,26 @@ export function useGlobalShortcuts({
       if (e.key === 'Escape') {
         if (showShortcuts) setShowShortcuts(false);
         else if (showHelp) setShowHelp(false);
+        else if (showProjectHub) onCloseProjectHub?.();
+        else if (showCoach) onCloseCoach?.();
+        else if (showVideoExportModal) setShowVideoExportModal?.(false);
+        else if (showAccuracyDashboard) setShowAccuracyDashboard?.(false);
         else if (showCircleOfFifths) setShowCircleOfFifths(false);
         else if (showPlugins) setShowPlugins(false);
         else if (showPedal) setShowPedal(false);
         return;
       }
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const lowerCtrl = e.key.toLowerCase();
+        if (lowerCtrl === 'p' && e.shiftKey && onToggleProjectHub) {
+          e.preventDefault();
+          onToggleProjectHub();
+        } else if (lowerCtrl === 'z' && !e.shiftKey) {
           if (engine.canUndo()) {
             e.preventDefault();
             handleUndoTrackEdit();
           }
-        } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+        } else if (lowerCtrl === 'y' || (lowerCtrl === 'z' && e.shiftKey)) {
           if (engine.canRedo()) {
             e.preventDefault();
             handleRedoTrackEdit();
@@ -133,7 +161,16 @@ export function useGlobalShortcuts({
         return;
       }
       const anyModalOpen =
-        showHelp || showCircleOfFifths || showPlugins || showPedal || showShortcuts || showOnboarding;
+        showHelp ||
+        showCircleOfFifths ||
+        showPlugins ||
+        showPedal ||
+        showShortcuts ||
+        showOnboarding ||
+        showProjectHub ||
+        showVideoExportModal ||
+        showCoach ||
+        showAccuracyDashboard;
       if (anyModalOpen) return;
 
       const lower = e.key.toLowerCase();
@@ -144,6 +181,9 @@ export function useGlobalShortcuts({
           setStatusMsg(next ? '已进入专注练琴舞台模式 (按 F 退出)' : '已恢复双栏工作台布局');
           return next;
         });
+      } else if (lower === 'g' && hasTrack && onToggleSnapLoopToBeat) {
+        e.preventDefault();
+        onToggleSnapLoopToBeat();
       } else if (lower === 'm' && e.shiftKey && metronomePluginEnabled) {
         e.preventDefault();
         if (metroVol > 0.01) {
@@ -215,6 +255,16 @@ export function useGlobalShortcuts({
     showShortcuts,
     setShowShortcuts,
     showOnboarding,
+    showProjectHub,
+    onCloseProjectHub,
+    onToggleProjectHub,
+    showVideoExportModal,
+    setShowVideoExportModal,
+    showCoach,
+    onCloseCoach,
+    showAccuracyDashboard,
+    setShowAccuracyDashboard,
+    onToggleSnapLoopToBeat,
     setFocusStage,
     setStatusMsg,
     metronomePluginEnabled,
