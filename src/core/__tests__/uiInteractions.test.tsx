@@ -3,15 +3,25 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioEngine } from '../../audio/AudioEngine';
+import { AppFooterBar } from '../../components/AppFooterBar';
 import { HeaderBar } from '../../components/HeaderBar';
 import { ProjectHubModal } from '../../components/ProjectHubModal';
 import { RecordingExportCard } from '../../components/RecordingExportCard';
+import { StudioExtensionCard, type StudioDockTab } from '../../components/StudioExtensionCard';
 import { TechniqueCoachModal } from '../../components/TechniqueCoachModal';
+import { Button, Card, CardHeader, EmptyState, Modal, Pill, Slider } from '../../components/ui';
+import {
+  migrateLegacyElderPreference,
+  THEME_STORAGE_KEY,
+  UI_MODE_STORAGE_KEY,
+  UI_SCALE_STORAGE_KEY,
+} from '../../hooks/useAppPreferences';
 import { useGlobalShortcuts } from '../../hooks/useGlobalShortcuts';
 import { TRANSLATIONS } from '../i18n';
 import { DEFAULT_METRONOME_PREFS } from '../metronomePresets';
 import { PROJECT_HUB_FAVORITES_KEY } from '../projectHubPrefs';
 import type { TechniqueHistoryEntry } from '../techniqueHistory';
+import { resolveEffectiveUiScale } from '../uiScale';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,11 +70,13 @@ async function setInputValue(input: HTMLInputElement, value: string): Promise<vo
 }
 
 describe('UI DOM interaction regression tests', () => {
-  it('1. HeaderBar 3-state workspace capsule switches views and hides in elder mode', async () => {
+  it('1. HeaderBar 3-state workspace capsule switches views and comfort preset fires callback', async () => {
     const onChangeWorkspaceView = vi.fn();
+    const onApplyComfortPreset = vi.fn();
     const baseProps = {
       t: TRANSLATIONS.zh,
       onChangeUiMode: () => {},
+      onApplyComfortPreset,
       workspaceView: 'all' as const,
       onChangeWorkspaceView,
       harpType: 'diatonic10' as const,
@@ -113,11 +125,15 @@ describe('UI DOM interaction regression tests', () => {
       'all',
     ]);
 
-    await renderNode(<HeaderBar {...baseProps} uiMode="elder" />);
-    expect(container.querySelector('[aria-label="工作区视图聚焦"]')).toBeNull();
+    await renderNode(<HeaderBar {...baseProps} uiMode="simple" />);
+    expect(container.querySelector('[aria-label="工作区视图聚焦"]')).toBeTruthy();
+
+    await clickButton(findButtonByText('简洁模式'));
+    await clickButton(findButtonByText('长辈一键舒适'));
+    expect(onApplyComfortPreset).toHaveBeenCalledTimes(1);
   });
 
-  it('2. ProjectHubModal search, empty-filter reset, favorite pinning, score sorting, save, and elder mode work', async () => {
+  it('2. ProjectHubModal search, empty-filter reset, favorite pinning, score sorting, save, and open work', async () => {
     const onSaveCurrentSong = vi.fn();
     const onOpenSong = vi.fn();
     const projects = [
@@ -199,7 +215,7 @@ describe('UI DOM interaction regression tests', () => {
       onImportHarpPack: () => {},
     };
 
-    await renderNode(<ProjectHubModal {...hubProps} elderMode={false} />);
+    await renderNode(<ProjectHubModal {...hubProps} />);
 
     // Sort by technique score puts 茉莉花 (95) before 小星星
     const sortSelect = container.querySelector('select[aria-label="曲目排序方式"]') as HTMLSelectElement;
@@ -238,10 +254,8 @@ describe('UI DOM interaction regression tests', () => {
       })
     );
 
-    // Elder mode hides .harppack export and shows large "打开这首歌" button
-    await renderNode(<ProjectHubModal {...hubProps} elderMode={true} />);
-    expect(container.textContent).not.toContain('导出轻量 .harppack');
-    await clickButton(findButtonByText('打开这首歌'));
+    // Open workspace button triggers onOpenSong
+    await clickButton(findButtonByText('打开工作区'));
     expect(onOpenSong).toHaveBeenCalled();
   });
 
@@ -431,12 +445,12 @@ describe('UI DOM interaction regression tests', () => {
     expect(onCloseProjectHub).toHaveBeenCalledTimes(1);
   });
 
-  it('5. RecordingExportCard elder mode triggers onOpenProjectHub via "我的曲目库"', async () => {
+  it('5. RecordingExportCard simple mode triggers onOpenProjectHub via "曲目: 茉莉花"', async () => {
     const onOpenProjectHub = vi.fn();
     await renderNode(
       <RecordingExportCard
         t={TRANSLATIONS.zh}
-        uiMode="elder"
+        uiMode="simple"
         countInEnabled={false}
         onChangeCountInEnabled={() => {}}
         recordWithBacking={true}
@@ -479,7 +493,328 @@ describe('UI DOM interaction regression tests', () => {
       />
     );
 
-    await clickButton(findButtonByText('我的曲目库'));
+    await clickButton(findButtonByText('曲目: 茉莉花'));
     expect(onOpenProjectHub).toHaveBeenCalledTimes(1);
+  });
+
+  it('6. Core UI primitives (Button, Card, Pill, Modal, Slider) handle refs, accessibility, and interactions', async () => {
+    const onBtnClick = vi.fn();
+    const onPillClick = vi.fn();
+    const onCloseModal = vi.fn();
+    const onSliderChange = vi.fn();
+    const btnRef = React.createRef<HTMLButtonElement>();
+
+    await renderNode(
+      <div>
+        <Card variant="panel" padding="md">
+          <CardHeader title="测试标题" subtitle="副标题" />
+          <Button ref={btnRef} variant="primary" size="sm" onClick={onBtnClick}>
+            主按钮
+          </Button>
+          <Pill variant="accent" dot>
+            静态徽章
+          </Pill>
+          <Pill variant="success" onClick={onPillClick}>
+            可点徽章
+          </Pill>
+          <Slider
+            label="增益"
+            valueText="50%"
+            min={0}
+            max={100}
+            step={5}
+            value={50}
+            onChange={onSliderChange}
+          />
+        </Card>
+        <Modal open={true} onClose={onCloseModal} title="测试弹窗">
+          <div>弹窗内容</div>
+        </Modal>
+      </div>
+    );
+
+    expect(btnRef.current).toBeInstanceOf(HTMLButtonElement);
+    await clickButton(findButtonByText('主按钮'));
+    expect(onBtnClick).toHaveBeenCalledTimes(1);
+
+    await clickButton(findButtonByText('可点徽章'));
+    expect(onPillClick).toHaveBeenCalledTimes(1);
+
+    const sliderInput = container.querySelector('input[type="range"]') as HTMLInputElement;
+    expect(sliderInput).toBeTruthy();
+    await setInputValue(sliderInput, '75');
+    expect(onSliderChange).toHaveBeenCalledWith(75);
+
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    const closeBtn = container.querySelector('button[aria-label="关闭弹窗"]') as HTMLElement;
+    await clickButton(closeBtn);
+    expect(onCloseModal).toHaveBeenCalledTimes(1);
+
+    // Backdrop click closes modal
+    const backdrop = dialog?.parentElement;
+    expect(backdrop).toBeTruthy();
+    await clickButton(backdrop!);
+    expect(onCloseModal).toHaveBeenCalledTimes(2);
+  });
+
+  it('7. HeaderBar scale switcher emits standard/large/xlarge and legacy elder preference migrates cleanly', async () => {
+    expect(resolveEffectiveUiScale('standard')).toBe('standard');
+    expect(resolveEffectiveUiScale('xlarge')).toBe('xlarge');
+
+    localStorage.setItem(UI_MODE_STORAGE_KEY, 'elder');
+    expect(migrateLegacyElderPreference(localStorage)).toBe(true);
+    expect(localStorage.getItem(UI_MODE_STORAGE_KEY)).toBe('simple');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('warm_paper');
+    expect(localStorage.getItem(UI_SCALE_STORAGE_KEY)).toBe('large');
+
+    // Already chosen xlarge scale is preserved when migrating legacy elder mode
+    localStorage.setItem(UI_MODE_STORAGE_KEY, 'elder');
+    localStorage.setItem(UI_SCALE_STORAGE_KEY, 'xlarge');
+    expect(migrateLegacyElderPreference(localStorage)).toBe(true);
+    expect(localStorage.getItem(UI_SCALE_STORAGE_KEY)).toBe('xlarge');
+
+    const onChangeUiScale = vi.fn();
+    await renderNode(
+      <HeaderBar
+        t={TRANSLATIONS.zh}
+        uiMode="advanced"
+        onChangeUiMode={() => {}}
+        uiScale="standard"
+        onChangeUiScale={onChangeUiScale}
+        harpType="diatonic10"
+        harpKey="C"
+        diatonicTuning="richter"
+        chromaticTuning="solo"
+        onChangeHarpType={() => {}}
+        onChangeHarpKey={() => {}}
+        onChangeDiatonicTuning={() => {}}
+        onChangeChromaticTuning={() => {}}
+        devices={[]}
+        selectedDeviceId="default"
+        onSelectDevice={() => {}}
+        micActive={false}
+        onToggleMic={() => {}}
+        meter={{
+          rms: 0,
+          peak: 0,
+          clipping: false,
+          pitchHz: null,
+          confidence: 0,
+          match: null,
+          tuner: null,
+        }}
+        monitorEnabled={false}
+        onToggleMonitor={() => {}}
+        themePref="dark"
+        onChangeTheme={() => {}}
+        locale="zh"
+        onChangeLocale={() => {}}
+        onOpenPlugins={() => {}}
+        onOpenPedal={() => {}}
+        onOpenHelp={() => {}}
+      />
+    );
+
+    const prefsBtn = container.querySelector('button[title="音频设备、脚踏开关、主题与语言设置"]') as HTMLButtonElement;
+    // Simulate wrapped top-bar button near left edge of viewport
+    vi.spyOn(prefsBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 80,
+      y: 52,
+      left: 80,
+      top: 52,
+      right: 112,
+      bottom: 84,
+      width: 32,
+      height: 32,
+      toJSON: () => ({}),
+    });
+    await clickButton(prefsBtn);
+
+    const popover = document.body.querySelector('[data-hs-prefs-popover="true"]') as HTMLElement;
+    expect(popover).toBeTruthy();
+    expect(popover.className).toContain('fixed');
+    expect(parseFloat(popover.style.left)).toBeGreaterThanOrEqual(12);
+    expect(parseFloat(popover.style.top)).toBeGreaterThanOrEqual(92);
+
+    const scaleGroup = document.body.querySelector('[aria-label="界面缩放档位"]');
+    expect(scaleGroup).toBeTruthy();
+
+    const findBodyBtn = (text: string) =>
+      Array.from(document.body.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(text)
+      );
+    await clickButton(findBodyBtn('大字'));
+    await clickButton(findBodyBtn('超大'));
+    expect(onChangeUiScale.mock.calls.map((c) => c[0])).toEqual(['large', 'xlarge']);
+  });
+
+  it('8. HeaderPrefsPopover software monitor toggle and StudioExtensionCard dock tab switching work', async () => {
+    const onToggleMonitor = vi.fn();
+    await renderNode(
+      <HeaderBar
+        t={TRANSLATIONS.zh}
+        uiMode="advanced"
+        onChangeUiMode={() => {}}
+        uiScale="standard"
+        onChangeUiScale={() => {}}
+        harpType="diatonic10"
+        harpKey="C"
+        diatonicTuning="richter"
+        chromaticTuning="solo"
+        onChangeHarpType={() => {}}
+        onChangeHarpKey={() => {}}
+        onChangeDiatonicTuning={() => {}}
+        onChangeChromaticTuning={() => {}}
+        devices={[]}
+        selectedDeviceId="default"
+        onSelectDevice={() => {}}
+        micActive={false}
+        onToggleMic={() => {}}
+        meter={{
+          rms: 0,
+          peak: 0,
+          clipping: false,
+          pitchHz: null,
+          confidence: 0,
+          match: null,
+          tuner: null,
+        }}
+        monitorEnabled={false}
+        onToggleMonitor={onToggleMonitor}
+        themePref="dark"
+        onChangeTheme={() => {}}
+        locale="zh"
+        onChangeLocale={() => {}}
+        onOpenPlugins={() => {}}
+        onOpenPedal={() => {}}
+        onOpenHelp={() => {}}
+      />
+    );
+
+    const prefsBtn = container.querySelector('button[title="音频设备、脚踏开关、主题与语言设置"]') as HTMLButtonElement;
+    await clickButton(prefsBtn);
+    const monitorBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('软件耳返')
+    );
+    await clickButton(monitorBtn);
+    expect(onToggleMonitor).toHaveBeenCalledTimes(1);
+
+    // StudioExtensionCard tab switch + collapse/expand
+    const mockEngine = {
+      setHarmonicaConfig: () => {},
+      startCountIn: () => {},
+      getA4Hz: () => 440,
+      previewTrackRegion: () => {},
+      getTrackPcm: () => null,
+      decodeAudioFileToMono: async () => ({ samples: new Float32Array(0), sampleRate: 48000, durationSec: 0 }),
+    } as unknown as AudioEngine;
+
+    const DockHost: React.FC<{ onTabSeen?: (tab: StudioDockTab) => void }> = ({ onTabSeen }) => {
+      const [tab, setTab] = React.useState<StudioDockTab>('follow');
+      return (
+        <StudioExtensionCard
+          uiMode="advanced"
+          studioDockTab={tab}
+          onSelectStudioDockTab={(next) => {
+            setTab(next);
+            onTabSeen?.(next);
+          }}
+          pluginTabs={[
+            { id: 't1', title: '小星星', harmonicaType: 'diatonic10', notation: '1 1 5 5', bpm: 90 },
+          ]}
+          injectedChromaticTabs={[]}
+          externalFollowTabId={null}
+          chromaticMasteryPluginEnabled={true}
+          liveTabTranscriberPluginEnabled={false}
+          earTrainingPluginEnabled={false}
+          engine={mockEngine}
+          harpType="diatonic10"
+          onChangeHarpType={() => {}}
+          harpKey="C"
+          onChangeHarpKey={() => {}}
+          diatonicTuning="richter"
+          chromaticTuning="solo"
+          meter={{
+            rms: 0,
+            peak: 0,
+            clipping: false,
+            pitchHz: null,
+            confidence: 0,
+            match: null,
+            tuner: null,
+          }}
+          micActive={false}
+          onToggleMic={async () => {}}
+          metroBpm={90}
+          metroBeats={4}
+          metroSound={DEFAULT_METRONOME_PREFS.sound}
+          metroVol={0.6}
+          isRecording={false}
+          tracks={[]}
+          track={null}
+          currentTimeSec={0}
+          isPlaying={false}
+          onTogglePlay={() => {}}
+          onStopPlay={() => {}}
+          onTargetCueChange={() => {}}
+          onStatusMessage={() => {}}
+          onSendChromaticToFollow={() => {}}
+          onSubtitleStateChange={() => {}}
+        />
+      );
+    };
+
+    const tabLog: StudioDockTab[] = [];
+    await renderNode(<DockHost onTabSeen={(next) => tabLog.push(next)} />);
+    expect(container.querySelector('[aria-label="底部练琴扩展区"]')).toBeTruthy();
+
+    await clickButton(findButtonByText('半音阶 12 调'));
+    await clickButton(findButtonByText('收起'));
+    expect(container.textContent).toContain('已收起，点击标签或「展开」恢复练琴扩展舱');
+    await clickButton(findButtonByText('展开'));
+    expect(tabLog).toEqual(['chromatic', 'none', 'follow']);
+  });
+
+  it('9. EmptyState renders hints/actions and AppFooterBar toast emits semantic tones', async () => {
+    const onAction = vi.fn();
+    await renderNode(
+      <EmptyState
+        title="暂无音轨"
+        description="点击下方按钮或直接拖入伴奏"
+        hints={['Space 播放', 'R 录音']}
+        action={<Button onClick={onAction}>立即导入</Button>}
+      />
+    );
+    expect(container.textContent).toContain('暂无音轨');
+    expect(container.textContent).toContain('Space 播放');
+    await clickButton(findButtonByText('立即导入'));
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    const footerBase = {
+      t: TRANSLATIONS.zh,
+      locale: 'zh' as const,
+      toastVisible: true,
+      isDraggingAudio: false,
+      onDragLeaveAudio: () => {},
+      onDropAudioFile: () => {},
+      audioBackend: 'webaudio' as const,
+      wasapiStats: null,
+      onChangeAudioBackend: () => {},
+      monitorEnabled: false,
+      onToggleMonitor: () => {},
+      midiDevicesCount: 0,
+      onOpenPedal: () => {},
+      onOpenShortcuts: () => {},
+    };
+
+    await renderNode(<AppFooterBar {...footerBase} statusMsg="✓ 工程已保存" />);
+    expect(container.querySelector('[role="status"]')?.getAttribute('data-toast-tone')).toBe('success');
+
+    await renderNode(<AppFooterBar {...footerBase} statusMsg="导出失败：磁盘已满" />);
+    expect(container.querySelector('[role="status"]')?.getAttribute('data-toast-tone')).toBe('danger');
+
+    await renderNode(<AppFooterBar {...footerBase} statusMsg="就绪" />);
+    expect(container.querySelector('[role="status"]')?.getAttribute('data-toast-tone')).toBe('info');
   });
 });

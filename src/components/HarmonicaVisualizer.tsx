@@ -199,7 +199,7 @@ const NoteOrJianpu: React.FC<{
 
 export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   t,
-  uiMode = 'simple',
+  uiMode: _uiMode = 'simple',
   type,
   harpKey,
   diatonicTuning = 'richter',
@@ -305,9 +305,8 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
     () => getHarmonicaLayout(type, harpKey, diatonicTuning, chromaticTuning, customHolesC),
     [type, harpKey, diatonicTuning, chromaticTuning, customHolesC]
   );
-  const isElder = uiMode === 'elder';
   const holeCardRefs = React.useRef<Record<number, HTMLDivElement | null>>({});
-  const useHorizontalStrip = (mobileView || isElder) && holes.length > 12;
+  const useHorizontalStrip = mobileView && holes.length > 12;
 
   React.useEffect(() => {
     if (!useHorizontalStrip || !match?.hole) return;
@@ -375,37 +374,35 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
               {t.stageTitle}
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-400">
-              {!isElder && (
-                <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
-                  <button
-                    onClick={() => setStageMode('practice')}
-                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
-                      stageMode === 'practice'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {t.practiceMode}
-                  </button>
-                  <button
-                    onClick={() => setStageMode('tuner')}
-                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
-                      stageMode === 'tuner'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {t.tunerMode}
-                  </button>
-                </div>
-              )}
+              <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
+                <button
+                  onClick={() => setStageMode('practice')}
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                    stageMode === 'practice'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {t.practiceMode}
+                </button>
+                <button
+                  onClick={() => setStageMode('tuner')}
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                    stageMode === 'tuner'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {t.tunerMode}
+                </button>
+              </div>
 
-              {(isElder || stageMode === 'practice') && (
+              {stageMode === 'practice' && (
                 <>
                   <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
                     <button
                       onClick={() => setNotationMode('jianpu')}
-                      className={`rounded ${isElder ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]'} font-medium transition ${
+                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                         notationMode === 'jianpu'
                           ? 'bg-sky-500/25 text-sky-300'
                           : 'text-slate-400 hover:text-slate-200'
@@ -415,7 +412,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     </button>
                     <button
                       onClick={() => setNotationMode('note')}
-                      className={`rounded ${isElder ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]'} font-medium transition ${
+                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                         notationMode === 'note'
                           ? 'bg-sky-500/25 text-sky-300'
                           : 'text-slate-400 hover:text-slate-200'
@@ -425,8 +422,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     </button>
                   </div>
 
-                  {!isElder && (
-                    <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
+                  <div className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5">
                     <button
                       onClick={() => setPitchDisplay('standard')}
                       className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
@@ -447,8 +443,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     >
                       {t.harmonicaPitch}
                     </button>
-                    </div>
-                  )}
+                  </div>
                 </>
               )}
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -486,8 +481,8 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-slate-500">{isElder ? t.elderPitch.low : '-50¢'}</span>
-              <div className={`relative overflow-hidden rounded-full bg-[#0c0e14] border border-[#283042] ${isElder ? 'h-3 w-32' : 'h-2.5 w-28'}`}>
+              <span className="text-[11px] text-slate-500">-50¢</span>
+              <div className="relative h-2.5 w-28 overflow-hidden rounded-full border border-[#283042] bg-[#0c0e14]">
                 <div className="absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 bg-slate-500/60" />
                 {match && (
                   <div
@@ -498,47 +493,25 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   />
                 )}
               </div>
-              {isElder ? (
-                <>
-                  <span className="text-[11px] text-slate-500">{t.elderPitch.high}</span>
-                  <span
-                    className={`min-w-[68px] text-right text-sm font-bold ${
-                      !match ? 'text-slate-500' : inTune ? 'text-emerald-400' : 'text-amber-400'
-                    }`}
-                  >
-                    {!match
-                      ? '--'
-                      : inTune
-                        ? t.elderPitch.good
-                        : match.centsOffset < 0
-                          ? t.elderPitch.slightlyLow
-                          : t.elderPitch.slightlyHigh}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[11px] text-slate-500">+50¢</span>
-                  <span
-                    className={`w-11 text-right font-mono text-xs font-semibold ${
-                      !match ? 'text-slate-500' : inTune ? 'text-emerald-400' : 'text-amber-400'
-                    }`}
-                  >
-                    {match ? `${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset.toFixed(0)}¢` : '--'}
-                  </span>
-                </>
-              )}
+              <span className="text-[11px] text-slate-500">+50¢</span>
+              <span
+                className={`w-11 text-right font-mono text-xs font-semibold ${
+                  !match ? 'text-slate-500' : inTune ? 'text-emerald-400' : 'text-amber-400'
+                }`}
+              >
+                {match ? `${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset.toFixed(0)}¢` : '--'}
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      {!collapsed && (!isElder && stageMode === 'tuner' ? (
+      {!collapsed && (stageMode === 'tuner' ? (
         <ReedTunerPanel t={t} tuner={tuner} a4Hz={a4Hz} onChangeA4Hz={onChangeA4Hz} />
       ) : (
         <div className="flex flex-col gap-2.5">
-          {/* 把位与音阶高亮工具条（长辈模式隐藏专业把位/音阶控件） */}
-          {!isElder && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+          {/* 把位与音阶高亮工具条 */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-slate-400">曲目调性</span>
               <select
@@ -594,8 +567,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                 {showPitchCurve ? '隐藏波形图' : '显示波形图'}
               </button>
             </div>
-            </div>
-          )}
+          </div>
 
           <div
             className={
@@ -632,14 +604,8 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   ref={(el) => {
                     holeCardRefs.current[h.hole] = el;
                   }}
-                  className={`relative grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md transition-all duration-100 ${
-                    isElder ? 'py-3' : 'py-2'
-                  } ${
-                    useHorizontalStrip
-                      ? isElder
-                        ? 'min-w-[66px] shrink-0 snap-center'
-                        : 'min-w-[54px] shrink-0 snap-center'
-                      : ''
+                  className={`relative grid grid-rows-[1fr_auto_1fr] items-center justify-items-center gap-1 rounded-md py-2 transition-all duration-100 ${
+                    useHorizontalStrip ? 'min-w-[54px] shrink-0 snap-center' : ''
                   } ${
                     activeHole
                       ? `scale-[1.03] ${isDrawAction ? 'hs-hole-active-draw' : 'hs-hole-active-blow'}`
@@ -673,7 +639,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       title={h.blowMidi >= 0 ? '点击试听吹气音高' : undefined}
                       className={`inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-mono leading-none transition active:scale-95 ${
                         h.blowMidi >= 0 ? 'cursor-pointer hover:brightness-125' : 'cursor-default'
-                      } ${isElder ? 'text-[17px]' : isSmall ? 'text-[11px]' : 'text-[14px]'} ${
+                      } ${isSmall ? 'text-[11px]' : 'text-[14px]'} ${
                         activeAction === 'blow' || activeAction === 'blow_bend' || activeAction === 'overblow'
                           ? 'rounded bg-sky-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
                           : scaleInfo?.blowInScale
@@ -702,7 +668,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                         onClick={() => auditionMidiNote(h.slideBlowMidi!, a4Hz)}
                         title="点击试听推杆吹气音高"
                         className={`inline-flex cursor-pointer items-center justify-center whitespace-nowrap font-mono leading-none transition hover:brightness-125 active:scale-95 ${
-                          isElder ? 'text-[16px]' : isSmall ? 'text-[11px]' : 'text-[14px]'
+                          isSmall ? 'text-[11px]' : 'text-[14px]'
                         } ${
                           activeAction === 'slide_blow'
                             ? 'rounded bg-teal-500/30 px-1 py-0.5 font-bold text-teal-200'
@@ -729,7 +695,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                           : h.isBassExtension
                             ? 'bg-indigo-950/70 text-indigo-300 border border-indigo-500/30'
                             : 'bg-[#0c0e14] text-slate-200'
-                      } ${isElder ? 'h-8 w-9 text-[15px]' : isSmall ? 'h-5 w-6 text-[11px]' : 'h-7 w-8 text-[13px]'}`}
+                      } ${isSmall ? 'h-5 w-6 text-[11px]' : 'h-7 w-8 text-[13px]'}`}
                     >
                       {h.holeLabel}
                     </span>
@@ -752,7 +718,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       title={h.drawMidi >= 0 ? '点击试听吸气音高' : undefined}
                       className={`inline-flex items-center justify-center gap-0.5 whitespace-nowrap font-mono leading-none transition active:scale-95 ${
                         h.drawMidi >= 0 ? 'cursor-pointer hover:brightness-125' : 'cursor-default'
-                      } ${isElder ? 'text-[17px]' : isSmall ? 'text-[11px]' : 'text-[14px]'} ${
+                      } ${isSmall ? 'text-[11px]' : 'text-[14px]'} ${
                         activeAction === 'draw' || activeAction === 'draw_bend' || activeAction === 'overdraw'
                           ? 'rounded bg-orange-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
                           : scaleInfo?.drawInScale
@@ -781,7 +747,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                         onClick={() => auditionMidiNote(h.slideDrawMidi!, a4Hz)}
                         title="点击试听推杆吸气音高"
                         className={`inline-flex cursor-pointer items-center justify-center whitespace-nowrap font-mono leading-none transition hover:brightness-125 active:scale-95 ${
-                          isElder ? 'text-[16px]' : isSmall ? 'text-[11px]' : 'text-[14px]'
+                          isSmall ? 'text-[11px]' : 'text-[14px]'
                         } ${
                           activeAction === 'slide_draw'
                             ? 'rounded bg-teal-500/30 px-1 py-0.5 font-bold text-teal-200'
@@ -803,7 +769,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
             })}
           </div>
 
-          {!isElder && showPitchCurve && (
+          {showPitchCurve && (
             <PitchTrajectoryPanel
               t={t}
               match={match}

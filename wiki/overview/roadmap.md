@@ -63,3 +63,8 @@
 - [x] **批 1（工作流闭环 + 长辈模式全链路 + 工作区视图聚焦）**：顶栏新增「全部 / 练琴 / 录音」3 态工作区视图胶囊；打通离线转简谱一键「入库曲目中心」；新建 `techniqueHistory.ts` 持久化技巧教练得分并联动曲目卡片徽章与进步对比；补齐 `RecordingExportCard` / `ProjectHubModal` / `TechniqueCoachModal` / `WaveformPanel` 长辈模式全链路并修复底部状态栏重复灯泡图标
 - [x] **批 2（三语帮助/快捷键全面翻新 + 项目中心排序收藏抛光）**：全面升级 `HelpAndOnboarding.tsx` 与 `ScrollingTipsTicker.tsx` 三语文档（覆盖 M8–M11 全部特性与 SmartScreen/文档回退指引）；补齐 `Ctrl+Shift+P` / `G` 全局快捷键与新弹窗 `Esc`/防误触；`ProjectHubModal` 新增星标收藏、4 维排序、曲库总览、清单 `.json` 备份与筛选一键重置，修复底部状态栏三栏对称居中
 - [x] **批 3（架构二次瘦身 + 主包压线 + DOM 交互测试）**：从 `lib.rs` 拆出 `file_io.rs`，从 `AudioEngine.ts` 抽离 `recordingOrchestrator.ts`，从 `App.tsx` 抽离 `useTrackEditingActions.ts` 与 `AppFooterBar.tsx`；懒加载 `LiveTabTranscriberPanel` 并优化 `vite.config.ts` 分包策略消除循环依赖且将主入口包压至 400 kB 以内；引入 `jsdom` 新增 `uiInteractions.test.tsx` 真实 DOM 交互回归测试
+
+## M12：UI 全面优化（设计体系 + 三档缩放 + 布局重排 + 交互细节）（已完成 ✅，v0.63.0）
+- [x] **批 1（设计体系、三档界面缩放与基础原语）**：扩展 `tailwind.config.js` 与 `src/index.css` 建立 `hs-*` 语义色、缩放字号阶梯、圆角/阴影/动效令牌；新增 `src/core/uiScale.ts` 实现「标准 / 大字 / 超大」三档缩放（长辈模式自动 ≥ 大字）；抽出 `src/components/ui/`（`Button`/`Card`/`Pill`/`Modal`/`Slider`）并完成 `HeaderBar`/`AppFooterBar`/`PresetPanel` 等首批迁移与 Portal 视口防溢出修复
+- [x] **批 2（顶栏与底部练习区重排、大组件拆分与右栏统一）**：从 `HeaderBar.tsx` 拆出 `HeaderHarpPopover` 与 `HeaderPrefsPopover`（内置软件耳返快捷行并精简顶栏）；重构 `StudioExtensionCard` 为分段页签与清晰收起/展开条；从 `WaveformPanel.tsx` 拆出 `WaveformMixDrawer`；全面迁移 `RecordingExportCard` 与 `TrackListPanel` 至设计令牌
+- [x] **批 3（交互细节、空状态、语义 Toast 与弹窗收敛 + `elderMode` 正交化拆分）**：新增 `EmptyState` 原语与 `.hs-toast-in` 动画；在 `AppFooterBar` 升级四态语义 Toast；将五大模态弹窗收敛至 `<Modal>`；完成方案 A（`UiMode` 收敛为 `simple/advanced`、`warm_paper` 独立内置主题、`--hs-scale` 统一缩放、`HeaderBar`「长辈一键舒适」预设与旧配置自动迁移），同步 `v0.63.0` 并完成全量验证

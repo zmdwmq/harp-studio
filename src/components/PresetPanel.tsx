@@ -8,6 +8,7 @@ import {
   REVERB_SPACE_OPTIONS,
 } from '../core/dspPresets';
 import { I18nDict } from '../core/i18n';
+import { Button, Card, CardHeader, Pill, Slider } from './ui';
 
 interface PresetPanelProps {
   t: I18nDict;
@@ -78,45 +79,39 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-sky-400" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            {t.presetsTitle}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleBypass}
-            title="一键切换干声 / 效果器处理对比 (A/B Bypass)"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-              bypassed
-                ? 'border-amber-400 bg-amber-500/20 text-amber-300'
-                : 'border-[#283042] bg-[#1b202c] text-slate-300 hover:border-slate-500'
-            }`}
-          >
-            <Power className="h-3.5 w-3.5" />
-            {bypassed ? '已旁路 (干声)' : 'A/B 对比'}
-          </button>
-
-          {!compact && (
-            <button
-              onClick={() => setShowTuner((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                showTuner
-                  ? 'border-sky-400 bg-sky-500/20 text-sky-300'
-                  : 'border-[#283042] bg-[#1b202c] text-slate-300 hover:border-slate-500'
-              }`}
+    <Card variant="panel" padding="md">
+      <CardHeader
+        className="mb-3"
+        icon={<Sparkles className="h-4 w-4 text-sky-400" />}
+        title={t.presetsTitle}
+        actions={
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant={bypassed ? 'warning' : 'secondary'}
+              onClick={toggleBypass}
+              title="一键切换干声 / 效果器处理对比 (A/B Bypass)"
+              leftIcon={<Power className="h-3.5 w-3.5" />}
             >
-              <Sliders className="h-3.5 w-3.5" />
-              {showTuner ? t.collapseTuner : t.toggleTuner}
-            </button>
-          )}
-        </div>
-      </div>
+              {bypassed ? '已旁路 (干声)' : 'A/B 对比'}
+            </Button>
+
+            {!compact && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                active={showTuner}
+                onClick={() => setShowTuner((v) => !v)}
+                leftIcon={<Sliders className="h-3.5 w-3.5" />}
+              >
+                {showTuner ? t.collapseTuner : t.toggleTuner}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* 预设与自定义模版网格 */}
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -136,10 +131,10 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
                 savedParamsRef.current = null;
                 onSelectPreset(p);
               }}
-              className={`group relative flex min-h-[38px] cursor-pointer items-center rounded-lg border px-2.5 py-1.5 text-left transition ${
+              className={`group relative flex min-h-[38px] cursor-pointer items-center rounded-hs-control border px-2.5 py-1.5 text-left transition duration-hs-fast ${
                 active
-                  ? 'border-sky-400 bg-sky-500/15 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
-                  : 'border-white/[0.08] bg-white/[0.03] hover:border-slate-500'
+                  ? 'border-sky-400 bg-sky-500/15 shadow-hs-glow'
+                  : 'border-hs-border bg-white/[0.03] hover:border-hs-border-strong'
               }`}
             >
               <div className="flex w-full min-w-0 items-center justify-between gap-1.5">
@@ -153,34 +148,35 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
                         : 'bg-slate-700'
                     }`}
                   />
-                  <span className="truncate text-[13px] font-semibold text-slate-100">
+                  <span className="truncate text-hs-body font-semibold text-hs-text">
                     {displayName}
                   </span>
                   {p.isCustom && (
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-indigo-500/20 border border-indigo-400/30 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300">
+                    <Pill variant="indigo" size="2xs">
                       {t.customBadge}
-                    </span>
+                    </Pill>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                   {p.reverbWet > 0 && (
-                    <span className="rounded-full border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[9px] font-mono text-slate-400">
+                    <Pill variant="neutral" size="2xs" mono>
                       {REVERB_SPACE_OPTIONS.find((opt) => opt.id === (p.reverbType ?? 'plate'))
                         ?.shortBadge ?? 'PLATE'}
-                    </span>
+                    </Pill>
                   )}
                   {(p.delayMs ?? 0) > 0 && (
-                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-mono text-amber-300">
+                    <Pill variant="warning" size="2xs" mono>
                       DLY {p.delayMs}ms
-                    </span>
+                    </Pill>
                   )}
                   {p.isCustom && (
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onDeleteCustomPreset(p.id);
                       }}
-                      className="rounded p-1 text-slate-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-400 transition"
+                      className="rounded p-1 text-hs-muted opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-400 transition duration-hs-fast"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -194,12 +190,12 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
 
       {/* 可展开的自定义调音台（高级模式 · 分组效果机架） */}
       {!compact && showTuner && (
-        <div className="mt-3 rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-400/80">
+        <Card variant="inset" padding="sm" className="mt-3 p-3.5 space-y-3">
+          <div className="text-hs-2xs font-semibold uppercase tracking-wider text-sky-400/80">
             1. 滤波与均衡 (Filter &amp; EQ)
           </div>
           <div className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
-            <SliderRow
+            <Slider
               label={t.sliderLabels.highPass}
               valueText={`${editingParams.highPassHz} Hz`}
               min={40}
@@ -208,7 +204,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.highPassHz}
               onChange={(v) => updateField('highPassHz', v)}
             />
-            <SliderRow
+            <Slider
               label={t.sliderLabels.lowPass}
               valueText={`${(editingParams.lowPassHz / 1000).toFixed(1)} kHz`}
               min={3000}
@@ -217,7 +213,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.lowPassHz}
               onChange={(v) => updateField('lowPassHz', v)}
             />
-            <SliderRow
+            <Slider
               label={t.sliderLabels.eqLow}
               valueText={`${editingParams.eqLowDb >= 0 ? '+' : ''}${editingParams.eqLowDb.toFixed(1)} dB`}
               min={-6}
@@ -226,7 +222,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.eqLowDb}
               onChange={(v) => updateField('eqLowDb', v)}
             />
-            <SliderRow
+            <Slider
               label={t.sliderLabels.eqMid}
               valueText={`${editingParams.eqMidDb >= 0 ? '+' : ''}${editingParams.eqMidDb.toFixed(1)} dB`}
               min={-6}
@@ -235,7 +231,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.eqMidDb}
               onChange={(v) => updateField('eqMidDb', v)}
             />
-            <SliderRow
+            <Slider
               label={t.sliderLabels.eqHigh}
               valueText={`${editingParams.eqHighDb >= 0 ? '+' : ''}${editingParams.eqHighDb.toFixed(1)} dB`}
               min={-6}
@@ -245,11 +241,11 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               onChange={(v) => updateField('eqHighDb', v)}
             />
           </div>
-          <div className="border-t border-[#283042] pt-2.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400/80">
+          <div className="border-t border-hs-border pt-2.5 text-hs-2xs font-semibold uppercase tracking-wider text-amber-400/80">
             2. 动态压缩与电子管过载 (Dynamics &amp; Drive)
           </div>
           <div className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
-            <SliderRow
+            <Slider
               label={t.sliderLabels.compRatio}
               valueText={`${editingParams.compRatio.toFixed(1)}:1`}
               min={1}
@@ -258,7 +254,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.compRatio}
               onChange={(v) => updateField('compRatio', v)}
             />
-            <SliderRow
+            <Slider
               label={t.sliderLabels.overdrive}
               valueText={`${Math.round(editingParams.overdriveAmount * 100)}%`}
               min={0}
@@ -268,11 +264,11 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               onChange={(v) => updateField('overdriveAmount', v)}
             />
           </div>
-          <div className="border-t border-[#283042] pt-2.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400/80">
+          <div className="border-t border-hs-border pt-2.5 text-hs-2xs font-semibold uppercase tracking-wider text-emerald-400/80">
             3. 空间混响与延迟 (Reverb &amp; Delay)
           </div>
           <div className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
-            <SliderRow
+            <Slider
               label={t.sliderLabels.reverb}
               valueText={`${Math.round(editingParams.reverbWet * 100)}%`}
               min={0}
@@ -281,7 +277,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.reverbWet}
               onChange={(v) => updateField('reverbWet', v)}
             />
-            <SliderRow
+            <Slider
               label="混响预延迟"
               valueText={`${Math.round(editingParams.preDelayMs ?? 15)}ms`}
               min={0}
@@ -290,7 +286,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.preDelayMs ?? 15}
               onChange={(v) => updateField('preDelayMs', v)}
             />
-            <SliderRow
+            <Slider
               label="延迟回声"
               valueText={`${Math.round(editingParams.delayMs ?? 0)}ms`}
               min={0}
@@ -299,7 +295,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               value={editingParams.delayMs ?? 0}
               onChange={(v) => updateField('delayMs', v)}
             />
-            <SliderRow
+            <Slider
               label="延迟反馈"
               valueText={`${Math.round((editingParams.delayFeedback ?? 0) * 100)}%`}
               min={0}
@@ -310,71 +306,71 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
             />
             <div className="space-y-2 sm:col-span-2">
               <div className="flex flex-wrap items-start gap-2">
-                <span className="w-20 pt-1 text-[11px] text-slate-400">声学空间</span>
+                <span className="w-20 pt-1 text-hs-xs text-hs-muted">声学空间</span>
                 <div className="flex flex-1 flex-wrap gap-1.5">
                   {REVERB_SPACE_OPTIONS.filter((opt) => opt.category === 'acoustic').map((opt) => (
-                    <button
+                    <Button
                       key={opt.id}
                       type="button"
+                      size="xs"
+                      variant="secondary"
+                      active={(editingParams.reverbType ?? 'plate') === opt.id}
                       title={opt.description}
                       onClick={() => updateField('reverbType', opt.id)}
-                      className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
-                        (editingParams.reverbType ?? 'plate') === opt.id
-                          ? 'border-sky-400 bg-sky-500/20 text-sky-300 font-semibold'
-                          : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
-                      }`}
+                      className="text-hs-xs"
                     >
                       {opt.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-start gap-2">
-                <span className="w-20 pt-1 text-[11px] text-slate-400">经典算法</span>
+                <span className="w-20 pt-1 text-hs-xs text-hs-muted">经典算法</span>
                 <div className="flex flex-1 flex-wrap gap-1.5">
                   {REVERB_SPACE_OPTIONS.filter((opt) => opt.category === 'classic').map((opt) => (
-                    <button
+                    <Button
                       key={opt.id}
                       type="button"
+                      size="xs"
+                      variant="secondary"
+                      active={(editingParams.reverbType ?? 'plate') === opt.id}
                       title={opt.description}
                       onClick={() => updateField('reverbType', opt.id)}
-                      className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
-                        (editingParams.reverbType ?? 'plate') === opt.id
-                          ? 'border-sky-400 bg-sky-500/20 text-sky-300 font-semibold'
-                          : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
-                      }`}
+                      className="text-hs-xs"
                     >
                       {opt.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
 
               {onImportCustomIr && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#141821]/80 px-2.5 py-1.5 text-[11px]">
-                  <span className="truncate text-slate-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-1.5 text-hs-xs">
+                  <span className="truncate text-hs-muted">
                     {customIrInfo
                       ? `已载入 IR：${customIrInfo.name} (${customIrInfo.durationSec.toFixed(2)}s)`
                       : '可导入本地真实房间 / 音箱 .wav 脉冲响应 (≤6s)'}
                   </span>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
+                    <Button
                       type="button"
+                      size="xs"
+                      variant="success"
                       onClick={onImportCustomIr}
-                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 hover:bg-emerald-500/25 transition"
+                      leftIcon={<Upload className="h-3 w-3" />}
                     >
-                      <Upload className="h-3 w-3" />
                       导入 .wav IR
-                    </button>
+                    </Button>
                     {customIrInfo && onClearCustomIr && (
-                      <button
+                      <Button
                         type="button"
+                        size="xs"
+                        variant="danger"
                         onClick={onClearCustomIr}
-                        className="rounded-md border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 text-[10px] text-rose-300 hover:bg-rose-500/20 transition"
                       >
                         清除
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -383,49 +379,26 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
           </div>
 
           {/* 保存为专属模版 */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-[#283042] pt-2.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-hs-border pt-2.5">
             <input
               type="text"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
               placeholder={t.templatePlaceholder}
-              className="flex-1 min-w-[180px] rounded-lg border border-[#283042] bg-[#141821] px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400"
+              className="flex-1 min-w-[180px] rounded-hs-control border border-hs-border bg-hs-panel px-3 py-1.5 text-hs-sm text-hs-text placeholder:text-hs-muted outline-none focus:border-sky-400"
             />
-            <button
+            <Button
+              variant="primary"
+              size="md"
               onClick={handleSave}
               disabled={!customName.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40 transition"
+              leftIcon={<Save className="h-3.5 w-3.5" />}
             >
-              <Save className="h-3.5 w-3.5" />
               {t.saveTemplate}
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
       )}
-    </div>
+    </Card>
   );
 };
-
-const SliderRow: React.FC<{
-  label: string;
-  valueText: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onChange: (v: number) => void;
-}> = ({ label, valueText, min, max, step, value, onChange }) => (
-  <div className="flex items-center gap-2">
-    <span className="w-20 text-[11px] text-slate-400">{label}</span>
-    <input
-      type="range"
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="flex-1"
-    />
-    <span className="w-14 text-right font-mono text-[11px] text-sky-300">{valueText}</span>
-  </div>
-);

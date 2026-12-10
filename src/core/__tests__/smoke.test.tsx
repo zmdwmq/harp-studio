@@ -17,15 +17,19 @@ import { VideoExportModal } from '../../components/VideoExportModal';
 import { LiveTabTranscriberPanel } from '../../components/LiveTabTranscriberPanel';
 import { TechniqueCoachModal } from '../../components/TechniqueCoachModal';
 import { ProjectHubModal } from '../../components/ProjectHubModal';
+import { PedalConfigModal } from '../../components/PedalConfigModal';
+import { PresetPanel } from '../../components/PresetPanel';
+import { BUILTIN_DSP_PRESETS } from '../dspPresets';
+import { DEFAULT_PEDAL_BINDINGS } from '../pedalController';
 import { DEFAULT_VIDEO_EXPORT_CONFIG } from '../videoExportPresets';
 import { DEFAULT_SECTION_MAP } from '../metronomePresets';
 
 describe('UI component SSR smoke tests', () => {
-  it('renders ShortcutsModal across zh/en/ja and elder mode without errors', () => {
+  it('renders ShortcutsModal across zh/en/ja without errors', () => {
     for (const locale of ['zh', 'en', 'ja'] as const) {
       const t = TRANSLATIONS[locale];
       const html = renderToStaticMarkup(
-        <ShortcutsModal open={true} onClose={() => {}} t={t} uiMode="elder" />,
+        <ShortcutsModal open={true} onClose={() => {}} t={t} />,
       );
       expect(html).toContain(t.shortcutsModal.title);
       expect(html).toContain('Space');
@@ -67,7 +71,7 @@ describe('UI component SSR smoke tests', () => {
     expect(secHtml).toContain('BPM');
   });
 
-  it('renders RecordingExportCard in both advanced and elder modes', () => {
+  it('renders RecordingExportCard in both advanced and simple modes', () => {
     const t = TRANSLATIONS.zh;
     const commonProps = {
       t,
@@ -127,19 +131,18 @@ describe('UI component SSR smoke tests', () => {
     expect(advHtml).toContain('抖音 -16');
     expect(advHtml).toContain('响度自检');
 
-    const elderHtml = renderToStaticMarkup(
+    const simpleHtml = renderToStaticMarkup(
       <RecordingExportCard
         {...commonProps}
-        uiMode="elder"
+        uiMode="simple"
         loudnessPresetId="douyin"
         onOpenProjectHub={() => {}}
         activeSongTitle="茉莉花"
       />
     );
-    expect(elderHtml).not.toContain('MP4');
-    expect(elderHtml).not.toContain('响度自检');
-    expect(elderHtml).toContain('WAV');
-    expect(elderHtml).toContain('我的曲目库');
+    expect(simpleHtml).toContain('WAV');
+    expect(simpleHtml).toContain('响度自检');
+    expect(simpleHtml).toContain('曲目: 茉莉花');
 
     const trackerHtml = renderToStaticMarkup(
       <AccuracyTrackerModal
@@ -552,33 +555,6 @@ describe('UI component SSR smoke tests', () => {
     expect(coachHtml).toContain('生成薄弱孔专项跟吹训练');
     expect(coachHtml).toContain('与上次同曲目对比');
 
-    const elderCoachHtml = renderToStaticMarkup(
-      <TechniqueCoachModal
-        open={true}
-        onClose={() => {}}
-        tracks={[]}
-        selectedTrackId={null}
-        onSelectTrack={() => {}}
-        report={{
-          trackName: 'Take 1',
-          durationSec: 4.5,
-          harmonicaType: 'diatonic10',
-          harmonicaKey: 'C',
-          overallScore: 86,
-          grade: 'A',
-          vibrato: { score: 88, detectedCount: 1, sustainedCount: 1, avgRateHz: 5.4, avgDepthCents: 28, regularityPct: 84, instances: [] },
-          bend: { score: 100, detectedCount: 0, avgLockTimeMs: null, avgOvershootCents: null, avgHoldStabilityCents: null, avgAccuracyCents: null, instances: [] },
-          articulation: { score: 88, noteCount: 8, avgAttackMs: 32, crispAttackPct: 88, separationPct: 85, airLeakPct: 3.2, muddySpots: [] },
-          highlights: [],
-          weakHoleStats: [],
-          summary: '长音较稳',
-        }}
-        onPreviewRegion={() => {}}
-        elderMode={true}
-      />
-    );
-    expect(elderCoachHtml).toContain('演奏技巧点评');
-
     const hubHtml = renderToStaticMarkup(
       <ProjectHubModal
         open={true}
@@ -654,51 +630,35 @@ describe('UI component SSR smoke tests', () => {
     expect(hubHtml).toContain('最近修改');
     expect(hubHtml).toContain('导出清单备份');
 
-    const elderHubHtml = renderToStaticMarkup(
-      <ProjectHubModal
+    const pedalHtml = renderToStaticMarkup(
+      <PedalConfigModal
         open={true}
         onClose={() => {}}
-        config={null}
-        projects={[
-          {
-            id: 'song_demo',
-            title: '茉莉花',
-            artist: '民歌',
-            harmonicaType: 'chromatic12',
-            harmonicaKey: 'C',
-            bpm: 88,
-            trackCount: 2,
-            hasBacking: true,
-            hasScore: true,
-            tags: [],
-            mastery: 'practicing',
-            fileBytes: 2_500_000,
-            createdAt: '2026-12-10T00:00:00Z',
-            updatedAt: '2026-12-10T03:00:00Z',
-            discoveredFromDisk: false,
-          },
-        ]}
-        activeProjectId="song_demo"
-        isLoading={false}
-        isBusy={false}
-        canSaveCurrent={true}
-        defaultTitle="茉莉花"
-        hasCurrentScore={false}
-        elderMode={true}
-        onRefresh={() => {}}
-        onPickDir={() => {}}
-        onResetDefaultDir={() => {}}
-        onOpenDir={() => {}}
-        onSaveCurrentSong={() => {}}
-        onOpenSong={() => {}}
-        onDeleteSong={() => {}}
-        onCycleMastery={() => {}}
-        onExportHarpPack={() => {}}
-        onImportHarpPack={() => {}}
+        bindings={DEFAULT_PEDAL_BINDINGS}
+        learningAction={null}
+        onStartLearn={() => {}}
+        onChangeBindings={() => {}}
+        midiSupported={true}
+        midiDevices={['USB MIDI Pedal']}
       />
     );
-    expect(elderHubHtml).toContain('我的曲目库');
-    expect(elderHubHtml).toContain('打开这首歌');
-    expect(elderHubHtml).not.toContain('导出轻量 .harppack');
+    expect(pedalHtml).toContain('MIDI / 蓝牙脚踏开关设置');
+    expect(pedalHtml).toContain('USB MIDI Pedal');
+
+    const presetHtml = renderToStaticMarkup(
+      <PresetPanel
+        t={TRANSLATIONS.zh}
+        presets={Object.values(BUILTIN_DSP_PRESETS)}
+        selectedPresetId="dry"
+        editingParams={BUILTIN_DSP_PRESETS.dry}
+        onSelectPreset={() => {}}
+        onChangeParams={() => {}}
+        onSaveCustomPreset={() => {}}
+        onDeleteCustomPreset={() => {}}
+      />
+    );
+    expect(presetHtml).toContain('自定义模版');
+    expect(presetHtml).toContain('干声无损');
+    expect(presetHtml).toContain('A/B 对比');
   });
 });

@@ -1,10 +1,11 @@
 import React from 'react';
-import { Cpu, Download, Footprints, Headphones, Keyboard } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu, Download, Footprints, Headphones, Keyboard, XCircle } from 'lucide-react';
 import { isTauriRuntime } from '../adapters/platformAdapter';
 import type { WasapiStatsSnapshot } from '../adapters/tauriDspBridge';
 import type { AppLocale, I18nDict } from '../core/i18n';
 import { APP_VERSION } from '../core/version';
 import { ScrollingTipsTicker } from './ScrollingTipsTicker';
+import { Button } from './ui';
 
 interface AppFooterBarProps {
   t: I18nDict;
@@ -24,6 +25,22 @@ interface AppFooterBarProps {
   onOpenShortcuts: () => void;
 }
 
+export type ToastTone = 'success' | 'warning' | 'danger' | 'info';
+
+export function classifyToastTone(msg: string): ToastTone {
+  if (/失败|错误|无法|异常|超时|未检测到/.test(msg)) return 'danger';
+  if (/警告|取消|提示|注意|回退|削波/.test(msg)) return 'warning';
+  if (/✓|成功|已保存|已导出|已入库|已同步|已开启|已启用|完成/.test(msg)) return 'success';
+  return 'info';
+}
+
+const TOAST_TONE_BORDER: Record<ToastTone, string> = {
+  success: 'border-emerald-500/40',
+  warning: 'border-amber-500/45',
+  danger: 'border-rose-500/45',
+  info: 'border-hs-border-strong',
+};
+
 export const AppFooterBar: React.FC<AppFooterBarProps> = ({
   t,
   locale,
@@ -41,9 +58,11 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
   onOpenPedal,
   onOpenShortcuts,
 }) => {
+  const toastTone = classifyToastTone(statusMsg);
+
   return (
     <>
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#283042] bg-[#141821] px-5 py-1.5 text-xs text-slate-400 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-3">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hs-border bg-hs-panel px-5 py-1.5 text-hs-sm text-hs-muted lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/80" />
           <span className="truncate">{statusMsg}</span>
@@ -51,8 +70,10 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
 
         <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 lg:justify-self-center">
           {isTauriRuntime() && (
-            <button
+            <Button
               type="button"
+              size="xs"
+              variant={audioBackend === 'wasapi' ? 'success' : 'subtle'}
               onClick={() => onChangeAudioBackend(audioBackend === 'wasapi' ? 'webaudio' : 'wasapi')}
               title={
                 wasapiStats && audioBackend === 'wasapi'
@@ -63,13 +84,8 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
                     }`
                   : '点击切换音频采集引擎'
               }
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
-                audioBackend === 'wasapi'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                  : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:border-sky-400 hover:text-slate-200'
-              }`}
+              leftIcon={<Cpu className="h-3 w-3" />}
             >
-              <Cpu className="h-3 w-3" />
               {audioBackend === 'wasapi' ? 'WASAPI' : 'WebAudio'}
               {wasapiStats &&
                 audioBackend === 'wasapi' &&
@@ -77,52 +93,47 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
                   wasapiStats.monitorOverruns +
                   wasapiStats.monitorUnderruns >
                   0 && (
-                  <span className="ml-0.5 rounded bg-amber-500/25 px-1 text-[9px] font-mono text-amber-300">
+                  <span className="ml-0.5 rounded bg-amber-500/25 px-1 text-hs-2xs font-mono text-amber-300">
                     XRun {wasapiStats.captureOverruns + wasapiStats.monitorOverruns + wasapiStats.monitorUnderruns}
                   </span>
                 )}
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
+            size="xs"
+            variant={monitorEnabled ? 'warning' : 'subtle'}
             onClick={onToggleMonitor}
             title={t.monitorTip}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
-              monitorEnabled
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:border-sky-400 hover:text-slate-200'
-            }`}
+            leftIcon={<Headphones className="h-3 w-3" />}
           >
-            <Headphones className="h-3 w-3" />
             {monitorEnabled ? '耳返开' : '耳返关'}
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            size="xs"
+            variant={midiDevicesCount > 0 ? 'success' : 'subtle'}
             onClick={onOpenPedal}
             title="MIDI / 蓝牙脚踏开关映射"
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
-              midiDevicesCount > 0
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-400 hover:border-sky-400 hover:text-slate-200'
-            }`}
+            leftIcon={<Footprints className="h-3 w-3" />}
           >
-            <Footprints className="h-3 w-3" />
             {midiDevicesCount > 0 ? `脚踏 ${midiDevicesCount}` : '脚踏'}
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            size="xs"
+            variant="subtle"
             onClick={onOpenShortcuts}
             title="键盘快捷键速查 (?)"
-            className="inline-flex items-center gap-1 rounded-md border border-[#283042] bg-[#0c0e14] px-2 py-0.5 text-[10px] font-medium text-slate-400 hover:border-sky-400 hover:text-sky-300 transition"
+            leftIcon={<Keyboard className="h-3 w-3" />}
           >
-            <Keyboard className="h-3 w-3" />
             <span>?</span>
-          </button>
+          </Button>
 
-          <span className="px-1 font-mono text-[11px] font-semibold text-slate-400">
+          <span className="px-1 font-mono text-hs-xs font-semibold text-hs-muted">
             HarpStudio {APP_VERSION}
           </span>
         </div>
@@ -133,8 +144,24 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
       </footer>
 
       {toastVisible && (
-        <div className="hs-fade-in fixed bottom-11 right-5 z-40 flex max-w-sm items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#141821]/95 px-4 py-2 text-xs text-slate-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.75)] backdrop-blur-md">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+        <div
+          role="status"
+          aria-live="polite"
+          data-toast-tone={toastTone}
+          className={`hs-toast-in fixed bottom-11 right-5 z-40 flex max-w-sm items-center gap-2.5 rounded-hs-pill border bg-hs-panel-glass px-4 py-2 text-hs-sm text-hs-text shadow-hs-modal backdrop-blur-md ${TOAST_TONE_BORDER[toastTone]}`}
+        >
+          {toastTone === 'success' && (
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+          )}
+          {toastTone === 'warning' && (
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+          )}
+          {toastTone === 'danger' && (
+            <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+          )}
+          {toastTone === 'info' && (
+            <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+          )}
           <span className="truncate">{statusMsg}</span>
         </div>
       )}
@@ -144,14 +171,14 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
           onDragOver={(e) => e.preventDefault()}
           onDragLeave={onDragLeaveAudio}
           onDrop={onDropAudioFile}
-          className="hs-fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-6 backdrop-blur-md"
+          className="hs-fade-in fixed inset-0 z-50 flex items-center justify-center bg-hs-backdrop p-6 backdrop-blur-md"
         >
-          <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-sky-400 bg-[#141821]/95 px-8 py-12 text-center shadow-[0_0_40px_rgba(56,189,248,0.25)]">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/40">
+          <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-hs-modal border-2 border-dashed border-sky-400 bg-hs-panel-glass px-8 py-12 text-center shadow-[0_0_40px_rgba(56,189,248,0.25)]">
+            <span className="flex h-12 w-12 items-center justify-center rounded-hs-modal bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/40">
               <Download className="h-6 w-6 rotate-180" />
             </span>
-            <p className="text-base font-bold text-slate-100">松开鼠标以加载伴奏音频</p>
-            <p className="text-xs text-slate-400">支持 MP3 / WAV / FLAC / OGG / M4A / AAC</p>
+            <p className="text-hs-lg font-bold text-hs-text">松开鼠标以加载伴奏音频</p>
+            <p className="text-hs-sm text-hs-muted">支持 MP3 / WAV / FLAC / OGG / M4A / AAC</p>
           </div>
         </div>
       )}

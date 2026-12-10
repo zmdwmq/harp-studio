@@ -63,6 +63,17 @@ export function resolveThemeVideoColors(
       accent: '#f59e0b',
     };
   }
+  if (themePref === 'warm_paper') {
+    return {
+      bg: '#f6f3eb',
+      panel: '#ffffff',
+      card: '#efebe1',
+      border: '#cfc8bb',
+      text: '#1e293b',
+      muted: '#475569',
+      accent: '#0284c7',
+    };
+  }
   const isLight =
     themePref === 'light' ||
     (themePref === 'system' &&

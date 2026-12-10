@@ -12,6 +12,7 @@ import {
 import { HARP_POCKET_PRESETS, HarpPocketMode } from '../core/mixPocket';
 
 import { UiMode } from './HeaderBar';
+import { Button, Card } from './ui';
 
 interface RecordingExportCardProps {
   t: I18nDict;
@@ -152,7 +153,12 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   isLoopTakeRecording = false,
   onToggleLoopTake,
 }) => {
-  const isElder = uiMode === 'elder';
+  const exportOptions: { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[] = [
+    { id: 'wav', label: 'WAV' },
+    ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
+    { id: 'mp3', label: 'MP3' },
+    { id: 'video', label: videoFormatLabel },
+  ];
   const activeLoudnessPreset = getLoudnessPresetById(
     loudnessPresetId ?? (loudnessNormalize === false ? 'original' : 'bilibili')
   );
@@ -163,26 +169,15 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       onChangeLoudnessNormalize?.(id !== 'original');
     }
   };
-  const exportOptions: { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[] = isElder
-    ? [
-        { id: 'wav', label: 'WAV' },
-        { id: 'mp3', label: 'MP3' },
-      ]
-    : [
-        { id: 'wav', label: 'WAV' },
-        ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
-        { id: 'mp3', label: 'MP3' },
-        { id: 'video', label: videoFormatLabel },
-      ];
   return (
-  <div className="flex flex-col justify-between rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg">
+  <Card variant="panel" padding="md" className="flex flex-col justify-between">
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <span className="text-hs-sm font-semibold uppercase tracking-wider text-hs-muted">
           {t.recExportTitle}
         </span>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+          <label className="flex items-center gap-1.5 text-hs-sm text-hs-sub cursor-pointer">
             <input
               type="checkbox"
               checked={countInEnabled}
@@ -191,7 +186,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             />
             {t.countInLabel}
           </label>
-          <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+          <label className="flex items-center gap-1.5 text-hs-sm text-hs-sub cursor-pointer">
             <input
               type="checkbox"
               checked={recordWithBacking}
@@ -204,53 +199,54 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       </div>
 
       {uiMode === 'advanced' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-1.5 text-[11px]">
-          <span className="font-mono text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control bg-white/[0.03] px-3 py-1.5 text-hs-xs">
+          <span className="font-mono text-hs-muted">
             校准 {latencyCompensationMs}ms
             {typeof measuredLatencyMs === 'number' && (
               <span className="ml-1 text-sky-300">(实测 {measuredLatencyMs}ms)</span>
             )}{' '}
             · 降噪门{' '}
             {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
-            <span className={activeLoudnessPreset.targetLufs !== null ? 'text-emerald-400' : 'text-slate-500'}>
+            <span className={activeLoudnessPreset.targetLufs !== null ? 'text-emerald-400' : 'text-hs-muted'}>
               {activeLoudnessPreset.shortLabel}
             </span>
           </span>
           <div className="flex items-center gap-1.5">
-            <button
+            <Button
               type="button"
+              size="xs"
+              pill
+              variant={hasNoiseProfile ? 'success' : 'accent-soft'}
               onClick={onCaptureNoiseProfile}
               disabled={isSamplingNoise || isRecording || punchInPhase !== 'idle'}
               title="采样 1.2 秒纯环境底噪，用于多轨机架「降噪」按钮的频谱降噪"
-              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition disabled:opacity-40 ${
-                hasNoiseProfile
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                  : 'border-sky-500/30 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
-              }`}
             >
               {isSamplingNoise ? '采样中...' : hasNoiseProfile ? '底噪已采样 ✓' : '采样底噪'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="xs"
+              pill
+              variant="subtle"
+              active={showRecSettings}
               onClick={onToggleRecSettings}
-              className="rounded-full border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400 hover:text-sky-300"
             >
               {showRecSettings ? '收起参数' : '校准/降噪参数'}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {showRecSettings && (
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
-            <span className="text-slate-400">{t.latencyCalibrateLabel}:</span>
+          <Card variant="inset" padding="none" className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-hs-sm">
+            <span className="text-hs-muted">{t.latencyCalibrateLabel}:</span>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 font-mono text-[11px]">
+              <div className="flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-panel px-1.5 py-0.5 font-mono text-hs-xs">
                 <button
                   type="button"
                   onClick={() => onChangeLatencyCompensationMs((v) => Math.max(-500, v - 5))}
-                  className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                  className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-sky-300"
                 >
                   -5
                 </button>
@@ -265,24 +261,26 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLatencyCompensationMs((v) => Math.min(500, v + 5))}
-                  className="rounded px-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                  className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-sky-300"
                 >
                   +5
                 </button>
               </div>
-              <button
+              <Button
                 type="button"
+                size="xs"
+                variant="accent-soft"
                 onClick={onCalibrateLatency}
                 disabled={isCalibrating || isRecording || countInBeat !== null}
-                className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+                className="text-hs-xs"
               >
                 {isCalibrating ? t.calibratingBtn : t.calibrateBtn}
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
-            <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+          <Card variant="inset" padding="none" className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-hs-sm">
+            <label className="flex items-center gap-1.5 text-hs-sub cursor-pointer">
               <input
                 type="checkbox"
                 checked={noiseGateEnabled}
@@ -302,15 +300,15 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 onChange={(e) => onChangeNoiseGateThresholdDb(Number(e.target.value))}
                 className="w-24 disabled:opacity-40"
               />
-              <span className="min-w-[42px] text-right font-mono text-[11px] text-slate-400">
+              <span className="min-w-[42px] text-right font-mono text-hs-xs text-hs-muted">
                 {noiseGateThresholdDb}dB
               </span>
             </div>
-          </div>
+          </Card>
 
           {onChangePreRecordEnabled && (
             <label
-              className="flex items-center justify-between rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs text-slate-300 cursor-pointer"
+              className="flex items-center justify-between rounded-hs-card border border-hs-border bg-hs-bg px-3 py-1.5 text-hs-sm text-hs-sub cursor-pointer"
               title="待机监听时持续保留最近 2 秒干声，按下录音时自动补回开头"
             >
               <span className="flex items-center gap-1.5">
@@ -322,32 +320,34 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 />
                 <span>2 秒预录缓冲 (Pre-record)</span>
               </span>
-              <span className="font-mono text-[10px] text-sky-400">
+              <span className="font-mono text-hs-2xs text-sky-400">
                 {preRecordEnabled ? 'ON' : 'OFF'}
               </span>
             </label>
           )}
 
           {onRunGainCheck && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
-              <span className="text-slate-400">
+            <Card variant="inset" padding="none" className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-hs-sm">
+              <span className="text-hs-muted">
                 {gainCheckHint ? gainCheckHint : '试音定标 (3秒最大音量吹奏)'}
               </span>
-              <button
+              <Button
                 type="button"
+                size="xs"
+                variant="success"
                 onClick={onRunGainCheck}
                 disabled={isGainChecking || isRecording || punchInPhase !== 'idle'}
-                className="rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition"
+                className="text-hs-xs"
               >
                 {isGainChecking ? '检测中(3s)...' : '试音定标'}
-              </button>
-            </div>
+              </Button>
+            </Card>
           )}
 
           {onChangeMonitorVolume && (
-            <div className="space-y-1.5 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-1.5 text-xs">
+            <Card variant="inset" padding="none" className="space-y-1.5 px-3 py-1.5 text-hs-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-slate-400">
+                <span className="text-hs-muted">
                   Cue 监听音量 {monitorEnabled ? '' : '(耳返已关)'}
                 </span>
                 <div className="flex items-center gap-2">
@@ -360,15 +360,15 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                     onChange={(e) => onChangeMonitorVolume(Number(e.target.value))}
                     className="w-24"
                   />
-                  <span className="min-w-[38px] text-right font-mono text-[11px] text-slate-400">
+                  <span className="min-w-[38px] text-right font-mono text-hs-xs text-hs-muted">
                     {Math.round(monitorVolume * 100)}%
                   </span>
                 </div>
               </div>
               {onChangeMonitorFxMode && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hs-border pt-1.5 text-hs-xs">
                   <div className="flex items-center gap-1">
-                    <span className="text-slate-500">耳返润色:</span>
+                    <span className="text-hs-muted">耳返润色:</span>
                     {(
                       [
                         { id: 'dry', label: '纯干声' },
@@ -380,32 +380,33 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                         key={opt.id}
                         type="button"
                         onClick={() => onChangeMonitorFxMode(opt.id)}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
+                        className={`rounded-hs-control px-1.5 py-0.5 text-hs-2xs font-medium transition duration-hs-fast ${
                           monitorFxMode === opt.id
                             ? 'bg-sky-500/20 text-sky-300'
-                            : 'text-slate-400 hover:text-slate-200'
+                            : 'text-hs-muted hover:text-hs-text'
                         }`}
                       >
                         {opt.label}
                       </button>
                     ))}
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    size="xs"
+                    variant="accent-soft"
                     onClick={onCalibrateLatency}
                     disabled={isCalibrating || isRecording || countInBeat !== null}
                     title="播放探测脉冲并实测硬件+驱动真实往返延迟"
-                    className="rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300 hover:bg-sky-500/20 disabled:opacity-40 transition"
                   >
                     {isCalibrating
                       ? '测延迟中...'
                       : typeof measuredLatencyMs === 'number'
                         ? `实测往返 ${measuredLatencyMs}ms (重测)`
                         : '实测往返延迟'}
-                  </button>
+                  </Button>
                 </div>
               )}
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -414,9 +415,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         <button
           onClick={onToggleRecord}
           disabled={punchInPhase !== 'idle'}
-          className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 font-bold transition active:scale-[0.98] disabled:opacity-45 ${
-            isElder ? 'py-3.5 text-base' : 'py-3 text-sm'
-          } ${
+          className={`flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-hs-card px-4 py-3 text-hs-md font-bold transition duration-hs-fast active:scale-[0.98] disabled:opacity-45 ${
             isRecording
               ? 'bg-gradient-to-r from-rose-600 to-rose-500 text-white animate-pulse'
               : countInBeat !== null
@@ -438,17 +437,16 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 : t.startRec}
         </button>
 
-        <button
+        <Button
           onClick={onPreviewMix}
+          variant="secondary"
           disabled={tracks.length === 0 && !track}
           title={tracks.length === 0 && !track ? '请先录音或导入音频后再试听混音' : '试听当前多轨混音效果'}
-          className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#283042] bg-[#1b202c] px-5 font-semibold text-slate-100 hover:bg-slate-700 active:scale-[0.98] disabled:opacity-40 transition ${
-            isElder ? 'py-3.5 text-sm' : 'py-3 text-xs'
-          }`}
+          leftIcon={<Play className="h-4 w-4 shrink-0" />}
+          className="rounded-hs-card px-5 py-3 text-hs-sm font-semibold"
         >
-          <Play className="h-4 w-4 shrink-0" />
           {t.previewMix}
-        </button>
+        </Button>
       </div>
 
       {uiMode === 'advanced' && (track || tracks.length > 0) && (
@@ -458,7 +456,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             onClick={onTogglePunchIn}
             disabled={(isRecording && punchInPhase === 'idle') || isLoopTakeRecording}
             title="先播放 A 点前 2 秒预滚，到达 A 点自动切入录音并在 B 点自动停止"
-            className={`flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
+            className={`flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 rounded-hs-control border px-3 py-1.5 text-hs-sm font-semibold transition duration-hs-fast active:scale-[0.99] disabled:opacity-40 ${
               punchInPhase === 'recording'
                 ? 'border-rose-500 bg-rose-500/20 text-rose-200 animate-pulse'
                 : punchInPhase === 'preroll'
@@ -479,7 +477,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               onClick={onToggleLoopTake}
               disabled={(isRecording && !isLoopTakeRecording) || punchInPhase !== 'idle'}
               title="AB 区间循环连续录制多遍，每遍自动保存为独立 Take 轨并静音前轨"
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-hs-control border px-3 py-1.5 text-hs-sm font-semibold transition duration-hs-fast active:scale-[0.99] disabled:opacity-40 ${
                 isLoopTakeRecording
                   ? 'border-rose-500 bg-rose-500/25 text-rose-200 animate-pulse'
                   : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
@@ -492,47 +490,48 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       )}
 
       {isRecording && monitorEnabled && (
-        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200">
+        <div className="rounded-hs-control border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-hs-xs text-amber-200">
           监听防串音提示：当前已开启软件耳返，请确认佩戴耳机录制，避免扬声器串音或啸叫。
         </div>
       )}
 
-      {!isElder && (
-        <div className="space-y-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] p-2 text-[11px]">
+      <Card variant="inset" padding="none" className="space-y-1.5 p-2 text-hs-xs">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-0.5 text-[10px] font-medium text-slate-400">响度预设:</span>
+              <span className="mr-0.5 text-hs-2xs font-medium text-hs-muted">响度预设:</span>
               {LOUDNESS_PRESETS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   title={`${opt.label}：${opt.description}`}
                   onClick={() => handleSelectLoudnessPreset(opt.id)}
-                  className={`rounded-lg px-2 py-0.5 text-[10px] font-medium transition ${
+                  className={`rounded-hs-control px-2 py-0.5 text-hs-2xs font-medium transition duration-hs-fast ${
                     activeLoudnessPreset.id === opt.id
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : 'text-slate-400 border border-transparent hover:text-slate-200'
+                      : 'text-hs-muted border border-transparent hover:text-hs-text'
                   }`}
                 >
                   {opt.shortLabel}
                 </button>
               ))}
             </div>
-            <button
+            <Button
               type="button"
+              size="xs"
+              variant="accent-soft"
               onClick={onCheckMixLoudness}
               disabled={(tracks.length === 0 && !track) || isCheckingLoudness}
               title="测算当前伴奏与多轨混音的积分响度 (LUFS) 与峰值电平"
-              className="rounded-lg border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+              className="font-semibold"
             >
               {isCheckingLoudness ? '测算中...' : '响度自检'}
-            </button>
+            </Button>
           </div>
           {onChangeHarpPocketMode && (
-            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-hs-border pt-1.5">
               <div className="flex flex-wrap items-center gap-1">
                 <span
-                  className="mr-0.5 text-[10px] font-medium text-slate-400"
+                  className="mr-0.5 text-hs-2xs font-medium text-hs-muted"
                   title="口琴演奏时自动对伴奏 1.2kHz–3.8kHz 中频温柔让位（试听混音与导出同步生效）"
                 >
                   伴奏让位:
@@ -543,24 +542,24 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                     type="button"
                     title={opt.description}
                     onClick={() => onChangeHarpPocketMode(opt.id)}
-                    className={`rounded-lg px-2 py-0.5 text-[10px] font-medium transition ${
+                    className={`rounded-hs-control px-2 py-0.5 text-hs-2xs font-medium transition duration-hs-fast ${
                       harpPocketMode === opt.id
                         ? 'border border-sky-500/45 bg-sky-500/20 text-sky-300'
-                        : 'border border-transparent text-slate-400 hover:text-slate-200'
+                        : 'border border-transparent text-hs-muted hover:text-hs-text'
                     }`}
                   >
                     {opt.shortLabel}
                   </button>
                 ))}
               </div>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-hs-2xs text-hs-muted">
                 {harpPocketMode === 'off' ? '原频响混音' : '已启用中频让位'}
               </span>
             </div>
           )}
           {loudnessReport && (
-            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-1 text-[10px]">
-              <span className="font-mono text-slate-300">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-hs-border pt-1 text-hs-2xs">
+              <span className="font-mono text-hs-sub">
                 实测 {loudnessReport.measuredLufs.toFixed(1)} LUFS · 峰值 {loudnessReport.peakDb.toFixed(1)} dB
                 {loudnessReport.targetLufs !== null &&
                   ` · 预计 ${loudnessReport.estimatedGainDb >= 0 ? '+' : ''}${loudnessReport.estimatedGainDb.toFixed(1)} dB`}
@@ -579,47 +578,42 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             </div>
           )}
           {lastExportLoudnessSummary && (
-            <div className="border-t border-white/[0.06] pt-1 font-mono text-[10px] text-emerald-300">
+            <div className="border-t border-hs-border pt-1 font-mono text-hs-2xs text-emerald-300">
               最近导出：{lastExportLoudnessSummary}
             </div>
           )}
-        </div>
-      )}
+        </Card>
 
-      {exportFormat === 'video' && !isElder && videoConfigSummary && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#283042] bg-[#0c0e14] px-2.5 py-1.5 text-[11px]">
-          <span className="truncate font-mono text-slate-300">视频模板：{videoConfigSummary}</span>
+      {exportFormat === 'video' && videoConfigSummary && (
+        <Card variant="inset" padding="none" className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-hs-xs">
+          <span className="truncate font-mono text-hs-sub">视频模板：{videoConfigSummary}</span>
           {onOpenVideoExportModal && (
-            <button
+            <Button
               type="button"
+              size="xs"
+              variant="accent-soft"
               onClick={onOpenVideoExportModal}
               disabled={videoExportProgress !== null}
-              className="shrink-0 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-40 transition"
+              className="font-semibold"
             >
               预览 / 模板设置
-            </button>
+            </Button>
           )}
-        </div>
+        </Card>
       )}
 
       <div className="flex items-center gap-2">
-        <div
-          className={`flex flex-1 items-center rounded-xl border border-white/[0.08] bg-[#0c0e14] p-1 ${
-            isElder ? 'text-xs' : 'text-[11px]'
-          }`}
-        >
+        <div className="flex flex-1 items-center rounded-hs-card border border-hs-border bg-hs-bg p-1 text-hs-xs">
           {exportOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => onChangeExportFormat(opt.id)}
               title={opt.id === 'video' ? '成品视频（支持 16:9 舞台与剪映叠加模板）' : undefined}
-              className={`flex-1 rounded-lg font-semibold transition ${
-                isElder ? 'py-2' : 'py-1.5'
-              } ${
+              className={`flex-1 rounded-hs-control py-1.5 font-semibold transition duration-hs-fast ${
                 exportFormat === opt.id
                   ? 'bg-sky-500/20 text-sky-300 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  : 'text-hs-muted hover:text-hs-text'
               }`}
             >
               {opt.label}
@@ -651,9 +645,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 ? '预览并导出 16:9 舞台或剪映绿幕/纯黑叠加视频（导出中点击可取消）'
                 : `导出 ${exportFormat.toUpperCase()} 混音成品`
           }
-          className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 font-bold active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none ${
-            isElder ? 'py-3 text-sm' : 'py-2.5 text-xs'
-          } ${
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-hs-card px-4 py-2.5 text-hs-sm font-bold active:scale-[0.98] transition duration-hs-fast disabled:opacity-40 disabled:shadow-none ${
             videoExportProgress !== null
               ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 animate-pulse'
               : 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-[0_6px_18px_-4px_rgba(16,185,129,0.45)] hover:from-emerald-400 hover:to-teal-300'
@@ -669,16 +661,10 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       </div>
     </div>
 
-    {isElder && lastExportLoudnessSummary && (
-      <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300">
-        ✓ 最近已导出成品 ({lastExportLoudnessSummary})
-      </div>
-    )}
-
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#283042] pt-3">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hs-border pt-3">
       <div className="flex flex-1 min-w-[160px] items-center gap-2">
-        <Volume2 className="h-3.5 w-3.5 text-slate-400" />
-        <span className={`${isElder ? 'text-sm font-medium' : 'text-xs'} text-slate-400 whitespace-nowrap`}>
+        <Volume2 className="h-3.5 w-3.5 text-hs-muted" />
+        <span className="text-hs-sm text-hs-muted whitespace-nowrap">
           {t.backingVol}
         </span>
         <input
@@ -690,55 +676,44 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
           onChange={(e) => onChangeBackingVol(Number(e.target.value))}
           className="w-full"
         />
-        <span className={`w-10 text-right font-mono ${isElder ? 'text-sm' : 'text-xs'} text-slate-400`}>
+        <span className="w-10 text-right font-mono text-hs-sm text-hs-muted">
           {Math.round(backingVol * 100)}%
         </span>
       </div>
 
-      {isElder ? (
-        onOpenProjectHub && (
-          <button
+      <div className="flex flex-wrap items-center gap-2">
+        {onOpenProjectHub && (
+          <Button
             type="button"
+            variant="accent-soft"
+            size="md"
             onClick={onOpenProjectHub}
-            className="inline-flex items-center gap-2 rounded-xl border border-sky-500/45 bg-sky-500/15 px-4 py-2.5 text-sm font-bold text-sky-200 hover:bg-sky-500/25 transition"
+            title={activeSongTitle ? `当前曲目工作区：${activeSongTitle}` : '打开曲目与项目中心（按歌曲管理工程与 .harppack）'}
+            leftIcon={<Library className="h-3.5 w-3.5" />}
+            className="font-semibold"
           >
-            <Library className="h-4 w-4 shrink-0" />
-            <span>
-              {activeSongTitle ? `我的曲目库 · ${activeSongTitle.slice(0, 8)}` : '我的曲目库'}
-            </span>
-          </button>
-        )
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          {onOpenProjectHub && (
-            <button
-              type="button"
-              onClick={onOpenProjectHub}
-              title={activeSongTitle ? `当前曲目工作区：${activeSongTitle}` : '打开曲目与项目中心（按歌曲管理工程与 .harppack）'}
-              className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition"
-            >
-              <Library className="h-3.5 w-3.5" />
-              <span>{activeSongTitle ? `曲目: ${activeSongTitle.slice(0, 8)}` : '曲目中心'}</span>
-            </button>
-          )}
-          <button
-            onClick={onOpenProject}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-slate-500 transition"
-          >
-            <FolderOpen className="h-3.5 w-3.5 text-sky-400" />
-            {t.openProject}
-          </button>
-          <button
-            onClick={onSaveProject}
-            disabled={tracks.length === 0 && !track}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2.5 py-1.5 text-xs text-slate-200 hover:border-sky-400 disabled:opacity-40 transition"
-          >
-            <Save className="h-3.5 w-3.5 text-emerald-400" />
-            {t.saveProject}
-          </button>
-        </div>
-      )}
+            <span>{activeSongTitle ? `曲目: ${activeSongTitle.slice(0, 8)}` : '曲目中心'}</span>
+          </Button>
+        )}
+        <Button
+          onClick={onOpenProject}
+          variant="secondary"
+          size="md"
+          leftIcon={<FolderOpen className="h-3.5 w-3.5 text-sky-400" />}
+        >
+          {t.openProject}
+        </Button>
+        <Button
+          onClick={onSaveProject}
+          variant="secondary"
+          size="md"
+          disabled={tracks.length === 0 && !track}
+          leftIcon={<Save className="h-3.5 w-3.5 text-emerald-400" />}
+        >
+          {t.saveProject}
+        </Button>
+      </div>
     </div>
-  </div>
+  </Card>
   );
 };

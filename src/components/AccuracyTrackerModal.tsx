@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Award, Flame, RotateCcw, Target, Trash2, X } from 'lucide-react';
+import { Activity, Award, Flame, RotateCcw, Target, Trash2 } from 'lucide-react';
 import type { AccuracyDailyRecord, HoleDiagnosticStat } from '../core/pluginSystem';
 import { loadPracticePbMap } from './followAlong/followAlongStorage';
 import {
@@ -9,6 +9,7 @@ import {
   loadDetectedKeyUsage,
   saveDailyGoalFrames,
 } from '../core/practiceSummary';
+import { Button, Card, EmptyState, Modal, Pill } from './ui';
 
 interface AccuracyTrackerModalProps {
   stats: {
@@ -59,325 +60,304 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   }, [holeStats]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#283042] bg-[#141821] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
-            <Activity className="h-4 w-4 text-emerald-400" />
-            <span>练琴准音率仪表盘 & 调琴诊断</span>
+    <Modal
+      open={true}
+      onClose={onClose}
+      size="lg"
+      icon={<Activity className="h-4 w-4 text-emerald-400" />}
+      title="练琴准音率仪表盘 & 调琴诊断"
+      bodyClassName="space-y-4 text-hs-sm"
+      footer={
+        <div className="flex w-full items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="xs"
+              variant="secondary"
+              onClick={onResetToday}
+              leftIcon={<RotateCcw className="h-3 w-3" />}
+              className="py-1 text-hs-xs hover:border-amber-400 hover:text-amber-300"
+            >
+              重置今日统计
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="danger"
+              onClick={onClearHistory}
+              leftIcon={<Trash2 className="h-3 w-3" />}
+              className="py-1 text-hs-xs"
+            >
+              清空历史
+            </Button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/5 hover:text-slate-200 transition"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <Button type="button" size="sm" variant="primary" onClick={onClose}>
+            关闭
+          </Button>
         </div>
-
-        <div className="max-h-[75vh] space-y-4 overflow-y-auto p-5 text-xs">
-          {/* 今日概览与连续打卡 */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
-              <div className="text-[11px] text-slate-400">今日准音率 (±10¢)</div>
-              <div className="mt-1 font-mono text-2xl font-extrabold text-emerald-400">
-                {stats.accuracyPct}%
-              </div>
-            </div>
-            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
-              <div className="text-[11px] text-slate-400">今日有效采样</div>
-              <div className="mt-1 font-mono text-2xl font-extrabold text-sky-300">
-                {stats.totalFrames}
-                <span className="ml-1 text-xs font-normal text-slate-500">帧</span>
-              </div>
-            </div>
-            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
-              <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                <Flame className="h-3.5 w-3.5 text-orange-400" />
-                连续打卡
-              </div>
-              <div className="mt-1 font-mono text-2xl font-extrabold text-orange-300">
-                {weeklyReport.streak.currentStreak}
-                <span className="ml-1 text-xs font-normal text-slate-500">
-                  天 (最长 {weeklyReport.streak.longestStreak})
-                </span>
-              </div>
-            </div>
-            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
-              <div className="text-[11px] text-slate-400">累计练琴天数</div>
-              <div className="mt-1 font-mono text-2xl font-extrabold text-amber-300">
-                {history.length}
-                <span className="ml-1 text-xs font-normal text-slate-500">天</span>
-              </div>
-            </div>
+      }
+    >
+      {/* 今日概览与连续打卡 */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Card variant="inset" padding="sm">
+          <div className="text-hs-xs text-hs-muted">今日准音率 (±10¢)</div>
+          <div className="mt-1 font-mono text-2xl font-extrabold text-emerald-400">
+            {stats.accuracyPct}%
           </div>
-
-          {/* 每日练琴目标 */}
-          <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-200">
-                <Target className="h-3.5 w-3.5 text-sky-400" />
-                <span>
-                  每日练琴目标 ({stats.totalFrames} / {dailyGoalFrames} 帧 ·{' '}
-                  <span className={weeklyReport.todayGoalPct >= 100 ? 'text-emerald-400' : 'text-sky-300'}>
-                    {weeklyReport.todayGoalPct >= 100 ? '今日已达标 ✓' : `${weeklyReport.todayGoalPct}%`}
-                  </span>
-                  )
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                {DAILY_GOAL_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setDailyGoalFrames(preset);
-                      saveDailyGoalFrames(preset);
-                    }}
-                    className={`rounded px-2 py-0.5 font-mono text-[10px] transition ${
-                      dailyGoalFrames === preset
-                        ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold'
-                        : 'bg-[#141821] text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {preset}帧
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#141821]">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  weeklyReport.todayGoalPct >= 100 ? 'bg-emerald-400' : 'bg-sky-400'
-                }`}
-                style={{ width: `${weeklyReport.todayGoalPct}%` }}
-              />
-            </div>
+        </Card>
+        <Card variant="inset" padding="sm">
+          <div className="text-hs-xs text-hs-muted">今日有效采样</div>
+          <div className="mt-1 font-mono text-2xl font-extrabold text-sky-300">
+            {stats.totalFrames}
+            <span className="ml-1 text-hs-sm font-normal text-hs-muted">帧</span>
           </div>
+        </Card>
+        <Card variant="inset" padding="sm">
+          <div className="flex items-center gap-1 text-hs-xs text-hs-muted">
+            <Flame className="h-3.5 w-3.5 text-orange-400" />
+            连续打卡
+          </div>
+          <div className="mt-1 font-mono text-2xl font-extrabold text-orange-300">
+            {weeklyReport.streak.currentStreak}
+            <span className="ml-1 text-hs-sm font-normal text-hs-muted">
+              天 (最长 {weeklyReport.streak.longestStreak})
+            </span>
+          </div>
+        </Card>
+        <Card variant="inset" padding="sm">
+          <div className="text-hs-xs text-hs-muted">累计练琴天数</div>
+          <div className="mt-1 font-mono text-2xl font-extrabold text-amber-300">
+            {history.length}
+            <span className="ml-1 text-hs-sm font-normal text-hs-muted">天</span>
+          </div>
+        </Card>
+      </div>
 
-          {/* 每周练习报告汇总 */}
-          <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-200">
-                <Award className="h-3.5 w-3.5 text-amber-400" />
-                <span>每周练习报告（近 7 天综合复盘）</span>
-              </div>
-              <span className="font-mono text-[11px] text-emerald-300">
-                周活跃 {weeklyReport.activeDays}/7 天
+      {/* 每日练琴目标 */}
+      <Card variant="inset" padding="sm" className="p-3.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 font-semibold text-hs-text">
+            <Target className="h-3.5 w-3.5 text-sky-400" />
+            <span>
+              每日练琴目标 ({stats.totalFrames} / {dailyGoalFrames} 帧 ·{' '}
+              <span className={weeklyReport.todayGoalPct >= 100 ? 'text-emerald-400' : 'text-sky-300'}>
+                {weeklyReport.todayGoalPct >= 100 ? '今日已达标 ✓' : `${weeklyReport.todayGoalPct}%`}
               </span>
+              )
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            {DAILY_GOAL_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setDailyGoalFrames(preset);
+                  saveDailyGoalFrames(preset);
+                }}
+                className={`rounded-hs-control px-2 py-0.5 font-mono text-hs-2xs transition duration-hs-fast ${
+                  dailyGoalFrames === preset
+                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold'
+                    : 'bg-hs-panel text-hs-muted hover:text-hs-text'
+                }`}
+              >
+                {preset}帧
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-hs-pill bg-hs-panel">
+          <div
+            className={`h-full rounded-hs-pill transition-all ${
+              weeklyReport.todayGoalPct >= 100 ? 'bg-emerald-400' : 'bg-sky-400'
+            }`}
+            style={{ width: `${weeklyReport.todayGoalPct}%` }}
+          />
+        </div>
+      </Card>
+
+      {/* 每周练习报告汇总 */}
+      <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5 font-semibold text-hs-text">
+            <Award className="h-3.5 w-3.5 text-amber-400" />
+            <span>每周练习报告（近 7 天综合复盘）</span>
+          </div>
+          <span className="font-mono text-hs-xs text-emerald-300">
+            周活跃 {weeklyReport.activeDays}/7 天
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-hs-xs">
+          <div className="rounded-hs-control bg-hs-panel px-2.5 py-2">
+            <div className="text-hs-muted">本周准音率</div>
+            <div className="mt-0.5 font-mono text-hs-md font-bold text-emerald-300">
+              {weeklyReport.weeklyAccuracyPct}%
             </div>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-[11px]">
-              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
-                <div className="text-slate-400">本周准音率</div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300">
-                  {weeklyReport.weeklyAccuracyPct}%
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
-                <div className="text-slate-400">本周总采样</div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-sky-300">
-                  {weeklyReport.weeklyFrames} 帧
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
-                <div className="text-slate-400">跟吹曲库/均分</div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-amber-300">
-                  {weeklyReport.followAlongSongs} 首 / {weeklyReport.followAlongBestAvg} 分
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#141821] px-2.5 py-2">
-                <div className="text-slate-400">今日节拍小节</div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-violet-300">
-                  {weeklyReport.todayMetroBars} 小节
-                </div>
-              </div>
+          </div>
+          <div className="rounded-hs-control bg-hs-panel px-2.5 py-2">
+            <div className="text-hs-muted">本周总采样</div>
+            <div className="mt-0.5 font-mono text-hs-md font-bold text-sky-300">
+              {weeklyReport.weeklyFrames} 帧
             </div>
-            {weeklyReport.topDetectedKeys.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
-                <span className="text-slate-400">近期常吹调性:</span>
-                {weeklyReport.topDetectedKeys.map((k) => (
-                  <span
-                    key={k.label}
-                    className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300"
-                  >
-                    {k.label} ({k.count}次)
-                  </span>
-                ))}
-              </div>
+          </div>
+          <div className="rounded-hs-control bg-hs-panel px-2.5 py-2">
+            <div className="text-hs-muted">跟吹曲库/均分</div>
+            <div className="mt-0.5 font-mono text-hs-md font-bold text-amber-300">
+              {weeklyReport.followAlongSongs} 首 / {weeklyReport.followAlongBestAvg} 分
+            </div>
+          </div>
+          <div className="rounded-hs-control bg-hs-panel px-2.5 py-2">
+            <div className="text-hs-muted">今日节拍小节</div>
+            <div className="mt-0.5 font-mono text-hs-md font-bold text-violet-300">
+              {weeklyReport.todayMetroBars} 小节
+            </div>
+          </div>
+        </div>
+        {weeklyReport.topDetectedKeys.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-hs-xs">
+            <span className="text-hs-muted">近期常吹调性:</span>
+            {weeklyReport.topDetectedKeys.map((k) => (
+              <Pill key={k.label} variant="success" size="2xs">
+                {k.label} ({k.count}次)
+              </Pill>
+            ))}
+          </div>
+        )}
+        {(stabilitySummary || weeklyReport.songTrends.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-hs-border pt-2 text-hs-xs">
+            {stabilitySummary && (
+              <span className="rounded-hs-control border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-sky-300">
+                单音稳定度：{stabilitySummary.label} (均偏 ±{stabilitySummary.meanAbs}¢)
+              </span>
             )}
-            {(stabilitySummary || weeklyReport.songTrends.length > 0) && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-2 text-[11px]">
-                {stabilitySummary && (
-                  <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-sky-300">
-                    单音稳定度：{stabilitySummary.label} (均偏 ±{stabilitySummary.meanAbs}¢)
+            {weeklyReport.songTrends.map((s) => (
+              <span
+                key={s.id}
+                className="rounded-hs-control border border-hs-border bg-hs-panel px-2 py-0.5 text-hs-2xs text-hs-sub"
+                title={`练习 ${s.playCount} 遍 · 最高 ${s.bestScore} 分 (${s.bestGrade})`}
+              >
+                <span className="font-mono text-amber-300">{s.bestScore}分({s.bestGrade})</span>
+                {s.deltaScore !== 0 && (
+                  <span className={`ml-1 font-mono ${s.deltaScore > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {s.deltaScore > 0 ? `+${s.deltaScore}↑` : `${s.deltaScore}↓`}
                   </span>
                 )}
-                {weeklyReport.songTrends.map((s) => (
-                  <span
-                    key={s.id}
-                    className="rounded-md border border-white/[0.06] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300"
-                    title={`练习 ${s.playCount} 遍 · 最高 ${s.bestScore} 分 (${s.bestGrade})`}
-                  >
-                    <span className="font-mono text-amber-300">{s.bestScore}分({s.bestGrade})</span>
-                    {s.deltaScore !== 0 && (
-                      <span className={`ml-1 font-mono ${s.deltaScore > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {s.deltaScore > 0 ? `+${s.deltaScore}↑` : `${s.deltaScore}↓`}
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
-            )}
+              </span>
+            ))}
           </div>
+        )}
+      </Card>
 
-          {/* 近期趋势 */}
-          <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="font-semibold text-slate-200">近期练琴准音率趋势（最近 7 天）</span>
-              <span className="text-[10px] text-slate-500">自动持久化至本地浏览器存储</span>
-            </div>
-            {recentHistory.length === 0 ? (
-              <div className="py-4 text-center text-slate-500">
-                暂无历史打卡记录，开启麦克风吹奏即可自动累计统计。
-              </div>
-            ) : (
-              <div className="grid grid-cols-7 gap-2 items-end h-24 pt-2">
-                {recentHistory.map((day) => (
-                  <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
-                    <span className="font-mono text-[10px] text-emerald-300">{day.accuracyPct}%</span>
-                    <div className="w-full max-w-[32px] flex-1 flex items-end rounded bg-[#141821] overflow-hidden">
-                      <div
-                        className={`w-full rounded-t transition-all ${
-                          day.accuracyPct >= 80
-                            ? 'bg-emerald-500/80'
-                            : day.accuracyPct >= 60
-                              ? 'bg-amber-500/80'
-                              : 'bg-rose-500/80'
-                        }`}
-                        style={{ height: `${Math.max(8, day.accuracyPct)}%` }}
-                      />
-                    </div>
-                    <span className="font-mono text-[9px] text-slate-500">{day.date.slice(5)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 孔位偏差诊断 */}
-          <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="font-semibold text-slate-200">
-                  孔位准音偏差 & 调琴诊断（按平均偏差降序）
-                </span>
-                <div className="text-[10px] text-slate-500">
-                  长期偏高/偏低可辅助排查气息控制或簧片走音
+      {/* 近期趋势 */}
+      <Card variant="inset" padding="sm" className="p-3.5">
+        <div className="mb-2.5 flex items-center justify-between">
+          <span className="font-semibold text-hs-text">近期练琴准音率趋势（最近 7 天）</span>
+          <span className="text-hs-2xs text-hs-muted">自动持久化至本地浏览器存储</span>
+        </div>
+        {recentHistory.length === 0 ? (
+          <EmptyState compact title="暂无历史打卡记录，开启麦克风吹奏即可自动累计统计。" />
+        ) : (
+          <div className="grid grid-cols-7 gap-2 items-end h-24 pt-2">
+            {recentHistory.map((day) => (
+              <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
+                <span className="font-mono text-hs-2xs text-emerald-300">{day.accuracyPct}%</span>
+                <div className="w-full max-w-[32px] flex-1 flex items-end rounded-hs-control bg-hs-panel overflow-hidden">
+                  <div
+                    className={`w-full rounded-t transition-all ${
+                      day.accuracyPct >= 80
+                        ? 'bg-emerald-500/80'
+                        : day.accuracyPct >= 60
+                          ? 'bg-amber-500/80'
+                          : 'bg-rose-500/80'
+                    }`}
+                    style={{ height: `${Math.max(8, day.accuracyPct)}%` }}
+                  />
                 </div>
+                <span className="font-mono text-hs-2xs text-hs-muted">{day.date.slice(5)}</span>
               </div>
-              {holeStats.length > 0 && onLaunchWeakHoleDrill && (
-                <button
-                  type="button"
-                  onClick={onLaunchWeakHoleDrill}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
-                >
-                  🎯 生成薄弱孔专项跟吹
-                </button>
-              )}
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* 孔位偏差诊断 */}
+      <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="font-semibold text-hs-text">
+              孔位准音偏差 & 调琴诊断（按平均偏差降序）
+            </span>
+            <div className="text-hs-2xs text-hs-muted">
+              长期偏高/偏低可辅助排查气息控制或簧片走音
             </div>
+          </div>
+          {holeStats.length > 0 && onLaunchWeakHoleDrill && (
+            <Button
+              type="button"
+              size="xs"
+              variant="success"
+              onClick={onLaunchWeakHoleDrill}
+              className="py-1 text-hs-xs font-semibold"
+            >
+              🎯 生成薄弱孔专项跟吹
+            </Button>
+          )}
+        </div>
 
-            {holeStats.length === 0 ? (
-              <div className="py-4 text-center text-slate-500">
-                暂无足够孔位采样数据，吹奏几个音符后即可查看各孔偏差分布。
-              </div>
-            ) : (
-              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                {holeStats.map((h) => {
-                  const clamped = Math.max(-45, Math.min(45, h.avgCents));
-                  const barPct = Math.round((Math.abs(clamped) / 45) * 50);
-                  const visualPct = Math.max(3, barPct);
-                  const isSharp = h.avgCents > 10;
-                  const isFlat = h.avgCents < -10;
-                  return (
+        {holeStats.length === 0 ? (
+          <EmptyState compact title="暂无足够孔位采样数据，吹奏几个音符后即可查看各孔偏差分布。" />
+        ) : (
+          <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+            {holeStats.map((h) => {
+              const clamped = Math.max(-45, Math.min(45, h.avgCents));
+              const barPct = Math.round((Math.abs(clamped) / 45) * 50);
+              const visualPct = Math.max(3, barPct);
+              const isSharp = h.avgCents > 10;
+              const isFlat = h.avgCents < -10;
+              return (
+                <div
+                  key={h.key}
+                  className="grid grid-cols-[90px_1fr_110px] items-center gap-3 rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-1.5"
+                >
+                  <span className="font-mono font-semibold text-hs-text truncate">
+                    {h.label}
+                  </span>
+                  <div className="relative h-2 rounded-hs-pill bg-hs-bg">
+                    <div className="absolute inset-y-0 left-1/2 w-px bg-slate-600" />
                     <div
-                      key={h.key}
-                      className="grid grid-cols-[90px_1fr_110px] items-center gap-3 rounded-lg border border-white/[0.04] bg-[#141821] px-2.5 py-1.5"
+                      className={`absolute inset-y-0 rounded-hs-pill ${
+                        isSharp
+                          ? 'bg-amber-400'
+                          : isFlat
+                            ? 'bg-sky-400'
+                            : 'bg-emerald-400'
+                      }`}
+                      style={{
+                        left: clamped >= 0 ? '50%' : `${50 - visualPct}%`,
+                        width: `${visualPct}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="text-right font-mono text-hs-2xs">
+                    <span
+                      className={
+                        isSharp
+                          ? 'text-amber-300'
+                          : isFlat
+                            ? 'text-sky-300'
+                            : 'text-emerald-300'
+                      }
                     >
-                      <span className="font-mono font-semibold text-slate-200 truncate">
-                        {h.label}
-                      </span>
-                      <div className="relative h-2 rounded-full bg-[#0c0e14]">
-                        <div className="absolute inset-y-0 left-1/2 w-px bg-slate-600" />
-                        <div
-                          className={`absolute inset-y-0 rounded-full ${
-                            isSharp
-                              ? 'bg-amber-400'
-                              : isFlat
-                                ? 'bg-sky-400'
-                                : 'bg-emerald-400'
-                          }`}
-                          style={{
-                            left: clamped >= 0 ? '50%' : `${50 - visualPct}%`,
-                            width: `${visualPct}%`,
-                          }}
-                        />
-                      </div>
-                      <div className="text-right font-mono text-[10px]">
-                        <span
-                          className={
-                            isSharp
-                              ? 'text-amber-300'
-                              : isFlat
-                                ? 'text-sky-300'
-                                : 'text-emerald-300'
-                          }
-                        >
-                          {h.avgCents >= 0 ? `+${h.avgCents}` : h.avgCents}¢
-                        </span>
-                        <span className="ml-1.5 text-slate-500">({h.inTunePct}%)</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                      {h.avgCents >= 0 ? `+${h.avgCents}` : h.avgCents}¢
+                    </span>
+                    <span className="ml-1.5 text-hs-muted">({h.inTunePct}%)</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-white/[0.06] bg-[#0c0e14]/70 px-5 py-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onResetToday}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400 hover:text-amber-300 transition"
-            >
-              <RotateCcw className="h-3 w-3" />
-              重置今日统计
-            </button>
-            <button
-              type="button"
-              onClick={onClearHistory}
-              className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20 transition"
-            >
-              <Trash2 className="h-3 w-3" />
-              清空历史
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg bg-sky-500 px-3.5 py-1 text-xs font-bold text-slate-950 hover:bg-sky-400 transition"
-          >
-            关闭
-          </button>
-        </div>
-      </div>
-    </div>
+        )}
+      </Card>
+    </Modal>
   );
 };

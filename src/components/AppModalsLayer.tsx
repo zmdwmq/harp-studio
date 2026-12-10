@@ -385,7 +385,7 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
     )}
 
     {showShortcuts && (
-      <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} uiMode={uiMode} />
+      <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} />
     )}
 
     {showVideoExportModal && (
@@ -431,7 +431,6 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
         report={coachReport}
         history={techniqueHistory}
         currentEntryId={coachEntryId}
-        elderMode={uiMode === 'elder'}
         onPreviewRegion={(id, s, e) => engine.previewTrackRegion(id, s, e)}
         onGenerateWeakDrill={(stats) =>
           void launchWeakHoleDrillFromStats(
@@ -461,7 +460,6 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
             : tracks[0]?.name || '我的口琴曲目')
         }
         hasCurrentScore={hasCurrentScore}
-        elderMode={uiMode === 'elder'}
         techniqueHistory={techniqueHistory}
         onRefresh={() => onRefreshHub?.()}
         onPickDir={() => onPickHubDir?.()}

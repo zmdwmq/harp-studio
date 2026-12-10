@@ -236,8 +236,11 @@ export default function App() {
   const {
     uiMode,
     setUiMode,
+    uiScale,
+    setUiScale,
     themePref,
     setThemePref,
+    applyComfortPreset,
     locale,
     setLocale,
     t,
@@ -1165,12 +1168,18 @@ export default function App() {
         if (e.currentTarget === e.target) setIsDraggingAudio(false);
       }}
       onDrop={(e) => void handleDropAudioFile(e)}
-      className="relative flex h-screen flex-col overflow-hidden bg-[#0c0e14] text-slate-100"
+      className="relative flex h-screen flex-col overflow-hidden bg-hs-bg text-hs-text"
     >
       <HeaderBar
         t={t}
         uiMode={uiMode}
         onChangeUiMode={setUiMode}
+        onApplyComfortPreset={() => {
+          applyComfortPreset();
+          setStatusMsg('✓ 已切换至长辈舒适配置（简洁模式 + 暖纸护眼 + 大字）');
+        }}
+        uiScale={uiScale}
+        onChangeUiScale={setUiScale}
         workspaceView={workspaceView}
         onChangeWorkspaceView={handleChangeWorkspaceView}
         harpType={harpType}
@@ -1243,9 +1252,8 @@ export default function App() {
       />
 
       {(() => {
-        const effectiveWorkspaceView: WorkspaceView = uiMode === 'elder' ? 'all' : workspaceView;
-        const hideRightRail = focusStage || effectiveWorkspaceView === 'practice';
-        const hidePracticeExtension = effectiveWorkspaceView === 'record';
+        const hideRightRail = focusStage || workspaceView === 'practice';
+        const hidePracticeExtension = workspaceView === 'record';
         return (
       <main className="mx-auto min-h-0 w-full max-w-[1920px] flex-1 overflow-y-auto px-4 py-3 xl:overflow-hidden xl:px-5">
         <div
@@ -1271,7 +1279,6 @@ export default function App() {
         <WaveformPanel
           t={t}
           compact={uiMode !== 'advanced'}
-          elderMode={uiMode === 'elder'}
           focusStage={focusStage}
           onToggleFocusStage={() => setFocusStage(false)}
           isRecording={isRecording}

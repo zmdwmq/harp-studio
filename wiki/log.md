@@ -2,6 +2,22 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-10] feat & polish | M12：UI 全面优化（设计体系、三档界面缩放、布局重排与交互细节收尾，v0.63.0）
+- **批 1（设计体系、三档界面缩放与基础原语）**：
+  - 扩展 `tailwind.config.js` 与 `src/index.css` 引入 `hs-*` 语义颜色、`--hs-scale` 联动字号阶梯、圆角/阴影/动效令牌与 `.hs-modal-in` 动效，清理重复 `input[type='range']` 规则。
+  - 新增 `src/core/uiScale.ts` 并在 `useAppPreferences.ts` / `App.tsx` / `HeaderBar.tsx` 接入「标准 / 大字 / 超大」三档界面缩放（长辈模式自动 ≥ 大字）。
+  - 新建 `src/components/ui/`（`cn`/`Button`/`Card`/`Pill`/`Modal`/`Slider`）并迁移 `HeaderBar`、`AppFooterBar`、`ScrollingTipsTicker`、`PresetPanel`、`ShortcutsModal`、`PedalConfigModal`、`PracticeReportModal`；将全局设置弹层改为 `createPortal` + 视口边缘动态钳制，解决大字折行后弹层裁切问题。
+- **批 2（顶栏/底部练习区重排、大组件拆分与右栏令牌化）**：
+  - `HeaderBar.tsx` 拆分出 `header/HeaderHarpPopover.tsx` 与 `header/HeaderPrefsPopover.tsx`（并将软件耳返快捷行收敛至偏好弹层），`HeaderBar.tsx` 体积由 929 行降至 585 行。
+  - 重排 `StudioExtensionCard.tsx` 为分段练琴页签（`role="tablist"`）+ 收起/展开状态栏；从 `WaveformPanel.tsx`（994 → 677 行）抽出 `waveform/WaveformMixDrawer.tsx`。
+  - 全面迁移 `RecordingExportCard.tsx` 与 `TrackListPanel.tsx` 至 `hs-*` 令牌与基础原语。
+- **批 3（交互细节、空状态、语义 Toast 与弹窗收敛）**：
+  - 新增 `EmptyState` 组件并在 `TrackListPanel`、`ProjectHubModal`、`AccuracyTrackerModal` 与 `WaveformPanel` 空态启用；新增 `.hs-toast-in` 动画并在 `AppFooterBar` 实现 `success`/`warning`/`danger`/`info` 语义 Toast。
+  - 将 `CircleOfFifthsModal`、`AccuracyTrackerModal`、`VideoExportModal`、`ProjectHubModal`、`TechniqueCoachModal` 收敛至 `<Modal>` 统一入场动效与 `role="dialog"` 无障碍规范，并补充 `uiInteractions.test.tsx` Batch 3 回归测试。
+- **方案 A（`elderMode` 正交化拆分）**：
+  - 将原先耦合了功能裁剪、护眼配色与局部大字的 `elderMode` 拆解为三正交维度：`UiMode` 仅保留 `simple | advanced`，独立导出内置 `warm_paper`（暖纸护眼 `#f6f3eb`）主题，所有字号统一由 `--hs-scale`（`standard | large | xlarge`）驱动。
+  - 移除 `App`/`HeaderBar`/`HarmonicaVisualizer`/`WaveformPanel`/`RecordingExportCard`/`StudioExtensionCard`/`FollowAlongPanel`/`ProjectHubModal`/`TechniqueCoachModal` 等组件中的 `elderMode` / `isElder` 分支；并在模式菜单提供「长辈一键舒适」（一键设 `simple` + `warm_paper` + `large`）及启动自动迁移（`migrateLegacyElderPreference`）。
+
 ## [2026-12-10] refactor & polish | M11：体验打磨、全链路闭环、二次瘦身与 DOM 交互测试（v0.62.0）
 - **批 1（工作流闭环与长辈模式全链路）**：
   - `HeaderBar.tsx` + `App.tsx` 新增「全部 / 练琴 / 录音」3 态工作区视图聚焦胶囊（记忆上次状态，`elder` 模式自动简化保留主练+曲目库）。

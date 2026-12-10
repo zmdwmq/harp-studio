@@ -1,0 +1,361 @@
+import React from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Footprints,
+  Globe,
+  Headphones,
+  Keyboard,
+  Palette,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
+import type { AudioInputDevice, AudioOutputDevice } from '../../audio/AudioEngine';
+import type { InputChannelMode } from '../../audio/recorderWorklet';
+import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../../core/i18n';
+import type { PluginTheme } from '../../core/pluginSystem';
+import { UI_SCALE_OPTIONS, UiScaleTier } from '../../core/uiScale';
+import type { ThemePreference } from '../HeaderBar';
+import { Button } from '../ui';
+
+export interface PrefsPopoverPos {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+}
+
+export interface HeaderPrefsPopoverProps {
+  t: I18nDict;
+  menuRef: React.RefObject<HTMLDivElement>;
+  pos: PrefsPopoverPos | null;
+  isTauri: boolean;
+  uiScale: UiScaleTier;
+  onChangeUiScale?: (scale: UiScaleTier) => void;
+  devices: AudioInputDevice[];
+  selectedDeviceId: string;
+  onSelectDevice: (id: string) => void;
+  outputDevices: AudioOutputDevice[];
+  selectedOutputDeviceId: string;
+  onSelectOutputDevice?: (id: string) => void;
+  onTestAudioOutput?: () => void;
+  monitorEnabled: boolean;
+  onToggleMonitor: () => void;
+  audioBackend: 'webaudio' | 'wasapi';
+  onChangeAudioBackend?: (backend: 'webaudio' | 'wasapi') => void;
+  wasapiBufferFrames: number;
+  onChangeWasapiBufferFrames?: (frames: number) => void;
+  inputChannelMode: InputChannelMode;
+  onChangeInputChannelMode?: (mode: InputChannelMode) => void;
+  themePref: ThemePreference;
+  pluginThemes: PluginTheme[];
+  onChangeTheme: (theme: ThemePreference) => void;
+  locale: AppLocale;
+  onChangeLocale: (locale: AppLocale) => void;
+  midiDeviceCount: number;
+  onCloseMenu: () => void;
+  onOpenPedal: () => void;
+  reducedMotion: boolean;
+  onToggleReducedMotion?: () => void;
+  onOpenShortcuts?: () => void;
+}
+
+export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
+  t,
+  menuRef,
+  pos,
+  isTauri,
+  uiScale,
+  onChangeUiScale,
+  devices,
+  selectedDeviceId,
+  onSelectDevice,
+  outputDevices,
+  selectedOutputDeviceId,
+  onSelectOutputDevice,
+  onTestAudioOutput,
+  monitorEnabled,
+  onToggleMonitor,
+  audioBackend,
+  onChangeAudioBackend,
+  wasapiBufferFrames,
+  onChangeWasapiBufferFrames,
+  inputChannelMode,
+  onChangeInputChannelMode,
+  themePref,
+  pluginThemes,
+  onChangeTheme,
+  locale,
+  onChangeLocale,
+  midiDeviceCount,
+  onCloseMenu,
+  onOpenPedal,
+  reducedMotion,
+  onToggleReducedMotion,
+  onOpenShortcuts,
+}) => {
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      data-hs-prefs-popover="true"
+      style={
+        pos
+          ? {
+              top: pos.top,
+              left: pos.left,
+              width: pos.width,
+              maxHeight: pos.maxHeight,
+            }
+          : { top: 56, left: 12, width: 320, maxHeight: '75vh' }
+      }
+      className="hs-titlebar-no-drag hs-fade-in fixed z-50 overflow-y-auto rounded-hs-modal border border-hs-border bg-hs-panel p-4 shadow-hs-modal space-y-3 text-hs-sm"
+    >
+      <div className="text-hs-xs font-semibold uppercase tracking-wider text-hs-muted">
+        音频设备与系统偏好
+      </div>
+
+      <label className="block space-y-1">
+        <span className="text-hs-xs text-hs-muted">输入设备（麦克风 / 声卡）</span>
+        <select
+          value={selectedDeviceId}
+          onChange={(e) => onSelectDevice(e.target.value)}
+          className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-sm text-hs-text"
+        >
+          {devices.length === 0 ? (
+            <option value="">{t.defaultMic}</option>
+          ) : (
+            devices.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label}
+              </option>
+            ))
+          )}
+        </select>
+      </label>
+
+      <div className="space-y-1">
+        <span className="text-hs-xs text-hs-muted">输出设备（扬声器 / 耳机）</span>
+        <div className="flex items-center gap-1.5">
+          <select
+            value={selectedOutputDeviceId}
+            onChange={(e) => onSelectOutputDevice?.(e.target.value)}
+            disabled={outputDevices.length === 0}
+            className="flex-1 min-w-0 rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-sm text-hs-text disabled:opacity-50"
+          >
+            {outputDevices.length === 0 ? (
+              <option value="">系统默认输出</option>
+            ) : (
+              outputDevices.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label}
+                </option>
+              ))
+            )}
+          </select>
+          {onTestAudioOutput && (
+            <Button
+              type="button"
+              variant="accent-soft"
+              size="sm"
+              onClick={onTestAudioOutput}
+              leftIcon={<Volume2 className="h-3.5 w-3.5" />}
+              className="py-1.5"
+            >
+              试音
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={onToggleMonitor}
+        title={t.monitorTip}
+        className={`flex w-full items-center justify-between rounded-hs-control border px-3 py-1.5 text-hs-xs transition duration-hs-fast ${
+          monitorEnabled
+            ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+            : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400'
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Headphones className="h-3.5 w-3.5" />
+          <span>软件耳返（实时监听）</span>
+        </span>
+        <span className="font-semibold">{monitorEnabled ? '已开启' : '已关闭'}</span>
+      </button>
+
+      {isTauri && onChangeAudioBackend && (
+        <label className="block space-y-1">
+          <span className="text-hs-xs text-hs-muted">音频采集引擎 (Windows)</span>
+          <select
+            value={audioBackend}
+            onChange={(e) => onChangeAudioBackend(e.target.value as 'webaudio' | 'wasapi')}
+            className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-sm text-hs-text"
+          >
+            <option value="webaudio">WebAudio (默认实时效果链)</option>
+            <option value="wasapi">原生 WASAPI (cpal 低延迟采集)</option>
+          </select>
+        </label>
+      )}
+
+      {isTauri && audioBackend === 'wasapi' && onChangeWasapiBufferFrames && (
+        <label className="block space-y-1">
+          <span className="text-hs-xs text-hs-muted">WASAPI 缓冲帧数 (低延迟调节)</span>
+          <select
+            value={wasapiBufferFrames}
+            onChange={(e) => onChangeWasapiBufferFrames(Number(e.target.value))}
+            className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-sm text-hs-text"
+          >
+            <option value={0}>系统默认 (最稳)</option>
+            <option value={512}>512 samples (~10.7ms)</option>
+            <option value={256}>256 samples (~5.3ms)</option>
+            <option value={128}>128 samples (~2.7ms 超低延迟)</option>
+            <option value={64}>64 samples (~1.3ms 极速声卡)</option>
+          </select>
+        </label>
+      )}
+
+      {onChangeInputChannelMode && (
+        <label className="block space-y-1">
+          <span className="text-hs-xs text-hs-muted">声卡输入通道</span>
+          <select
+            value={inputChannelMode}
+            onChange={(e) => onChangeInputChannelMode(e.target.value as InputChannelMode)}
+            className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-sm text-hs-text"
+          >
+            <option value="ch1">通道 1 (左声道 / 单声道默认)</option>
+            <option value="ch2">通道 2 (右声道 / 双口声卡 Input 2)</option>
+            <option value="mix">立体声混合 (Ch1 + Ch2 平均)</option>
+          </select>
+        </label>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 pt-1">
+        <label className="block space-y-1">
+          <span className="inline-flex items-center gap-1 text-hs-xs text-hs-muted">
+            <Palette className="h-3 w-3" /> 界面主题
+          </span>
+          <select
+            value={themePref}
+            onChange={(e) => onChangeTheme(e.target.value as ThemePreference)}
+            className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1.5 text-hs-sm text-hs-text"
+          >
+            <option value="system">{t.themeSystem}</option>
+            <option value="dark">{t.themeDark}</option>
+            <option value="light">{t.themeLight}</option>
+            <option value="warm_paper">{t.themeWarmPaper}</option>
+            <option value="vintage">{t.themeVintage}</option>
+            {pluginThemes.map((pt) => (
+              <option key={pt.id} value={pt.id}>
+                {pt.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="inline-flex items-center gap-1 text-hs-xs text-hs-muted">
+            <Globe className="h-3 w-3" /> 语言
+          </span>
+          <select
+            value={locale}
+            onChange={(e) => onChangeLocale(e.target.value as AppLocale)}
+            className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1.5 text-hs-sm text-hs-text"
+          >
+            {LOCALE_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {onChangeUiScale && (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-hs-xs text-hs-muted">界面缩放</span>
+          </div>
+          <div
+            className="grid grid-cols-3 gap-1 rounded-hs-control border border-hs-border bg-hs-bg p-0.5"
+            role="group"
+            aria-label="界面缩放档位"
+          >
+            {UI_SCALE_OPTIONS.map((opt) => {
+              const active = uiScale === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeUiScale(opt.id)}
+                  title={`${opt.label} (${opt.percentLabel})`}
+                  className={`rounded-hs-control px-2 py-1 text-hs-xs font-medium transition duration-hs-fast ${
+                    active ? 'bg-sky-500/20 text-sky-300 shadow-sm' : 'text-hs-muted hover:text-hs-text'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          onCloseMenu();
+          onOpenPedal();
+        }}
+        className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-bg px-3 py-2 text-hs-sm text-hs-sub hover:border-sky-400 hover:text-sky-300 transition duration-hs-fast"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Footprints className="h-3.5 w-3.5 text-sky-400" />
+          MIDI / 蓝牙脚踏开关映射
+        </span>
+        <span className="text-hs-2xs text-hs-muted">
+          {midiDeviceCount > 0 ? `已连 ${midiDeviceCount} 台` : '配置'}
+        </span>
+      </button>
+
+      <div className="grid grid-cols-2 gap-2">
+        {onToggleReducedMotion && (
+          <button
+            type="button"
+            onClick={onToggleReducedMotion}
+            className={`flex items-center justify-between rounded-hs-control border px-2.5 py-1.5 text-hs-xs transition duration-hs-fast ${
+              reducedMotion
+                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1">
+              <Sparkles className="h-3 w-3" />
+              减弱动效
+            </span>
+            <span>{reducedMotion ? '开' : '关'}</span>
+          </button>
+        )}
+
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMenu();
+              onOpenShortcuts();
+            }}
+            className="flex items-center justify-between rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-xs text-hs-sub hover:border-sky-400 hover:text-sky-300 transition duration-hs-fast"
+          >
+            <span className="inline-flex items-center gap-1">
+              <Keyboard className="h-3 w-3 text-sky-400" />
+              快捷键
+            </span>
+            <kbd className="rounded bg-slate-800 px-1 font-mono text-hs-2xs text-hs-sub">?</kbd>
+          </button>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+};

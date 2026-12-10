@@ -1,10 +1,19 @@
 import React from 'react';
 import { AppLocale, I18nDict, TRANSLATIONS } from '../core/i18n';
 import { PluginTheme } from '../core/pluginSystem';
+import {
+  COMFORT_PRESET_SCALE,
+  loadUiScalePreference,
+  resolveEffectiveUiScale,
+  UI_SCALE_STORAGE_KEY,
+  UiScaleTier,
+} from '../core/uiScale';
 import { ThemePreference, UiMode } from '../components/HeaderBar';
 
-const THEME_STORAGE_KEY = 'harpstudio_theme_v1';
-const UI_MODE_STORAGE_KEY = 'harpstudio_ui_mode_v1';
+export { UI_SCALE_STORAGE_KEY };
+
+export const THEME_STORAGE_KEY = 'harpstudio_theme_v1';
+export const UI_MODE_STORAGE_KEY = 'harpstudio_ui_mode_v1';
 const LOCALE_STORAGE_KEY = 'harpstudio_locale_v1';
 const ONBOARDED_STORAGE_KEY = 'harpstudio_onboarded_v1';
 const REDUCED_MOTION_STORAGE_KEY = 'harpstudio_reduced_motion_v1';
@@ -43,11 +52,30 @@ export function loadLocalePreference(): AppLocale {
   return 'zh';
 }
 
+export function migrateLegacyElderPreference(storage: Pick<Storage, 'getItem' | 'setItem'>): boolean {
+  try {
+    if (storage.getItem(UI_MODE_STORAGE_KEY) !== 'elder') return false;
+    storage.setItem(UI_MODE_STORAGE_KEY, 'simple');
+    storage.setItem(THEME_STORAGE_KEY, 'warm_paper');
+    const existingScale = storage.getItem(UI_SCALE_STORAGE_KEY);
+    if (!existingScale || existingScale === 'standard') {
+      storage.setItem(UI_SCALE_STORAGE_KEY, COMFORT_PRESET_SCALE);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function useAppPreferences(pluginThemes: PluginTheme[]): {
   uiMode: UiMode;
   setUiMode: React.Dispatch<React.SetStateAction<UiMode>>;
+  uiScale: UiScaleTier;
+  setUiScale: React.Dispatch<React.SetStateAction<UiScaleTier>>;
+  effectiveUiScale: UiScaleTier;
   themePref: ThemePreference;
   setThemePref: React.Dispatch<React.SetStateAction<ThemePreference>>;
+  applyComfortPreset: () => void;
   locale: AppLocale;
   setLocale: React.Dispatch<React.SetStateAction<AppLocale>>;
   t: I18nDict;
@@ -62,10 +90,19 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   splitRatio: number;
   setSplitRatio: React.Dispatch<React.SetStateAction<number>>;
 } {
+  React.useState(() => {
+    try {
+      migrateLegacyElderPreference(localStorage);
+    } catch {
+      // ignore
+    }
+    return true;
+  });
+
   const [uiMode, setUiMode] = React.useState<UiMode>(() => {
     try {
       const saved = localStorage.getItem(UI_MODE_STORAGE_KEY);
-      if (saved === 'advanced' || saved === 'elder') return saved;
+      if (saved === 'advanced') return 'advanced';
       return 'simple';
     } catch {
       return 'simple';
@@ -73,6 +110,8 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   });
 
   const [themePref, setThemePref] = React.useState<ThemePreference>(() => loadThemePreference());
+  const [uiScale, setUiScale] = React.useState<UiScaleTier>(() => loadUiScalePreference());
+  const effectiveUiScale = resolveEffectiveUiScale(uiScale);
   const [locale, setLocale] = React.useState<AppLocale>(() => loadLocalePreference());
   const [showOnboarding, setShowOnboarding] = React.useState(() => {
     try {
@@ -163,15 +202,25 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   }, [uiMode]);
 
   React.useEffect(() => {
+    try {
+      localStorage.setItem(UI_SCALE_STORAGE_KEY, uiScale);
+    } catch {
+      // ignore
+    }
+    document.documentElement.setAttribute('data-scale', effectiveUiScale);
+  }, [uiScale, effectiveUiScale]);
+
+  React.useEffect(() => {
     const isBuiltinTheme =
       themePref === 'system' ||
       themePref === 'dark' ||
       themePref === 'light' ||
+      themePref === 'warm_paper' ||
       themePref === 'vintage';
     if (!isBuiltinTheme && !pluginThemes.some((pt) => pt.id === themePref)) {
       setThemePref('system');
     }
-  }, [themePref, pluginThemes, uiMode]);
+  }, [themePref, pluginThemes]);
 
   React.useEffect(() => {
     try {
@@ -180,11 +229,6 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
       // ignore
     }
     const root = document.documentElement;
-    if (uiMode === 'elder') {
-      for (const k of THEME_CSS_VARS) root.style.removeProperty(k);
-      root.setAttribute('data-theme', 'light');
-      return;
-    }
     const matchedPluginTheme = pluginThemes.find((pt) => pt.id === themePref);
     if (matchedPluginTheme) {
       root.setAttribute('data-theme', 'plugin');
@@ -208,7 +252,10 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
           ? mq.matches
             ? 'dark'
             : 'light'
-          : themePref === 'light' || themePref === 'vintage' || themePref === 'dark'
+          : themePref === 'light' ||
+              themePref === 'warm_paper' ||
+              themePref === 'vintage' ||
+              themePref === 'dark'
             ? themePref
             : 'dark';
       root.setAttribute('data-theme', resolved);
@@ -218,13 +265,23 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
       mq.addEventListener('change', applyTheme);
       return () => mq.removeEventListener('change', applyTheme);
     }
-  }, [themePref, pluginThemes, uiMode]);
+  }, [themePref, pluginThemes]);
+
+  const applyComfortPreset = React.useCallback(() => {
+    setUiMode('simple');
+    setThemePref('warm_paper');
+    setUiScale(COMFORT_PRESET_SCALE);
+  }, []);
 
   return {
     uiMode,
     setUiMode,
+    uiScale,
+    setUiScale,
+    effectiveUiScale,
     themePref,
     setThemePref,
+    applyComfortPreset,
     locale,
     setLocale,
     t: TRANSLATIONS[locale],
