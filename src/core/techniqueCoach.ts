@@ -81,13 +81,27 @@ export interface ArticulationMetrics {
 
 export interface TechniqueSpot {
   id: string;
-  category: 'vibrato' | 'bend' | 'articulation';
+  category: 'vibrato' | 'bend' | 'articulation' | 'slide';
   severity: 'good' | 'warn' | 'issue';
   title: string;
   detail: string;
   startSec: number;
   endSec: number;
   holeLabel?: string;
+}
+
+export interface ChromaticTechniqueMetrics {
+  slideCleanlinessScore: number;
+  slideTransitionCount: number;
+  avgSlideGlitchMs: number | null;
+  avgSlideSlipCents: number | null;
+  repeatHoleBreathScore: number;
+  repeatHoleTransitionCount: number;
+  avgBreathGapMs: number | null;
+  octaveAccuracyScore: number;
+  octaveLeapCount: number;
+  avgOctaveErrorCents: number | null;
+  vibratoScore: number;
 }
 
 export interface TechniqueCoachOptions {
@@ -112,6 +126,7 @@ export interface TechniqueCoachReport {
   articulation: ArticulationMetrics;
   highlights: TechniqueSpot[];
   weakHoleStats: HoleDiagnosticStat[];
+  chromatic?: ChromaticTechniqueMetrics;
   summary: string;
 }
 
@@ -823,8 +838,210 @@ function analyzeArticulation(
   };
 }
 
+interface ChromaticNoteSegment {
+  startIdx: number;
+  endIdx: number;
+  startSec: number;
+  endSec: number;
+  hole: number;
+  holeLabel: string;
+  action: BreathAction;
+  noteName: string;
+  targetMidi: number;
+  avgAbsCents: number;
+  avgSignedCents: number;
+  slideGlitchMs: number;
+  slideSlipCents: number;
+}
+
+function buildChromaticNoteSegments(frames: FineFrame[], hopSec: number): ChromaticNoteSegment[] {
+  const segs: ChromaticNoteSegment[] = [];
+  let i = 0;
+  while (i < frames.length) {
+    const m = frames[i].match;
+    if (!m) {
+      i++;
+      continue;
+    }
+    const anchorMidi = m.targetMidi;
+    const anchorHole = m.hole;
+    const anchorAction = m.action;
+    let endIdx = i;
+    let gap = 0;
+    for (let j = i + 1; j < frames.length; j++) {
+      const jm = frames[j].match;
+      if (jm && jm.targetMidi === anchorMidi && jm.hole === anchorHole && jm.action === anchorAction) {
+        endIdx = j;
+        gap = 0;
+      } else if (!jm && gap < 2) {
+        gap++;
+      } else {
+        break;
+      }
+    }
+    if (endIdx - i + 1 >= 3) {
+      const durFrames = endIdx - i + 1;
+      const entryFrames = Math.min(durFrames, Math.max(2, Math.round(0.06 / Math.max(0.004, hopSec))));
+      let absSum = 0;
+      let signedSum = 0;
+      let cnt = 0;
+      let glitchFrames = 0;
+      let slipSum = 0;
+      let slipCnt = 0;
+      for (let k = i; k <= endIdx; k++) {
+        const km = frames[k].match;
+        if (!km) continue;
+        absSum += Math.abs(km.centsOffset);
+        signedSum += km.centsOffset;
+        cnt++;
+        if (k < i + entryFrames) {
+          const entryAbs = Math.abs(km.centsOffset);
+          slipSum += entryAbs;
+          slipCnt++;
+          if (entryAbs > 24) glitchFrames++;
+        }
+      }
+      if (cnt > 0) {
+        segs.push({
+          startIdx: i,
+          endIdx,
+          startSec: Number(frames[i].tSec.toFixed(2)),
+          endSec: Number(frames[endIdx].tSec.toFixed(2)),
+          hole: anchorHole,
+          holeLabel: m.holeLabel,
+          action: anchorAction,
+          noteName: m.noteName,
+          targetMidi: anchorMidi,
+          avgAbsCents: Number((absSum / cnt).toFixed(1)),
+          avgSignedCents: Number((signedSum / cnt).toFixed(1)),
+          slideGlitchMs: Math.round(glitchFrames * hopSec * 1000),
+          slideSlipCents: slipCnt > 0 ? Number((slipSum / slipCnt).toFixed(1)) : 0,
+        });
+      }
+    }
+    i = endIdx + 1;
+  }
+  return segs;
+}
+
+function analyzeChromaticMetrics(
+  frames: FineFrame[],
+  hopSec: number,
+  vibratoScore: number,
+  highlights: TechniqueSpot[],
+  weakHoleMap: Map<string, HoleDiagnosticStat>,
+): ChromaticTechniqueMetrics {
+  const segs = buildChromaticNoteSegments(frames, hopSec);
+
+  // 1. 推杆干净度：滑音偏移与起音毛刺时长
+  const slideSegs = segs.filter(
+    (s) => s.action === 'slide_blow' || s.action === 'slide_draw',
+  );
+  let avgSlideGlitchMs: number | null = null;
+  let avgSlideSlipCents: number | null = null;
+  let slideCleanlinessScore = 80;
+  if (slideSegs.length > 0) {
+    avgSlideGlitchMs = Math.round(
+      slideSegs.reduce((acc, s) => acc + s.slideGlitchMs, 0) / slideSegs.length,
+    );
+    avgSlideSlipCents = Number(
+      (slideSegs.reduce((acc, s) => acc + s.slideSlipCents, 0) / slideSegs.length).toFixed(1),
+    );
+    slideCleanlinessScore = Math.round(
+      clamp(100 - avgSlideGlitchMs * 0.45 - Math.max(0, avgSlideSlipCents - 8) * 1.1, 30, 99),
+    );
+
+    for (const s of slideSegs) {
+      if (s.slideSlipCents > 18 || s.slideGlitchMs > 30 || s.avgAbsCents > 16) {
+        const key = `${s.holeLabel}_${s.action}`;
+        const prev = weakHoleMap.get(key);
+        if (!prev || s.avgAbsCents > prev.avgAbsCents) {
+          weakHoleMap.set(key, {
+            key,
+            label: `${s.holeLabel} 孔推杆${s.action === 'slide_draw' ? '吸' : '吹'} (${s.noteName})`,
+            frames: Math.max(8, s.endIdx - s.startIdx + 1),
+            avgCents: s.avgSignedCents,
+            avgAbsCents: s.avgAbsCents,
+            inTunePct: clamp(Math.round(100 - s.avgAbsCents * 2.2), 20, 95),
+          });
+        }
+        highlights.push({
+          id: `spot-slide-${highlights.length + 1}`,
+          category: 'slide',
+          severity: s.slideSlipCents > 28 || s.slideGlitchMs > 45 ? 'issue' : 'warn',
+          title: `${s.holeLabel} 孔推杆起音滑移 (${s.slideSlipCents}c / ${s.slideGlitchMs}ms)`,
+          detail: `建议先按到位再送气，避免半音推键过渡期漏气或音高漂移（${s.noteName}）`,
+          startSec: s.startSec,
+          endSec: s.endSec,
+          holeLabel: s.holeLabel,
+        });
+      }
+    }
+  }
+
+  // 2. 3/7 孔及同音 C 重复音换气平顺度
+  const breathGapsMs: number[] = [];
+  const isBreathChange = (a: BreathAction, b: BreathAction) => {
+    const aDraw = a === 'draw' || a === 'slide_draw';
+    const bDraw = b === 'draw' || b === 'slide_draw';
+    return aDraw !== bDraw;
+  };
+  for (let idx = 1; idx < segs.length; idx++) {
+    const prev = segs[idx - 1];
+    const curr = segs[idx];
+    const involvesKeyHole =
+      [3, 4, 5, 7, 8, 9].includes(prev.hole) ||
+      [3, 4, 5, 7, 8, 9].includes(curr.hole) ||
+      (prev.targetMidi % 12 === 0 && curr.targetMidi % 12 === 0);
+    if (involvesKeyHole && isBreathChange(prev.action, curr.action)) {
+      const gapMs = Math.max(0, Math.round((curr.startSec - prev.endSec) * 1000));
+      if (gapMs <= 500) breathGapsMs.push(gapMs);
+    }
+  }
+  const avgBreathGapMs =
+    breathGapsMs.length > 0
+      ? Math.round(breathGapsMs.reduce((a, b) => a + b, 0) / breathGapsMs.length)
+      : null;
+  const repeatHoleBreathScore =
+    avgBreathGapMs !== null
+      ? Math.round(clamp(100 - Math.max(0, avgBreathGapMs - 55) * 0.35, 38, 99))
+      : 82;
+
+  // 3. 八度大跳准确度
+  const octaveErrors: number[] = [];
+  for (let idx = 1; idx < segs.length; idx++) {
+    const prev = segs[idx - 1];
+    const curr = segs[idx];
+    if (Math.abs(curr.targetMidi - prev.targetMidi) >= 10) {
+      octaveErrors.push(curr.avgAbsCents);
+    }
+  }
+  const avgOctaveErrorCents =
+    octaveErrors.length > 0
+      ? Number((octaveErrors.reduce((a, b) => a + b, 0) / octaveErrors.length).toFixed(1))
+      : null;
+  const octaveAccuracyScore =
+    avgOctaveErrorCents !== null
+      ? Math.round(clamp(100 - Math.max(0, avgOctaveErrorCents - 6) * 2.1, 35, 99))
+      : 82;
+
+  return {
+    slideCleanlinessScore,
+    slideTransitionCount: slideSegs.length,
+    avgSlideGlitchMs,
+    avgSlideSlipCents,
+    repeatHoleBreathScore,
+    repeatHoleTransitionCount: breathGapsMs.length,
+    avgBreathGapMs,
+    octaveAccuracyScore,
+    octaveLeapCount: octaveErrors.length,
+    avgOctaveErrorCents,
+    vibratoScore,
+  };
+}
+
 /**
- * 基于离线 PCM 录音轨深度分析口琴三大核心技巧：
+ * 基于离线 PCM 录音轨深度分析口琴三大（及半音阶四大）核心技巧：
  * 1) 颤音（速率、幅度与周期规整度）
  * 2) 压音（锁定耗时、过冲幅度与保持稳定度）
  * 3) 吐音与起音清晰度（起音时间、音头分离度与漏气占比）
@@ -885,6 +1102,10 @@ export function analyzeHarmonicaTechnique(
 
   const highlights: TechniqueSpot[] = [];
   const weakHoleMap = new Map<string, HoleDiagnosticStat>();
+  const isChromatic = options.harmonicaType.startsWith('chromatic');
+  const chromatic = isChromatic
+    ? analyzeChromaticMetrics(frames, hopSec, vibrato.score, highlights, weakHoleMap)
+    : undefined;
 
   // 压音诊断卡片与薄弱孔归档
   for (const b of bend.instances) {
@@ -980,7 +1201,14 @@ export function analyzeHarmonicaTechnique(
   if (articulation.noteCount > 0) {
     const hasBend = bend.detectedCount > 0;
     const hasVib = vibrato.detectedCount > 0;
-    if (hasBend && hasVib) {
+    if (chromatic) {
+      overallScore = Math.round(
+        0.3 * chromatic.slideCleanlinessScore +
+          0.25 * chromatic.repeatHoleBreathScore +
+          0.25 * chromatic.octaveAccuracyScore +
+          0.2 * (hasVib ? vibrato.score : articulation.score),
+      );
+    } else if (hasBend && hasVib) {
       overallScore = Math.round(0.35 * bend.score + 0.30 * vibrato.score + 0.35 * articulation.score);
     } else if (hasBend) {
       overallScore = Math.round(0.50 * bend.score + 0.50 * articulation.score);
@@ -995,6 +1223,11 @@ export function analyzeHarmonicaTechnique(
     overallScore >= 88 ? 'S' : overallScore >= 75 ? 'A' : overallScore >= 60 ? 'B' : 'C';
 
   const summaryParts: string[] = [`识别 ${articulation.noteCount} 个音符`];
+  if (chromatic) {
+    summaryParts.push(
+      `推杆 ${chromatic.slideCleanlinessScore}分 · 换气 ${chromatic.repeatHoleBreathScore}分 · 八度 ${chromatic.octaveAccuracyScore}分`,
+    );
+  }
   if (vibrato.detectedCount > 0) {
     summaryParts.push(`颤音 ${vibrato.avgRateHz}Hz / ±${vibrato.avgDepthCents}c`);
   }
@@ -1015,6 +1248,7 @@ export function analyzeHarmonicaTechnique(
     articulation,
     highlights: topHighlights,
     weakHoleStats: Array.from(weakHoleMap.values()),
+    chromatic,
     summary: summaryParts.join(' · '),
   };
 }

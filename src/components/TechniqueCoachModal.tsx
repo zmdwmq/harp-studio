@@ -384,6 +384,72 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
         </Card>
       </div>
 
+      {/* 半音阶专属四维评分卡（推杆 / 3·7孔换气 / 八度 / 颤音） */}
+      {report.chromatic && (
+        <div className="space-y-2">
+          <div className="text-hs-xs font-semibold text-teal-300">
+            半音阶专项评分（推杆干净度 / 3·7孔同音换气 / 八度准度 / 颤音）
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <Card variant="inset" padding="sm" className="p-3 space-y-1">
+              <div className="flex items-center justify-between text-hs-xs">
+                <span className="font-semibold text-teal-300">⇥ 推杆干净度</span>
+                <span className="font-mono font-bold text-hs-text">
+                  {report.chromatic.slideCleanlinessScore} 分
+                </span>
+              </div>
+              <div className="text-hs-2xs text-hs-muted">
+                推杆音 {report.chromatic.slideTransitionCount} 处 · 滑移{' '}
+                {report.chromatic.avgSlideSlipCents !== null
+                  ? `${report.chromatic.avgSlideSlipCents}c / ${report.chromatic.avgSlideGlitchMs}ms`
+                  : '—'}
+              </div>
+            </Card>
+            <Card variant="inset" padding="sm" className="p-3 space-y-1">
+              <div className="flex items-center justify-between text-hs-xs">
+                <span className="font-semibold text-sky-300">3·7 孔换气平顺</span>
+                <span className="font-mono font-bold text-hs-text">
+                  {report.chromatic.repeatHoleBreathScore} 分
+                </span>
+              </div>
+              <div className="text-hs-2xs text-hs-muted">
+                反转 {report.chromatic.repeatHoleTransitionCount} 次 · 换气间隙{' '}
+                {report.chromatic.avgBreathGapMs !== null
+                  ? `${report.chromatic.avgBreathGapMs} ms`
+                  : '—'}
+              </div>
+            </Card>
+            <Card variant="inset" padding="sm" className="p-3 space-y-1">
+              <div className="flex items-center justify-between text-hs-xs">
+                <span className="font-semibold text-emerald-300">八度跨度准度</span>
+                <span className="font-mono font-bold text-hs-text">
+                  {report.chromatic.octaveAccuracyScore} 分
+                </span>
+              </div>
+              <div className="text-hs-2xs text-hs-muted">
+                大跳 {report.chromatic.octaveLeapCount} 次 · 落点偏差{' '}
+                {report.chromatic.avgOctaveErrorCents !== null
+                  ? `±${report.chromatic.avgOctaveErrorCents}c`
+                  : '—'}
+              </div>
+            </Card>
+            <Card variant="inset" padding="sm" className="p-3 space-y-1">
+              <div className="flex items-center justify-between text-hs-xs">
+                <span className="font-semibold text-amber-300">半音阶颤音</span>
+                <span className="font-mono font-bold text-hs-text">
+                  {report.chromatic.vibratoScore} 分
+                </span>
+              </div>
+              <div className="text-hs-2xs text-hs-muted">
+                {report.vibrato.avgRateHz !== null
+                  ? `${report.vibrato.avgRateHz} Hz · ±${report.vibrato.avgDepthCents}c`
+                  : '未检出明显长音颤音'}
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+
       {/* 压音落点曲线 */}
       {hasBend && (
         <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">

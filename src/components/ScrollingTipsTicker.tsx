@@ -27,6 +27,8 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '调音台支持真实声学卷积 IR（含自定义 .wav IR 导入）与伴奏「口琴中频让位」，搭配 B 站/抖音/网易云响度预设一键出片！',
     '「复盘简谱轨」支持导入音频离线自动转简谱并「入库曲目中心」，多轨机架点「技巧点评」可追踪颤音/压音/吐音进步曲线！',
     '在「曲目中心」可星标收藏常练曲目、导出目录清单备份，或一键打包轻量/完整 .harppack 分享给琴友直接跟吹！',
+    '没有伴奏音频也能练！打开「即兴伴奏」即可按调实时合成 6 种风格伴奏，孔位舞台还会实时标注和弦内音并给即兴打分！',
+    '半音阶「30天课程/曲库」现已内置 30 天专属路径与 18 首带推杆标记曲目，还支持推杆干净度与 3/7 孔换气四维技巧点评！',
   ],
   en: [
     'Using a hardware-monitoring interface (e.g. AG06mk2)? Keep Software Monitor OFF to avoid echo.',
@@ -52,6 +54,8 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     'Tone offers Acoustic Convolution IR reverb (with custom .wav IR import), Harmonica Mid-Pocket ducking, and platform loudness presets (-14/-16/-12 LUFS)!',
     'Transcribe solo audio files offline into Jianpu & archive straight to Song Hub, or click "Coach" on any track to score Vibrato, Bend & Tonguing!',
     'Star favorites, sort by technique score, and share light or full .harppack bundles from Song & Project Hub so friends can jam along right away!',
+    'No backing file needed: open "Jam Backing" to synthesize 6 live grooves with real-time chord/scale hole guidance, or render it straight to a recording stem!',
+    'Chromatic players now get a 30-day curriculum, 18 graded songs with slide markers, 32 categorized licks, 12 templates & Slide/Breath/Octave coaching!',
   ],
   ja: [
     'AG06mk2 などハードウェアモニター付き機器を使う場合、「モニター：OFF」にするとエコーを防げます。',
@@ -77,6 +81,8 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '実録音畳み込みIRリバーブ（.wav IR読込可）＋ハーモニカ帯域ダッキング＋動画プラットフォーム別音量プリセットでプロ並みの仕上がりに！',
     '音声ファイルからオフラインで数字譜を採譜しそのまま曲ハブへ登録、トラック欄の「テクニック診断」でビブラート/ベンドの成長も比較できます！',
     '曲ハブでお気に入り登録やカタログバックアップ、軽量/フル .harppack パッケージの書き出し＆共有ができます！',
+    '伴奏音源がなくても練習OK！「即興伴奏」で6スタイルをリアルタイム合成し、ステージ上のコードトーン指引や即興採点、録音底トラック書き出しが使えます！',
+    'クロマチック向けに専用30日コース、18曲の段階別レパートリー（⇥スライド記号付）、32フレーズ、スライド/息継ぎ/オクターブ診断を新搭載！',
   ],
 };
 

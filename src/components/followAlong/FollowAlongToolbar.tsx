@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Drum,
   Maximize2,
   Minimize2,
   Play,
@@ -28,6 +29,7 @@ export interface FollowAlongToolbarProps {
   notationMode: 'fixed' | 'movable';
   showPracticeSettings: boolean;
   showCurriculum?: boolean;
+  jamPracticeRunning?: boolean;
   fileInputRef: React.RefObject<HTMLInputElement>;
   onToggleCollapsed: () => void;
   onSelectSongOrCustom: (value: string) => void;
@@ -38,6 +40,7 @@ export interface FollowAlongToolbarProps {
   onChangeNotationMode: (mode: 'fixed' | 'movable') => void;
   onOpenImageImport: () => void;
   onToggleCurriculum?: () => void;
+  onToggleJamPractice?: () => void;
   onTogglePracticeSettings: () => void;
   onTogglePractice: () => void;
   onToggleTheaterMode: () => void;
@@ -58,6 +61,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   notationMode,
   showPracticeSettings,
   showCurriculum = false,
+  jamPracticeRunning = false,
   fileInputRef,
   onToggleCollapsed,
   onSelectSongOrCustom,
@@ -68,6 +72,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   onChangeNotationMode,
   onOpenImageImport,
   onToggleCurriculum,
+  onToggleJamPractice,
   onTogglePracticeSettings,
   onTogglePractice,
   onToggleTheaterMode,
@@ -198,14 +203,30 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             type="button"
             disabled={isPracticing || isCountingIn}
             onClick={onToggleCurriculum}
-            title="打开 30 天分级练琴路径（入门/进阶/压音）"
+            title="打开 30 天分级练琴路径（十孔 / 半音阶 / 半音阶分级曲库）"
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 disabled:opacity-50 ${
               showCurriculum
                 ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
                 : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-emerald-400/60 hover:text-emerald-300'
             }`}
           >
-            <span>30天课程</span>
+            <span>30天课程/曲库</span>
+          </button>
+        )}
+
+        {onToggleJamPractice && (
+          <button
+            type="button"
+            onClick={onToggleJamPractice}
+            title="一键开关当前课程或曲目的实时合成伴奏"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 ${
+              jamPracticeRunning
+                ? 'border-amber-400/60 bg-amber-500/20 text-amber-300'
+                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400 hover:text-sky-300'
+            }`}
+          >
+            <Drum className="h-3 w-3" />
+            <span>{jamPracticeRunning ? '停伴奏' : '伴奏开'}</span>
           </button>
         )}
 

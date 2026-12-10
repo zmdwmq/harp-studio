@@ -20,6 +20,12 @@ import {
 } from '../core/harmonicaMap';
 
 import { I18nDict } from '../core/i18n';
+import {
+  ImprovOverlayContext,
+  ImprovToneTier,
+  getHoleImprovGuidance,
+} from '../core/improvCoach';
+import { chordSymbol } from '../core/jamStyles';
 import { DetectedKeyResult, detectKeyFromChroma } from '../core/keyDetector';
 import { recordDetectedKeyUsage } from '../core/practiceSummary';
 import type { UiMode } from './HeaderBar';
@@ -44,6 +50,25 @@ interface HarmonicaVisualizerProps {
   getAnalyser?: () => AnalyserNode | null;
   a4Hz: number;
   onChangeA4Hz: (hz: number) => void;
+  improvOverlay?: ImprovOverlayContext | null;
+}
+
+function improvToneButtonClass(tier: ImprovToneTier, fallbackClass: string): string {
+  if (tier === 'chord') {
+    return 'rounded bg-emerald-500/25 px-1 py-0.5 font-bold ring-1 ring-emerald-400 text-emerald-200';
+  }
+  if (tier === 'scale') {
+    return 'rounded bg-sky-500/15 px-1 py-0.5 ring-1 ring-sky-400/50 text-sky-300';
+  }
+  if (tier === 'avoid') {
+    return `${fallbackClass} opacity-35`;
+  }
+  return fallbackClass;
+}
+
+function normalizeRootCheck(midi: number, rootPc: number | undefined): boolean {
+  if (midi < 0 || rootPc === undefined) return false;
+  return ((midi % 12) + 12) % 12 === ((rootPc % 12) + 12) % 12;
 }
 
 export interface HoleHighlightStyle {
@@ -215,6 +240,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   getAnalyser,
   a4Hz,
   onChangeA4Hz,
+  improvOverlay = null,
 }) => {
   const [stageMode, setStageMode] = React.useState<'practice' | 'tuner'>('practice');
   const [notationMode, setNotationMode] = React.useState<'note' | 'jianpu'>('jianpu');
@@ -457,11 +483,29 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   <i className="h-2 w-2 rounded-full bg-purple-400" /> {t.bend}
                 </span>
               )}
-              {(type === 'chromatic12' || type === 'chromatic14' || type === 'chromatic16') && (
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <i className="h-2 w-2 rounded-full bg-teal-400" /> {t.slide}
-                </span>
-              )}
+              {(type === 'chromatic12' || type === 'chromatic14' || type === 'chromatic16') && (() => {
+                const slideActive =
+                  targetCue?.action === 'slide_blow' ||
+                  targetCue?.action === 'slide_draw' ||
+                  match?.action === 'slide_blow' ||
+                  match?.action === 'slide_draw';
+                return (
+                  <>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <i className="h-2 w-2 rounded-full bg-teal-400" /> {t.slide}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                        slideActive
+                          ? 'border-teal-400 bg-teal-500/20 text-teal-300'
+                          : 'border-hs-border bg-hs-bg text-hs-muted'
+                      }`}
+                    >
+                      {slideActive ? '⇥ 推杆按下' : '推杆松开'}
+                    </span>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
@@ -569,6 +613,29 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
             </div>
           </div>
 
+          {improvOverlay && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-hs-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-emerald-300">即兴教练指引</span>
+                <span className="rounded bg-hs-bg px-1.5 py-0.5 font-mono font-bold text-sky-300">
+                  和弦 {chordSymbol(improvOverlay.chord)}
+                </span>
+                <span className="text-hs-sub">{improvOverlay.scaleLabel}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-hs-2xs text-hs-muted">
+                <span className="inline-flex items-center gap-1 text-emerald-300">
+                  <i className="h-2 w-2 rounded-full bg-emerald-400" /> 和弦内音
+                </span>
+                <span className="inline-flex items-center gap-1 text-sky-300">
+                  <i className="h-2 w-2 rounded-full bg-sky-400" /> 音阶音
+                </span>
+                <span className="inline-flex items-center gap-1 opacity-60">
+                  <i className="h-2 w-2 rounded-full bg-slate-500" /> 避免音
+                </span>
+              </div>
+            </div>
+          )}
+
           <div
             className={
               useHorizontalStrip
@@ -590,7 +657,12 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
               const activeAction = activeHole ? match?.action : null;
               const isTargetHole = targetCue?.hole === h.hole;
               const scaleInfo =
-                scaleMode !== 'off' ? getHoleScaleMatches(h, songKeyIndex, scaleMode) : null;
+                !improvOverlay && scaleMode !== 'off'
+                  ? getHoleScaleMatches(h, songKeyIndex, scaleMode)
+                  : null;
+              const improvInfo = improvOverlay
+                ? getHoleImprovGuidance(h, improvOverlay)
+                : null;
 
               const isDrawAction =
                 activeAction === 'draw' ||
@@ -619,8 +691,24 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   }`}
                 >
                   {isTargetHole && !highlightStyle && (
-                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-emerald-500 px-1.5 py-0.5 text-[8px] font-bold leading-none text-slate-950 shadow">
-                      {targetCue?.action === 'draw' ? '目标↓吸' : targetCue?.action === 'draw_bend' ? '目标⤵压' : '目标↑吹'}
+                    <span
+                      className={`absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[8px] font-bold leading-none shadow ${
+                        targetCue?.action === 'slide_blow' || targetCue?.action === 'slide_draw'
+                          ? 'bg-teal-400 text-slate-950'
+                          : 'bg-emerald-500 text-slate-950'
+                      }`}
+                    >
+                      {targetCue?.action === 'draw'
+                        ? '目标↓吸'
+                        : targetCue?.action === 'draw_bend'
+                          ? '目标⤵压'
+                          : targetCue?.action === 'blow_bend'
+                            ? '目标⤴超吹'
+                            : targetCue?.action === 'slide_blow'
+                              ? '目标⇥推吹'
+                              : targetCue?.action === 'slide_draw'
+                                ? '目标⇥推吸'
+                                : '目标↑吹'}
                     </span>
                   )}
                   {highlightStyle && (
@@ -642,13 +730,17 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       } ${isSmall ? 'text-[11px]' : 'text-[14px]'} ${
                         activeAction === 'blow' || activeAction === 'blow_bend' || activeAction === 'overblow'
                           ? 'rounded bg-sky-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
-                          : scaleInfo?.blowInScale
-                            ? 'rounded bg-sky-500/15 px-1 py-0.5 ring-1 ring-sky-400/50 text-sky-300/90'
-                            : 'px-1 py-0.5 text-sky-300/90'
+                          : improvInfo
+                            ? improvToneButtonClass(improvInfo.blow, 'px-1 py-0.5 text-sky-300/90')
+                            : scaleInfo?.blowInScale
+                              ? 'rounded bg-sky-500/15 px-1 py-0.5 ring-1 ring-sky-400/50 text-sky-300/90'
+                              : 'px-1 py-0.5 text-sky-300/90'
                       }`}
                     >
-                      {scaleInfo?.blowIsRoot && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="主音 (Root)" />
+                      {(scaleInfo?.blowIsRoot ||
+                        (improvInfo &&
+                          normalizeRootCheck(h.blowMidi, improvOverlay?.chord.rootPc))) && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="主音/根音" />
                       )}
                       {h.blowMidi >= 0 ? (
                         <NoteOrJianpu
@@ -672,7 +764,9 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                         } ${
                           activeAction === 'slide_blow'
                             ? 'rounded bg-teal-500/30 px-1 py-0.5 font-bold text-teal-200'
-                            : 'px-1 py-0.5 text-teal-400/75'
+                            : improvInfo?.slideBlow
+                              ? improvToneButtonClass(improvInfo.slideBlow, 'px-1 py-0.5 text-teal-400/75')
+                              : 'px-1 py-0.5 text-teal-400/75'
                         }`}
                       >
                         <NoteOrJianpu
@@ -699,10 +793,18 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                     >
                       {h.holeLabel}
                     </span>
-                    {scaleInfo?.bendInScale && (
+                    {(scaleInfo?.bendInScale ||
+                      improvInfo?.bendTier === 'chord' ||
+                      improvInfo?.bendTier === 'scale') && (
                       <span
-                        title="此孔压音包含音阶音"
-                        className="absolute -right-2 -bottom-1 rounded bg-purple-500/80 px-0.5 text-[8px] font-bold leading-tight text-white"
+                        title={
+                          improvInfo?.bendTier === 'chord'
+                            ? '此孔压音包含和弦内音'
+                            : '此孔压音包含音阶音'
+                        }
+                        className={`absolute -right-2 -bottom-1 rounded px-0.5 text-[8px] font-bold leading-tight text-white ${
+                          improvInfo?.bendTier === 'chord' ? 'bg-emerald-500/85' : 'bg-purple-500/80'
+                        }`}
                       >
                         压
                       </span>
@@ -721,13 +823,17 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       } ${isSmall ? 'text-[11px]' : 'text-[14px]'} ${
                         activeAction === 'draw' || activeAction === 'draw_bend' || activeAction === 'overdraw'
                           ? 'rounded bg-orange-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
-                          : scaleInfo?.drawInScale
-                            ? 'rounded bg-orange-500/15 px-1 py-0.5 ring-1 ring-orange-400/50 text-orange-300/90'
-                            : 'px-1 py-0.5 text-orange-300/90'
+                          : improvInfo
+                            ? improvToneButtonClass(improvInfo.draw, 'px-1 py-0.5 text-orange-300/90')
+                            : scaleInfo?.drawInScale
+                              ? 'rounded bg-orange-500/15 px-1 py-0.5 ring-1 ring-orange-400/50 text-orange-300/90'
+                              : 'px-1 py-0.5 text-orange-300/90'
                       }`}
                     >
-                      {scaleInfo?.drawIsRoot && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="主音 (Root)" />
+                      {(scaleInfo?.drawIsRoot ||
+                        (improvInfo &&
+                          normalizeRootCheck(h.drawMidi, improvOverlay?.chord.rootPc))) && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="主音/根音" />
                       )}
                       {h.drawMidi >= 0 ? (
                         <NoteOrJianpu
@@ -751,7 +857,9 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                         } ${
                           activeAction === 'slide_draw'
                             ? 'rounded bg-teal-500/30 px-1 py-0.5 font-bold text-teal-200'
-                            : 'px-1 py-0.5 text-teal-400/75'
+                            : improvInfo?.slideDraw
+                              ? improvToneButtonClass(improvInfo.slideDraw, 'px-1 py-0.5 text-teal-400/75')
+                              : 'px-1 py-0.5 text-teal-400/75'
                         }`}
                       >
                         <NoteOrJianpu

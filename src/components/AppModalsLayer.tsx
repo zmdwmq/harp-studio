@@ -13,6 +13,7 @@ import type { ProjectHubConfig, SongProjectSummary } from '../adapters/projectHu
 import { APP_VERSION } from '../core/version';
 import type { VideoExportConfig } from '../core/videoExportPresets';
 import type { ThemePreference, UiMode } from './HeaderBar';
+import type { StudioDockTab } from './StudioExtensionCard';
 import { resolveThemeVideoColors } from '../hooks/useProjectAndExport';
 
 const HelpModal = React.lazy(() =>
@@ -85,7 +86,7 @@ export interface AppModalsLayerProps {
   bumpAccuracyDashboardTick: () => void;
   setInjectedChromaticTabs: (tabs: PluginTabSong[]) => void;
   setExternalFollowTabId: (id: string | null) => void;
-  selectStudioDockTab: (tab: 'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none') => void;
+  selectStudioDockTab: (tab: StudioDockTab) => void;
   showPedal: boolean;
   setShowPedal: (v: boolean) => void;
   pedalBindings: PedalBindings;

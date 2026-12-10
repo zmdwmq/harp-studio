@@ -1,113 +1,256 @@
 import React from 'react';
-import { CheckCircle2, GraduationCap } from 'lucide-react';
+import { CheckCircle2, Drum, GraduationCap, Music2 } from 'lucide-react';
 import {
-  CURRICULUM_TIER_LABELS,
+  CHROMATIC_GRADED_SONGS,
+  CHROMATIC_SONG_TIER_LABELS,
+  ChromaticSongEntry,
+  ChromaticSongTier,
+} from '../../core/chromaticSongLibrary';
+import {
   CurriculumDayLesson,
   CurriculumTier,
-  GRADED_30_DAY_CURRICULUM,
+  CurriculumTrack,
+  getCurriculumByTrack,
+  getCurriculumTierLabels,
+  loadCompletedCurriculumDays,
+  resolveCurriculumTrack,
 } from '../../core/gradedCurriculum';
+import { HarmonicaType } from '../../core/harmonicaMap';
+
+export type CurriculumDrawerView = 'diatonic' | 'chromatic' | 'chromatic_songs';
 
 export interface CurriculumDrawerProps {
+  harmonicaType?: HarmonicaType;
   completedDays: number[];
   activeDay: number | null;
-  onSelectLesson: (lesson: CurriculumDayLesson) => void;
-  onToggleCompleteDay: (day: number) => void;
+  activeSongId?: string | null;
+  onSelectLesson: (lesson: CurriculumDayLesson, withJam?: boolean) => void;
+  onSelectChromaticSong?: (song: ChromaticSongEntry, withJam?: boolean) => void;
+  onToggleCompleteDay: (day: number, track: CurriculumTrack) => void;
   onClose: () => void;
 }
 
 export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
+  harmonicaType = 'diatonic10',
   completedDays,
   activeDay,
+  activeSongId,
   onSelectLesson,
+  onSelectChromaticSong,
   onToggleCompleteDay,
   onClose,
 }) => {
+  const defaultTrack = resolveCurriculumTrack(harmonicaType);
+  const [view, setView] = React.useState<CurriculumDrawerView>(defaultTrack);
   const [tier, setTier] = React.useState<CurriculumTier>('beginner');
+  const [songTier, setSongTier] = React.useState<ChromaticSongTier>('beginner');
+
+  React.useEffect(() => {
+    const nextTrack = resolveCurriculumTrack(harmonicaType);
+    setView((prev) => {
+      if (nextTrack === 'chromatic' && prev === 'chromatic_songs') return prev;
+      return nextTrack;
+    });
+  }, [harmonicaType]);
+
+  const activeTrack: CurriculumTrack = view === 'diatonic' ? 'diatonic' : 'chromatic';
+  const trackLessons = React.useMemo(() => getCurriculumByTrack(activeTrack), [activeTrack]);
+  const tierLabels = React.useMemo(() => getCurriculumTierLabels(activeTrack), [activeTrack]);
   const lessons = React.useMemo(
-    () => GRADED_30_DAY_CURRICULUM.filter((l) => l.tier === tier),
-    [tier],
+    () => trackLessons.filter((l) => l.tier === tier),
+    [trackLessons, tier],
   );
-  const completedSet = React.useMemo(() => new Set(completedDays), [completedDays]);
+
+  // 当视图切换为另一种琴型路径时，优先同步展示对应路径的已完成进度
+  const viewCompletedDays = React.useMemo(() => {
+    if (activeTrack === defaultTrack) return completedDays;
+    return loadCompletedCurriculumDays(activeTrack);
+  }, [activeTrack, defaultTrack, completedDays]);
+  const completedSet = React.useMemo(() => new Set(viewCompletedDays), [viewCompletedDays]);
+
+  const filteredSongs = React.useMemo(
+    () => CHROMATIC_GRADED_SONGS.filter((s) => s.tier === songTier),
+    [songTier],
+  );
 
   return (
-    <div className="hs-fade-in space-y-2.5 rounded-xl border border-emerald-500/30 bg-[#0c0e14] p-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
-        <div className="flex items-center gap-2">
+    <div className="hs-fade-in space-y-2.5 rounded-hs-card border border-emerald-500/35 bg-hs-bg p-3 text-hs-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hs-border pb-2">
+        <div className="flex flex-wrap items-center gap-2">
           <GraduationCap className="h-4 w-4 text-emerald-400" />
-          <span className="font-semibold text-emerald-300">30 天分级练琴路径</span>
-          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-            已完成 {completedDays.length}/30
+          <span className="font-semibold text-emerald-300">
+            {view === 'chromatic_songs' ? '半音阶分级曲库' : '30 天分级练琴路径'}
           </span>
+          {view !== 'chromatic_songs' ? (
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-hs-2xs text-emerald-300">
+              已完成 {viewCompletedDays.length}/30
+            </span>
+          ) : (
+            <span className="rounded-full bg-teal-500/15 px-2 py-0.5 font-mono text-hs-2xs text-teal-300">
+              精选 {CHROMATIC_GRADED_SONGS.length} 首
+            </span>
+          )}
+
+          <div className="inline-flex rounded-hs-control border border-hs-border bg-hs-card p-0.5">
+            {(
+              [
+                { id: 'diatonic', label: '十孔 30 天' },
+                { id: 'chromatic', label: '半音阶 30 天' },
+                { id: 'chromatic_songs', label: '半音阶曲库' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setView(tab.id)}
+                className={`rounded px-2 py-0.5 text-hs-2xs font-medium transition ${
+                  view === tab.id
+                    ? 'bg-sky-500/20 text-sky-300'
+                    : 'text-hs-muted hover:text-hs-text'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {(['beginner', 'intermediate', 'advanced'] as const).map((tKey) => (
-            <button
-              key={tKey}
-              type="button"
-              onClick={() => setTier(tKey)}
-              className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
-                tier === tKey
-                  ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                  : 'border border-transparent bg-[#141821] text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {CURRICULUM_TIER_LABELS[tKey]}
-            </button>
-          ))}
+          {view !== 'chromatic_songs'
+            ? (['beginner', 'intermediate', 'advanced'] as const).map((tKey) => (
+                <button
+                  key={tKey}
+                  type="button"
+                  onClick={() => setTier(tKey)}
+                  className={`rounded-hs-control px-2 py-1 text-hs-2xs font-medium transition ${
+                    tier === tKey
+                      ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                      : 'border border-hs-border bg-hs-card text-hs-muted hover:text-hs-text'
+                  }`}
+                >
+                  {tierLabels[tKey]}
+                </button>
+              ))
+            : (['beginner', 'intermediate', 'advanced'] as const).map((sKey) => (
+                <button
+                  key={sKey}
+                  type="button"
+                  onClick={() => setSongTier(sKey)}
+                  className={`rounded-hs-control px-2 py-1 text-hs-2xs font-medium transition ${
+                    songTier === sKey
+                      ? 'border border-teal-400/50 bg-teal-500/20 text-teal-300'
+                      : 'border border-hs-border bg-hs-card text-hs-muted hover:text-hs-text'
+                  }`}
+                >
+                  {CHROMATIC_SONG_TIER_LABELS[sKey]}
+                </button>
+              ))}
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-[#283042] bg-[#141821] px-2 py-1 text-[10px] text-slate-400 hover:text-slate-200"
+            className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-1 text-hs-2xs text-hs-muted hover:text-hs-text"
           >
             收起
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {lessons.map((lesson) => {
-          const done = completedSet.has(lesson.day);
-          const isActive = activeDay === lesson.day;
-          return (
-            <div
-              key={lesson.day}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition ${
-                isActive
-                  ? 'border-sky-400/60 bg-sky-500/10'
-                  : 'border-[#283042] bg-[#141821] hover:border-emerald-500/40'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => onSelectLesson(lesson)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <div className="flex items-center gap-1.5 font-semibold text-slate-100 truncate">
-                  <span className="truncate">{lesson.title}</span>
-                  <span className="shrink-0 font-mono text-[10px] text-sky-300">
-                    {lesson.bpm} BPM
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[10px] text-slate-400 truncate">{lesson.focus}</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleCompleteDay(lesson.day)}
-                title={done ? '取消打卡' : '标记本日已完成'}
-                className={`shrink-0 rounded-md p-1 transition ${
-                  done
-                    ? 'text-emerald-400 hover:text-emerald-300'
-                    : 'text-slate-600 hover:text-slate-300'
+      {view !== 'chromatic_songs' ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {lessons.map((lesson) => {
+            const done = completedSet.has(lesson.day);
+            const isActive = activeTrack === defaultTrack && activeDay === lesson.day;
+            return (
+              <div
+                key={`${activeTrack}-${lesson.day}`}
+                className={`flex items-center justify-between gap-2 rounded-hs-control border px-2.5 py-2 transition ${
+                  isActive
+                    ? 'border-sky-400 bg-sky-500/15'
+                    : 'border-hs-border bg-hs-card hover:border-emerald-500/45'
                 }`}
               >
-                <CheckCircle2 className="h-4 w-4" />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectLesson(lesson, false)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-hs-text truncate">
+                    <span className="truncate">{lesson.title}</span>
+                    <span className="shrink-0 font-mono text-hs-2xs text-sky-400">
+                      {lesson.bpm} BPM
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-hs-2xs text-hs-muted truncate">{lesson.focus}</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectLesson(lesson, true)}
+                  title="载入课程并一键开启合成伴奏开练"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-hs-control border border-sky-500/35 bg-sky-500/15 px-1.5 py-1 text-hs-2xs font-medium text-sky-300 hover:bg-sky-500/25 transition"
+                >
+                  <Drum className="h-3 w-3" />
+                  <span>带伴奏</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleCompleteDay(lesson.day, activeTrack)}
+                  title={done ? '取消打卡' : '标记本日已完成'}
+                  className={`shrink-0 rounded-hs-control p-1 transition ${
+                    done
+                      ? 'text-emerald-400 hover:text-emerald-300'
+                      : 'text-hs-muted hover:text-hs-text'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {filteredSongs.map((song) => {
+            const isActive = activeSongId === song.id;
+            return (
+              <div
+                key={song.id}
+                className={`flex items-center justify-between gap-2 rounded-hs-control border px-2.5 py-2 transition ${
+                  isActive
+                    ? 'border-teal-400 bg-teal-500/15'
+                    : 'border-hs-border bg-hs-card hover:border-teal-500/45'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectChromaticSong?.(song, false)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-hs-text truncate">
+                    <Music2 className="h-3 w-3 shrink-0 text-teal-400" />
+                    <span className="truncate">{song.title}</span>
+                    <span className="shrink-0 font-mono text-hs-2xs text-teal-300">
+                      1={song.key} · {song.bpm}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-hs-2xs text-hs-muted truncate">{song.focus}</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectChromaticSong?.(song, true)}
+                  title="载入曲目并一键开启合成伴奏开练"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-hs-control border border-teal-500/35 bg-teal-500/15 px-1.5 py-1 text-hs-2xs font-medium text-teal-300 hover:bg-teal-500/25 transition"
+                >
+                  <Drum className="h-3 w-3" />
+                  <span>带伴奏</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

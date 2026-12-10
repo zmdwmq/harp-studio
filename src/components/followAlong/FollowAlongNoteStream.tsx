@@ -168,7 +168,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                   <div className="mb-0.5 flex h-3.5 items-center justify-center">
                     {isSlide && (
                       <span className="rounded-full bg-teal-500 px-1.5 py-0 text-[8px] font-extrabold leading-tight text-white shadow-sm">
-                        Slide
+                        ⇥ 推杆
                       </span>
                     )}
                   </div>
@@ -253,10 +253,19 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#283042] bg-[#141821] px-6 py-4">
         <div>
           <div className="text-xs text-slate-400">当前目标孔位</div>
-          <div className="mt-1 text-2xl font-extrabold text-sky-300">
-            {activeNoteIdx >= 0 && parsedNotes[activeNoteIdx]
-              ? formatMappedHoleLabel(parsedNotes[activeNoteIdx].mapped)
-              : '准备就绪'}
+          <div className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-sky-300">
+            <span>
+              {activeNoteIdx >= 0 && parsedNotes[activeNoteIdx]
+                ? formatMappedHoleLabel(parsedNotes[activeNoteIdx].mapped)
+                : '准备就绪'}
+            </span>
+            {activeNoteIdx >= 0 &&
+              (parsedNotes[activeNoteIdx]?.mapped?.action === 'slide_blow' ||
+                parsedNotes[activeNoteIdx]?.mapped?.action === 'slide_draw') && (
+                <span className="rounded-full border border-teal-400/60 bg-teal-500/20 px-2.5 py-0.5 text-xs font-bold text-teal-300">
+                  ⇥ 推杆按下
+                </span>
+              )}
           </div>
         </div>
         <div className="text-right">

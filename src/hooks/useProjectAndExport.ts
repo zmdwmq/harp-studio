@@ -35,6 +35,7 @@ import { PluginTheme } from '../core/pluginSystem';
 import { recordSchemaMigration, recordSlowOperation } from '../core/diagnostics';
 import {
   BackingSectionMarker,
+  SerializedJamConfig,
   SongLinkedScore,
   SongMasteryLevel,
   SongProjectMeta,
@@ -43,6 +44,51 @@ import {
   decompressProjectBytes,
   migrateProjectData,
 } from '../core/projectSerializer';
+
+const JAM_STORAGE_KEY = 'harpstudio_jam_band_v1';
+
+function readStoredJamConfig(): SerializedJamConfig | undefined {
+  try {
+    const raw = localStorage.getItem(JAM_STORAGE_KEY);
+    if (!raw) return undefined;
+    const p = JSON.parse(raw) as Partial<SerializedJamConfig>;
+    if (!p || !p.styleId || !p.progressionId) return undefined;
+    return {
+      styleId: p.styleId,
+      keyPc: typeof p.keyPc === 'number' ? p.keyPc : 0,
+      bpm: typeof p.bpm === 'number' ? p.bpm : 96,
+      progressionId: p.progressionId,
+      customText: typeof p.customText === 'string' ? p.customText : undefined,
+      volumes: {
+        drums: p.volumes?.drums ?? 0.85,
+        bass: p.volumes?.bass ?? 0.85,
+        comp: p.volumes?.comp ?? 0.75,
+      },
+      master: typeof p.master === 'number' ? p.master : 0.8,
+      loops: typeof p.loops === 'number' ? p.loops : 0,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function writeStoredJamConfig(cfg: SerializedJamConfig): void {
+  try {
+    const raw = localStorage.getItem(JAM_STORAGE_KEY);
+    const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    localStorage.setItem(
+      JAM_STORAGE_KEY,
+      JSON.stringify({
+        syncMetroBpm: true,
+        muteMetroOnJam: true,
+        ...prev,
+        ...cfg,
+      }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 import { APP_VERSION } from '../core/version';
 import { ThemePreference } from '../components/HeaderBar';
 
@@ -404,6 +450,9 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       if (parsed.linkedScore) {
         onRestoreLinkedScore?.(parsed.linkedScore, parsed.harmonicaType);
       }
+      if (parsed.jamConfig) {
+        writeStoredJamConfig(parsed.jamConfig);
+      }
       if (parsed.songMeta) {
         setActiveSongId(parsed.songMeta.id);
         setActiveSongTitle(parsed.songMeta.title);
@@ -448,6 +497,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     const proj = engine.exportProjectData(customPresets, {
       sectionMarkers,
       linkedScore: activeScore ?? undefined,
+      jamConfig: readStoredJamConfig(),
     });
     const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Project';
     const compressed = await compressProjectJson(JSON.stringify(proj));
@@ -548,6 +598,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
           sectionMarkers,
           songMeta,
           linkedScore,
+          jamConfig: readStoredJamConfig(),
         });
         const compressed = await compressProjectJson(JSON.stringify(proj));
         const summary: SongProjectSummary = {

@@ -8,6 +8,11 @@ import {
   buildCustomLickExercise,
   exportExerciseToJianpuText,
 } from '../../core/chromaticScales';
+import {
+  CHROMATIC_PRESET_LICKS,
+  LICK_CATEGORY_LABELS,
+  LickCategory,
+} from '../../core/chromaticLickLibrary';
 import { PluginTabSong } from '../../core/pluginSystem';
 import { CustomLickPreset, loadCustomLicks, saveCustomLicks } from './chromaticMasteryStorage';
 
@@ -25,13 +30,6 @@ interface ChromaticLickDrawerProps {
   onPracticeLick?: (rawLick: string, roll12: boolean, order: 'fifths' | 'chromatic') => void;
 }
 
-const PRESET_LICKS: Array<{ label: string; text: string }> = [
-  { label: 'ii-V-I 围音', text: '2 4 6 1 | 7 5 4 3' },
-  { label: 'Bebop 属七下行', text: "'1 b7 6 b6 5 4 3 1" },
-  { label: 'Blues 回转', text: '1 b3 4 #4 5 b7 5 1' },
-  { label: '五声跳跃', text: "1 2 3 5 | 6 '1 6 5" },
-];
-
 export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
   selectedKeyId,
   onSelectKey,
@@ -45,10 +43,19 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
   onSendToFollowAlong,
   onPracticeLick,
 }) => {
-  const [lickInput, setLickInput] = React.useState(PRESET_LICKS[0].text);
+  const [lickInput, setLickInput] = React.useState(CHROMATIC_PRESET_LICKS[0].text);
+  const [category, setCategory] = React.useState<LickCategory | 'all'>('all');
   const [rollOrder, setRollOrder] = React.useState<'fifths' | 'chromatic'>('fifths');
   const [customLicks, setCustomLicks] = React.useState<CustomLickPreset[]>(() => loadCustomLicks());
   const [saveLabel, setSaveLabel] = React.useState('');
+
+  const filteredPresetLicks = React.useMemo(
+    () =>
+      category === 'all'
+        ? CHROMATIC_PRESET_LICKS
+        : CHROMATIC_PRESET_LICKS.filter((l) => l.category === category),
+    [category],
+  );
 
   const handleSaveCustomLick = () => {
     const text = lickInput.trim();
@@ -97,18 +104,18 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
   };
 
   return (
-    <div className="hs-fade-in space-y-2.5 rounded-lg border border-sky-500/30 bg-[#0b0e15]/95 p-3 text-xs">
+    <div className="hs-fade-in space-y-2.5 rounded-hs-card border border-sky-500/30 bg-hs-bg p-3 text-hs-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5 text-sky-400" />
           <span className="font-semibold text-sky-200">自定义乐句 12 调移调机</span>
-          <span className="text-[10px] text-slate-400">（输入简谱数字如 1 b3 4 #4 5 b7，支持 ' 高音 / . 低音）</span>
+          <span className="text-[10px] text-hs-muted">（输入简谱数字如 1 b3 4 #4 5 b7，支持 ' 高音 / . 低音）</span>
         </div>
         <div className="flex items-center gap-1.5">
           <select
             value={rollOrder}
             onChange={(e) => setRollOrder(e.target.value as 'fifths' | 'chromatic')}
-            className="rounded-md border border-[#283042] bg-[#0c0e14] px-2 py-0.5 text-[11px] text-slate-200"
+            className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-text"
           >
             <option value="fifths">按五度圈滚调</option>
             <option value="chromatic">按半音上行滚调</option>
@@ -130,17 +137,45 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
           value={lickInput}
           onChange={(e) => setLickInput(e.target.value)}
           placeholder="例如：1 2 3 5 | b7 6 5 3"
-          className="min-w-[220px] flex-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1 font-mono text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+          className="min-w-[220px] flex-1 rounded-hs-control border border-hs-border bg-hs-card px-2.5 py-1 font-mono text-hs-xs text-hs-text focus:border-sky-400 focus:outline-none"
         />
-        {PRESET_LICKS.map((p) => (
+        <div className="inline-flex rounded-hs-control border border-hs-border bg-hs-card p-0.5 text-[10px]">
+          {(
+            [
+              { id: 'all', label: `全部 (${CHROMATIC_PRESET_LICKS.length})` },
+              { id: 'blues', label: LICK_CATEGORY_LABELS.blues },
+              { id: 'jazz', label: LICK_CATEGORY_LABELS.jazz },
+              { id: 'pop', label: LICK_CATEGORY_LABELS.pop },
+              { id: 'classical', label: LICK_CATEGORY_LABELS.classical },
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setCategory(cat.id)}
+              className={`rounded px-2 py-0.5 font-medium transition ${
+                category === cat.id
+                  ? 'bg-sky-500/20 text-sky-300'
+                  : 'text-hs-muted hover:text-hs-text'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex max-h-24 flex-wrap items-center gap-1.5 overflow-y-auto">
+        {filteredPresetLicks.map((p) => (
           <button
-            key={p.label}
+            key={p.id}
             type="button"
+            title={p.tip}
             onClick={() => setLickInput(p.text)}
-            className={`rounded-md border px-2 py-1 text-[10px] transition ${
+            className={`rounded-hs-control border px-2 py-1 text-[10px] transition ${
               lickInput === p.text
                 ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+                : 'border-hs-border bg-hs-card text-hs-muted hover:text-hs-text'
             }`}
           >
             {p.label}
@@ -149,10 +184,10 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
         {customLicks.map((c) => (
           <div
             key={c.id}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] transition ${
+            className={`inline-flex items-center gap-1 rounded-hs-control border px-2 py-1 text-[10px] transition ${
               lickInput === c.text
                 ? 'border-teal-400 bg-teal-500/20 text-teal-200'
-                : 'border-[#283042] bg-[#141821] text-slate-300'
+                : 'border-hs-border bg-hs-card text-hs-sub'
             }`}
           >
             <button type="button" onClick={() => setLickInput(c.text)}>
@@ -161,7 +196,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
             <button
               type="button"
               onClick={() => handleDeleteCustomLick(c.id)}
-              className="text-slate-500 hover:text-rose-400"
+              className="text-hs-muted hover:text-rose-400"
               title="删除此收藏乐句"
             >
               <X className="h-2.5 w-2.5" />
@@ -176,19 +211,19 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
           value={saveLabel}
           onChange={(e) => setSaveLabel(e.target.value)}
           placeholder="给当前乐句起名（选填）"
-          className="w-40 rounded-md border border-[#283042] bg-[#0c0e14] px-2 py-0.5 text-[11px] text-slate-200 focus:border-sky-400 focus:outline-none"
+          className="w-40 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-text focus:border-sky-400 focus:outline-none"
         />
         <button
           type="button"
           onClick={handleSaveCustomLick}
-          className="inline-flex items-center gap-1 rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[11px] text-sky-300 hover:border-sky-400"
+          className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-sky-300 hover:border-sky-400"
         >
           <BookmarkPlus className="h-3 w-3" />
           收藏乐句
         </button>
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto rounded-lg border border-[#283042] bg-[#0c0e14] p-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto rounded-hs-control border border-hs-border bg-hs-card p-2">
         {lickExercise.notes.map((n) => {
           const isDraw = n.action === 'draw' || n.action === 'slide_draw';
           return (
@@ -218,7 +253,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-hs-2xs text-hs-muted">
         <div className="flex flex-wrap items-center gap-3">
           <span>
             当前 <strong className="text-sky-300">{selectedKeyId}</strong> 调 · 共 {lickExercise.totalNotes} 音
@@ -237,7 +272,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
                 window.setTimeout(() => onPreviewNote(n.midi), i * 240);
               });
             }}
-            className="inline-flex items-center gap-1 rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[11px] text-slate-300 hover:border-sky-400"
+            className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-sub hover:border-sky-400"
           >
             <Volume2 className="h-3 w-3" />
             试听乐句

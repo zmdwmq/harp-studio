@@ -1,8 +1,25 @@
 import { BackingBeatGrid } from './beatGridAnalyzer';
 import { DspPreset, DspPresetId } from './dspPresets';
 import { BreathAction, HarmonicaKey, HarmonicaType } from './harmonicaMap';
+import {
+  JamProgressionId,
+  JamStyleId,
+  isJamProgressionId,
+  isJamStyleId,
+} from './jamStyles';
 import { HarpPocketMode } from './mixPocket';
 import { encodeWav } from './wavEncoder';
+
+export interface SerializedJamConfig {
+  styleId: JamStyleId;
+  keyPc: number;
+  bpm: number;
+  progressionId: JamProgressionId;
+  customText?: string;
+  volumes: { drums: number; bass: number; comp: number };
+  master: number;
+  loops: number;
+}
 
 export interface BackingSectionMarker {
   id: string;
@@ -86,6 +103,7 @@ export interface HarpProjectFile {
   songMeta?: SongProjectMeta;
   linkedScore?: SongLinkedScore;
   beatGrid?: BackingBeatGrid | null;
+  jamConfig?: SerializedJamConfig;
 }
 
 export interface MigratedProjectResult {
@@ -233,6 +251,35 @@ export function migrateProjectData(raw: unknown): MigratedProjectResult {
       ? (rawBeatGrid as unknown as BackingBeatGrid)
       : undefined;
 
+  const rawJam =
+    obj.jamConfig && typeof obj.jamConfig === 'object' && !Array.isArray(obj.jamConfig)
+      ? (obj.jamConfig as Record<string, unknown>)
+      : null;
+  const rawJamVols =
+    rawJam?.volumes && typeof rawJam.volumes === 'object' && !Array.isArray(rawJam.volumes)
+      ? (rawJam.volumes as Record<string, unknown>)
+      : {};
+  const jamConfig: SerializedJamConfig | undefined =
+    rawJam && isJamStyleId(rawJam.styleId) && isJamProgressionId(rawJam.progressionId)
+      ? {
+          styleId: rawJam.styleId,
+          keyPc: Math.max(0, Math.min(11, Math.floor(numOr(rawJam.keyPc, 0)))),
+          bpm: Math.max(40, Math.min(220, Math.round(numOr(rawJam.bpm, 96)))),
+          progressionId: rawJam.progressionId,
+          customText: typeof rawJam.customText === 'string' ? rawJam.customText : undefined,
+          volumes: {
+            drums: Math.max(0, Math.min(1.5, numOr(rawJamVols.drums, 0.85))),
+            bass: Math.max(0, Math.min(1.5, numOr(rawJamVols.bass, 0.85))),
+            comp: Math.max(0, Math.min(1.5, numOr(rawJamVols.comp, 0.75))),
+          },
+          master: Math.max(0, Math.min(1.5, numOr(rawJam.master, 0.8))),
+          loops:
+            rawJam.loops === 0 || rawJam.loops === 2 || rawJam.loops === 4 || rawJam.loops === 8
+              ? rawJam.loops
+              : 0,
+        }
+      : undefined;
+
   return {
     project: {
       version: CURRENT_PROJECT_SCHEMA_VERSION,
@@ -258,6 +305,7 @@ export function migrateProjectData(raw: unknown): MigratedProjectResult {
       songMeta,
       linkedScore,
       beatGrid,
+      jamConfig,
     },
     warnings,
   };

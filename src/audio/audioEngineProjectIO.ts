@@ -8,6 +8,7 @@ import {
   CURRENT_PROJECT_SCHEMA_VERSION,
   HarpProjectFile,
   RecordedPitchPoint,
+  SerializedJamConfig,
   SongLinkedScore,
   SongProjectMeta,
   audioBufferToWavBase64,
@@ -67,6 +68,7 @@ export function serializeEngineProject(params: {
   sectionMarkers?: BackingSectionMarker[];
   songMeta?: SongProjectMeta;
   linkedScore?: SongLinkedScore;
+  jamConfig?: SerializedJamConfig;
   tracks: ProjectTrackSnapshot[];
   customPresets: DspPreset[];
 }): HarpProjectFile {
@@ -112,6 +114,7 @@ export function serializeEngineProject(params: {
     songMeta: params.songMeta,
     linkedScore: params.linkedScore,
     beatGrid: params.beatGrid,
+    jamConfig: params.jamConfig,
   };
 }
 

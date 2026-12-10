@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Drum,
   Ear,
   FileMusic,
   LayoutGrid,
@@ -10,8 +11,10 @@ import {
   Music2,
 } from 'lucide-react';
 import { AudioEngine, BackingTrackInfo, HarpTrackMeta, MeterAndPitchFrame, MetronomeSound } from '../audio/AudioEngine';
+import type { JamConfig } from '../audio/jamBandEngine';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
+import type { ImprovOverlayContext } from '../core/improvCoach';
 import type { PluginTabSong } from '../core/pluginSystem';
 import { FollowAlongPanel } from './FollowAlongPanel';
 import { UiMode } from './HeaderBar';
@@ -20,6 +23,9 @@ import { Button, Card } from './ui';
 const ChromaticMasteryPanel = React.lazy(() =>
   import('./ChromaticMasteryPanel').then((m) => ({ default: m.ChromaticMasteryPanel })),
 );
+const JamBandPanel = React.lazy(() =>
+  import('./JamBandPanel').then((m) => ({ default: m.JamBandPanel })),
+);
 const EarTrainingPanel = React.lazy(() =>
   import('./EarTrainingPanel').then((m) => ({ default: m.EarTrainingPanel })),
 );
@@ -27,7 +33,7 @@ const LiveTabTranscriberPanel = React.lazy(() =>
   import('./LiveTabTranscriberPanel').then((m) => ({ default: m.LiveTabTranscriberPanel })),
 );
 
-export type StudioDockTab = 'follow' | 'chromatic' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none';
+export type StudioDockTab = 'follow' | 'chromatic' | 'jam' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none';
 
 interface StudioExtensionCardProps {
   uiMode: UiMode;
@@ -51,6 +57,9 @@ interface StudioExtensionCardProps {
   micActive: boolean;
   onToggleMic: () => Promise<void>;
   metroBpm: number;
+  onChangeMetroBpm?: (bpm: number) => void;
+  metroEnabled?: boolean;
+  onSetMetroEnabled?: (enabled: boolean) => void;
   metroBeats: number;
   metroSound: MetronomeSound;
   metroVol: number;
@@ -62,6 +71,8 @@ interface StudioExtensionCardProps {
   onTogglePlay: () => void;
   onStopPlay: () => void;
   onTargetCueChange: (cue: { hole: number; action: BreathAction } | null) => void;
+  onImprovOverlayChange?: (ctx: ImprovOverlayContext | null) => void;
+  onRenderJamToBackingTrack?: (cfg: JamConfig) => Promise<void>;
   onStatusMessage: (msg: string) => void;
   onSendChromaticToFollow: (tab: PluginTabSong) => void;
   onSaveScoreToProjectHub?: (payload: {
@@ -97,6 +108,9 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   micActive,
   onToggleMic,
   metroBpm,
+  onChangeMetroBpm,
+  metroEnabled,
+  onSetMetroEnabled,
   metroBeats,
   metroSound,
   metroVol,
@@ -108,6 +122,8 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   onTogglePlay,
   onStopPlay,
   onTargetCueChange,
+  onImprovOverlayChange,
+  onRenderJamToBackingTrack,
   onStatusMessage,
   onSendChromaticToFollow,
   onSaveScoreToProjectHub,
@@ -115,13 +131,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   syncedTempo,
 }) => {
   const hasFollowTabs = pluginTabs.length > 0 || injectedChromaticTabs.length > 0;
-  if (
-    uiMode === 'simple' ||
-    (pluginTabs.length === 0 &&
-      !chromaticMasteryPluginEnabled &&
-      !liveTabTranscriberPluginEnabled &&
-      !earTrainingPluginEnabled)
-  ) {
+  if (uiMode === 'simple') {
     return null;
   }
 
@@ -136,6 +146,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   if (chromaticMasteryPluginEnabled) {
     dockTabs.push({ id: 'chromatic', label: '半音阶 12 调', icon: <Music2 className="h-3.5 w-3.5" /> });
   }
+  dockTabs.push({ id: 'jam', label: '即兴伴奏', icon: <Drum className="h-3.5 w-3.5" /> });
   if (earTrainingPluginEnabled) {
     dockTabs.push({ id: 'ear', label: '听音找孔训练', icon: <Ear className="h-3.5 w-3.5" /> });
   }
@@ -271,6 +282,19 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 }}
                 onSubtitleStateChange={onSubtitleStateChange}
                 syncedTempo={syncedTempo}
+                onStartJamPractice={(opts) =>
+                  engine.startJam({
+                    styleId: opts.styleId,
+                    keyPc: opts.keyPc,
+                    bpm: opts.bpm,
+                    progressionId: opts.progressionId,
+                    customText: opts.customText,
+                    volumes: { drums: 0.85, bass: 0.85, comp: 0.75 },
+                    master: 0.75,
+                    loops: 0,
+                  })
+                }
+                onStopJamPractice={() => engine.stopJam()}
               />
             )}
 
@@ -304,6 +328,25 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
               />
               </React.Suspense>
             )}
+
+          {(studioDockTab === 'jam' || studioDockTab === 'all') && (
+            <React.Suspense fallback={null}>
+              <JamBandPanel
+                embedded={studioDockTab !== 'all'}
+                engine={engine}
+                harpType={harpType}
+                harpKey={harpKey}
+                metroBpm={metroBpm}
+                onChangeMetroBpm={onChangeMetroBpm}
+                metroEnabled={metroEnabled}
+                onSetMetroEnabled={onSetMetroEnabled}
+                match={meter.match}
+                onImprovOverlayChange={onImprovOverlayChange}
+                onRenderToBackingTrack={onRenderJamToBackingTrack}
+                onStatusMessage={onStatusMessage}
+              />
+            </React.Suspense>
+          )}
 
           {earTrainingPluginEnabled &&
             (studioDockTab === 'ear' || studioDockTab === 'all') && (

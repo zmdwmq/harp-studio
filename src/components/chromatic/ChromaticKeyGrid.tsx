@@ -52,7 +52,7 @@ export const ChromaticKeyGrid: React.FC<ChromaticKeyGridProps> = ({
               ? 'border-teal-400 bg-teal-500/20 font-bold text-teal-200 shadow-[0_0_12px_rgba(20,184,166,0.28)]'
               : done
                 ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:border-emerald-400'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400/50'
+                : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/50'
           }`}
         >
           {isStale && (

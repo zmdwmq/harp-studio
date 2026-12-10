@@ -123,7 +123,7 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
   }, [onStopChord]);
 
   return (
-    <div className="hs-fade-in space-y-2.5 rounded-lg border border-amber-500/35 bg-[#0b0e15]/95 p-3 text-xs">
+    <div className="hs-fade-in space-y-2.5 rounded-hs-card border border-amber-500/35 bg-hs-bg p-3 text-hs-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <Ear className="h-3.5 w-3.5 text-amber-400" />
@@ -135,7 +135,7 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
               setKeyPoolMode(v);
               if (active) loadNextQuestion(drillMode, v);
             }}
-            className="rounded border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[10px] text-slate-200"
+            className="rounded-hs-control border border-hs-border bg-hs-card px-1.5 py-0.5 text-[10px] text-hs-text"
           >
             <option value="all12">全 12 调</option>
             <option value="common5">常用 5 调 (C/F/G/Bb/Eb)</option>
@@ -147,7 +147,7 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
               setDrillMode(v);
               if (active) loadNextQuestion(v, keyPoolMode);
             }}
-            className="rounded border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[10px] text-slate-200"
+            className="rounded-hs-control border border-hs-border bg-hs-card px-1.5 py-0.5 text-[10px] text-hs-text"
           >
             <option value="single">单和弦 3/7 音</option>
             <option value="ii_v">II-V 连续导音解决</option>
@@ -174,7 +174,7 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-hs-control border border-hs-border bg-hs-card px-3 py-2.5">
         <div className="flex items-center gap-3">
           <span className="rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 font-mono text-base font-extrabold text-violet-200">
             {prompt.chordLabel}
@@ -185,13 +185,13 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
             </span>
           )}
           <div>
-            <div className="text-xs font-semibold text-slate-200">
+            <div className="text-hs-xs font-semibold text-hs-text">
               请吹出此和弦的{' '}
               <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-amber-300">
                 第 {prompt.targetDegree} 音
               </span>
             </div>
-            <div className="mt-0.5 text-[10px] text-slate-400">
+            <div className="mt-0.5 text-[10px] text-hs-muted">
               {solved
                 ? `✓ 命中 ${prompt.targetNoteName}！即将切换下一题...`
                 : revealAnswer
@@ -205,7 +205,7 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
           <button
             type="button"
             onClick={() => onPlayChord(prompt.chordMidis)}
-            className="inline-flex items-center gap-1 rounded-md border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400"
+            className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1 text-hs-2xs text-hs-sub hover:border-sky-400"
           >
             <Volume2 className="h-3 w-3" />
             重播和弦
@@ -216,14 +216,14 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
               setRevealAnswer(true);
               onPreviewNote(prompt.targetMidi);
             }}
-            className="rounded-md border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-amber-300 hover:border-amber-400"
+            className="rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1 text-hs-2xs text-amber-300 hover:border-amber-400"
           >
             听/看提示
           </button>
           <button
             type="button"
             onClick={() => loadNextQuestion()}
-            className="inline-flex items-center gap-1 rounded-md border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400"
+            className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1 text-hs-2xs text-hs-sub hover:border-sky-400"
           >
             <RotateCw className="h-3 w-3" />
             换一题

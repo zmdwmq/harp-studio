@@ -1,5 +1,6 @@
 import { DspPreset } from './dspPresets';
 import { HarmonicaHole, HarmonicaKey, HarmonicaType, PitchMatchResult } from './harmonicaMap';
+import type { JamProgressionId, JamStyleId } from './jamStyles';
 
 export interface PluginTuningExtension {
   id: string;
@@ -32,6 +33,9 @@ export interface PluginTabSong {
   key?: HarmonicaKey;
   notation: string;
   author?: string;
+  jamStyleId?: JamStyleId;
+  jamProgressionId?: JamProgressionId;
+  jamCustomChords?: string;
 }
 
 export interface PluginMetronomePreset {

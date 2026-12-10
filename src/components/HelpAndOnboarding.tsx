@@ -363,7 +363,24 @@ export const HelpModal: React.FC<{
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
-              {isEn ? '10. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '10. よくある質問（エコー・SmartScreen）' : '十、常见问题：耳机回声与首次安装拦截'}
+              {isEn
+                ? '10. Jam Band Backing, Improv Coach & Chromatic Specialization'
+                : isJa
+                  ? '10. 即興バッキングエンジン、インプロコーチ & クロマチック特化'
+                  : '十、即兴伴奏引擎、即兴教练与半音阶专项体系'}
+            </h3>
+            <p>
+              {isEn
+                ? 'Open the "Jam Backing" dock tab to synthesize real-time Drums, Bass, and Comping across 6 grooves (Shuffle/Slow Blues/Rock/Funk/Jazz Swing/Pop Ballad) & custom chords, then click "Render to Backing Track" to bounce an offline WAV stem for recording & .harpproj saves. The live Improv Coach highlights Chord Tones, Scale Tones, and Avoid Notes on the stage by position or jazz chord-scale and scores every jam take. Chromatic players also get a dedicated 30-day curriculum, 18 graded pieces with slide markers, 32 preset licks, 12 templates, and 4-metric Slide/Breath/Octave/Vibrato coaching.'
+                : isJa
+                  ? '拡張エリアの「即興伴奏」タブではオーディオ素材なしでドラム/ベース/コードをリアルタイム合成（6スタイル＆カスタム進行対応）し、「録音トラックへ書き出し」でオフラインWAV伴奏化や .harpproj 保存が可能。即興コーチがステージ上にコードトーン/スケール音/アボイド音をリアルタイム色分け表示し演奏を採点します。クロマチック向けには専用30日カリキュラム、スライド記号付き18曲ライブラリ、32フレーズ、12テンプレート、スライド清潔度/3・7孔息継ぎ/オクターブ/ビブラート診断を追加しました。'
+                  : '在工作台扩展区打开「即兴伴奏」，无需音频素材即可按调/BPM 实时合成鼓、贝斯与和弦（覆盖 Shuffle / Slow Blues / Rock / Funk / Jazz Swing / Pop Ballad 六大风格与自定义进行），并可点击「渲染为录音底轨」离线生成伴奏底轨与写入 .harpproj 工程。伴奏期间「即兴教练」会在孔位舞台实时区分和弦内音/音阶音/避免音并在结束后评分；半音阶用户还拥有专属 30 天课程、18 首带推杆标记分级曲目、32 条分类乐句、12 套模板，以及推杆干净度/3·7 孔换气/八度/颤音四维技巧诊断。'}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
+            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+              {isEn ? '11. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '11. よくある質問（エコー・SmartScreen）' : '十一、常见问题：耳机回声与首次安装拦截'}
             </h3>
             <p>
               {isEn

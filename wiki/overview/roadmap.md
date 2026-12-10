@@ -68,3 +68,9 @@
 - [x] **批 1（设计体系、三档界面缩放与基础原语）**：扩展 `tailwind.config.js` 与 `src/index.css` 建立 `hs-*` 语义色、缩放字号阶梯、圆角/阴影/动效令牌；新增 `src/core/uiScale.ts` 实现「标准 / 大字 / 超大」三档缩放（长辈模式自动 ≥ 大字）；抽出 `src/components/ui/`（`Button`/`Card`/`Pill`/`Modal`/`Slider`）并完成 `HeaderBar`/`AppFooterBar`/`PresetPanel` 等首批迁移与 Portal 视口防溢出修复
 - [x] **批 2（顶栏与底部练习区重排、大组件拆分与右栏统一）**：从 `HeaderBar.tsx` 拆出 `HeaderHarpPopover` 与 `HeaderPrefsPopover`（内置软件耳返快捷行并精简顶栏）；重构 `StudioExtensionCard` 为分段页签与清晰收起/展开条；从 `WaveformPanel.tsx` 拆出 `WaveformMixDrawer`；全面迁移 `RecordingExportCard` 与 `TrackListPanel` 至设计令牌
 - [x] **批 3（交互细节、空状态、语义 Toast 与弹窗收敛 + `elderMode` 正交化拆分）**：新增 `EmptyState` 原语与 `.hs-toast-in` 动画；在 `AppFooterBar` 升级四态语义 Toast；将五大模态弹窗收敛至 `<Modal>`；完成方案 A（`UiMode` 收敛为 `simple/advanced`、`warm_paper` 独立内置主题、`--hs-scale` 统一缩放、`HeaderBar`「长辈一键舒适」预设与旧配置自动迁移），同步 `v0.63.0` 并完成全量验证
+
+## M13：即兴伴奏引擎 + 即兴教练 + 半音阶专项体系（已完成 ✅，v0.64.0）
+- [x] **批 1（即兴伴奏引擎 Backing Engine）**：新增 `jamStyles.ts` 与 `jamBandEngine.ts`，纯 Web Audio 实时合成鼓组/贝斯/和弦（6 种风格 + 7 套进行 + 自定义和弦解析 + 按口琴调推荐把位），在工作台扩展区接入懒加载 `JamBandPanel`
+- [x] **批 2（半音阶 30 天课程、分级曲库、推杆标记与 D 收尾）**：`gradedCurriculum.ts` 拆为十孔/半音阶双轨 30 天课程；新增 `chromaticSongLibrary.ts`（18 首分级曲目）；跟吹谱面与孔位舞台新增实时 `⇥ 推杆` 状态指示并支持课程/曲目一键带伴奏开练；将 `ChromaticMasteryPanel` 与 `chromatic/` 子组件迁移至 `hs-*` 语义令牌
+- [x] **批 3（即兴教练 + 半音阶素材扩充）**：新增 `improvCoach.ts` 在孔位舞台实现三层实时指引（和弦内音/音阶音/避免音）、十孔 1/2/3 把位与半音阶爵士级数切换，以及即兴后和弦内音命中率/节奏贴合度/音域评分卡；预设乐句由 4 条扩至 32 条（4 类分类筛选），练习模板由 2 个扩至 12 个
+- [x] **批 4（半音阶技巧教练 + 伴奏渲染与工程持久化 + 收尾）**：`techniqueCoach.ts` 与 `TechniqueCoachModal` 新增半音阶四维评估（推杆干净度/3·7 孔换气/八度准度/颤音）并联动 `weakHoleDrill.ts` 推杆专项；新增 `OfflineAudioContext` 离线渲染伴奏为录音底轨与 `.harpproj` `jamConfig` 持久化；同步三语帮助、`ScrollingTipsTicker`、版本号 `0.64.0` 并通过全量验证

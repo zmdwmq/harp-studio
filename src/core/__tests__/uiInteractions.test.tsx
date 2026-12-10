@@ -708,6 +708,11 @@ describe('UI DOM interaction regression tests', () => {
       previewTrackRegion: () => {},
       getTrackPcm: () => null,
       decodeAudioFileToMono: async () => ({ samples: new Float32Array(0), sampleRate: 48000, durationSec: 0 }),
+      startJam: vi.fn(() => true),
+      updateJam: vi.fn(),
+      stopJam: vi.fn(),
+      isJamRunning: vi.fn(() => false),
+      setOnJamPosition: vi.fn(),
     } as unknown as AudioEngine;
 
     const DockHost: React.FC<{ onTabSeen?: (tab: StudioDockTab) => void }> = ({ onTabSeen }) => {
@@ -758,6 +763,7 @@ describe('UI DOM interaction regression tests', () => {
           onTogglePlay={() => {}}
           onStopPlay={() => {}}
           onTargetCueChange={() => {}}
+          onRenderJamToBackingTrack={async () => {}}
           onStatusMessage={() => {}}
           onSendChromaticToFollow={() => {}}
           onSubtitleStateChange={() => {}}
@@ -774,6 +780,14 @@ describe('UI DOM interaction regression tests', () => {
     expect(container.textContent).toContain('已收起，点击标签或「展开」恢复练琴扩展舱');
     await clickButton(findButtonByText('展开'));
     expect(tabLog).toEqual(['chromatic', 'none', 'follow']);
+
+    await clickButton(findButtonByText('即兴伴奏'));
+    await act(async () => {
+      await import('../../components/JamBandPanel');
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(container.querySelector('[aria-label="即兴伴奏面板"]')).toBeTruthy();
+    expect(container.textContent).toContain('渲染为录音底轨');
   });
 
   it('9. EmptyState renders hints/actions and AppFooterBar toast emits semantic tones', async () => {

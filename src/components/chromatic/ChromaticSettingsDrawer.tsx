@@ -67,8 +67,8 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
   completedKeysCount,
   onResetMastery,
 }) => (
-  <div className="hs-fade-in flex flex-wrap items-center gap-3 rounded-lg border border-[#283042] bg-[#0b0e15]/95 px-3 py-2 text-[11px]">
-    <div className="inline-flex rounded-lg border border-[#283042] bg-[#0c0e14] p-0.5 text-[11px]">
+  <div className="hs-fade-in flex flex-wrap items-center gap-3 rounded-hs-card border border-hs-border bg-hs-bg px-3 py-2 text-hs-2xs">
+    <div className="inline-flex rounded-hs-control border border-hs-border bg-hs-card p-0.5 text-hs-2xs">
       {(
         [
           { id: 'low_oct', label: '倍低音' },
@@ -82,10 +82,10 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
           type="button"
           disabled={isPracticing}
           onClick={() => onChangeRangeMode(r.id)}
-          className={`rounded-md px-2 py-0.5 font-medium transition disabled:opacity-50 ${
+          className={`rounded px-2 py-0.5 font-medium transition disabled:opacity-50 ${
             rangeMode === r.id
               ? 'bg-teal-500/25 text-teal-300'
-              : 'text-slate-400 hover:text-slate-200'
+              : 'text-hs-muted hover:text-hs-text'
           }`}
         >
           {r.label}
@@ -94,7 +94,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
     </div>
 
     <div
-      className="inline-flex rounded-full border border-[#283042] bg-[#0c0e14] p-0.5 text-[11px]"
+      className="inline-flex rounded-full border border-hs-border bg-hs-card p-0.5 text-hs-2xs"
       title="切换首调简谱（1=当前所选调）、固定调简谱（1=C）或音名"
     >
       {(
@@ -111,7 +111,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
           className={`rounded-full px-2.5 py-0.5 font-medium transition ${
             notationMode === m.id
               ? 'bg-sky-500/25 text-sky-300 shadow-sm'
-              : 'text-slate-400 hover:text-slate-200'
+              : 'text-hs-muted hover:text-hs-text'
           }`}
         >
           {m.label}
@@ -120,7 +120,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
     </div>
 
     <div
-      className="inline-flex rounded-full border border-[#283042] bg-[#141821] p-0.5 text-[10px]"
+      className="inline-flex rounded-full border border-hs-border bg-hs-card p-0.5 text-[10px]"
       title="标准指法尽量少按推杆；顺滑换气优先保持同吹/同吸方向减少换气反转"
     >
       {(
@@ -137,7 +137,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
           className={`rounded-full px-2 py-0.5 font-medium transition disabled:opacity-50 ${
             fingeringStrategy === st.id
               ? 'bg-teal-500/25 text-teal-300'
-              : 'text-slate-400 hover:text-slate-200'
+              : 'text-hs-muted hover:text-hs-text'
           }`}
         >
           {st.label}
@@ -145,7 +145,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
       ))}
     </div>
 
-    <label className="flex items-center gap-1 text-slate-300 cursor-pointer">
+    <label className="flex items-center gap-1 text-hs-sub cursor-pointer">
       <input
         type="checkbox"
         checked={waitForNote}
@@ -158,8 +158,8 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
 
     {!waitForNote && (
       <>
-        <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-2 py-0.5 font-mono">
-          <span className="text-slate-400">BPM</span>
+        <div className="flex items-center gap-1 rounded border border-hs-border bg-hs-card px-2 py-0.5 font-mono">
+          <span className="text-hs-muted">BPM</span>
           <input
             type="number"
             min={40}
@@ -170,7 +170,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
             className="w-10 bg-transparent text-center text-sky-300 outline-none"
           />
         </div>
-        <div className="inline-flex rounded-full border border-[#283042] bg-[#141821] p-0.5 text-[10px]">
+        <div className="inline-flex rounded-full border border-hs-border bg-hs-card p-0.5 text-[10px]">
           {(
             [
               { id: 'straight', label: '直拍' },
@@ -186,14 +186,14 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
               className={`rounded-full px-2 py-0.5 font-medium transition disabled:opacity-50 ${
                 rhythmFeel === rf.id
                   ? 'bg-violet-500/25 text-violet-300'
-                  : 'text-slate-400 hover:text-slate-200'
+                  : 'text-hs-muted hover:text-hs-text'
               }`}
             >
               {rf.label}
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="每拍给出清脆节拍器脉冲（强拍高音）">
+        <label className="flex items-center gap-1 text-hs-sub cursor-pointer" title="每拍给出清脆节拍器脉冲（强拍高音）">
           <input
             type="checkbox"
             checked={metronomeEnabled}
@@ -202,7 +202,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
           />
           节拍器脉冲
         </label>
-        <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="自动节拍开始前先给 4 拍预备拍缓冲">
+        <label className="flex items-center gap-1 text-hs-sub cursor-pointer" title="自动节拍开始前先给 4 拍预备拍缓冲">
           <input
             type="checkbox"
             checked={countInEnabled}
@@ -213,7 +213,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
           4拍预备拍
         </label>
         <label
-          className="flex items-center gap-1 text-slate-300 cursor-pointer"
+          className="flex items-center gap-1 text-hs-sub cursor-pointer"
           title="每次通关后自动提速 +5 BPM"
         >
           <input
@@ -228,7 +228,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
       </>
     )}
 
-    <label className="flex items-center gap-1 text-slate-300 cursor-pointer">
+    <label className="flex items-center gap-1 text-hs-sub cursor-pointer">
       <input
         type="checkbox"
         checked={guideAudio}
@@ -245,7 +245,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold active:scale-95 transition ${
         backingMode !== 'off'
           ? 'border-violet-400/50 bg-violet-500/20 text-violet-300 shadow-[0_0_10px_rgba(139,92,246,0.25)]'
-          : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
+          : 'border-hs-border bg-hs-card text-hs-muted hover:text-hs-text'
       }`}
     >
       <span>
@@ -275,7 +275,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
         type="button"
         onClick={onResetMastery}
         title="重置 12 调打卡记录"
-        className="inline-flex items-center gap-1 text-slate-400 hover:text-rose-300 transition"
+        className="inline-flex items-center gap-1 text-hs-muted hover:text-rose-300 transition"
       >
         <RotateCcw className="h-3 w-3" />
         重置打卡

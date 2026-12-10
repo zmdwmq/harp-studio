@@ -754,13 +754,13 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
       className={
         embedded
           ? 'p-2'
-          : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
+          : 'rounded-hs-card border border-hs-border bg-hs-panel p-4 shadow-hs-panel'
       }
     >
       {/* 顶部栏 */}
       <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
         {embedded ? (
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+          <div className="inline-flex items-center gap-1.5 text-hs-xs font-semibold text-hs-sub">
             <Layers className="h-4 w-4 text-teal-400" />
             <span>半音阶 12 调音阶与推杆基本功</span>
             <span className="ml-1 rounded-full border border-teal-500/35 bg-teal-500/15 px-2 py-0.5 font-mono text-[10px] text-teal-300">
@@ -771,7 +771,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
+            className="inline-flex items-center gap-1.5 text-hs-xs font-semibold uppercase tracking-wider text-hs-muted hover:text-sky-300 transition"
           >
             {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
             <Layers className="h-4 w-4 text-teal-400" />
@@ -792,7 +792,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
                 setFingeringOverrides({});
                 setStepIdx(0);
               }}
-              className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1 text-xs text-slate-200 disabled:opacity-50"
+              className="rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1 text-hs-xs text-hs-text disabled:opacity-50"
             >
               {CHROMATIC_PATTERNS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -822,7 +822,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition ${
                 showLickDrawer
                   ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                  : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400/60 hover:text-sky-300'
+                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/60 hover:text-sky-300'
               }`}
             >
               <Sparkles className="h-3 w-3" />
@@ -836,7 +836,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition ${
                 showEarTrainer
                   ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
-                  : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-amber-400/60 hover:text-amber-300'
+                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-amber-400/60 hover:text-amber-300'
               }`}
             >
               <Ear className="h-3 w-3" />
@@ -850,7 +850,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition ${
                 showMatrix
                   ? 'border-teal-400/50 bg-teal-500/20 text-teal-300'
-                  : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-teal-400/60 hover:text-teal-300'
+                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-teal-400/60 hover:text-teal-300'
               }`}
             >
               <Grid className="h-3 w-3" />
@@ -864,7 +864,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition ${
                 showSettings
                   ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                  : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400/60 hover:text-sky-300'
+                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/60 hover:text-sky-300'
               }`}
             >
               <SlidersHorizontal className="h-3 w-3" />
@@ -1072,7 +1072,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
             />
           )}
 
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <div className="flex items-center justify-between text-hs-2xs text-hs-muted">
             <span className="inline-flex items-center gap-1">
               <Volume2 className="h-3.5 w-3.5 text-sky-400" />
               点击任意音符卡片可单独试听音高；带「Slide」徽标的音符需按下半音阶推键

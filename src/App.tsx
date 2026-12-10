@@ -12,8 +12,10 @@ import {
   getDefaultBeatPattern,
 } from './audio/AudioEngine';
 import type { VideoJianpuSubtitle } from './audio/VideoExporter';
+import type { JamConfig } from './audio/jamBandEngine';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
+import type { ImprovOverlayContext } from './core/improvCoach';
 import { TRANSLATIONS } from './core/i18n';
 import { useRecordingStudio } from './hooks/useRecordingStudio';
 import { useAudioDevicesAndMonitor } from './hooks/useAudioDevicesAndMonitor';
@@ -513,6 +515,7 @@ export default function App() {
       if (
         saved === 'follow' ||
         saved === 'chromatic' ||
+        saved === 'jam' ||
         saved === 'ear' ||
         saved === 'transcriber' ||
         saved === 'tracks' ||
@@ -540,6 +543,7 @@ export default function App() {
     hole: number;
     action: BreathAction;
   } | null>(null);
+  const [improvOverlay, setImprovOverlay] = React.useState<ImprovOverlayContext | null>(null);
 
   const {
     recordWithBacking,
@@ -1571,6 +1575,7 @@ export default function App() {
           chromaticTuning={chromaticTuning}
           customHolesC={activePluginTuning?.holesC}
           targetCue={followAlongTargetCue}
+          improvOverlay={improvOverlay}
           pitchHz={meter.pitchHz}
           match={meter.match}
           tuner={meter.tuner}
@@ -1608,6 +1613,9 @@ export default function App() {
           micActive={micActive}
           onToggleMic={handleToggleMic}
           metroBpm={metroBpm}
+          onChangeMetroBpm={setMetroBpm}
+          metroEnabled={metroEnabled}
+          onSetMetroEnabled={setMetroEnabled}
           metroBeats={metroBeats}
           metroSound={metroSound}
           metroVol={metroVol}
@@ -1619,6 +1627,27 @@ export default function App() {
           onTogglePlay={handleTogglePlay}
           onStopPlay={handleStopPlay}
           onTargetCueChange={setFollowAlongTargetCue}
+          onImprovOverlayChange={setImprovOverlay}
+          onRenderJamToBackingTrack={async (cfg: JamConfig) => {
+            try {
+              const info = await engine.renderJamToBackingTrack(cfg);
+              if (!info) {
+                setStatusMsg('即兴伴奏渲染失败：请检查和弦进行或浏览器音频环境');
+                return;
+              }
+              setVocalCutStrength(0);
+              engine.setBackingVocalCut(0);
+              setTrack(info);
+              setLoopA(0);
+              setLoopB(info.durationSec);
+              setSectionMarkers([]);
+              setCurrentTimeSec(0);
+              setIsPlaying(false);
+              setStatusMsg(`✓ 已将即兴伴奏渲染为录音底轨「${info.name}」(${info.durationSec.toFixed(1)}s)`);
+            } catch (err) {
+              setStatusMsg(`渲染录音底轨失败：${String(err)}`);
+            }
+          }}
           onStatusMessage={setStatusMsg}
           onSendChromaticToFollow={(tab) => {
             setInjectedChromaticTabs([tab]);

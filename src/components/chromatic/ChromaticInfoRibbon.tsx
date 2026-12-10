@@ -66,17 +66,17 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
   onToggleSettings,
 }) => {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 px-3 py-1.5 text-[11px]">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-hs-border bg-hs-bg px-3 py-1.5 text-hs-2xs">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-slate-400">
-          共 <strong className="font-mono text-slate-200">{totalNotes}</strong> 音
+        <span className="text-hs-muted">
+          共 <strong className="font-mono text-hs-text">{totalNotes}</strong> 音
         </span>
         <span className="inline-flex items-center gap-1 text-teal-300">
           <span className="h-2 w-2 rounded-full bg-teal-400" />
           推杆音 <strong>{slideCount}</strong> 个 ({slideRatio}%)
         </span>
         <span
-          className="text-slate-400"
+          className="text-hs-muted"
           title={
             breathReversalCount > 0
               ? `存在 ${breathReversalCount} 处连续吹吸反转卡点，可尝试开启「顺滑换气」或点击卡片切换同音异孔`
@@ -84,7 +84,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           }
         >
           吹吸反转{' '}
-          <strong className={breathReversalCount > 0 ? 'text-amber-300' : 'text-slate-200'}>
+          <strong className={breathReversalCount > 0 ? 'text-amber-300' : 'text-hs-text'}>
             {breathReversals}
           </strong>{' '}
           次
@@ -163,7 +163,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           type="button"
           onClick={onToggleStreamLayout}
           title="切换音符卡片流布局：单行滚动 / 多行平铺"
-          className="rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400/50 hover:text-sky-300 transition"
+          className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:border-sky-400/50 hover:text-sky-300 transition"
         >
           {streamLayout === 'wrap' ? '多行平铺' : '单行滚动'}
         </button>
@@ -171,7 +171,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
         <button
           type="button"
           onClick={onToggleSettings}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400/50 hover:text-sky-300 transition"
+          className="inline-flex items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:border-sky-400/50 hover:text-sky-300 transition"
           title="点击展开/收起练习设置"
         >
           <span>

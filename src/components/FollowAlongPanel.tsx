@@ -2,11 +2,14 @@ import React from 'react';
 import { FollowAlongToolbar } from './followAlong/FollowAlongToolbar';
 import { FollowAlongReviewBar } from './followAlong/FollowAlongReviewBar';
 import { CurriculumDrawer } from './followAlong/CurriculumDrawer';
+import { CHROMATIC_GRADED_SONGS, ChromaticSongEntry } from '../core/chromaticSongLibrary';
 import { abcToJianpu, musicXmlToJianpu } from '../core/scoreImporter';
 import {
   loadCompletedCurriculumDays,
+  resolveCurriculumTrack,
   toggleCurriculumDayCompleted,
 } from '../core/gradedCurriculum';
+import type { JamProgressionId, JamStyleId } from '../core/jamStyles';
 import {
   BreathAction,
   ChromaticTuning,
@@ -16,6 +19,7 @@ import {
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
+  getKeyPitchClass,
 } from '../core/harmonicaMap';
 import { PluginTabSong } from '../core/pluginSystem';
 import {
@@ -70,6 +74,14 @@ interface FollowAlongPanelProps {
   externalTabId?: string | null;
   embedded?: boolean;
   syncedTempo?: { bpm: number; isSwing: boolean; nonce: number } | null;
+  onStartJamPractice?: (opts: {
+    styleId: JamStyleId;
+    keyPc: number;
+    bpm: number;
+    progressionId: JamProgressionId;
+    customText?: string;
+  }) => boolean;
+  onStopJamPractice?: () => void;
 }
 
 export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
@@ -94,6 +106,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   externalTabId,
   embedded = false,
   syncedTempo,
+  onStartJamPractice,
+  onStopJamPractice,
 }) => {
   const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -111,7 +125,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       return [];
     }
   });
-  const allSongs = React.useMemo(() => [...tabs, ...importedSongs], [tabs, importedSongs]);
+  const allSongs = React.useMemo(
+    () => [...tabs, ...importedSongs, ...CHROMATIC_GRADED_SONGS],
+    [tabs, importedSongs],
+  );
+  const curriculumTrack = resolveCurriculumTrack(harmonicaType);
   const [selectedTabId, setSelectedTabId] = React.useState<string>(
     () => allSongs[0]?.id ?? 'custom'
   );
@@ -122,9 +140,19 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [showCustomEditor, setShowCustomEditor] = React.useState(false);
   const [showCurriculum, setShowCurriculum] = React.useState(false);
   const [completedDays, setCompletedDays] = React.useState<number[]>(() =>
-    loadCompletedCurriculumDays(),
+    loadCompletedCurriculumDays(curriculumTrack),
   );
   const [activeCurriculumDay, setActiveCurriculumDay] = React.useState<number | null>(null);
+  const [activeJamPreset, setActiveJamPreset] = React.useState<{
+    styleId: JamStyleId;
+    progressionId: JamProgressionId;
+    customText?: string;
+  } | null>(null);
+  const [jamPracticeRunning, setJamPracticeRunning] = React.useState(false);
+
+  React.useEffect(() => {
+    setCompletedDays(loadCompletedCurriculumDays(curriculumTrack));
+  }, [curriculumTrack]);
   const [bpm, setBpm] = React.useState<number>(() => allSongs[0]?.bpm ?? 84);
   React.useEffect(() => {
     if (!syncedTempo) return;
@@ -203,7 +231,12 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   );
 
   const notationText = showCustomEditor || !activeSong ? customNotation : activeSong.notation;
-  const songTitle = showCustomEditor || !activeSong ? '自定义简谱' : activeSong.title;
+  const songTitle =
+    showCustomEditor || !activeSong
+      ? activeCurriculumDay !== null
+        ? customTitle
+        : '自定义简谱'
+      : activeSong.title;
 
   const parsedNotes = React.useMemo(
     () =>
@@ -341,14 +374,83 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     [activeSong, bpm, notationMode, onStatusMessage, onStopBacking, onTargetCueChange, parsedNotes.length, showCustomEditor, songTitle, speedRate, syncBacking]
   );
 
+  const jamRunningRef = React.useRef(jamPracticeRunning);
+  jamRunningRef.current = jamPracticeRunning;
+  const stopJamPracticeRef = React.useRef(onStopJamPractice);
+  stopJamPracticeRef.current = onStopJamPractice;
+
   React.useEffect(() => {
     return () => {
       cancelCountInRef.current?.();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       guideSynthRef.current?.dispose();
       onTargetCueChange(null);
+      if (jamRunningRef.current) {
+        stopJamPracticeRef.current?.();
+      }
     };
   }, [onTargetCueChange]);
+
+  const startJamForContext = React.useCallback(
+    (opts: {
+      styleId?: JamStyleId;
+      progressionId?: JamProgressionId;
+      customText?: string;
+      bpmVal: number;
+      keyVal: HarmonicaKey;
+    }) => {
+      if (!onStartJamPractice) return;
+      const isChr = harmonicaType.startsWith('chromatic');
+      const styleId: JamStyleId = opts.styleId ?? (isChr ? 'pop_ballad' : 'blues_shuffle');
+      const progressionId: JamProgressionId =
+        opts.progressionId ?? (isChr ? 'pop_1564' : 'blues12');
+      const keyPc = getKeyPitchClass(opts.keyVal);
+      const ok = onStartJamPractice({
+        styleId,
+        keyPc,
+        bpm: Math.max(40, Math.min(220, Math.round(opts.bpmVal))),
+        progressionId,
+        customText: opts.customText,
+      });
+      if (ok) {
+        setJamPracticeRunning(true);
+      }
+    },
+    [harmonicaType, onStartJamPractice],
+  );
+
+  const handleToggleJamPractice = React.useCallback(() => {
+    if (jamPracticeRunning) {
+      onStopJamPractice?.();
+      setJamPracticeRunning(false);
+      return;
+    }
+    const preset =
+      activeJamPreset ??
+      (activeSong?.jamStyleId && activeSong?.jamProgressionId
+        ? {
+            styleId: activeSong.jamStyleId,
+            progressionId: activeSong.jamProgressionId,
+            customText: activeSong.jamCustomChords,
+          }
+        : null);
+    startJamForContext({
+      styleId: preset?.styleId,
+      progressionId: preset?.progressionId,
+      customText: preset?.customText,
+      bpmVal: Math.max(40, Math.round(bpm * speedRate)),
+      keyVal: songKey,
+    });
+  }, [
+    activeJamPreset,
+    activeSong,
+    bpm,
+    jamPracticeRunning,
+    onStopJamPractice,
+    songKey,
+    speedRate,
+    startJamForContext,
+  ]);
 
   const handleImportJianpuFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -761,14 +863,31 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         notationMode={notationMode}
         showPracticeSettings={showPracticeSettings}
         showCurriculum={showCurriculum}
+        jamPracticeRunning={jamPracticeRunning}
         fileInputRef={fileInputRef}
         onToggleCollapsed={toggleCollapsed}
         onSelectSongOrCustom={(val) => {
+          setActiveCurriculumDay(null);
           if (val === '__custom__') {
             setShowCustomEditor(true);
+            setActiveJamPreset(null);
           } else {
             setShowCustomEditor(false);
             setSelectedTabId(val);
+            const found = allSongs.find((s) => s.id === val);
+            if (found) {
+              setBpm(found.bpm ?? 84);
+              setSongKey(found.key ?? 'C');
+              setActiveJamPreset(
+                found.jamStyleId && found.jamProgressionId
+                  ? {
+                      styleId: found.jamStyleId,
+                      progressionId: found.jamProgressionId,
+                      customText: found.jamCustomChords,
+                    }
+                  : null,
+              );
+            }
           }
         }}
         onDeleteImportedSong={(targetId) => {
@@ -791,6 +910,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           if (collapsed) setCollapsed(false);
           setShowCurriculum((v) => !v);
         }}
+        onToggleJamPractice={onStartJamPractice ? handleToggleJamPractice : undefined}
         onTogglePracticeSettings={() => setShowPracticeSettings((v) => !v)}
         onTogglePractice={handleTogglePractice}
         onToggleTheaterMode={() => {
@@ -802,9 +922,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       {!collapsed && showCurriculum && (
         <div className="mb-3">
           <CurriculumDrawer
+            harmonicaType={harmonicaType}
             completedDays={completedDays}
             activeDay={activeCurriculumDay}
-            onSelectLesson={(lesson) => {
+            activeSongId={!showCustomEditor ? selectedTabId : null}
+            onSelectLesson={(lesson, withJam = false) => {
               setActiveCurriculumDay(lesson.day);
               setCustomTitle(lesson.title);
               setCustomNotation(lesson.notation);
@@ -813,9 +935,58 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
               setShowCustomEditor(false);
               setSelectedTabId('custom');
               setShowCurriculum(false);
-              onStatusMessage(`已加载课程「${lesson.title}」(${lesson.bpm} BPM · ${lesson.focus})`);
+              const preset =
+                lesson.jamStyleId && lesson.jamProgressionId
+                  ? { styleId: lesson.jamStyleId, progressionId: lesson.jamProgressionId }
+                  : null;
+              setActiveJamPreset(preset);
+              if (withJam) {
+                startJamForContext({
+                  styleId: lesson.jamStyleId,
+                  progressionId: lesson.jamProgressionId,
+                  bpmVal: lesson.bpm,
+                  keyVal: lesson.songKey,
+                });
+                onStatusMessage(
+                  `已加载课程「${lesson.title}」并开启伴奏 (${lesson.bpm} BPM · ${lesson.focus})`,
+                );
+              } else {
+                onStatusMessage(`已加载课程「${lesson.title}」(${lesson.bpm} BPM · ${lesson.focus})`);
+              }
             }}
-            onToggleCompleteDay={(day) => setCompletedDays(toggleCurriculumDayCompleted(day))}
+            onSelectChromaticSong={(song: ChromaticSongEntry, withJam = false) => {
+              setActiveCurriculumDay(null);
+              setShowCustomEditor(false);
+              setSelectedTabId(song.id);
+              setSongKey(song.key);
+              setBpm(song.bpm);
+              setShowCurriculum(false);
+              setActiveJamPreset({
+                styleId: song.jamStyleId,
+                progressionId: song.jamProgressionId,
+                customText: song.jamCustomChords,
+              });
+              if (withJam) {
+                startJamForContext({
+                  styleId: song.jamStyleId,
+                  progressionId: song.jamProgressionId,
+                  customText: song.jamCustomChords,
+                  bpmVal: song.bpm,
+                  keyVal: song.key,
+                });
+                onStatusMessage(`已加载曲目「${song.title}」并开启伴奏 (${song.bpm} BPM · 1=${song.key})`);
+              } else {
+                onStatusMessage(`已加载半音阶曲目「${song.title}」(${song.bpm} BPM · 1=${song.key})`);
+              }
+            }}
+            onToggleCompleteDay={(day, track) => {
+              const updated = toggleCurriculumDayCompleted(day, track);
+              if (track === curriculumTrack) {
+                setCompletedDays(updated);
+              } else {
+                setCompletedDays((prev) => [...prev]);
+              }
+            }}
             onClose={() => setShowCurriculum(false)}
           />
         </div>

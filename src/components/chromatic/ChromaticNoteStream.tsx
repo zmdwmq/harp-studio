@@ -60,7 +60,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
   return (
     <div className="space-y-2">
       <div
-        className={`flex items-center gap-1.5 rounded-xl border border-[#283042] bg-[#0c0e14] p-3 ${
+        className={`flex items-center gap-1.5 rounded-hs-card border border-hs-border bg-hs-bg p-3 ${
           streamLayout === 'wrap' ? 'flex-wrap' : 'overflow-x-auto scroll-smooth'
         }`}
       >
@@ -141,7 +141,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                 title={`${n.noteName} · ${n.holeLabel}${isDraw ? 'D' : 'B'}${n.usesSlide ? '（推杆）' : ''}${n.enharmonicAlt ? `（${n.enharmonicAlt}，点击可切换指法）` : ''}（点击试听）`}
                 className={`relative flex h-[76px] w-[54px] shrink-0 flex-col items-center justify-between rounded-lg border px-1 py-1.5 active:scale-95 transition ${
                   isActive
-                    ? `scale-105 border-teal-400 bg-teal-500/25 text-slate-100 ring-2 ring-teal-400/50 shadow-[0_0_16px_rgba(20,184,166,0.45)] ${
+                    ? `scale-105 border-teal-400 bg-teal-500/25 text-hs-text ring-2 ring-teal-400/50 shadow-[0_0_16px_rgba(20,184,166,0.45)] ${
                         n.usesSlide ? 'hs-slide-shimmer' : ''
                       }`
                     : isInspected
@@ -193,7 +193,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                   {isDraw ? 'D' : 'B'}
                 </span>
                 {jianpu && (
-                  <span className="font-mono text-[8px] leading-none text-slate-400">{n.noteName}</span>
+                  <span className="font-mono text-[8px] leading-none text-hs-muted">{n.noteName}</span>
                 )}
                 {isDone && <Award className="absolute right-1 top-1 h-2.5 w-2.5 text-emerald-400" />}
                 {!isDone && reversalSet.has(idx) && (
@@ -228,7 +228,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                   className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
                     selected
                       ? 'border-teal-400 bg-teal-500/25 text-teal-200'
-                      : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-amber-400/60'
+                      : 'border-hs-border bg-hs-card text-hs-sub hover:border-amber-400/60'
                   }`}
                 >
                   {opt.holeLabel}孔{opt.actionLabel}
@@ -241,7 +241,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
               <button
                 type="button"
                 onClick={onResetFingerings}
-                className="inline-flex items-center gap-1 rounded border border-[#283042] bg-[#0c0e14] px-2 py-0.5 text-[10px] text-slate-300 hover:text-amber-300"
+                className="inline-flex items-center gap-1 rounded border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:text-amber-300"
               >
                 <RotateCcw className="h-2.5 w-2.5" />
                 恢复默认指法
@@ -250,7 +250,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
             <button
               type="button"
               onClick={() => setInspectIdx(null)}
-              className="rounded p-0.5 text-slate-400 hover:text-slate-200"
+              className="rounded p-0.5 text-hs-muted hover:text-hs-text"
               title="关闭"
             >
               <X className="h-3.5 w-3.5" />
@@ -271,7 +271,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                 const target = notes[m.stepIdx];
                 if (target) onPreviewNote(target.midi);
               }}
-              className="rounded-md border border-rose-400/40 bg-[#0c0e14]/80 px-2 py-0.5 font-mono text-[10px] hover:border-rose-300"
+              className="rounded-hs-control border border-rose-400/40 bg-hs-bg px-2 py-0.5 font-mono text-[10px] hover:border-rose-300"
               title="点击试听该音高"
             >
               #{m.stepIdx + 1} {m.noteName}({m.holeDisplay}) ·{' '}
@@ -305,7 +305,7 @@ export const ChromaticMarathonReportCard: React.FC<{
         <button
           type="button"
           onClick={onClose}
-          className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-slate-200"
+          className="rounded p-1 text-hs-muted hover:bg-hs-hover hover:text-hs-text"
           title="收起成绩单"
         >
           <X className="h-3.5 w-3.5" />

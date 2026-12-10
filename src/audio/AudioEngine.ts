@@ -35,6 +35,7 @@ import {
   BackingSectionMarker,
   HarpProjectFile,
   RecordedPitchPoint,
+  SerializedJamConfig,
   SongLinkedScore,
   SongProjectMeta,
 } from '../core/projectSerializer';
@@ -104,6 +105,12 @@ import {
   MetronomeTrainerConfig,
   getDefaultBeatPattern,
 } from './Metronome';
+import {
+  JamBandEngine,
+  JamConfig,
+  JamPosition,
+  renderJamToAudioBuffer,
+} from './jamBandEngine';
 import { applyNoiseGateToBuffer, applyTrackFadeEnvelope } from './mixRenderer';
 import { LoopbackLatencyResult, measureLoopbackLatencyProbe } from './audioEngineLatencyProbe';
 import {
@@ -187,6 +194,7 @@ export class AudioEngine {
   private dspHandle: DspChainHandle | null = null;
 
   private readonly metronome = new Metronome();
+  private readonly jamBand = new JamBandEngine(() => this.ensureContext());
   private readonly noiseGate = new NoiseGateProcessor();
 
   // 伴奏与多轨状态
@@ -736,6 +744,27 @@ export class AudioEngine {
     this.metronome.playGoalChime(() => this.ensureContext());
   }
 
+  /** M13：即兴伴奏（鼓 / 贝斯 / 和弦合成） */
+  startJam(cfg: JamConfig): boolean {
+    return this.jamBand.start(cfg);
+  }
+
+  updateJam(partial: Partial<JamConfig>): void {
+    this.jamBand.update(partial);
+  }
+
+  stopJam(): void {
+    this.jamBand.stop(true);
+  }
+
+  isJamRunning(): boolean {
+    return this.jamBand.isRunning();
+  }
+
+  setOnJamPosition(cb: ((pos: JamPosition | null) => void) | null): void {
+    this.jamBand.setOnPosition(cb);
+  }
+
   estimateBackingBpm(): number | null {
     if (this.backingBeatGrid) {
       return Math.round(this.backingBeatGrid.bpm);
@@ -962,7 +991,7 @@ export class AudioEngine {
     }
   }
 
-  async loadBackingTrack(name: string, arrayBuffer: ArrayBuffer): Promise<BackingTrackInfo> {
+  loadBackingAudioBuffer(name: string, decoded: AudioBuffer): BackingTrackInfo {
     this.stopPlayback();
     if (this.hqRenderTimer !== null) {
       window.clearTimeout(this.hqRenderTimer);
@@ -970,8 +999,7 @@ export class AudioEngine {
     }
     this.backingProcessor.clearCache();
     this.backingUsingHqBuffer = false;
-    const ctx = this.ensureContext();
-    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+    this.ensureContext();
     this.backingTrackName = name;
     this.backingProcessor.setBackingBuffer(decoded);
     const beatGrid = analyzeBackingBeatGrid(
@@ -992,6 +1020,19 @@ export class AudioEngine {
       detectedKey: detectBackingKey(decoded.getChannelData(0), decoded.sampleRate, this.a4Hz),
       beatGrid,
     };
+  }
+
+  async renderJamToBackingTrack(cfg: JamConfig, name?: string): Promise<BackingTrackInfo | null> {
+    const rendered = await renderJamToAudioBuffer(cfg);
+    if (!rendered) return null;
+    const trackName = name || `即兴伴奏_${cfg.styleId}_${cfg.bpm}BPM.wav`;
+    return this.loadBackingAudioBuffer(trackName, rendered);
+  }
+
+  async loadBackingTrack(name: string, arrayBuffer: ArrayBuffer): Promise<BackingTrackInfo> {
+    const ctx = this.ensureContext();
+    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+    return this.loadBackingAudioBuffer(name, decoded);
   }
 
   private getAudibleTracks(): InternalHarpTrack[] {
@@ -2075,6 +2116,7 @@ export class AudioEngine {
       songMeta?: SongProjectMeta;
       linkedScore?: SongLinkedScore;
       sectionMarkers?: BackingSectionMarker[];
+      jamConfig?: SerializedJamConfig;
     }
   ): HarpProjectFile {
     return serializeEngineProject({
@@ -2096,6 +2138,7 @@ export class AudioEngine {
       sectionMarkers: extras?.sectionMarkers,
       songMeta: extras?.songMeta,
       linkedScore: extras?.linkedScore,
+      jamConfig: extras?.jamConfig,
       tracks: this.tracks,
       customPresets,
     });

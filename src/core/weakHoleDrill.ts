@@ -50,6 +50,10 @@ function resolveMidiForHoleAction(hole: HarmonicaHole, action: BreathAction): nu
   }
 }
 
+export function isSlideHoleStat(stat: HoleDiagnosticStat): boolean {
+  return stat.key.includes('slide_') || stat.label.includes('推杆');
+}
+
 export function selectWeakestHoleStats(
   holeStats: HoleDiagnosticStat[],
   maxHoles = 4,
@@ -123,19 +127,27 @@ export function buildWeakHoleDrillPlan(params: {
 
     const targetTok = formatJianpuToken(targetMidi, harpKey, harmonicaType);
     const neighborTok = formatJianpuToken(neighborMidi, harpKey, harmonicaType);
-    bars.push(`${targetTok} ${targetTok} ${neighborTok} ${targetTok}`);
+    if (actionPart === 'slide_blow' || actionPart === 'slide_draw') {
+      // 自然音 <-> 推杆音交替对比，专练推杆按放干净度与音准
+      bars.push(`${neighborTok} ${targetTok} ${neighborTok} ${targetTok}`);
+    } else {
+      bars.push(`${targetTok} ${targetTok} ${neighborTok} ${targetTok}`);
+    }
     weakLabels.push(stat.label);
   }
 
   if (bars.length === 0) return null;
 
+  const hasSlideWeak = picked.some(isSlideHoleStat);
   return {
     id: `weak_drill_${Date.now()}`,
-    title: `薄弱孔专项：${weakLabels.slice(0, 3).join(' · ')}`,
+    title: `${hasSlideWeak ? '薄弱推杆专项：' : '薄弱孔专项：'}${weakLabels.slice(0, 3).join(' · ')}`,
     notation: bars.join(' | '),
     songKey: harpKey,
     bpm: 68,
     weakLabels,
-    summary: `针对 ${weakLabels.join('、')} 生成 ${bars.length} 小节稳音与换气对比训练`,
+    summary: hasSlideWeak
+      ? `针对 ${weakLabels.join('、')} 生成 ${bars.length} 小节自然/推杆对比交替专项训练`
+      : `针对 ${weakLabels.join('、')} 生成 ${bars.length} 小节稳音与换气对比训练`,
   };
 }
