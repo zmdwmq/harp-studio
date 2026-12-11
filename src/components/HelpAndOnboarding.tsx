@@ -78,15 +78,15 @@ export const OnboardingModal: React.FC<{
 
   return (
     <div className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 pt-10 backdrop-blur-md">
-      <div className="hs-fade-in w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#141821] p-6 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.85)]">
+      <div className="hs-fade-in w-full max-w-lg rounded-2xl border border-hs-border bg-hs-panel p-6 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)]">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-sky-400" />
-            <h2 className="text-base font-bold text-slate-100">{titleText}</h2>
+            <Sparkles className="h-5 w-5 text-hs-accent" />
+            <h2 className="text-hs-base font-bold text-hs-text">{titleText}</h2>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            className="rounded-lg p-1 text-hs-muted hover:bg-hs-bg hover:text-hs-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -98,21 +98,21 @@ export const OnboardingModal: React.FC<{
             <div
               key={i}
               className={`h-1.5 flex-1 rounded-full transition-colors ${
-                i <= stepIdx ? 'bg-sky-400' : 'bg-[#283042]'
+                i <= stepIdx ? 'bg-sky-400' : 'bg-hs-border'
               }`}
             />
           ))}
         </div>
 
-        <div className="min-h-[120px] rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-          <h3 className="mb-2 text-sm font-bold text-sky-300">{steps[stepIdx].title}</h3>
-          <p className="text-xs leading-relaxed text-slate-300">{steps[stepIdx].desc}</p>
+        <div className="min-h-[120px] rounded-xl border border-hs-border bg-hs-bg p-4">
+          <h3 className="mb-2 text-hs-sm font-bold text-hs-accent">{steps[stepIdx].title}</h3>
+          <p className="text-hs-xs leading-relaxed text-hs-sub">{steps[stepIdx].desc}</p>
         </div>
 
         <div className="mt-5 flex items-center justify-between">
           <button
             onClick={onClose}
-            className="text-xs text-slate-400 hover:text-slate-200"
+            className="text-hs-xs text-hs-muted hover:text-hs-text"
           >
             {locale === 'zh' ? '跳过引导' : locale === 'en' ? 'Skip' : 'スキップ'}
           </button>
@@ -121,7 +121,7 @@ export const OnboardingModal: React.FC<{
             {stepIdx > 0 && (
               <button
                 onClick={() => setStepIdx((s) => s - 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-3 py-1.5 text-xs text-slate-200 hover:border-slate-500"
+                className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-bg px-3 py-1.5 text-hs-xs text-hs-text hover:border-sky-400"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 {locale === 'zh' ? '上一步' : locale === 'en' ? 'Back' : '戻る'}
@@ -195,25 +195,25 @@ export const HelpModal: React.FC<{
 
   return (
     <div className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 pt-10 backdrop-blur-md">
-      <div className="hs-fade-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-white/[0.08] bg-[#141821] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.85)]">
-        <div className="flex items-center justify-between border-b border-[#283042] px-6 py-4">
+      <div className="hs-fade-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-hs-border bg-hs-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center justify-between border-b border-hs-border px-6 py-4">
           <div className="flex items-center gap-2">
-            <HelpCircle className="h-5 w-5 text-sky-400" />
-            <h2 className="text-base font-bold text-slate-100">
+            <HelpCircle className="h-5 w-5 text-hs-accent" />
+            <h2 className="text-hs-base font-bold text-hs-text">
               {isEn ? 'HarpStudio User Guide & FAQ' : isJa ? 'HarpStudio ヘルプ & FAQ' : 'HarpStudio 使用帮助与常见问题'}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            className="rounded-lg p-1 text-hs-muted hover:bg-hs-bg hover:text-hs-text"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-6 text-xs leading-relaxed text-slate-300">
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+        <div className="flex-1 space-y-4 overflow-y-auto p-6 text-hs-xs leading-relaxed text-hs-sub">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn ? '1. Quick Workflow' : isJa ? '1. 基本的な使い方' : '一、快速录音 4 步曲'}
             </h3>
             <p>
@@ -225,8 +225,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '2. Workspace Modes, View Capsule & Beat-Grid HQ Backing'
                 : isJa
@@ -242,8 +242,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '3. Reed Tuner, Scales & Pitch Curve'
                 : isJa
@@ -259,8 +259,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '4. WASAPI Recording, Convolution Reverb & 1080p/Overlay Video Export'
                 : isJa
@@ -276,8 +276,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '5. Foot Pedals & Plugin Center (Online Repo)'
                 : isJa
@@ -293,8 +293,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '6. Follow-Along, Ear Training, Live Tab & Smart Mastering'
                 : isJa
@@ -310,8 +310,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '7. Chromatic 12-Key Mastery & Quick Shortcuts'
                 : isJa
@@ -327,8 +327,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '8. Offline Audio-to-Jianpu & Technique Coach'
                 : isJa
@@ -344,8 +344,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '9. Song & Project Hub, .harppack Sharing & Comfort Mode'
                 : isJa
@@ -361,8 +361,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '10. Jam Band Backing, Improv Coach & Chromatic Specialization'
                 : isJa
@@ -378,8 +378,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '11. Daily Practice Goals, Strict Streaks, Mastery Stars & Badges'
                 : isJa
@@ -395,8 +395,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn
                 ? '12. Achievement Posters & One-Click Jam Mixdown Export'
                 : isJa
@@ -412,8 +412,8 @@ export const HelpModal: React.FC<{
             </p>
           </section>
 
-          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
-            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
               {isEn ? '13. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '13. よくある質問（エコー・SmartScreen）' : '十三、常见问题：耳机回声与首次安装拦截'}
             </h3>
             <p>
@@ -427,9 +427,9 @@ export const HelpModal: React.FC<{
         </div>
 
         {updateState && (
-          <div className="mx-6 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#283042] bg-[#0c0e14] px-4 py-2.5 text-xs">
+          <div className="mx-6 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hs-border bg-hs-bg px-4 py-2.5 text-hs-xs">
             {!updateState.supported ? (
-              <span className="text-slate-400">
+              <span className="text-hs-muted">
                 {isEn
                   ? `Web preview (${APP_VERSION}). In-app auto-update is available in the Windows desktop app.`
                   : isJa
@@ -468,7 +468,7 @@ export const HelpModal: React.FC<{
                 </button>
               </>
             ) : (
-              <span className="text-slate-300">
+              <span className="text-hs-sub">
                 {isEn
                   ? `You are up to date (${APP_VERSION}).`
                   : isJa
@@ -479,21 +479,21 @@ export const HelpModal: React.FC<{
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-[#283042] px-6 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hs-border px-6 py-3">
           <div className="flex flex-wrap items-center gap-4">
             <button
               onClick={() => {
                 onClose();
                 onReplayTour();
               }}
-              className="text-xs font-medium text-sky-400 hover:text-sky-300"
+              className="text-hs-xs font-medium text-hs-accent hover:opacity-80"
             >
               {isEn ? 'Replay Quick Tour' : isJa ? 'クイックガイドを再表示' : '重新观看新手引导'}
             </button>
             <button
               disabled={updateChecking || installing}
               onClick={() => void handleCheckUpdate()}
-              className="inline-flex items-center gap-1 text-xs font-medium text-amber-300 hover:text-amber-200 disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-hs-xs font-medium text-amber-500 hover:opacity-80 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${updateChecking ? 'animate-spin' : ''}`} />
               {isEn ? 'Check Updates' : isJa ? '更新を確認' : '检查更新'}
@@ -501,7 +501,7 @@ export const HelpModal: React.FC<{
             {onExportDiagnostics && (
               <button
                 onClick={() => void onExportDiagnostics()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
+                className="inline-flex items-center gap-1 text-hs-xs font-medium text-emerald-500 hover:opacity-80"
                 title={
                   isEn
                     ? 'Export runtime log & audio diagnostics JSON for troubleshooting'

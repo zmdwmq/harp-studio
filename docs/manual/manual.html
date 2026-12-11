@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HarpStudio 口琴录音工坊 · 官方使用手册</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 16mm 18mm 16mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      font-size: 10.5pt;
+      line-height: 1.65;
+    }
+    .cover {
+      min-height: 245mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20mm 10mm;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: linear-gradient(160deg, #f8fafc 0%, #eff6ff 55%, #f0fdf4 100%);
+      page-break-after: always;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 9pt;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    h1.cover-title {
+      font-size: 28pt;
+      margin: 14px 0 8px;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+    .cover-sub {
+      font-size: 13pt;
+      color: #475569;
+      margin: 0;
+    }
+    .cover-meta {
+      border-top: 1px solid #cbd5e1;
+      padding-top: 12px;
+      font-size: 9.5pt;
+      color: #475569;
+    }
+    h2 {
+      font-size: 15pt;
+      color: #0f172a;
+      border-left: 4px solid #0284c7;
+      padding-left: 10px;
+      margin: 22px 0 10px;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 11.5pt;
+      color: #0369a1;
+      margin: 14px 0 6px;
+      page-break-after: avoid;
+    }
+    p { margin: 6px 0 10px; }
+    ul, ol { margin: 6px 0 12px; padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 9.2pt;
+      color: #0f172a;
+    }
+    .callout {
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin: 10px 0 14px;
+      page-break-inside: avoid;
+    }
+    .callout.warn {
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+    .callout-title {
+      font-weight: 700;
+      color: #0369a1;
+      margin-bottom: 4px;
+    }
+    .callout.warn .callout-title { color: #b45309; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+    }
+    th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+    .shot {
+      margin: 10px 0 14px;
+      text-align: center;
+      page-break-inside: avoid;
+    }
+    .shot img {
+      max-width: 100%;
+      max-height: 115mm;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    .shot-cap {
+      font-size: 8.8pt;
+      color: #64748b;
+      margin-top: 4px;
+    }
+    .toc {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      page-break-after: always;
+    }
+    .toc h2 { margin-top: 0; }
+    .chapter-break { page-break-before: always; }
+  </style>
+</head>
+<body>
+  <!-- 封面 -->
+  <section class="cover">
+    <div>
+      <span class="badge">WINDOWS 桌面版 · 使用手册</span>
+      <h1 class="cover-title">HarpStudio 口琴录音工坊<br />完整使用指南</h1>
+      <p class="cover-sub">集练琴指导、实时音准监测、即兴伴奏、多轨录音与出片于一体的口琴工作站</p>
+    </div>
+    <div class="cover-meta">
+      <div><strong>适用版本</strong>：HarpStudio v1.0（Windows 10 / 11 x64 · Tauri 2 + Rust + WASAPI）</div>
+      <div><strong>数据隐私</strong>：纯本地离线运行，录音、打卡成就与分享海报均在本地完成，不上传云端</div>
+      <div><strong>开源与下载</strong>：github.com/zmdwmq/harp-studio-releases</div>
+    </div>
+  </section>
+
+  <!-- 目录 -->
+  <section class="toc">
+    <h2>目录</h2>
+    <ol>
+      <li>安装、首次启动与界面基础</li>
+      <li>三分钟快速上手（录出你的第一首作品）</li>
+      <li>音频设备、WASAPI 低延迟与耳返防回声</li>
+      <li>孔位舞台、调琴监测与 1–12 把位音阶</li>
+      <li>系统化练琴：动态简谱跟吹、30 天课程与布鲁斯二把位</li>
+      <li>即兴伴奏引擎（Jam）与即兴教练</li>
+      <li>练习动力系统、段位考核与成就海报分享</li>
+      <li>多轨录音、智能后期与曲目中心（.harpproj / .harppack）</li>
+      <li>附录：全局快捷键与常见问题排查</li>
+    </ol>
+  </section>
+
+  <!-- 第 1 章 -->
+  <h2>第 1 章 · 安装、首次启动与界面基础</h2>
+  <h3>1.1 安装版与绿色版选择</h3>
+  <ul>
+    <li><strong>标准安装版（推荐）</strong>：下载 <code>HarpStudio_*_x64-setup.exe</code>，安装后支持应用内自动检查更新。</li>
+    <li><strong>绿色解压版</strong>：下载 <code>HarpStudio_*_x64-portable.zip</code>，解压后直接双击运行，无需安装。</li>
+  </ul>
+  <div class="callout warn">
+    <div class="callout-title">Windows SmartScreen 首次运行提示</div>
+    个人开发版暂未购买商业代码签名证书。若首次打开弹出「Windows 已保护你的电脑」，点击 <strong>「更多信息」→「仍要运行」</strong> 即可；亦可通过 PowerShell 执行 <code>Get-FileHash .\HarpStudio_*_x64-setup.exe -Algorithm SHA256</code> 核对 <code>SHA256SUMS.txt</code>。
+  </div>
+  <h3>1.2 主题、字号缩放与简洁/高级模式</h3>
+  <p>点击右上角「全局设置」可随时切换四大主题（<strong>深海夜色 / 浅色极简 / 暖纸护眼 / 复古木调</strong>）与三档全局缩放（<strong>标准 / 大字 / 超大</strong>）；顶栏模式胶囊支持「简洁 / 高级 / 长辈一键舒适」与「全部 / 练琴 / 录音」视图聚焦。</p>
+  <figure class="shot"><img src="assets/01-workspace.png" onerror="this.parentElement.style.display='none'" alt="主工作台" /><figcaption class="shot-cap">图 1-1 HarpStudio 双栏主工作台</figcaption></figure>
+
+  <!-- 第 2 章 -->
+  <h2 class="chapter-break">第 2 章 · 三分钟快速上手</h2>
+  <ol>
+    <li><strong>选好口琴与调性</strong>：在顶栏选择十孔布鲁斯、12/16 孔半音阶或 24 孔复音口琴及对应调性（如 C 调）。</li>
+    <li><strong>开启麦克风</strong>：点击顶栏「开启麦克风」，吹奏单音确认舞台孔位实时点亮。</li>
+    <li><strong>导入伴奏（可选）</strong>：在左侧波形区导入 MP3/WAV/FLAC 伴奏，支持拖动设置 A-B 循环区间、升降调与变速。</li>
+    <li><strong>开始录音与混缩导出</strong>：在右侧「录音与成品导出」点击「开始录音」；录完可切换 DSP 音色预设试听，并导出 WAV / FLAC / 320kbps MP3 或 1080p 动态简谱视频。</li>
+  </ol>
+
+  <!-- 第 3 章 -->
+  <h2>第 3 章 · 音频设备、WASAPI 低延迟与耳返</h2>
+  <ul>
+    <li><strong>WebAudio vs 原生 WASAPI</strong>：在右上角「全局设置」可切换采集引擎。接外置 USB 声卡或追求极低延迟时，推荐开启 <strong>WASAPI</strong>（支持 64–512 帧缓冲与 XRun 丢帧监测）。</li>
+    <li><strong>声卡输入通道（ch1 / ch2 / mix）</strong>：单麦或插在声卡 Input 1 时保持默认 <code>通道 1</code>；麦插在双口声卡 Input 2 时选 <code>通道 2</code>；仅使用双麦立体声拾音时才选 <code>立体声混合</code>（避免空载通道底噪与电平减半）。</li>
+    <li><strong>热插拔兜底</strong>：使用过程中若 USB 麦克风/声卡意外断开，软件会自动回落至系统默认麦克风并给出状态提示。</li>
+    <li><strong>防回声与蓝牙提示</strong>：若声卡自带硬件直通监听，请关闭软件内「耳返」；蓝牙耳机存在 120–250ms 固有延迟，实时耳返与录音建议使用有线耳机。</li>
+  </ul>
+
+  <!-- 第 4 章 -->
+  <h2 class="chapter-break">第 4 章 · 孔位舞台、调琴监测与 1–12 把位</h2>
+  <p>舞台面板支持「简谱 / 音名」与「标准音高 / 口琴音高（-8va）」切换，选择「曲目调性」后自动计算把位并高亮音阶内音（标出主音圆点与压音徽标）。切到「调琴频率监测」可配合 <code>A4 = 440–444 Hz</code> 与 <code>±3¢</code> 绿区校准簧片。</p>
+
+  <!-- 第 5 章 -->
+  <h2>第 5 章 · 系统化练琴体系</h2>
+  <ul>
+    <li><strong>动态简谱跟吹</strong>：支持 <code>.txt / .json / .mid</code> 导入、卡点等音、点击小节 A-B 循环（连续 2 遍 ≥90 分自动提速 +5 BPM）与练后抢拍/拖拍复盘。</li>
+    <li><strong>分乐器 30 天课程与半音阶体系</strong>：内置十孔与半音阶双轨 30 天课程、18 首带推杆指示（<code>推杆：松开 / ⇥ 按下</code>）半音阶曲库、半音阶 12 调基本功与听音找孔训练。</li>
+    <li><strong>布鲁斯二把位（Cross Harp）</strong>：C 调十孔演奏 <code>1=G</code> 6 课专项课程，配套 12 小节 Jam 伴奏。</li>
+  </ul>
+  <figure class="shot"><img src="assets/02-follow-along.png" onerror="this.parentElement.style.display='none'" alt="动态简谱跟吹" /><figcaption class="shot-cap">图 5-1 动态简谱跟吹与孔位映射</figcaption></figure>
+
+  <!-- 第 6 章 -->
+  <h2>第 6 章 · 即兴伴奏引擎（Jam）与即兴教练</h2>
+  <p>在工作台扩展区打开可折叠的「即兴伴奏与即兴教练（插件）」，无需外部音频即可实时合成鼓、贝斯与和弦（6 种风格 + 7 套进行 + 自定义和弦）。开启「即兴教练」可在舞台上区分和弦内音 / 音阶音 / 避免音并评分，还支持「Jam + 录音一键导出」直接混缩出片。</p>
+  <figure class="shot"><img src="assets/03-jam-band.png" onerror="this.parentElement.style.display='none'" alt="即兴伴奏引擎" /><figcaption class="shot-cap">图 6-1 即兴伴奏与教练</figcaption></figure>
+
+  <!-- 第 7 章 -->
+  <h2 class="chapter-break">第 7 章 · 练习动力、段位考核与分享海报</h2>
+  <p>点击顶栏「今日目标环」可查看每日练琴分钟目标、严格自然日连续打卡、1–3★ 曲目星级、10 项成就徽章墙与十孔/半音阶独立 3 阶考核，并可一键生成 <code>1080×1350</code> 高清本地成就海报。</p>
+  <figure class="shot"><img src="assets/04-tracker-poster.png" onerror="this.parentElement.style.display='none'" alt="动力仪表盘与分享海报" /><figcaption class="shot-cap">图 7-1 练习动力仪表盘与本地分享海报</figcaption></figure>
+
+  <!-- 第 8 章 -->
+  <h2>第 8 章 · 多轨编辑、后期与曲目中心</h2>
+  <p>支持 15 步撤销/重做（<code>Ctrl+Z / Ctrl+Y</code>）、框选静音/裁剪/消咔哒/压呼吸声/防喷麦、FFT 频谱降噪、多平台响度自检（<code>-14 / -16 / -12 LUFS</code>），以及按歌曲归档的「曲目中心」（默认保存于 <code>文档\HarpStudio\Projects</code>，支持 <code>.harpproj</code> 与 <code>.harppack</code> 分享包）。</p>
+  <figure class="shot"><img src="assets/05-recording-export.png" onerror="this.parentElement.style.display='none'" alt="多轨录音与导出" /><figcaption class="shot-cap">图 8-1 多轨机架与一键导出</figcaption></figure>
+  <figure class="shot"><img src="assets/06-project-hub.png" onerror="this.parentElement.style.display='none'" alt="曲目中心" /><figcaption class="shot-cap">图 8-2 曲目与项目中心</figcaption></figure>
+
+  <!-- 附录 -->
+  <h2 class="chapter-break">附录 · 快捷键速查与问题排查</h2>
+  <table>
+    <thead>
+      <tr><th>快捷键</th><th>功能说明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Space</code></td><td>播放 / 暂停伴奏与跟吹</td></tr>
+      <tr><td><code>R</code></td><td>开始 / 停止录音</td></tr>
+      <tr><td><code>G</code></td><td>切换 A-B 循环按拍点网格吸附</td></tr>
+      <tr><td><code>F</code></td><td>切换专注舞台模式</td></tr>
+      <tr><td><code>Ctrl + Z</code> / <code>Ctrl + Y</code></td><td>多轨编辑撤销 / 重做</td></tr>
+      <tr><td><code>Ctrl + Shift + P</code></td><td>打开曲目与项目中心</td></tr>
+      <tr><td><code>?</code></td><td>查看完整快捷键列表</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <div class="callout-title">遇到异常如何排查？</div>
+    打开右上角「帮助 (?)」→ 点击左下角「导出诊断包 (.json)」，即可保存当前音频设备、Schema 迁移与运行日志供排查。
+  </div>
+</body>
+</html>

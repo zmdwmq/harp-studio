@@ -347,11 +347,11 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
       }}
       className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 pt-10 backdrop-blur-md"
     >
-      <div className="hs-fade-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-white/[0.08] bg-[#141821] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.85)]">
-        <div className="flex items-center justify-between border-b border-[#283042] px-6 py-4">
+      <div className="hs-fade-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-hs-border bg-hs-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center justify-between border-b border-hs-border px-6 py-4">
           <div className="flex items-center gap-2">
-            <Puzzle className="h-5 w-5 text-sky-400" />
-            <h2 className="text-base font-bold text-slate-100">
+            <Puzzle className="h-5 w-5 text-hs-accent" />
+            <h2 className="text-hs-base font-bold text-hs-text">
               {locale === 'en'
                 ? 'Plugin Center (Extensible Architecture)'
                 : locale === 'ja'
@@ -361,14 +361,14 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            className="rounded-lg p-1 text-hs-muted hover:bg-hs-bg hover:text-hs-text"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-hs-xs text-hs-muted">
             <span>
               {locale === 'en'
                 ? 'Plugins can register custom DSP presets, pitch hooks, and toolbar actions.'
@@ -413,8 +413,8 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
           )}
 
           {showOnlineRepo && (
-            <div className="rounded-xl border border-violet-500/30 bg-[#0c0e14] p-3.5 space-y-3">
-              <div className="text-xs font-semibold text-violet-300">
+            <div className="rounded-xl border border-violet-500/30 bg-hs-bg p-3.5 space-y-3">
+              <div className="text-hs-xs font-semibold text-violet-400">
                 在线曲谱 / 插件一键安装（支持 .harp-plugin.json 直链或仓库 index.json）
               </div>
               <div className="flex flex-wrap gap-2">
@@ -423,7 +423,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                   value={directUrl}
                   onChange={(e) => setDirectUrl(e.target.value)}
                   placeholder="粘贴 .harp-plugin.json 直链 URL..."
-                  className="flex-1 min-w-[220px] rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-violet-400"
+                  className="flex-1 min-w-[220px] rounded-lg border border-hs-border bg-hs-panel px-2.5 py-1.5 text-hs-xs text-hs-text outline-none focus:border-violet-400"
                 />
                 <button
                   type="button"
@@ -441,7 +441,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                   value={repoUrl}
                   onChange={(e) => setRepoUrl(e.target.value)}
                   placeholder="输入在线仓库 index.json URL（如 GitHub Raw / CDN 索引）..."
-                  className="flex-1 min-w-[220px] rounded-lg border border-[#283042] bg-[#141821] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-400"
+                  className="flex-1 min-w-[220px] rounded-lg border border-hs-border bg-hs-panel px-2.5 py-1.5 text-hs-xs text-hs-text outline-none focus:border-sky-400"
                 />
                 <button
                   type="button"
@@ -461,16 +461,16 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#141821] px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-hs-border bg-hs-panel px-3 py-2 text-hs-xs"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-100 truncate">{item.name}</span>
-                            <span className="font-mono text-[10px] text-slate-400">v{item.version}</span>
-                            <span className="text-[10px] text-slate-500">by {item.author}</span>
+                            <span className="font-semibold text-hs-text truncate">{item.name}</span>
+                            <span className="font-mono text-[10px] text-hs-muted">v{item.version}</span>
+                            <span className="text-[10px] text-hs-muted">by {item.author}</span>
                           </div>
                           {item.description && (
-                            <p className="text-[11px] text-slate-400 truncate">{item.description}</p>
+                            <p className="text-[11px] text-hs-muted truncate">{item.description}</p>
                           )}
                         </div>
                         <button
@@ -494,12 +494,12 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
           )}
 
           {showEditor && (
-            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3">
-              <div className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+            <div className="rounded-xl border border-hs-border bg-hs-bg p-3">
+              <div className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-500">
                 安全提示：JS 脚本将直接在应用上下文中运行，请勿粘贴来源不明的脚本；若只需扩展主题、调弦或音色预设，推荐优先使用零代码「导入 JSON 插件」。
               </div>
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-slate-400">快速模板：</span>
+                <span className="text-[11px] text-hs-muted">快速模板：</span>
                 {PLUGIN_SCRIPT_TEMPLATES.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -508,7 +508,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                       setScriptText(tpl.code);
                       setErrorMsg('');
                     }}
-                    className="rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-sky-300 hover:border-sky-400 hover:bg-sky-500/10 transition"
+                    className="rounded-md border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-hs-accent hover:border-sky-400 hover:bg-sky-500/10 transition"
                   >
                     {tpl.label}
                   </button>
@@ -518,7 +518,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                 value={scriptText}
                 onChange={(e) => setScriptText(e.target.value)}
                 rows={10}
-                className="w-full rounded-lg border border-[#283042] bg-[#141821] p-2.5 font-mono text-[11px] text-slate-200 outline-none focus:border-sky-400"
+                className="w-full rounded-lg border border-hs-border bg-hs-panel p-2.5 font-mono text-[11px] text-hs-text outline-none focus:border-sky-400"
               />
               {errorMsg && <p className="mt-1.5 text-xs text-rose-400">{errorMsg}</p>}
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -549,27 +549,27 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
             {entries.map(({ plugin, enabled }) => (
               <div
                 key={plugin.id}
-                className="flex items-start justify-between gap-3 rounded-xl border border-[#283042] bg-[#0c0e14] p-3.5"
+                className="flex items-start justify-between gap-3 rounded-xl border border-hs-border bg-hs-bg p-3.5"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-slate-100">{plugin.name}</span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                    <span className="text-hs-sm font-bold text-hs-text">{plugin.name}</span>
+                    <span className="rounded bg-hs-panel px-1.5 py-0.5 font-mono text-[10px] text-hs-muted border border-hs-border">
                       v{plugin.version}
                     </span>
-                    <span className="text-[11px] text-slate-500">by {plugin.author}</span>
+                    <span className="text-[11px] text-hs-muted">by {plugin.author}</span>
                     {enabled && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-500">
                         <CheckCircle2 className="h-3 w-3" /> 已启用
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400">{plugin.description}</p>
+                  <p className="text-hs-xs text-hs-muted">{plugin.description}</p>
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                     {getPluginCapabilityTags(plugin).map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-md border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-sky-300/90"
+                        className="rounded-md border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[10px] text-hs-accent"
                       >
                         {tag}
                       </span>
@@ -592,7 +592,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                           ? '导出内置插件为 .harp-plugin.json 模板'
                           : '导出为 .harp-plugin.json 分享给他人'
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#1b202c] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+                      className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-panel px-2 py-1 text-[11px] text-hs-sub hover:border-sky-400 hover:text-hs-accent transition"
                     >
                       <Download className="h-3 w-3" />
                       {plugin.isBuiltin ? '导出模板' : 'JSON'}
@@ -600,10 +600,10 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                   )}
                   <button
                     onClick={() => onTogglePlugin(plugin.id, !enabled)}
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    className={`rounded-lg px-3 py-1 text-hs-xs font-semibold transition ${
                       enabled
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-[#1b202c] text-slate-400 border border-[#283042]'
+                        ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40'
+                        : 'bg-hs-panel text-hs-muted border border-hs-border'
                     }`}
                   >
                     {enabled ? '禁用' : '启用'}

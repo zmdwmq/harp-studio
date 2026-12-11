@@ -2,6 +2,11 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-11] release | HarpStudio v1.0.0 正式版发布（UI 主题收口 + 官方中文 PDF 说明书）
+- **正式版收口**：版本号正式升至 `v1.0.0`（覆盖前端、`package.json`、`Cargo.toml`、`tauri.conf.json` 与 Wiki 里程碑）。
+- **主题与缩放细节收口**：将 `HelpAndOnboarding.tsx`（含新手引导与 13 节使用帮助）及 `PluginManagerModal.tsx` 迁移至 `hs-*` 语义色与 `--hs-scale` 缩放字号，兼容浅色/暖纸/复古木调四套主题。
+- **官方软件说明书**：在 `docs/manual/` 建立可按需生成的图文说明书体系并导出正式版 `docs/manual/HarpStudio_User_Manual_zh.pdf`（含实机截图、SmartScreen 放行、WASAPI/声卡通道指南、练琴/即兴/多轨与快捷键附录）。
+
 ## [2026-12-11] chore & stability | M17：1.0 冲刺准备（稳定性加固、三语校验与发布收口，v0.68.0）
 - **稳定性与数据安全**：新增 `src/components/ErrorBoundary.tsx` 包裹根应用（支持导出诊断 JSON/复制错误/重载）；`AudioEngine.ts` 与 `useAudioDevicesAndMonitor.ts` 增加输入设备不可用回落默认设备与 `track.onended` 热拔出自动切换；`storageMigration.ts` 升至 Schema v5，`projectSerializer.ts` 增加 `harmonicaType` 回退校验；`App.tsx` 增加录音/未保存音轨 `beforeunload` 防误关保护；新增 `stabilityAndMigration.test.tsx`。
 - **多语言审计**：新增 `i18nParity.test.ts` 自动化校验 `zh` / `en` / `ja` key 一致性与非空约束，补齐 `ShareCardModal` 配色三语文案。
