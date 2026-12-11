@@ -19,9 +19,9 @@ export interface ChromaticSongEntry extends PluginTabSong {
   jamCustomChords?: string;
 }
 
-/** 18 首半音阶分级曲库（公版经典与简谱教学简化版） */
+/** 36 首半音阶分级曲库（公版经典与简谱教学简化版，每档各 12 首） */
 export const CHROMATIC_GRADED_SONGS: ChromaticSongEntry[] = [
-  // 入门级（6 首）
+  // 入门级（12 首）
   {
     id: 'chr_song_ode_to_joy',
     tier: 'beginner',
@@ -106,8 +106,92 @@ export const CHROMATIC_GRADED_SONGS: ChromaticSongEntry[] = [
     jamStyleId: 'pop_ballad',
     jamProgressionId: 'canon',
   },
+  {
+    id: 'chr_song_old_folks_at_home',
+    tier: 'beginner',
+    title: '故乡的亲人（Swanee River）',
+    focus: '5–8 孔中音区级进与三度跳进，巩固平稳呼吸切换',
+    bpm: 80,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Stephen Foster / HarpStudio',
+    notation:
+      "3(2) 2(0.5) 1(0.5) 2(0.5) 1(0.5) | 1'(1) 6(1) 5(2) | 1'(1) 5(0.5) 3(0.5) 1(1) 2(1) | 2(3) | 3(2) 2(0.5) 1(0.5) 2(0.5) 1(0.5) | 1'(1) 6(1) 5(2) | 1'(1) 5(0.5) 3(0.5) 1(0.5) 2(0.5) 2(1) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'pop_1564',
+  },
+  {
+    id: 'chr_song_shenandoah',
+    tier: 'beginner',
+    title: '仙纳度河（经典民谣）',
+    focus: '宽广长音气息支撑与 5–9 孔跨孔连奏',
+    bpm: 72,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Traditional / HarpStudio',
+    notation:
+      "5,(1) | 1(1.5) 1(0.5) 1(1) 2(0.5) 3(0.5) | 5(2) 6(0.5) 5(0.5) 3(1) | 5(2) 3(0.5) 4(0.5) 3(1) 1(1) | 2(3) 3(1) | 5(1.5) 5(0.5) 5(1) 3(0.5) 1(0.5) | 6(2) 5(1) 3(1) | 2(1.5) 1(0.5) 3(1) 2(1) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'canon',
+  },
+  {
+    id: 'chr_song_home_on_the_range',
+    tier: 'beginner',
+    title: '牧场上的家（抒情三拍）',
+    focus: '三拍子强弱律动与 6–9 孔柔和跳进',
+    bpm: 84,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Traditional / HarpStudio',
+    notation:
+      "5,(1) 5,(1) 1(1) | 2(1) 3(2) | 1(0.5) 7,(0.5) 6,(2) | 4(1) 4(1) 4(1) | 3(1) 4(1) 5(1) | 1(1) 1(1) 2(1) | 3(2.5) 3(0.5) | 2(3) | 5,(1) 5,(1) 1(1) | 2(1) 3(2) | 1(0.5) 7,(0.5) 6,(2) | 4(1) 4(1) 4(1) | 3(1) 2(1) 1(1) | 2(2) 7,(1) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'pop_1564',
+  },
+  {
+    id: 'chr_song_when_the_saints',
+    tier: 'beginner',
+    title: '圣徒进行曲（轻快吐音版）',
+    focus: '切分拍点呼吸控制，培养清晰单音颗粒感',
+    bpm: 104,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Traditional / HarpStudio',
+    notation:
+      "1(0.5) 3(0.5) 4(0.5) 5(2.5) | 1(0.5) 3(0.5) 4(0.5) 5(2.5) | 1(0.5) 3(0.5) 4(0.5) 5(1) 3(1) 1(1) 3(1) | 2(3) | 3(0.5) 3(0.5) 2(0.5) 1(1.5) 1(1) | 3(1) 5(1) 5(0.5) 4(2) | 3(0.5) 4(0.5) 5(1) 3(1) 1(1) 2(1) | 1(3)",
+    jamStyleId: 'jazz_swing',
+    jamProgressionId: 'rhythm_turnaround',
+  },
+  {
+    id: 'chr_song_oh_susanna',
+    tier: 'beginner',
+    title: '哦！苏珊娜（基础吐音）',
+    focus: '八分音符快换呼吸与 3·7 孔同音连接',
+    bpm: 108,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Stephen Foster / HarpStudio',
+    notation:
+      "1(0.5) 2(0.5) | 3(1) 5(1) 5(1.5) 6(0.5) | 5(1) 3(1) 1(1.5) 2(0.5) | 3(1) 3(1) 2(1) 1(1) | 2(3) 1(0.5) 2(0.5) | 3(1) 5(1) 5(1.5) 6(0.5) | 5(1) 3(1) 1(1.5) 2(0.5) | 3(1) 3(1) 2(1) 2(1) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'pop_1564',
+  },
+  {
+    id: 'chr_song_edelweiss_folk',
+    tier: 'beginner',
+    title: '高山雪绒三拍小品',
+    focus: '长音平稳气流与柔和句尾收音控制',
+    bpm: 76,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'HarpStudio Original',
+    notation:
+      "3(2) 5(1) | 2'(3) | 1'(2) 5(1) | 4(3) | 3(2) 3(1) | 3(1) 4(1) 5(1) | 6(3) | 5(3) | 3(2) 5(1) | 2'(3) | 1'(2) 5(1) | 4(3) | 3(2) 5(1) | 5(1) 6(1) 7(1) | 1'(3) | 1'(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'canon',
+  },
 
-  // 进阶级（6 首）
+  // 进阶级（12 首）
   {
     id: 'chr_song_greensleeves',
     tier: 'intermediate',
@@ -192,8 +276,92 @@ export const CHROMATIC_GRADED_SONGS: ChromaticSongEntry[] = [
     jamStyleId: 'pop_ballad',
     jamProgressionId: 'pop_1564',
   },
+  {
+    id: 'chr_song_minuet_g',
+    tier: 'intermediate',
+    title: '巴赫 G 大调小步舞曲（推杆实战）',
+    focus: '利用 G 调 #4 推杆位置完成巴洛克经典八分连奏',
+    bpm: 96,
+    harmonicaType: 'chromatic12',
+    key: 'G',
+    author: 'J.S. Bach / HarpStudio',
+    notation:
+      "5(1) 1(0.5) 2(0.5) 3(0.5) 4(0.5) | 5(1) 1(1) 1(1) | 6(1) 4(0.5) 5(0.5) 6(0.5) 7(0.5) | 1'(1) 1(1) 1(1) | 4(1) 5(0.5) 4(0.5) 3(0.5) 2(0.5) | 3(1) 4(0.5) 3(0.5) 2(0.5) 1(0.5) | 2(1) 3(0.5) 2(0.5) 1(0.5) 7,(0.5) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'canon',
+  },
+  {
+    id: 'chr_song_swan_saint_saens',
+    tier: 'intermediate',
+    title: '圣桑《天鹅》抒情主题',
+    focus: '深长连贯气息配合 G 调推杆与柔美手震音',
+    bpm: 64,
+    harmonicaType: 'chromatic12',
+    key: 'G',
+    author: 'Saint-Saëns / HarpStudio',
+    notation:
+      "5(2) 3(0.5) 2(0.5) | 1(1.5) 2(0.5) 3(1) 5(1) | 1'(2) 6(1) 5(1) | 3(3) | 4(1.5) 3(0.5) 2(1) 1(1) | 7,(1.5) 1(0.5) 2(1) 3(1) | 5(2) 2(2) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'canon',
+  },
+  {
+    id: 'chr_song_la_vie_folk',
+    tier: 'intermediate',
+    title: '塞纳河畔华尔兹（F 调推杆）',
+    focus: '在 F 调中掌握 b7 推杆与摇曳感连音',
+    bpm: 88,
+    harmonicaType: 'chromatic12',
+    key: 'F',
+    author: 'HarpStudio Original',
+    notation:
+      "1'(2) 7(0.5) 6(0.5) | 5(1) 3(1) 1'(1) | 7(2) 6(0.5) 5(0.5) | 4(2) 6(1) | 5(2) 4(0.5) 3(0.5) | 2(1) 4(1) 6(1) | 5(2) 3(1) | 1(3)",
+    jamStyleId: 'jazz_swing',
+    jamProgressionId: 'ii_v_i',
+  },
+  {
+    id: 'chr_song_house_rising_sun',
+    tier: 'intermediate',
+    title: '日升之屋（6/8 小调分解）',
+    focus: '熟练切换 b3/b7 推杆，奏出浓郁布鲁斯小调张力',
+    bpm: 78,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Traditional / HarpStudio',
+    notation:
+      "6,(0.5) | 1(1.5) 1(0.5) 2(0.5) b3(1.5) | 5(1) 4(0.5) 1(1.5) 6,(0.5) | 1'(1.5) 1'(0.5) 1'(0.5) 7(1.5) | 5(2) 1(0.5) | 1'(1.5) 1'(0.5) 7(0.5) 5(1.5) | 4(1) b3(0.5) 1(1.5) 6,(0.5) | 1(1.5) 6,(0.5) 5,(0.5) 6,(2)",
+    jamStyleId: 'slow_blues',
+    jamProgressionId: 'minor_blues',
+  },
+  {
+    id: 'chr_song_blue_bossa_theme',
+    tier: 'intermediate',
+    title: '波萨诺瓦暖风（Bossa 切分）',
+    focus: '训练小调与大调属七之间的推杆切分与颗粒感',
+    bpm: 112,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'HarpStudio Original',
+    notation:
+      "5(1) 4(0.5) b3(0.5) 2(1) 1(1) | 7,(1.5) 6,(0.5) 5,(2) | 4(1) b3(0.5) 2(0.5) 1(1) b7,(1) | 6,(1.5) 5,(0.5) 4,(2) | b6,(1) 1(1) 2(1) b3(1) | 4(1.5) 5(0.5) #4(1) 5(1) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'ii_v_i',
+  },
+  {
+    id: 'chr_song_el_condor_pasa',
+    tier: 'intermediate',
+    title: '山鹰之歌（安第斯空灵旋律）',
+    focus: '结合 b3/b7 推杆与中高音区清亮呼吸共鸣',
+    bpm: 82,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Daniel Alomía Robles / HarpStudio',
+    notation:
+      "3(0.5) 6(0.5) | 7(0.5) 1'(0.5) 7(0.5) 1'(0.5) 2'(0.5) 3'(0.5) | 5'(2) 3'(1) | 2'(1.5) 1'(0.5) 6(1) | 1'(3) | 6(1) 1'(1) 3'(1) | 2'(1.5) 1'(0.5) 7(1) 6(1) | 5(1) 3(1) 6(2)",
+    jamStyleId: 'slow_blues',
+    jamProgressionId: 'minor_blues',
+  },
 
-  // 高阶级（6 首）
+  // 高阶级（12 首）
   {
     id: 'chr_song_canon_variation',
     tier: 'advanced',
@@ -277,5 +445,89 @@ export const CHROMATIC_GRADED_SONGS: ChromaticSongEntry[] = [
       "7(0.5) 6(0.5) #5(0.5) 6(0.5) | 1'(2) | 2'(0.5) 1'(0.5) 7(0.5) 1'(0.5) | 3'(2) | 4'(0.5) 3'(0.5) #2'(0.5) 3'(0.5) | 7'(0.5) 6'(0.5) #5'(0.5) 6'(0.5) 7'(0.5) 6'(0.5) #5'(0.5) 6'(0.5) | 1''(2) | 6'(1) 1''(1) | 7'(0.5) 6'(0.5) 5'(0.5) #4'(0.5) | 5'(1) 3'(1)",
     jamStyleId: 'pop_ballad',
     jamProgressionId: 'canon',
+  },
+  {
+    id: 'chr_song_flight_bumblebee_etude',
+    tier: 'advanced',
+    title: '半音阶闪电蜂鸣练习曲',
+    focus: '连续半音级进（1 #1 2 #2 3 4 #4 5）强化推杆极速同步',
+    bpm: 118,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'Rimsky-Korsakov / HarpStudio',
+    notation:
+      "3(0.5) #2(0.5) 2(0.5) #1(0.5) 1(0.5) 7,(0.5) b7,(0.5) 6,(0.5) | 1(0.5) #1(0.5) 2(0.5) #2(0.5) 3(0.5) 4(0.5) #4(0.5) 5(0.5) | 6(0.5) #5(0.5) 5(0.5) #4(0.5) 4(0.5) 3(0.5) #2(0.5) 2(0.5) | 1(2)",
+    jamStyleId: 'blues_rock',
+    jamProgressionId: 'rhythm_turnaround',
+  },
+  {
+    id: 'chr_song_take_five_groove',
+    tier: 'advanced',
+    title: '五拍爵士律动主题（Eb 调）',
+    focus: '3 个降号（Eb 调）固定调推杆切分与爵士重音控制',
+    bpm: 116,
+    harmonicaType: 'chromatic12',
+    key: 'Eb',
+    author: 'HarpStudio Original',
+    notation:
+      "5,(0.5) 1(0.5) b3(0.5) 4(0.5) #4(0.5) 5(1.5) | 4(0.5) b3(0.5) 1(1) 5,(1) | 6,(0.5) b7,(0.5) 1(1) 5,(1) | 4,(0.5) 5,(0.5) 1(2) | b3(0.5) 4(0.5) 5(1) b7(1) 1'(1) | 5(2)",
+    jamStyleId: 'jazz_swing',
+    jamProgressionId: 'minor_blues',
+  },
+  {
+    id: 'chr_song_dvorak_humoresque',
+    tier: 'advanced',
+    title: '德沃夏克《幽默曲》主题',
+    focus: '附点十六分弹性跳跃与推杆精准切换',
+    bpm: 92,
+    harmonicaType: 'chromatic12',
+    key: 'G',
+    author: 'Antonín Dvořák / HarpStudio',
+    notation:
+      "3(0.75) 4(0.25) 3(0.75) 4(0.25) 5(0.75) 6(0.25) 5(0.75) 6(0.25) | 1'(1.5) 6(0.5) 5(2) | 3(0.75) 4(0.25) 3(0.75) 4(0.25) 5(0.75) 4(0.25) 3(0.75) 2(0.25) | 1(3)",
+    jamStyleId: 'pop_ballad',
+    jamProgressionId: 'canon',
+  },
+  {
+    id: 'chr_song_chopin_nocturne_etude',
+    tier: 'advanced',
+    title: '夜曲风格宽广八度抒情曲（Eb 调）',
+    focus: '跨八度大跳 + 多推杆音准控制与细腻强弱层次',
+    bpm: 66,
+    harmonicaType: 'chromatic12',
+    key: 'Eb',
+    author: 'HarpStudio Original',
+    notation:
+      "5,(1) | 3(2.5) 2(0.5) 3(0.5) 4(0.5) | 3(1.5) 2(0.5) 1(2) | 6,(1) 1(1) 5(2) | 4(1.5) 3(0.5) 2(2) | 5,(1) 5(2.5) 4(0.5) | 3(1.5) 2(0.5) 1'(2) | 7(1) 6(1) 5(2) | 1(3)",
+    jamStyleId: 'jazz_swing',
+    jamProgressionId: 'ii_v_i',
+  },
+  {
+    id: 'chr_song_funk_chromatic_riff',
+    tier: 'advanced',
+    title: '放克十六分半音律动（Funk Lick）',
+    focus: '高密度 b3/#4/b7 切分推杆与强劲断奏吐音',
+    bpm: 102,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'HarpStudio Original',
+    notation:
+      "1(0.5) b3(0.5) 4(0.5) #4(0.5) 5(1) b7(0.5) 1'(0.5) | 1'(0.5) b7(0.5) 5(0.5) #4(0.5) 4(0.5) b3(0.5) 1(1) | 5,(0.5) b7,(0.5) 1(1) 4(0.5) #4(0.5) 5(1) | 1'(2)",
+    jamStyleId: 'funk',
+    jamProgressionId: 'blues12',
+  },
+  {
+    id: 'chr_song_giant_steps_etude',
+    tier: 'advanced',
+    title: '三度快速转调爵士研究曲（C→Ab→E）',
+    focus: '连续跨越三大调中心的半音阶换调视野与推杆高速反应',
+    bpm: 116,
+    harmonicaType: 'chromatic12',
+    key: 'C',
+    author: 'HarpStudio Original',
+    notation:
+      "7(1) 5(1) | 3(1) 1(1) | b6,(1) b3(1) | 5(1) b6(1) | #5(1) 3(1) | #1(1) #5,(1) | 3(1) #4(1) | 5(2) | b6(1) 5(1) | #4(1) 3(1) | 2(1) #1(1) | 1(2)",
+    jamStyleId: 'jazz_swing',
+    jamProgressionId: 'rhythm_turnaround',
   },
 ];

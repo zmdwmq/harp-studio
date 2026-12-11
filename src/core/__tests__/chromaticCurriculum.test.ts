@@ -40,14 +40,14 @@ describe('chromatic curriculum & graded song library', () => {
     }
   });
 
-  it('provides 18 graded chromatic songs (6 per tier) with valid jianpu notation and jam presets', () => {
-    expect(CHROMATIC_GRADED_SONGS).toHaveLength(18);
-    expect(CHROMATIC_GRADED_SONGS.filter((s) => s.tier === 'beginner')).toHaveLength(6);
-    expect(CHROMATIC_GRADED_SONGS.filter((s) => s.tier === 'intermediate')).toHaveLength(6);
-    expect(CHROMATIC_GRADED_SONGS.filter((s) => s.tier === 'advanced')).toHaveLength(6);
+  it('provides 36 graded chromatic songs (12 per tier) with valid jianpu notation and jam presets', () => {
+    expect(CHROMATIC_GRADED_SONGS).toHaveLength(36);
+    expect(CHROMATIC_GRADED_SONGS.filter((s) => s.tier === 'beginner')).toHaveLength(12);
+    expect(CHROMATIC_GRADED_SONGS.filter((s) => s.tier === 'intermediate')).toHaveLength(12);
+    expect(CHROMATIC_GRADED_SONGS.filter((s) => s.tier === 'advanced')).toHaveLength(12);
 
     const ids = new Set(CHROMATIC_GRADED_SONGS.map((s) => s.id));
-    expect(ids.size).toBe(18);
+    expect(ids.size).toBe(36);
 
     for (const song of CHROMATIC_GRADED_SONGS) {
       expect(song.harmonicaType).toBe('chromatic12');

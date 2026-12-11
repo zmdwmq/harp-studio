@@ -437,11 +437,11 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
           </Button>
         )}
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-hs-xs text-hs-muted">风格</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 whitespace-nowrap text-hs-xs text-hs-muted">风格</span>
           <select
             aria-label="伴奏风格"
-            className={selectClass}
+            className={`${selectClass} min-w-0 max-w-full`}
             value={styleId}
             onChange={(e) => {
               if (isJamStyleId(e.target.value)) handleStyleChange(e.target.value);
@@ -459,11 +459,11 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-hs-xs text-hs-muted">调性</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 whitespace-nowrap text-hs-xs text-hs-muted">调性</span>
           <select
             aria-label="伴奏调性"
-            className={selectClass}
+            className={`${selectClass} min-w-0 max-w-full`}
             value={keyPc}
             onChange={(e) => setKeyPc(Number(e.target.value))}
           >
@@ -485,11 +485,11 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
           </Button>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-hs-xs text-hs-muted">进行</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 whitespace-nowrap text-hs-xs text-hs-muted">进行</span>
           <select
             aria-label="和弦进行"
-            className={selectClass}
+            className={`${selectClass} min-w-0 max-w-full`}
             value={progressionId}
             onChange={(e) => {
               if (isJamProgressionId(e.target.value)) setProgressionId(e.target.value);
@@ -503,11 +503,11 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-hs-xs text-hs-muted">循环</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 whitespace-nowrap text-hs-xs text-hs-muted">循环</span>
           <select
             aria-label="循环次数"
-            className={selectClass}
+            className={`${selectClass} min-w-0 max-w-full`}
             value={loops}
             onChange={(e) => setLoops(Number(e.target.value))}
           >

@@ -45,6 +45,7 @@ interface StudioExtensionCardProps {
   chromaticMasteryPluginEnabled: boolean;
   liveTabTranscriberPluginEnabled: boolean;
   earTrainingPluginEnabled: boolean;
+  jamBandPluginEnabled?: boolean;
   engine: AudioEngine;
   harpType: HarmonicaType;
   onChangeHarpType: (type: HarmonicaType) => void;
@@ -96,6 +97,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   chromaticMasteryPluginEnabled,
   liveTabTranscriberPluginEnabled,
   earTrainingPluginEnabled,
+  jamBandPluginEnabled = true,
   engine,
   harpType,
   onChangeHarpType,
@@ -146,7 +148,9 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   if (chromaticMasteryPluginEnabled) {
     dockTabs.push({ id: 'chromatic', label: '半音阶 12 调', icon: <Music2 className="h-3.5 w-3.5" /> });
   }
-  dockTabs.push({ id: 'jam', label: '即兴伴奏', icon: <Drum className="h-3.5 w-3.5" /> });
+  if (jamBandPluginEnabled) {
+    dockTabs.push({ id: 'jam', label: '即兴伴奏', icon: <Drum className="h-3.5 w-3.5" /> });
+  }
   if (earTrainingPluginEnabled) {
     dockTabs.push({ id: 'ear', label: '听音找孔训练', icon: <Ear className="h-3.5 w-3.5" /> });
   }
@@ -329,7 +333,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
               </React.Suspense>
             )}
 
-          {(studioDockTab === 'jam' || studioDockTab === 'all') && (
+          {jamBandPluginEnabled && (studioDockTab === 'jam' || studioDockTab === 'all') && (
             <React.Suspense fallback={null}>
               <JamBandPanel
                 embedded={studioDockTab !== 'all'}

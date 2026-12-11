@@ -1,12 +1,15 @@
 import { APP_VERSION } from './version';
 
-export const SETTINGS_SCHEMA_VERSION = 2;
+export const SETTINGS_SCHEMA_VERSION = 3;
 const SETTINGS_SCHEMA_META_KEY = 'harpstudio_settings_schema_v1';
 
 const JSON_STORAGE_KEYS = [
   'harpstudio_custom_presets',
   'harpstudio_practice_stats_v1',
   'harpstudio_pitch_accuracy_v1',
+  'harpstudio_practice_log_v1',
+  'harpstudio_improv_history_v1',
+  'harpstudio_technique_history_v1',
   'harpstudio_plugins_v1',
   'harpstudio_pedal_bindings_v1',
   'harpstudio_metronome_prefs_v1',

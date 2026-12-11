@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { HARMONICA_KEYS, HarmonicaKey } from '../../core/harmonicaMap';
 import { PluginTabSong } from '../../core/pluginSystem';
+import { computeSongMasteryStars } from '../../core/practiceStats';
+import type { PracticePbRecord } from './followAlongStorage';
+import { MasteryStarsBadge } from './MasteryStarsBadge';
 
 export interface FollowAlongToolbarProps {
   embedded: boolean;
@@ -22,6 +25,7 @@ export interface FollowAlongToolbarProps {
   selectedTabId: string;
   allSongs: PluginTabSong[];
   importedSongs: PluginTabSong[];
+  pbMap?: Record<string, PracticePbRecord>;
   isPracticing: boolean;
   isCountingIn: boolean;
   harpKey: HarmonicaKey;
@@ -54,6 +58,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   selectedTabId,
   allSongs,
   importedSongs,
+  pbMap = {},
   isPracticing,
   isCountingIn,
   harpKey,
@@ -103,13 +108,26 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           onChange={(e) => onSelectSongOrCustom(e.target.value)}
           className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-slate-200 disabled:opacity-50"
         >
-          {allSongs.map((tb) => (
-            <option key={tb.id} value={tb.id}>
-              {tb.title}
-            </option>
-          ))}
+          {allSongs.map((tb) => {
+            const rec = pbMap[tb.id];
+            const stars = rec ? computeSongMasteryStars(rec.bestScore, rec.playCount) : 0;
+            const starPrefix = stars > 0 ? `${'★'.repeat(stars)} ` : '';
+            return (
+              <option key={tb.id} value={tb.id}>
+                {starPrefix}{tb.title}
+              </option>
+            );
+          })}
           <option value="__custom__">自定义简谱...</option>
         </select>
+
+        {!showCustomEditor && (
+          <MasteryStarsBadge
+            bestScore={pbMap[selectedTabId]?.bestScore ?? 0}
+            playCount={pbMap[selectedTabId]?.playCount ?? 0}
+            compact
+          />
+        )}
 
         {!showCustomEditor && importedSongs.some((s) => s.id === selectedTabId) && (
           <button

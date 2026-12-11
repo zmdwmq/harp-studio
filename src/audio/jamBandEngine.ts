@@ -3,6 +3,7 @@
  * 纯 Web Audio 合成鼓 / 贝斯 / 和弦，look-ahead 精确调度，无需任何音频素材。
  * 合成函数均接收 BaseAudioContext + 目标节点，后续可直接复用到 OfflineAudioContext 渲染成音轨。
  */
+import { normalizeAudioChannelsToLufs } from '../core/loudnessNormalizer';
 import {
   JamBar,
   JamChord,
@@ -374,7 +375,15 @@ export async function renderJamToAudioBuffer(
       ev.time
     );
   }
-  return offline.startRendering();
+  const rendered = await offline.startRendering();
+  if (rendered.numberOfChannels >= 1 && rendered.length > 0) {
+    const channels: Float32Array[] = [];
+    for (let ch = 0; ch < rendered.numberOfChannels; ch += 1) {
+      channels.push(rendered.getChannelData(ch));
+    }
+    normalizeAudioChannelsToLufs(channels, rendered.sampleRate, -14, -1.0);
+  }
+  return rendered;
 }
 
 function compileStyle(style: JamStyle): CompiledStyle {

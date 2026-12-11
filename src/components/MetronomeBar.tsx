@@ -395,7 +395,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
             </button>
 
             <div
-              className="flex items-center gap-1.5 rounded-lg border border-white/[0.05] bg-[#090c12] px-2 py-1 shadow-inner"
+              className="flex items-center gap-1.5 rounded-hs-card border border-hs-border bg-hs-bg px-2 py-1"
               title="点击每颗指示灯可切换强弱拍"
             >
               {Array.from({ length: beatsPerBar }, (_, idx) => {
@@ -405,8 +405,8 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                 const ledColor =
                   level === 'mute'
                     ? active
-                      ? 'scale-110 border border-slate-400 bg-transparent'
-                      : 'border border-slate-600/80 bg-transparent'
+                      ? 'scale-110 border border-hs-text bg-transparent'
+                      : 'border border-hs-muted bg-transparent'
                     : active
                       ? level === 'accent'
                         ? 'scale-125 bg-orange-400 ring-2 ring-orange-400/40 shadow-[0_0_10px_#fb923c]'
@@ -414,10 +414,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                           ? 'scale-115 bg-amber-300 ring-2 ring-amber-300/35 shadow-[0_0_8px_#fcd34d]'
                           : 'scale-110 bg-sky-400 ring-2 ring-sky-400/35 shadow-[0_0_10px_#38bdf8]'
                       : level === 'accent'
-                        ? 'bg-orange-500/50 ring-1 ring-orange-400/30'
+                        ? 'bg-orange-500/55 ring-1 ring-orange-400/40'
                         : level === 'secondary'
-                          ? 'bg-amber-400/35'
-                          : 'bg-slate-700/80';
+                          ? 'bg-amber-400/45'
+                          : 'bg-hs-border';
                 return (
                   <button
                     key={idx}
@@ -430,7 +430,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               })}
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg border border-white/[0.05] bg-[#0b0e15] px-1.5 py-0.5">
+            <div className="flex items-center gap-1 rounded-hs-card border border-hs-border bg-hs-bg px-1.5 py-0.5">
               <button
                 type="button"
                 onClick={() => onChangeBpm(Math.max(40, bpm - 1))}
@@ -565,7 +565,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
 
           {/* 可点击硬件 LED 拍点指示灯（复合拍按 3 拍分组） */}
           <div
-            className="flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.05] bg-[#090c12] px-2.5 py-1.5 shadow-inner"
+            className="flex flex-wrap items-center gap-1.5 rounded-hs-card border border-hs-border bg-hs-bg px-2.5 py-1.5"
             title="点击每颗指示灯可切换：强拍 → 次强拍 → 普通拍 → 静音拍"
           >
             {Array.from({ length: beatsPerBar }, (_, idx) => {
@@ -575,8 +575,8 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               const ledColor =
                 level === 'mute'
                   ? active
-                    ? 'scale-110 border border-slate-400 bg-transparent'
-                    : 'border border-slate-600/80 bg-transparent'
+                    ? 'scale-110 border border-hs-text bg-transparent'
+                    : 'border border-hs-muted bg-transparent'
                   : active
                     ? level === 'accent'
                       ? 'scale-125 bg-orange-400 ring-2 ring-orange-400/40 shadow-[0_0_10px_#fb923c]'
@@ -584,10 +584,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                         ? 'scale-115 bg-amber-300 ring-2 ring-amber-300/35 shadow-[0_0_8px_#fcd34d]'
                         : 'scale-110 bg-sky-400 ring-2 ring-sky-400/35 shadow-[0_0_10px_#38bdf8]'
                     : level === 'accent'
-                      ? 'bg-orange-500/45 ring-1 ring-orange-400/30'
+                      ? 'bg-orange-500/55 ring-1 ring-orange-400/40'
                       : level === 'secondary'
-                        ? 'bg-amber-400/35'
-                        : 'bg-slate-700/80';
+                        ? 'bg-amber-400/45'
+                        : 'bg-hs-border';
               return (
                 <button
                   key={idx}
@@ -606,7 +606,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                 className={`ml-1 h-1.5 w-1.5 rounded-full transition-all duration-75 ${
                   enabled && subStep > 0
                     ? 'scale-125 bg-cyan-300 shadow-[0_0_6px_#67e8f9]'
-                    : 'bg-slate-700/70'
+                    : 'bg-hs-border'
                 }`}
               />
             )}
@@ -617,7 +617,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               type="button"
               onClick={onResyncBeatOne}
               title="立刻将当前拍点归零对齐第 1 拍 (Re-sync Beat 1)"
-              className="inline-flex items-center gap-1 rounded-md border border-[#283042] bg-[#1b202c] px-1.5 py-1 text-[10px] font-medium text-slate-300 hover:border-sky-400/60 hover:text-sky-300 active:scale-95 transition"
+              className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-card px-1.5 py-1 text-hs-2xs font-medium text-hs-sub hover:border-sky-400/60 hover:text-sky-300 active:scale-95 transition"
             >
               <RotateCcw className="h-3 w-3" />
               <span>对齐1拍</span>

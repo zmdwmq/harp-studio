@@ -227,6 +227,7 @@ export default function App() {
     earTrainingPluginEnabled,
     chromaticMasteryPluginEnabled,
     liveTabTranscriberPluginEnabled,
+    jamBandPluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,
@@ -1236,6 +1237,7 @@ export default function App() {
         wasapiBufferFrames={wasapiBufferFrames}
         onChangeWasapiBufferFrames={handleChangeWasapiBufferFrames}
         onOpenHelp={() => setShowHelp(true)}
+        onOpenPracticeStats={() => setShowAccuracyDashboard(true)}
         focusStage={focusStage}
         onToggleFocusStage={() => {
           setFocusStage((v) => {
@@ -1601,6 +1603,7 @@ export default function App() {
           chromaticMasteryPluginEnabled={chromaticMasteryPluginEnabled}
           liveTabTranscriberPluginEnabled={liveTabTranscriberPluginEnabled}
           earTrainingPluginEnabled={earTrainingPluginEnabled}
+          jamBandPluginEnabled={jamBandPluginEnabled}
           engine={engine}
           harpType={harpType}
           onChangeHarpType={setHarpType}

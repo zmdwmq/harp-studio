@@ -8,6 +8,8 @@ import { MetronomeSectionMapEditor } from '../../components/metronome/MetronomeS
 import { RecordingExportCard } from '../../components/RecordingExportCard';
 import { AccuracyTrackerModal } from '../../components/AccuracyTrackerModal';
 import { HelpModal } from '../../components/HelpAndOnboarding';
+import { PracticeGoalPill } from '../../components/header/PracticeGoalPill';
+import { MasteryStarsBadge } from '../../components/followAlong/MasteryStarsBadge';
 import { MetronomeProDrawer } from '../../components/metronome/MetronomeProDrawer';
 import { ChromaticInfoRibbon } from '../../components/chromatic/ChromaticInfoRibbon';
 import { FollowAlongToolbar } from '../../components/followAlong/FollowAlongToolbar';
@@ -158,6 +160,13 @@ describe('UI component SSR smoke tests', () => {
     expect(trackerHtml).toContain('每周练习报告');
     expect(trackerHtml).toContain('连续打卡');
     expect(trackerHtml).toContain('每日练琴目标');
+    expect(trackerHtml).toContain('成就徽章墙');
+
+    const goalPillHtml = renderToStaticMarkup(<PracticeGoalPill onClick={() => {}} />);
+    expect(goalPillHtml).toContain('/15m');
+
+    const starsHtml = renderToStaticMarkup(<MasteryStarsBadge bestScore={95} playCount={3} />);
+    expect(starsHtml).toContain('已达成 3★ 满星掌握');
   });
 
   it('renders HelpModal, MetronomeProDrawer, ChromaticInfoRibbon, and FollowAlong extracted subcomponents', () => {

@@ -380,7 +380,24 @@ export const HelpModal: React.FC<{
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
-              {isEn ? '11. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '11. よくある質問（エコー・SmartScreen）' : '十一、常见问题：耳机回声与首次安装拦截'}
+              {isEn
+                ? '11. Daily Practice Goals, Strict Streaks, Mastery Stars & Badges'
+                : isJa
+                  ? '11. 毎日の目標、厳格ストリーク、星ランク & バッジ'
+                  : '十一、每日练琴目标、连续打卡、曲目星级与成就徽章'}
+            </h3>
+            <p>
+              {isEn
+                ? 'Click the Daily Goal Ring in the top bar to open the Practice Motivation & Accuracy Dashboard. Complete at least 1 minute of Follow-Along, Curriculum, Improv, or Recording Analysis each day to extend your strict streak (no retroactive make-up check-ins). Follow-Along songs award 1–3★ using both best score and completion count (3★ requires ≥92% and ≥3 plays), and 10 achievement badges track your milestones.'
+                : isJa
+                  ? '上部バーの目標リングをクリックすると「練習モチベーション＆音程ダッシュボード」が開きます。動的譜面・カリキュラム・即興・録音診断のいずれかを1日1分以上行うと連続記録が更新されます（過去日の補填不可）。曲ごとの星ランク（1〜3★）は最高点と完走回数の両条件（3★は92点以上かつ3回以上）で判定され、10種のバッジが成長を記録します。'
+                  : '点击顶栏「今日目标环」即可打开练习动力与音准仪表盘。完成跟吹、课程打卡、即兴伴奏或录音技巧诊断均会计入当日时长；每日累计满 1 分钟自动打卡并延续连击（严格按自然日计算，不支持补签）。跟吹曲目按「最佳得分 + 完成次数」双条件解锁 1–3★（3★ 需 ≥92 分且至少完整演奏 3 遍），还有 10 项成就徽章墙见证你的进步。'}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
+            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+              {isEn ? '12. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '12. よくある質問（エコー・SmartScreen）' : '十二、常见问题：耳机回声与首次安装拦截'}
             </h3>
             <p>
               {isEn

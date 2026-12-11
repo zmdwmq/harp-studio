@@ -22,6 +22,7 @@ import {
   getKeyPitchClass,
 } from '../core/harmonicaMap';
 import { PluginTabSong } from '../core/pluginSystem';
+import { recordPracticeSession } from '../core/practiceStats';
 import {
   PracticeNoteDetail,
   PracticeReport,
@@ -366,6 +367,15 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           return nextMap;
         });
         setIsNewPb(achievedNewPb);
+        const estSeconds = Math.max(
+          20,
+          Math.round((parsedNotes.length / Math.max(30, livePracticeBpmRef.current || bpm)) * 60),
+        );
+        recordPracticeSession({
+          source: 'followAlong',
+          seconds: estSeconds,
+          accuracyPct: rep.totalScore,
+        });
         onStatusMessage(
           `跟吹完成：${rep.songTitle} 得分 ${rep.totalScore}（${rep.grade} 级）${achievedNewPb ? ' · 新纪录！' : ''}`
         );
@@ -856,6 +866,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         selectedTabId={selectedTabId}
         allSongs={allSongs}
         importedSongs={importedSongs}
+        pbMap={pbMap}
         isPracticing={isPracticing}
         isCountingIn={isCountingIn}
         harpKey={harpKey}
@@ -926,6 +937,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             completedDays={completedDays}
             activeDay={activeCurriculumDay}
             activeSongId={!showCustomEditor ? selectedTabId : null}
+            pbMap={pbMap}
             onSelectLesson={(lesson, withJam = false) => {
               setActiveCurriculumDay(lesson.day);
               setCustomTitle(lesson.title);
@@ -980,7 +992,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
               }
             }}
             onToggleCompleteDay={(day, track) => {
+              const prevDone = loadCompletedCurriculumDays(track).includes(day);
               const updated = toggleCurriculumDayCompleted(day, track);
+              if (!prevDone && updated.includes(day)) {
+                recordPracticeSession({ source: 'curriculum', seconds: 120 });
+              }
               if (track === curriculumTrack) {
                 setCompletedDays(updated);
               } else {
@@ -1109,6 +1125,9 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             livePracticeBpm={livePracticeBpm}
             rampStreak={rampStreak}
             lastReviewReport={lastReview?.report ?? null}
+            currentSongPb={
+              !showCustomEditor && selectedTabId ? (pbMap[selectedTabId] ?? null) : null
+            }
             showReviewOverlay={showReviewOverlay}
             onToggleReviewOverlay={() => setShowReviewOverlay((v) => !v)}
             onShowReport={() => lastReview && setReport(lastReview.report)}

@@ -3,6 +3,7 @@ import {
   BUILTIN_CHROMATIC_MASTERY_PLUGIN,
   BUILTIN_EAR_TRAINING_PLUGIN,
   BUILTIN_FOLLOW_ALONG_PLUGIN,
+  BUILTIN_JAM_BAND_PLUGIN,
   BUILTIN_LIVE_TAB_TRANSCRIBER_PLUGIN,
   BUILTIN_METRONOME_PLUGIN,
   BUILTIN_MULTITRACK_RACK_PLUGIN,
@@ -55,6 +56,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     registerWithSavedState(BUILTIN_EAR_TRAINING_PLUGIN);
     registerWithSavedState(BUILTIN_CHROMATIC_MASTERY_PLUGIN);
     registerWithSavedState(BUILTIN_LIVE_TAB_TRANSCRIBER_PLUGIN);
+    registerWithSavedState(BUILTIN_JAM_BAND_PLUGIN);
     const tracker = createAccuracyTrackerPlugin({
       onOpenDashboard: () => setShowAccuracyDashboard(true),
     });
@@ -160,6 +162,10 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   const liveTabTranscriberPluginEnabled = React.useMemo(
     () =>
       pluginEntries.some((e) => e.plugin.id === BUILTIN_LIVE_TAB_TRANSCRIBER_PLUGIN.id && e.enabled),
+    [pluginEntries]
+  );
+  const jamBandPluginEnabled = React.useMemo(
+    () => pluginEntries.some((e) => e.plugin.id === BUILTIN_JAM_BAND_PLUGIN.id && e.enabled),
     [pluginEntries]
   );
   const pluginActions = React.useMemo(
@@ -290,6 +296,7 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     earTrainingPluginEnabled,
     chromaticMasteryPluginEnabled,
     liveTabTranscriberPluginEnabled,
+    jamBandPluginEnabled,
     pluginActions,
     persistUserPlugins,
     handleInstallPluginScript,

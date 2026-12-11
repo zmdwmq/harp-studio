@@ -802,6 +802,17 @@ export const BUILTIN_LIVE_TAB_TRANSCRIBER_PLUGIN: HarpStudioPlugin = {
   isBuiltin: true,
 };
 
+/** 内置示例插件 9：即兴伴奏引擎 & 即兴教练 */
+export const BUILTIN_JAM_BAND_PLUGIN: HarpStudioPlugin = {
+  id: 'builtin.jam-band',
+  name: '即兴伴奏引擎 & 即兴教练',
+  version: '1.0.0',
+  author: 'HarpStudio Official',
+  description:
+    '按调与 BPM 实时合成鼓组/贝斯/和弦伴奏（6 大风格与自定义进行），提供孔位和弦内音指引、即兴评分与离线合成 WAV 录音底轨',
+  isBuiltin: true,
+};
+
 const REQUIRED_THEME_VARS: (keyof PluginTheme['vars'])[] = [
   'bg',
   'panel',

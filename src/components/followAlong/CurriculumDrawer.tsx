@@ -16,6 +16,9 @@ import {
   resolveCurriculumTrack,
 } from '../../core/gradedCurriculum';
 import { HarmonicaType } from '../../core/harmonicaMap';
+import { computeSongMasteryStars } from '../../core/practiceStats';
+import type { PracticePbRecord } from './followAlongStorage';
+import { MasteryStarsBadge } from './MasteryStarsBadge';
 
 export type CurriculumDrawerView = 'diatonic' | 'chromatic' | 'chromatic_songs';
 
@@ -24,6 +27,7 @@ export interface CurriculumDrawerProps {
   completedDays: number[];
   activeDay: number | null;
   activeSongId?: string | null;
+  pbMap?: Record<string, PracticePbRecord>;
   onSelectLesson: (lesson: CurriculumDayLesson, withJam?: boolean) => void;
   onSelectChromaticSong?: (song: ChromaticSongEntry, withJam?: boolean) => void;
   onToggleCompleteDay: (day: number, track: CurriculumTrack) => void;
@@ -35,6 +39,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
   completedDays,
   activeDay,
   activeSongId,
+  pbMap = {},
   onSelectLesson,
   onSelectChromaticSong,
   onToggleCompleteDay,
@@ -87,7 +92,14 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
             </span>
           ) : (
             <span className="rounded-full bg-teal-500/15 px-2 py-0.5 font-mono text-hs-2xs text-teal-300">
-              精选 {CHROMATIC_GRADED_SONGS.length} 首
+              精选 {CHROMATIC_GRADED_SONGS.length} 首 · ★{' '}
+              {CHROMATIC_GRADED_SONGS.reduce(
+                (acc, s) =>
+                  acc +
+                  computeSongMasteryStars(pbMap[s.id]?.bestScore ?? 0, pbMap[s.id]?.playCount ?? 0),
+                0,
+              )}
+              /{CHROMATIC_GRADED_SONGS.length * 3}
             </span>
           )}
 
@@ -230,6 +242,11 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                   <div className="flex items-center gap-1.5 font-semibold text-hs-text truncate">
                     <Music2 className="h-3 w-3 shrink-0 text-teal-400" />
                     <span className="truncate">{song.title}</span>
+                    <MasteryStarsBadge
+                      bestScore={pbMap[song.id]?.bestScore ?? 0}
+                      playCount={pbMap[song.id]?.playCount ?? 0}
+                      compact
+                    />
                     <span className="shrink-0 font-mono text-hs-2xs text-teal-300">
                       1={song.key} · {song.bpm}
                     </span>

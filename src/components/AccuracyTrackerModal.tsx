@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Award, Flame, RotateCcw, Target, Trash2 } from 'lucide-react';
+import { Activity, Award, CheckCircle2, Flame, RotateCcw, Star, Target, Trash2, Trophy } from 'lucide-react';
 import type { AccuracyDailyRecord, HoleDiagnosticStat } from '../core/pluginSystem';
 import { loadPracticePbMap } from './followAlong/followAlongStorage';
 import {
@@ -9,6 +9,17 @@ import {
   loadDetectedKeyUsage,
   saveDailyGoalFrames,
 } from '../core/practiceSummary';
+import {
+  DAILY_MINUTES_GOAL_PRESETS,
+  PRACTICE_STATS_UPDATED_EVENT,
+  buildPracticeMotivationSnapshot,
+  loadDailyMinutesGoal,
+  loadPracticeDailyLog,
+  saveDailyMinutesGoal,
+} from '../core/practiceStats';
+import { loadCompletedCurriculumDays } from '../core/gradedCurriculum';
+import { loadImprovHistory } from '../core/improvCoach';
+import { loadTechniqueHistory } from '../core/techniqueHistory';
 import { Button, Card, EmptyState, Modal, Pill } from './ui';
 
 interface AccuracyTrackerModalProps {
@@ -38,18 +49,47 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
 }) => {
   const recentHistory = history.slice(-7);
   const [dailyGoalFrames, setDailyGoalFrames] = React.useState<number>(() => loadDailyGoalFrames());
+  const [dailyGoalMinutes, setDailyGoalMinutes] = React.useState<number>(() => loadDailyMinutesGoal());
+  const [statsTick, setStatsTick] = React.useState(0);
+
+  React.useEffect(() => {
+    const onStatsUpdate = () => setStatsTick((v) => v + 1);
+    window.addEventListener(PRACTICE_STATS_UPDATED_EVENT, onStatsUpdate);
+    return () => window.removeEventListener(PRACTICE_STATS_UPDATED_EVENT, onStatsUpdate);
+  }, []);
+
+  const pbMap = React.useMemo(() => {
+    void statsTick;
+    return loadPracticePbMap();
+  }, [statsTick]);
+
   const weeklyReport = React.useMemo(
     () =>
       buildWeeklyPracticeReport({
         history,
         todayFrames: stats.totalFrames,
         dailyGoalFrames,
-        pbMap: loadPracticePbMap(),
+        pbMap,
         todayMetroBars,
         detectedKeys: loadDetectedKeyUsage(),
       }),
-    [history, stats.totalFrames, dailyGoalFrames, todayMetroBars],
+    [history, stats.totalFrames, dailyGoalFrames, pbMap, todayMetroBars],
   );
+
+  const motivation = React.useMemo(() => {
+    void statsTick;
+    const diatonicDays = loadCompletedCurriculumDays('diatonic').length;
+    const chromaticDays = loadCompletedCurriculumDays('chromatic').length;
+    return buildPracticeMotivationSnapshot({
+      dailyLog: loadPracticeDailyLog(),
+      legacyHistory: history,
+      dailyGoalMinutes,
+      pbMap,
+      completedCurriculumDaysCount: diatonicDays + chromaticDays,
+      improvHistory: loadImprovHistory(),
+      techniqueHistory: loadTechniqueHistory(),
+    });
+  }, [statsTick, history, dailyGoalMinutes, pbMap]);
   const stabilitySummary = React.useMemo(() => {
     if (holeStats.length === 0) return null;
     const meanAbs = Math.round(
@@ -106,10 +146,12 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
           </div>
         </Card>
         <Card variant="inset" padding="sm">
-          <div className="text-hs-xs text-hs-muted">今日有效采样</div>
+          <div className="text-hs-xs text-hs-muted">今日练习 / 采样</div>
           <div className="mt-1 font-mono text-2xl font-extrabold text-sky-300">
-            {stats.totalFrames}
-            <span className="ml-1 text-hs-sm font-normal text-hs-muted">帧</span>
+            {motivation.todayMinutes}
+            <span className="ml-1 text-hs-sm font-normal text-hs-muted">
+              分 ({stats.totalFrames}帧)
+            </span>
           </div>
         </Card>
         <Card variant="inset" padding="sm">
@@ -118,34 +160,89 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
             连续打卡
           </div>
           <div className="mt-1 font-mono text-2xl font-extrabold text-orange-300">
-            {weeklyReport.streak.currentStreak}
+            {motivation.streak.currentStreak}
             <span className="ml-1 text-hs-sm font-normal text-hs-muted">
-              天 (最长 {weeklyReport.streak.longestStreak})
+              天 (最长 {motivation.streak.longestStreak})
             </span>
           </div>
         </Card>
         <Card variant="inset" padding="sm">
-          <div className="text-hs-xs text-hs-muted">累计练琴天数</div>
+          <div className="text-hs-xs text-hs-muted">曲目星级 / 徽章</div>
           <div className="mt-1 font-mono text-2xl font-extrabold text-amber-300">
-            {history.length}
-            <span className="ml-1 text-hs-sm font-normal text-hs-muted">天</span>
+            {motivation.masterySummary.totalStarsEarned}★
+            <span className="ml-1 text-hs-sm font-normal text-hs-muted">
+              · {motivation.unlockedBadgeCount}/{motivation.badges.length} 徽章
+            </span>
           </div>
         </Card>
       </div>
 
-      {/* 每日练琴目标 */}
-      <Card variant="inset" padding="sm" className="p-3.5 space-y-2">
+      {/* 每日练琴目标（分钟目标 + 近7日打卡 + 采样目标） */}
+      <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-semibold text-hs-text">
             <Target className="h-3.5 w-3.5 text-sky-400" />
             <span>
-              每日练琴目标 ({stats.totalFrames} / {dailyGoalFrames} 帧 ·{' '}
-              <span className={weeklyReport.todayGoalPct >= 100 ? 'text-emerald-400' : 'text-sky-300'}>
-                {weeklyReport.todayGoalPct >= 100 ? '今日已达标 ✓' : `${weeklyReport.todayGoalPct}%`}
+              每日练琴目标 ({motivation.todayMinutes} / {dailyGoalMinutes} 分钟 ·{' '}
+              <span className={motivation.todayGoalPct >= 100 ? 'text-emerald-400' : 'text-sky-300'}>
+                {motivation.todayGoalPct >= 100 ? '今日已达标 ✓' : `${motivation.todayGoalPct}%`}
               </span>
               )
             </span>
           </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {DAILY_MINUTES_GOAL_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  const next = saveDailyMinutesGoal(preset);
+                  setDailyGoalMinutes(next);
+                }}
+                className={`rounded-hs-control px-2 py-0.5 font-mono text-hs-2xs transition duration-hs-fast ${
+                  dailyGoalMinutes === preset
+                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold'
+                    : 'bg-hs-panel text-hs-muted hover:text-hs-text'
+                }`}
+              >
+                {preset}分
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-hs-pill bg-hs-panel">
+          <div
+            className={`h-full rounded-hs-pill transition-all ${
+              motivation.todayGoalPct >= 100 ? 'bg-emerald-400' : 'bg-sky-400'
+            }`}
+            style={{ width: `${motivation.todayGoalPct}%` }}
+          />
+        </div>
+
+        {/* 近7日打卡条 & 严禁补签提示 */}
+        <div className="grid grid-cols-7 gap-1.5 pt-1">
+          {motivation.recent7Days.map((day) => (
+            <div
+              key={day.date}
+              className={`flex flex-col items-center rounded-hs-control border px-1 py-1.5 text-hs-2xs ${
+                day.checkedIn
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                  : 'border-hs-border bg-hs-panel text-hs-muted'
+              }`}
+              title={`${day.date}：练习 ${day.minutes} 分钟`}
+            >
+              <span className="font-mono">{day.date.slice(5)}</span>
+              <span className="mt-0.5 font-mono font-bold">
+                {day.checkedIn ? `${Math.max(1, day.minutes)}m ✓` : '—'}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hs-border pt-2 text-hs-2xs text-hs-muted">
+          <span>
+            每日累计满 1 分钟自动打卡（严格日历，不支持补签） · 音准采样目标 {stats.totalFrames}/{dailyGoalFrames} 帧
+          </span>
           <div className="flex items-center gap-1">
             {DAILY_GOAL_PRESETS.map((preset) => (
               <button
@@ -155,9 +252,9 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                   setDailyGoalFrames(preset);
                   saveDailyGoalFrames(preset);
                 }}
-                className={`rounded-hs-control px-2 py-0.5 font-mono text-hs-2xs transition duration-hs-fast ${
+                className={`rounded-hs-control px-1.5 py-0.5 font-mono text-hs-2xs transition duration-hs-fast ${
                   dailyGoalFrames === preset
-                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold'
                     : 'bg-hs-panel text-hs-muted hover:text-hs-text'
                 }`}
               >
@@ -166,13 +263,54 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
             ))}
           </div>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-hs-pill bg-hs-panel">
-          <div
-            className={`h-full rounded-hs-pill transition-all ${
-              weeklyReport.todayGoalPct >= 100 ? 'bg-emerald-400' : 'bg-sky-400'
-            }`}
-            style={{ width: `${weeklyReport.todayGoalPct}%` }}
-          />
+      </Card>
+
+      {/* 成就徽章墙 & 曲目星级 */}
+      <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 font-semibold text-hs-text">
+            <Trophy className="h-3.5 w-3.5 text-amber-400" />
+            <span>成就徽章墙 ({motivation.unlockedBadgeCount}/{motivation.badges.length})</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-hs-2xs">
+            <span className="inline-flex items-center gap-1 rounded-hs-pill border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-amber-300">
+              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+              3★ {motivation.masterySummary.star3Count} · 2★ {motivation.masterySummary.star2Count} · 1★{' '}
+              {motivation.masterySummary.star1Count}
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {motivation.badges.map((badge) => (
+            <div
+              key={badge.id}
+              title={badge.description}
+              className={`flex flex-col justify-between rounded-hs-control border p-2 transition ${
+                badge.unlocked
+                  ? 'border-amber-400/45 bg-amber-500/10 text-hs-text'
+                  : 'border-hs-border bg-hs-panel text-hs-muted opacity-80'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-1">
+                <span className="font-semibold text-hs-xs leading-tight">{badge.title}</span>
+                {badge.unlocked && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
+              </div>
+              <div className="mt-1 text-hs-2xs text-hs-muted line-clamp-2">{badge.description}</div>
+              <div className="mt-1.5">
+                <div className="mb-0.5 flex justify-between font-mono text-hs-2xs">
+                  <span className={badge.unlocked ? 'text-amber-300' : 'text-hs-muted'}>
+                    {badge.progressText}
+                  </span>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-hs-pill bg-hs-bg">
+                  <div
+                    className={`h-full rounded-hs-pill ${badge.unlocked ? 'bg-amber-400' : 'bg-sky-400/70'}`}
+                    style={{ width: `${badge.progressPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </Card>
 

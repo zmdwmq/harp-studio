@@ -495,13 +495,17 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       <i className="h-2 w-2 rounded-full bg-teal-400" /> {t.slide}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
-                        slideActive
-                          ? 'border-teal-400 bg-teal-500/20 text-teal-300'
-                          : 'border-hs-border bg-hs-bg text-hs-muted'
+                      title="半音阶推杆实时状态提示（仅作指示，不可点击）"
+                      className={`inline-flex items-center gap-1 whitespace-nowrap font-medium transition ${
+                        slideActive ? 'text-teal-300' : 'text-hs-muted'
                       }`}
                     >
-                      {slideActive ? '⇥ 推杆按下' : '推杆松开'}
+                      <i
+                        className={`h-2 w-2 rounded-full transition ${
+                          slideActive ? 'bg-teal-400 ring-2 ring-teal-400/35' : 'bg-hs-border'
+                        }`}
+                      />
+                      {slideActive ? '推杆：⇥ 按下' : '推杆：松开'}
                     </span>
                   </>
                 );

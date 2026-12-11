@@ -1,5 +1,7 @@
 import React from 'react';
 import { PracticeReport } from '../../core/tabParser';
+import type { PracticePbRecord } from './followAlongStorage';
+import { MasteryStarsBadge } from './MasteryStarsBadge';
 
 export interface FollowAlongReviewBarProps {
   isPracticing: boolean;
@@ -8,6 +10,7 @@ export interface FollowAlongReviewBarProps {
   livePracticeBpm: number;
   rampStreak: number;
   lastReviewReport: PracticeReport | null;
+  currentSongPb?: PracticePbRecord | null;
   showReviewOverlay: boolean;
   onToggleReviewOverlay: () => void;
   onShowReport: () => void;
@@ -21,6 +24,7 @@ export const FollowAlongReviewBar: React.FC<FollowAlongReviewBarProps> = ({
   livePracticeBpm,
   rampStreak,
   lastReviewReport,
+  currentSongPb,
   showReviewOverlay,
   onToggleReviewOverlay,
   onShowReport,
@@ -31,25 +35,32 @@ export const FollowAlongReviewBar: React.FC<FollowAlongReviewBarProps> = ({
   if (!showRamp && !showReview) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14]/90 px-3 py-1.5 text-[11px]">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-hs-border bg-hs-bg px-3 py-1.5 text-hs-xs">
       {showRamp ? (
         <div className="flex items-center gap-2 text-amber-300">
           <span className="font-semibold">自动提速中</span>
           <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono">
             {livePracticeBpm} BPM
           </span>
-          <span className="text-slate-300">
+          <span className="text-hs-sub">
             达标连胜（≥90分）：<strong className="text-emerald-300">{rampStreak}/2</strong>
           </span>
         </div>
       ) : lastReviewReport ? (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-slate-300">
+          <div className="flex flex-wrap items-center gap-2 text-hs-sub">
             <span className="font-semibold text-sky-300">上次跟吹复盘</span>
             <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-sky-300">
               {lastReviewReport.totalScore} 分 ({lastReviewReport.grade})
             </span>
-            <span className="text-slate-400">
+            {currentSongPb && (
+              <MasteryStarsBadge
+                bestScore={currentSongPb.bestScore}
+                playCount={currentSongPb.playCount}
+                compact
+              />
+            )}
+            <span className="text-hs-muted">
               命中 {lastReviewReport.hitRatePct}% · 均偏 ±{lastReviewReport.avgAbsCents}¢ · 抢拍/拖拍与音分已叠加在音符下方
             </span>
           </div>
@@ -57,10 +68,10 @@ export const FollowAlongReviewBar: React.FC<FollowAlongReviewBarProps> = ({
             <button
               type="button"
               onClick={onToggleReviewOverlay}
-              className={`rounded border px-2 py-0.5 text-[10px] transition ${
+              className={`rounded border px-2 py-0.5 text-hs-2xs transition ${
                 showReviewOverlay
                   ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                  : 'border-[#283042] bg-[#141821] text-slate-400'
+                  : 'border-hs-border bg-hs-card text-hs-muted'
               }`}
             >
               {showReviewOverlay ? '隐藏叠加' : '显示叠加'}
@@ -68,14 +79,14 @@ export const FollowAlongReviewBar: React.FC<FollowAlongReviewBarProps> = ({
             <button
               type="button"
               onClick={onShowReport}
-              className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-400 hover:text-sky-300 transition"
+              className="rounded border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-sub hover:border-sky-400 hover:text-sky-300 transition"
             >
               成绩单
             </button>
             <button
               type="button"
               onClick={onClearReview}
-              className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-400 hover:border-rose-400 hover:text-rose-300 transition"
+              className="rounded border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-muted hover:border-rose-400 hover:text-rose-300 transition"
             >
               清除
             </button>

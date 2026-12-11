@@ -30,6 +30,7 @@ import { PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 import { UiScaleTier } from '../core/uiScale';
 import { HeaderHarpPopover } from './header/HeaderHarpPopover';
 import { HeaderPrefsPopover, PrefsPopoverPos } from './header/HeaderPrefsPopover';
+import { PracticeGoalPill } from './header/PracticeGoalPill';
 import { Button } from './ui';
 
 export type ThemePreference = 'system' | 'dark' | 'light' | 'warm_paper' | 'vintage' | (string & {});
@@ -88,6 +89,7 @@ interface HeaderBarProps {
   reducedMotion?: boolean;
   onToggleReducedMotion?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenPracticeStats?: () => void;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
@@ -142,6 +144,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   reducedMotion = false,
   onToggleReducedMotion,
   onOpenShortcuts,
+  onOpenPracticeStats,
 }) => {
   const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | 'uiMode' | null>(null);
   const [prefsPos, setPrefsPos] = React.useState<PrefsPopoverPos | null>(null);
@@ -451,6 +454,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         {/* 右侧：快捷功能图标与音频/偏好设置弹窗 */}
         <div className="flex flex-wrap items-center gap-1.5">
+          {onOpenPracticeStats && <PracticeGoalPill onClick={onOpenPracticeStats} />}
+
           {onToggleFocusStage && (
             <Button
               type="button"

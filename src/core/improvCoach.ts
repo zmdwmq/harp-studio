@@ -1,4 +1,5 @@
 import { HarmonicaHole, HarmonicaType } from './harmonicaMap';
+import { recordPracticeSession } from './practiceStats';
 import {
   JamChord,
   JamStyleId,
@@ -305,6 +306,13 @@ export function saveImprovSessionReport(
     } catch {
       // ignore storage errors
     }
+  }
+  if (report.totalNotes > 0) {
+    recordPracticeSession({
+      source: 'improv',
+      seconds: Math.max(30, Math.round(report.totalNotes * 1.5)),
+      accuracyPct: report.score,
+    });
   }
   return next;
 }

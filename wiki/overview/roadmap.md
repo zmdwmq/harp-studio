@@ -74,3 +74,9 @@
 - [x] **批 2（半音阶 30 天课程、分级曲库、推杆标记与 D 收尾）**：`gradedCurriculum.ts` 拆为十孔/半音阶双轨 30 天课程；新增 `chromaticSongLibrary.ts`（18 首分级曲目）；跟吹谱面与孔位舞台新增实时 `⇥ 推杆` 状态指示并支持课程/曲目一键带伴奏开练；将 `ChromaticMasteryPanel` 与 `chromatic/` 子组件迁移至 `hs-*` 语义令牌
 - [x] **批 3（即兴教练 + 半音阶素材扩充）**：新增 `improvCoach.ts` 在孔位舞台实现三层实时指引（和弦内音/音阶音/避免音）、十孔 1/2/3 把位与半音阶爵士级数切换，以及即兴后和弦内音命中率/节奏贴合度/音域评分卡；预设乐句由 4 条扩至 32 条（4 类分类筛选），练习模板由 2 个扩至 12 个
 - [x] **批 4（半音阶技巧教练 + 伴奏渲染与工程持久化 + 收尾）**：`techniqueCoach.ts` 与 `TechniqueCoachModal` 新增半音阶四维评估（推杆干净度/3·7 孔换气/八度准度/颤音）并联动 `weakHoleDrill.ts` 推杆专项；新增 `OfflineAudioContext` 离线渲染伴奏为录音底轨与 `.harpproj` `jamConfig` 持久化；同步三语帮助、`ScrollingTipsTicker`、版本号 `0.64.0` 并通过全量验证
+
+## M14：练习动力系统、严格连续打卡、曲目星级与 M13 打磨（已完成 ✅，v0.65.0）
+- [x] **批 1（`practiceStats.ts` 数据层与事件接入）**：实现每日分钟目标、严格不可补签连续打卡、1–3★ 准确度+完成次数双条件曲目星级、10 项成就徽章与单元测试 `practiceStats.test.ts`，接入跟吹/课程/Improv/技巧教练完成事件
+- [x] **批 2（顶栏目标环、Streak 徽标与曲目星级 UI）**：顶栏新增 SVG 环形目标与连击徽标 `PracticeGoalPill`；曲目列表、复盘条、半音阶曲库全面展示 `MasteryStarsBadge`，并消除 `practice-panels`/`practice-data` 循环 chunk
+- [x] **批 3（成就徽章墙、7 日打卡条与 Jam 打磨）**：升级 `AccuracyTrackerModal` 为练习动力仪表盘（分钟目标预设、7 日打卡条、10 项成就徽章墙）；`renderJamToAudioBuffer` 接入 `-14 LUFS / -1 dBFS` 响度归一并加固 `JamBandPanel` 大字模式布局
+- [x] **批 4（存储迁移、文档与全量验证）**：扩展 `storageMigration.ts` 至 Schema v3，同步三语帮助文档、`ScrollingTipsTicker`、UI 回归测试，版本升至 `v0.65.0` 并通过全量前端/Rust 验证

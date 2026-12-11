@@ -10,6 +10,7 @@ import {
   recordTechniqueHistoryEntry,
   type TechniqueHistoryEntry,
 } from '../core/techniqueHistory';
+import { recordPracticeSession } from '../core/practiceStats';
 
 interface UseTrackEditingActionsArgs {
   engine: AudioEngine;
@@ -181,6 +182,11 @@ export function useTrackEditingActions({
       harmonicaKey: harpKey,
     });
     setTechniqueHistory((prev) => recordTechniqueHistoryEntry(entry, prev));
+    recordPracticeSession({
+      source: 'recording',
+      seconds: Math.max(30, Math.round(meta?.durationSec ?? track?.durationSec ?? 60)),
+      accuracyPct: report.overallScore,
+    });
     setCoachEntryId(entry.id);
     setCoachTrackId(trackId);
     setCoachReport(report);

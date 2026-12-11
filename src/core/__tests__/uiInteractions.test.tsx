@@ -733,6 +733,7 @@ describe('UI DOM interaction regression tests', () => {
           chromaticMasteryPluginEnabled={true}
           liveTabTranscriberPluginEnabled={false}
           earTrainingPluginEnabled={false}
+          jamBandPluginEnabled={true}
           engine={mockEngine}
           harpType="diatonic10"
           onChangeHarpType={() => {}}
