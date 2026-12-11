@@ -106,6 +106,23 @@ jobs:
         run: |
           $has = -not [string]::IsNullOrWhiteSpace($env:PUBLIC_RELEASE_TOKEN)
           "enabled=$($has.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+      - name: Export Release Notes for Public Repo
+        id: public_notes
+        if: startsWith(github.ref, 'refs/tags/v') && steps.check_public_token.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $title = gh release view $tag --repo $env:GITHUB_REPOSITORY --json name -q .name 2>$null
+          if ([string]::IsNullOrWhiteSpace($title)) { $title = "HarpStudio $tag" }
+          $body = gh release view $tag --repo $env:GITHUB_REPOSITORY --json body -q .body 2>$null
+          if ([string]::IsNullOrWhiteSpace($body)) {
+            $body = "## HarpStudio $tag`n`n请查看仓库中的 CHANGELOG / wiki/log.md 获取本版本详细更新说明。`n`n### 安装与校验说明`n- 若首次运行遇到 Windows SmartScreen 拦截，请核对 ``SHA256SUMS.txt`` 后选择「更多信息 → 仍要运行」。"
+          }
+          New-Item -ItemType Directory -Force release | Out-Null
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path release).Path "RELEASE_NOTES.md"), $body, [System.Text.UTF8Encoding]::new($false))
+          "title=$title" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
       - name: Publish Windows builds to Public Release Repo
         if: startsWith(github.ref, 'refs/tags/v') && steps.check_public_token.outputs.enabled == 'true'
         uses: softprops/action-gh-release@v2
@@ -113,7 +130,8 @@ jobs:
           repository: zmdwmq/harp-studio-releases
           token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
           tag_name: ${{ github.ref_name }}
-          name: HarpStudio ${{ github.ref_name }}
+          name: ${{ steps.public_notes.outputs.title }}
+          body_path: release/RELEASE_NOTES.md
           generate_release_notes: false
           files: |
             src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe
