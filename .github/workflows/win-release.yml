@@ -114,9 +114,10 @@ jobs:
         shell: pwsh
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $title = gh release view $tag --repo $env:GITHUB_REPOSITORY --json name -q .name 2>$null
+          $title = (gh release view $tag --repo $env:GITHUB_REPOSITORY --json name -q .name 2>$null) -join ""
           if ([string]::IsNullOrWhiteSpace($title)) { $title = "HarpStudio $tag" }
-          $body = gh release view $tag --repo $env:GITHUB_REPOSITORY --json body -q .body 2>$null
+          $bodyLines = gh release view $tag --repo $env:GITHUB_REPOSITORY --json body -q .body 2>$null
+          $body = ($bodyLines -join "`n")
           if ([string]::IsNullOrWhiteSpace($body)) {
             $body = "## HarpStudio $tag`n`n请查看仓库中的 CHANGELOG / wiki/log.md 获取本版本详细更新说明。`n`n### 安装与校验说明`n- 若首次运行遇到 Windows SmartScreen 拦截，请核对 ``SHA256SUMS.txt`` 后选择「更多信息 → 仍要运行」。"
           }
