@@ -4,7 +4,12 @@
 
 > 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Windows 原生 **Tauri 2 + Rust + WASAPI** / Web 版）。
 
-- **直接下载（Windows 安装版 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（标准安装版，约 2.4 MiB）或 `HarpStudio_*_x64-portable.zip`（单文件解压即用绿色版，基于 Tauri 2 + WebView2 + Rust 后端）。
+- **直接下载（Windows 安装版 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（标准安装版，约 2.4 MiB）或 `HarpStudio_*_x64-portable.zip`（单文件解压即用绿色版，基于 Tauri 2 + WebView2 + Rust 后端）。
+
+> **Windows SmartScreen 首次运行提示**：当前个人开发版暂未购买商业代码签名证书。若 Windows 弹出「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。你也可以用 PowerShell 核对 `SHA256SUMS.txt`：
+> ```powershell
+> Get-FileHash .\HarpStudio_*_x64-setup.exe -Algorithm SHA256
+> ```
 
 ## 核心功能
 
@@ -47,6 +52,13 @@ npm run tauri:build
 # 打包 Windows 单文件绿色解压版 .zip (输出至 release/)
 npm run tauri:portable
 ```
+
+## 数据安全、升级与已知限制
+
+- **纯本地离线**：所有音频处理、音高识别、打卡成就与分享海报均在本地完成，不上传录音或个人数据。
+- **工程与数据位置**：练习记录与偏好存储在本地配置中（启动时自动执行 Schema 迁移与损坏键隔离备份）；工程文件默认保存至系统 `文档\HarpStudio` 目录。
+- **蓝牙耳机提示**：蓝牙（A2DP/HFP）通常存在 120–250ms 固有延迟，开启实时耳返或录音时建议使用**有线耳机**或 **WASAPI 外接声卡**。
+- **Web 预览限制**：`npm run dev` 仅用于浏览器 UI 预览；原生 WASAPI 采集、本地文件系统工程库与自动更新需通过 `npm run tauri:dev` 或 Windows 安装包运行。
 
 ## 参与插件开发
 

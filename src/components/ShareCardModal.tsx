@@ -116,10 +116,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ open, data, onCl
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              { id: 'dark', label: '深海夜色' },
-              { id: 'light', label: '浅色极简' },
-              { id: 'warm_paper', label: '暖纸护眼' },
-              { id: 'vintage', label: '复古木调' },
+              { id: 'dark', label: t.themeDark },
+              { id: 'light', label: t.themeLight },
+              { id: 'warm_paper', label: t.themeWarm },
+              { id: 'vintage', label: t.themeVintage },
             ] as const
           ).map((item) => (
             <button

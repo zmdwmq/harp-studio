@@ -92,3 +92,8 @@
 - [x] **批 2（海报预览与分享 UI）**：新增懒加载 `ShareCardModal` 并在 `AccuracyTrackerModal` 接入「生成分享海报」入口，支持主题切换、本地 PNG 下载与剪贴板图片复制（纯本地生成、不联网上传）
 - [x] **批 3（Jam + 录音一键混缩导出）**：在 `jamBandEngine.ts` / `AudioEngine.ts` / `jamExportHelper.ts` / `useProjectAndExport.ts` 与 `RecordingExportCard.tsx` 接入一键离线渲染 Jam 伴奏并混缩导出 WAV/FLAC/MP3（含 300 秒上限提示与单测 `jamExportHelper.test.ts`）
 - [x] **批 4（主题/大字冒烟测试与文档收尾）**：在 `smoke.test.tsx` 补充海报/Jam 导出/三档字号回归校验，同步三语帮助文档、`roadmap.md`、`log.md` 与版本号 `v0.67.0` 并通过全量验证
+
+## M17：1.0 冲刺准备（稳定性、三语一致性与发布收口）（RC 已发 ✅，v0.68.0）
+- [x] **批 1（稳定性与数据安全）**：新增全局 `ErrorBoundary`（支持一键导出 JSON 诊断报告/复制错误/重载）；`AudioEngine` 与 `useAudioDevicesAndMonitor` 增加音频设备热插拔自动回落系统默认设备及 `track.onended` 监听；`storageMigration.ts` 升至 Schema v5，`projectSerializer.ts` 增加 `harmonicaType` 回退校验；`App.tsx` 增加录音/未保存音轨 `beforeunload` 防误关提示
+- [x] **批 2（三语一致性与审计）**：新增 `i18nParity.test.ts` 自动校验 `zh/en/ja` key 集合完全一致且无空串；补齐 `ShareCardModal` 四套配色名称三语文案
+- [x] **批 3（发布文档与测试清单）**：更新 `README.md`（公开 Release 链接、SmartScreen 放行与 SHA256 校验、本地数据与蓝牙延迟说明），并发布 `v0.68.0` 作为 1.0 升级链路验证基线

@@ -2,6 +2,11 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-11] chore & stability | M17：1.0 冲刺准备（稳定性加固、三语校验与发布收口，v0.68.0）
+- **稳定性与数据安全**：新增 `src/components/ErrorBoundary.tsx` 包裹根应用（支持导出诊断 JSON/复制错误/重载）；`AudioEngine.ts` 与 `useAudioDevicesAndMonitor.ts` 增加输入设备不可用回落默认设备与 `track.onended` 热拔出自动切换；`storageMigration.ts` 升至 Schema v5，`projectSerializer.ts` 增加 `harmonicaType` 回退校验；`App.tsx` 增加录音/未保存音轨 `beforeunload` 防误关保护；新增 `stabilityAndMigration.test.tsx`。
+- **多语言审计**：新增 `i18nParity.test.ts` 自动化校验 `zh` / `en` / `ja` key 一致性与非空约束，补齐 `ShareCardModal` 配色三语文案。
+- **发布文档**：更新 `README.md`（公开 Release 仓库、SmartScreen 放行与 `SHA256` 校验说明、离线存储与蓝牙延迟提示），发布 `v0.68.0` 作为 v1.0 自动更新链路验证版。
+
 ## [2026-12-11] feat | M16：作品产出与分享（练琴成就海报与 Jam 一键混缩导出，v0.67.0）
 - **批 1（海报渲染核心）**：新增 `src/core/shareCard.ts`，抽离 `PracticeReportModal` 单曲成绩卡绘制逻辑，并新增 `buildAchievementCardData` 与 `drawAchievementCard`（1080×1350 竖版，支持深海夜色/浅色极简/暖纸护眼/复古木调 4 套配色）；补充 `shareCard.test.ts`。
 - **批 2（海报预览与剪贴板分享 UI）**：新增懒加载 `src/components/ShareCardModal.tsx`，在 `AccuracyTrackerModal` 接入「生成分享海报」入口，支持配色实时预览、本地 PNG 导出与剪贴板图片复制，并补齐 `i18n.ts` 三语文案。

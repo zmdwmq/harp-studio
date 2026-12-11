@@ -138,6 +138,9 @@ export function migrateProjectData(raw: unknown): MigratedProjectResult {
   if ((harmonicaType as string) === 'diatonic') {
     harmonicaType = 'diatonic10';
     warnings.push('Migrated harmonicaType "diatonic" -> "diatonic10"');
+  } else if (!['diatonic10', 'chromatic12', 'chromatic16', 'tremolo24'].includes(harmonicaType)) {
+    warnings.push(`Unknown harmonicaType "${String(harmonicaType)}" fallback -> "diatonic10"`);
+    harmonicaType = 'diatonic10';
   }
 
   const harmonicaKey = (typeof obj.harmonicaKey === 'string' ? obj.harmonicaKey : 'C') as HarmonicaKey;

@@ -1,10 +1,11 @@
 import { APP_VERSION } from './version';
 
-export const SETTINGS_SCHEMA_VERSION = 4;
+export const SETTINGS_SCHEMA_VERSION = 5;
 const SETTINGS_SCHEMA_META_KEY = 'harpstudio_settings_schema_v1';
 
 const JSON_STORAGE_KEYS = [
   'harpstudio_custom_presets',
+  'harpstudio_custom_presets_v1',
   'harpstudio_practice_stats_v1',
   'harpstudio_pitch_accuracy_v1',
   'harpstudio_practice_log_v1',
@@ -103,8 +104,24 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
   };
 
   clampNumberKey('harpstudio_daily_goal_frames_v1', 50, 10000, 300);
+  clampNumberKey('harpstudio_daily_minutes_goal_v1', 5, 240, 15);
   clampNumberKey('harpstudio_a4_hz', 415, 465, 440);
   clampNumberKey('harpstudio_song_key_v1', -1, 11, -1);
+  clampNumberKey('harpstudio_latency_ms_v1', -500, 500, 0);
+  clampNumberKey('harpstudio_noisegate_db_v1', -90, -10, -45);
+
+  const validateEnumKey = (key: string, allowed: string[], fallback: string) => {
+    const raw = storage.getItem(key);
+    if (raw == null) return;
+    if (!allowed.includes(raw)) {
+      storage.setItem(key, fallback);
+      repairedKeys.push(key);
+    }
+  };
+
+  validateEnumKey('harpstudio_wasapi_buf_v1', ['0', '64', '128', '256', '512'], '0');
+  validateEnumKey('harpstudio_ui_scale_v1', ['standard', 'large', 'xlarge'], 'standard');
+  validateEnumKey('harpstudio_input_ch_v1', ['ch1', 'ch2', 'mix'], 'ch1');
 
   // 3. 记录迁移元信息
   try {

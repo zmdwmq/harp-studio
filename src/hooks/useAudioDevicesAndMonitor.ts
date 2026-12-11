@@ -55,6 +55,9 @@ export function useAudioDevicesAndMonitor({
   const isRecordingRef = React.useRef(false);
   isRecordingRef.current = isRecording;
 
+  const micActiveRef = React.useRef(false);
+  micActiveRef.current = micActive;
+
   const selectedDeviceIdRef = React.useRef(selectedDeviceId);
   selectedDeviceIdRef.current = selectedDeviceId;
 
@@ -78,8 +81,28 @@ export function useAudioDevicesAndMonitor({
       void engine.listInputDevices(!notifyChange).then((list) => {
         setDevices(list);
         const curIn = selectedDeviceIdRef.current;
-        if (list.length > 0 && (!curIn || !list.some((d) => d.deviceId === curIn))) {
-          setSelectedDeviceId(list[0].deviceId);
+        const inputMissing = !curIn || !list.some((d) => d.deviceId === curIn);
+        if (list.length > 0 && inputMissing) {
+          const fallbackIn = list[0];
+          setSelectedDeviceId(fallbackIn.deviceId);
+          if (notifyChange && micActiveRef.current) {
+            void engine
+              .startMic(fallbackIn.deviceId, fallbackIn.label)
+              .then(() => {
+                setStatusMsg(
+                  `🔌 原输入设备已断开，已自动切换至默认设备：${fallbackIn.label || '默认麦克风'}`
+                );
+              })
+              .catch(() => {
+                engine.stopMic();
+                setMicActive(false);
+                setStatusMsg('⚠️ 输入设备已断开且无法切换默认设备，请重新连接麦克风');
+              });
+          }
+        } else if (notifyChange && list.length === 0 && micActiveRef.current) {
+          engine.stopMic();
+          setMicActive(false);
+          setStatusMsg('⚠️ 未检测到可用麦克风，已停止采集');
         }
         void engine.listOutputDevices().then((outs) => {
           setOutputDevices(outs);
@@ -87,7 +110,7 @@ export function useAudioDevicesAndMonitor({
           if (outs.length > 0 && (!curOut || !outs.some((d) => d.deviceId === curOut))) {
             setSelectedOutputDeviceId(outs[0].deviceId);
           }
-          if (notifyChange) {
+          if (notifyChange && !(inputMissing && micActiveRef.current)) {
             setStatusMsg('🔌 检测到音频设备变动，已自动刷新输入/输出列表');
           }
         });
@@ -95,9 +118,36 @@ export function useAudioDevicesAndMonitor({
     };
     refreshDeviceLists(false);
     const onDeviceChange = () => refreshDeviceLists(true);
+    engine.setOnMicEndedCallback(() => {
+      if (!micActiveRef.current) return;
+      void engine.listInputDevices(false).then((list) => {
+        setDevices(list);
+        if (list.length > 0) {
+          const fallback = list[0];
+          setSelectedDeviceId(fallback.deviceId);
+          void engine
+            .startMic(fallback.deviceId, fallback.label)
+            .then(() => {
+              setStatusMsg(
+                `🔌 麦克风连接中断，已自动回落到：${fallback.label || '默认麦克风'}`
+              );
+            })
+            .catch(() => {
+              engine.stopMic();
+              setMicActive(false);
+              setStatusMsg('⚠️ 麦克风已断开，请检查设备后重新开启');
+            });
+        } else {
+          engine.stopMic();
+          setMicActive(false);
+          setStatusMsg('⚠️ 麦克风已断开，当前无可用输入设备');
+        }
+      });
+    });
     navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange);
     return () => {
       navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange);
+      engine.setOnMicEndedCallback(null);
       cancelVideoExportRef.current?.();
       engine.setMetronomeConfig({ enabled: false });
       engine.setOnBeatCallback(null);

@@ -230,6 +230,10 @@ export const TRANSLATIONS = {
       copied: '已复制图片 ✓',
       copyUnsupported: '当前环境不支持图片剪贴板，请使用「保存海报」',
       localOnlyHint: '纯本地生成 · 不联网上传 · 1080×1350 高清竖版',
+      themeDark: '深海夜色',
+      themeLight: '浅色极简',
+      themeWarm: '暖纸护眼',
+      themeVintage: '复古木调',
     },
   },
   en: {
@@ -451,6 +455,10 @@ export const TRANSLATIONS = {
       copied: 'Copied ✓',
       copyUnsupported: 'Image clipboard unavailable here; please use Save Poster.',
       localOnlyHint: 'Generated locally · Never uploaded · 1080×1350 Portrait',
+      themeDark: 'Deep Sea',
+      themeLight: 'Minimal Light',
+      themeWarm: 'Warm Paper',
+      themeVintage: 'Vintage Wood',
     },
   },
   ja: {
@@ -672,6 +680,10 @@ export const TRANSLATIONS = {
       copied: 'コピー済み ✓',
       copyUnsupported: 'クリップボード非対応のため「ポスター保存」をご利用ください',
       localOnlyHint: 'ローカル生成 · 外部送信なし · 1080×1350 縦版',
+      themeDark: 'ディープシー',
+      themeLight: 'ライト',
+      themeWarm: 'ウォーム紙',
+      themeVintage: 'ビンテージ木調',
     },
   },
 } as const;

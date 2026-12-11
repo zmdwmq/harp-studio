@@ -271,6 +271,11 @@ export class AudioEngine {
   private inputChannelMode: InputChannelMode = 'ch1';
   private wasapiPollTimer: number | null = null;
   private latestWasapiFrame: NativeMeterFrame | null = null;
+  private onMicEndedCallback: (() => void) | null = null;
+
+  setOnMicEndedCallback(cb: (() => void) | null): void {
+    this.onMicEndedCallback = cb;
+  }
 
   getState(): AudioEngineState {
     if (this.lastError) return 'error';
@@ -483,14 +488,36 @@ export class AudioEngine {
     }
     const workletReady = await ensureRecorderWorklet(ctx);
 
-    this.micStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        deviceId: deviceId ? { exact: deviceId } : undefined,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-      },
-    });
+    try {
+      this.micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (deviceId && (name === 'OverconstrainedError' || name === 'NotFoundError')) {
+        // Selected device disappeared before capture started; fall back to system default.
+        this.micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+      } else {
+        throw err;
+      }
+    }
+
+    for (const track of this.micStream.getAudioTracks()) {
+      track.onended = () => {
+        this.onMicEndedCallback?.();
+      };
+    }
 
     this.micSource = ctx.createMediaStreamSource(this.micStream);
     this.analyser = ctx.createAnalyser();
@@ -581,7 +608,10 @@ export class AudioEngine {
     this.micSource?.disconnect();
     this.analyser?.disconnect();
     this.monitorGain?.disconnect();
-    this.micStream?.getTracks().forEach((t) => t.stop());
+    this.micStream?.getTracks().forEach((t) => {
+      t.onended = null;
+      t.stop();
+    });
     this.recorderNode = null;
     this.micSource = null;
     this.analyser = null;

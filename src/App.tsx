@@ -672,6 +672,16 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [engine, pluginManager, micActive, isPlaying, isRecording, loopEnabled, metroAbLockEnabled, metroEnabled, metroBeat1OffsetMs, syncLiveRecordingPeaks]);
 
+  React.useEffect(() => {
+    if (!isRecording && tracks.length === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isRecording, tracks.length]);
+
   const handleImportTrack = async () => {
     const file = await platformAdapter.openAudioFile();
     if (!file) return;
