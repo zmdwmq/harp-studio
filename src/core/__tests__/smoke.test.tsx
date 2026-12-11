@@ -10,6 +10,7 @@ import { AccuracyTrackerModal } from '../../components/AccuracyTrackerModal';
 import { HelpModal } from '../../components/HelpAndOnboarding';
 import { PracticeGoalPill } from '../../components/header/PracticeGoalPill';
 import { MasteryStarsBadge } from '../../components/followAlong/MasteryStarsBadge';
+import { RankExamDrawer } from '../../components/followAlong/RankExamDrawer';
 import { MetronomeProDrawer } from '../../components/metronome/MetronomeProDrawer';
 import { ChromaticInfoRibbon } from '../../components/chromatic/ChromaticInfoRibbon';
 import { FollowAlongToolbar } from '../../components/followAlong/FollowAlongToolbar';
@@ -22,6 +23,7 @@ import { ProjectHubModal } from '../../components/ProjectHubModal';
 import { PedalConfigModal } from '../../components/PedalConfigModal';
 import { PresetPanel } from '../../components/PresetPanel';
 import { BUILTIN_DSP_PRESETS } from '../dspPresets';
+import { BUILTIN_FOLLOW_ALONG_PLUGIN } from '../pluginSystem';
 import { DEFAULT_PEDAL_BINDINGS } from '../pedalController';
 import { DEFAULT_VIDEO_EXPORT_CONFIG } from '../videoExportPresets';
 import { DEFAULT_SECTION_MAP } from '../metronomePresets';
@@ -161,6 +163,20 @@ describe('UI component SSR smoke tests', () => {
     expect(trackerHtml).toContain('连续打卡');
     expect(trackerHtml).toContain('每日练琴目标');
     expect(trackerHtml).toContain('成就徽章墙');
+    expect(trackerHtml).toContain('分乐器段位与称号');
+
+    const rankDrawerHtml = renderToStaticMarkup(
+      <RankExamDrawer
+        currentTrack="diatonic"
+        allSongs={BUILTIN_FOLLOW_ALONG_PLUGIN.tabs ?? []}
+        pbMap={{}}
+        activeExam={null}
+        onStartExamSong={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(rankDrawerHtml).toContain('段位考核');
+    expect(rankDrawerHtml).toContain('一阶 · 初识单音');
 
     const goalPillHtml = renderToStaticMarkup(<PracticeGoalPill onClick={() => {}} />);
     expect(goalPillHtml).toContain('/15m');

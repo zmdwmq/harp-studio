@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Award, CheckCircle2, Flame, RotateCcw, Star, Target, Trash2, Trophy } from 'lucide-react';
+import { Activity, Award, CheckCircle2, Flame, RotateCcw, ShieldCheck, Star, Target, Trash2, Trophy } from 'lucide-react';
 import type { AccuracyDailyRecord, HoleDiagnosticStat } from '../core/pluginSystem';
 import { loadPracticePbMap } from './followAlong/followAlongStorage';
 import {
@@ -19,6 +19,11 @@ import {
 } from '../core/practiceStats';
 import { loadCompletedCurriculumDays } from '../core/gradedCurriculum';
 import { loadImprovHistory } from '../core/improvCoach';
+import {
+  RANK_EXAM_UPDATED_EVENT,
+  buildTrackRankSummary,
+  loadRankExamRecords,
+} from '../core/rankExam';
 import { loadTechniqueHistory } from '../core/techniqueHistory';
 import { Button, Card, EmptyState, Modal, Pill } from './ui';
 
@@ -55,13 +60,26 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   React.useEffect(() => {
     const onStatsUpdate = () => setStatsTick((v) => v + 1);
     window.addEventListener(PRACTICE_STATS_UPDATED_EVENT, onStatsUpdate);
-    return () => window.removeEventListener(PRACTICE_STATS_UPDATED_EVENT, onStatsUpdate);
+    window.addEventListener(RANK_EXAM_UPDATED_EVENT, onStatsUpdate);
+    return () => {
+      window.removeEventListener(PRACTICE_STATS_UPDATED_EVENT, onStatsUpdate);
+      window.removeEventListener(RANK_EXAM_UPDATED_EVENT, onStatsUpdate);
+    };
   }, []);
 
   const pbMap = React.useMemo(() => {
     void statsTick;
     return loadPracticePbMap();
   }, [statsTick]);
+
+  const rankSummaries = React.useMemo(() => {
+    void statsTick;
+    const records = loadRankExamRecords();
+    return {
+      diatonic: buildTrackRankSummary('diatonic', records, pbMap),
+      chromatic: buildTrackRankSummary('chromatic', records, pbMap),
+    };
+  }, [statsTick, pbMap]);
 
   const weeklyReport = React.useMemo(
     () =>
@@ -308,6 +326,59 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                     style={{ width: `${badge.progressPct}%` }}
                   />
                 </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* 段位考核与称号墙 */}
+      <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 font-semibold text-hs-text">
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+            <span>分乐器段位与称号</span>
+          </div>
+          <span className="text-hs-2xs text-hs-muted">
+            在「动态简谱跟吹」点击「段位考核」即可挑战
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {[rankSummaries.diatonic, rankSummaries.chromatic].map((summary) => (
+            <div
+              key={summary.track}
+              className="rounded-hs-control border border-hs-border bg-hs-panel p-2.5 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-hs-xs text-hs-text">
+                  {summary.trackLabel}
+                </span>
+                <span className="font-mono text-hs-2xs text-amber-300">
+                  {summary.highestPassedRank
+                    ? `称号：${summary.highestPassedRank.titleBadge}`
+                    : `${summary.passedCount}/${summary.totalCount} 阶`}
+                </span>
+              </div>
+              <div className="space-y-1">
+                {summary.statuses.map((st) => (
+                  <div
+                    key={st.definition.id}
+                    className="flex items-center justify-between gap-2 rounded bg-hs-bg/70 px-2 py-1 text-hs-2xs"
+                  >
+                    <span className={st.passed ? 'text-hs-text font-medium' : 'text-hs-muted'}>
+                      {st.definition.name}（{st.definition.titleBadge}）
+                    </span>
+                    <span
+                      className={`font-mono ${
+                        st.passed ? 'text-emerald-400 font-semibold' : 'text-hs-muted'
+                      }`}
+                    >
+                      {st.passed
+                        ? '已通过'
+                        : `${st.passedSongsCount}/${st.totalSongsCount} 首 · ≥${st.definition.minScore}%`}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           ))}

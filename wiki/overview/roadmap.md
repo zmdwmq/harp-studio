@@ -80,3 +80,9 @@
 - [x] **批 2（顶栏目标环、Streak 徽标与曲目星级 UI）**：顶栏新增 SVG 环形目标与连击徽标 `PracticeGoalPill`；曲目列表、复盘条、半音阶曲库全面展示 `MasteryStarsBadge`，并消除 `practice-panels`/`practice-data` 循环 chunk
 - [x] **批 3（成就徽章墙、7 日打卡条与 Jam 打磨）**：升级 `AccuracyTrackerModal` 为练习动力仪表盘（分钟目标预设、7 日打卡条、10 项成就徽章墙）；`renderJamToAudioBuffer` 接入 `-14 LUFS / -1 dBFS` 响度归一并加固 `JamBandPanel` 大字模式布局
 - [x] **批 4（存储迁移、文档与全量验证）**：扩展 `storageMigration.ts` 至 Schema v3，同步三语帮助文档、`ScrollingTipsTicker`、UI 回归测试，版本升至 `v0.65.0` 并通过全量前端/Rust 验证
+
+## M15：分乐器段位考核与布鲁斯 Cross Harp 专项课程（已完成 ✅，v0.66.0）
+- [x] **批 1（`rankExam.ts` 段位数据层）**：实现十孔布鲁斯与半音阶独立 3 阶考核（60/80/92% 阈值、软性解锁称号、重复挑战最高分保留与 PB 融合），接入 `storageMigration.ts` 与单元测试 `rankExam.test.ts`
+- [x] **批 2（段位考核 UI 与仪表盘接入）**：新增 `RankExamDrawer` 考核抽屉与 `FollowAlongPanel` 考核横幅/自动成绩结算，在 `AccuracyTrackerModal` 新增「分乐器段位与称号」展示卡片并补充冒烟测试
+- [x] **批 3（布鲁斯 Cross Harp 专项课程数据）**：新增 `bluesCrossHarpCourse.ts`（C 调十孔 `1=G` 二把位 6 课渐进课程 + 4/3 孔压音/颤音/芝加哥 Riff/12 小节独奏），配套 `blues12` Jam 预设与全音符孔位映射单测
+- [x] **批 4（课程抽屉集成、并入段位考核与收尾）**：在 `CurriculumDrawer` 新增「布鲁斯二把位」页签与一键带伴奏开练，将 Cross Harp 课程曲目并入十孔二/三阶考核；升级 Schema v4、三语帮助文档与版本号 `v0.66.0` 并完成全量验证

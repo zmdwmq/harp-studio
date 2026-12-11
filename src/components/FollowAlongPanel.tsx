@@ -2,7 +2,13 @@ import React from 'react';
 import { FollowAlongToolbar } from './followAlong/FollowAlongToolbar';
 import { FollowAlongReviewBar } from './followAlong/FollowAlongReviewBar';
 import { CurriculumDrawer } from './followAlong/CurriculumDrawer';
+import { RankExamDrawer } from './followAlong/RankExamDrawer';
 import { CHROMATIC_GRADED_SONGS, ChromaticSongEntry } from '../core/chromaticSongLibrary';
+import {
+  BLUES_CROSS_HARP_SONGS,
+  loadCompletedBluesCourseSteps,
+  toggleBluesCourseStepCompleted,
+} from '../core/bluesCrossHarpCourse';
 import { abcToJianpu, musicXmlToJianpu } from '../core/scoreImporter';
 import {
   loadCompletedCurriculumDays,
@@ -23,6 +29,14 @@ import {
 } from '../core/harmonicaMap';
 import { PluginTabSong } from '../core/pluginSystem';
 import { recordPracticeSession } from '../core/practiceStats';
+import {
+  RANK_EXAM_UPDATED_EVENT,
+  buildTrackRankSummary,
+  getRankDefinitionById,
+  loadRankExamRecords,
+  recordRankExamSongAttempt,
+  resolveRankTrack,
+} from '../core/rankExam';
 import {
   PracticeNoteDetail,
   PracticeReport,
@@ -127,7 +141,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     }
   });
   const allSongs = React.useMemo(
-    () => [...tabs, ...importedSongs, ...CHROMATIC_GRADED_SONGS],
+    () => [...tabs, ...importedSongs, ...BLUES_CROSS_HARP_SONGS, ...CHROMATIC_GRADED_SONGS],
     [tabs, importedSongs],
   );
   const curriculumTrack = resolveCurriculumTrack(harmonicaType);
@@ -140,8 +154,15 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [customTitle, setCustomTitle] = React.useState<string>('我的自编简谱');
   const [showCustomEditor, setShowCustomEditor] = React.useState(false);
   const [showCurriculum, setShowCurriculum] = React.useState(false);
+  const [showRankExam, setShowRankExam] = React.useState(false);
+  const [activeRankExam, setActiveRankExam] = React.useState<{ rankId: string; songId: string } | null>(null);
+  const [rankExamTick, setRankExamTick] = React.useState(0);
+  const rankTrack = resolveRankTrack(harmonicaType);
   const [completedDays, setCompletedDays] = React.useState<number[]>(() =>
     loadCompletedCurriculumDays(curriculumTrack),
+  );
+  const [completedBluesSteps, setCompletedBluesSteps] = React.useState<number[]>(() =>
+    loadCompletedBluesCourseSteps(),
   );
   const [activeCurriculumDay, setActiveCurriculumDay] = React.useState<number | null>(null);
   const [activeJamPreset, setActiveJamPreset] = React.useState<{
@@ -191,6 +212,18 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [pedalShortcutsEnabled, setPedalShortcutsEnabled] = React.useState(true);
   const [theaterMode, setTheaterMode] = React.useState(false);
   const [pbMap, setPbMap] = React.useState<Record<string, PracticePbRecord>>(() => loadPracticePbMap());
+
+  React.useEffect(() => {
+    const onRankUpdated = () => setRankExamTick((v) => v + 1);
+    window.addEventListener(RANK_EXAM_UPDATED_EVENT, onRankUpdated);
+    return () => window.removeEventListener(RANK_EXAM_UPDATED_EVENT, onRankUpdated);
+  }, []);
+
+  const highestRankTitle = React.useMemo(() => {
+    void rankExamTick;
+    const summary = buildTrackRankSummary(rankTrack, loadRankExamRecords(), pbMap);
+    return summary.highestPassedRank?.titleBadge ?? null;
+  }, [rankExamTick, rankTrack, pbMap]);
   const [isNewPb, setIsNewPb] = React.useState(false);
   const [useCountIn, setUseCountIn] = React.useState(true);
   const [isPracticing, setIsPracticing] = React.useState(false);
@@ -349,6 +382,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         setShowReviewOverlay(true);
         const pbKey = showCustomEditor || !activeSong ? 'custom' : activeSong.id;
         let achievedNewPb = false;
+        let updatedPbMap = pbMap;
         setPbMap((prev) => {
           const old = prev[pbKey];
           achievedNewPb = !old || rep.totalScore > old.bestScore;
@@ -359,6 +393,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             lastScores: [...(old?.lastScores ?? []), rep.totalScore].slice(-5),
           };
           const nextMap = { ...prev, [pbKey]: nextRec };
+          updatedPbMap = nextMap;
           try {
             localStorage.setItem(PB_STORAGE_KEY, JSON.stringify(nextMap));
           } catch {
@@ -376,9 +411,34 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           seconds: estSeconds,
           accuracyPct: rep.totalScore,
         });
-        onStatusMessage(
-          `跟吹完成：${rep.songTitle} 得分 ${rep.totalScore}（${rep.grade} 级）${achievedNewPb ? ' · 新纪录！' : ''}`
-        );
+        if (activeRankExam && !showCustomEditor && activeSong && activeSong.id === activeRankExam.songId) {
+          const rankDef = getRankDefinitionById(activeRankExam.rankId);
+          const examRes = recordRankExamSongAttempt({
+            rankId: activeRankExam.rankId,
+            songId: activeSong.id,
+            score: rep.totalScore,
+            pbMap: updatedPbMap,
+          });
+          if (rankDef) {
+            if (examRes.justPassed) {
+              onStatusMessage(
+                `恭喜通过段位考核「${rankDef.name}」，解锁称号【${rankDef.titleBadge}】！（本曲 ${rep.totalScore}%）`,
+              );
+            } else if (rep.totalScore >= rankDef.minScore) {
+              onStatusMessage(
+                `段位考核本曲达标：${rep.songTitle} ${rep.totalScore}%（≥ ${rankDef.minScore}%）`,
+              );
+            } else {
+              onStatusMessage(
+                `段位考核：${rep.songTitle} 得分 ${rep.totalScore}%（达标线 ${rankDef.minScore}%），可继续挑战`,
+              );
+            }
+          }
+        } else {
+          onStatusMessage(
+            `跟吹完成：${rep.songTitle} 得分 ${rep.totalScore}（${rep.grade} 级）${achievedNewPb ? ' · 新纪录！' : ''}`
+          );
+        }
       }
     },
     [activeSong, bpm, notationMode, onStatusMessage, onStopBacking, onTargetCueChange, parsedNotes.length, showCustomEditor, songTitle, speedRate, syncBacking]
@@ -874,6 +934,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         notationMode={notationMode}
         showPracticeSettings={showPracticeSettings}
         showCurriculum={showCurriculum}
+        showRankExam={showRankExam}
+        highestRankTitle={highestRankTitle}
         jamPracticeRunning={jamPracticeRunning}
         fileInputRef={fileInputRef}
         onToggleCollapsed={toggleCollapsed}
@@ -919,7 +981,13 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         onOpenImageImport={() => setShowImageImportModal(true)}
         onToggleCurriculum={() => {
           if (collapsed) setCollapsed(false);
+          setShowRankExam(false);
           setShowCurriculum((v) => !v);
+        }}
+        onToggleRankExam={() => {
+          if (collapsed) setCollapsed(false);
+          setShowCurriculum(false);
+          setShowRankExam((v) => !v);
         }}
         onToggleJamPractice={onStartJamPractice ? handleToggleJamPractice : undefined}
         onTogglePracticeSettings={() => setShowPracticeSettings((v) => !v)}
@@ -930,14 +998,96 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         }}
       />
 
+      {!collapsed && showRankExam && (
+        <RankExamDrawer
+          currentTrack={rankTrack}
+          allSongs={allSongs}
+          pbMap={pbMap}
+          activeExam={activeRankExam}
+          onStartExamSong={(rankId, songId) => {
+            const targetSong = allSongs.find((s) => s.id === songId);
+            const rankDef = getRankDefinitionById(rankId);
+            if (!targetSong) return;
+            setShowCustomEditor(false);
+            setSelectedTabId(targetSong.id);
+            setBpm(targetSong.bpm ?? 84);
+            setSongKey(targetSong.key ?? 'C');
+            setActiveRankExam({ rankId, songId });
+            setShowRankExam(false);
+            onStatusMessage(
+              `已进入段位考核「${rankDef?.name ?? rankId}」：请跟吹《${targetSong.title}》（达标 ≥ ${rankDef?.minScore ?? 60}%）`,
+            );
+          }}
+          onClose={() => setShowRankExam(false)}
+        />
+      )}
+
+      {!collapsed && activeRankExam && !showCustomEditor && (
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-hs-xs">
+          <div className="flex flex-wrap items-center gap-2 text-amber-200">
+            <span className="font-semibold text-amber-300">
+              段位考核中：{getRankDefinitionById(activeRankExam.rankId)?.name ?? activeRankExam.rankId}
+            </span>
+            <span className="text-hs-muted">·</span>
+            <span>《{songTitle}》</span>
+            <span className="font-mono text-hs-2xs text-sky-300">
+              达标线 ≥ {getRankDefinitionById(activeRankExam.rankId)?.minScore ?? 60}%
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveRankExam(null)}
+            className="rounded-hs-control border border-hs-border bg-hs-panel px-2 py-0.5 text-hs-2xs text-hs-muted hover:text-hs-text transition"
+          >
+            退出考核
+          </button>
+        </div>
+      )}
+
       {!collapsed && showCurriculum && (
         <div className="mb-3">
           <CurriculumDrawer
             harmonicaType={harmonicaType}
             completedDays={completedDays}
+            completedBluesSteps={completedBluesSteps}
             activeDay={activeCurriculumDay}
             activeSongId={!showCustomEditor ? selectedTabId : null}
             pbMap={pbMap}
+            onSelectBluesLesson={(lesson, withJam) => {
+              setShowCustomEditor(false);
+              setSelectedTabId(lesson.id);
+              setActiveCurriculumDay(null);
+              setBpm(lesson.bpm);
+              setSongKey(lesson.key);
+              setShowCurriculum(false);
+              setActiveJamPreset({
+                styleId: lesson.jamStyleId,
+                progressionId: lesson.jamProgressionId,
+              });
+              if (withJam) {
+                startJamForContext({
+                  styleId: lesson.jamStyleId,
+                  progressionId: lesson.jamProgressionId,
+                  bpmVal: lesson.bpm,
+                  keyVal: lesson.key,
+                });
+                onStatusMessage(
+                  `已加载布鲁斯课程「${lesson.title}」并开启 12 小节伴奏 (${lesson.bpm} BPM · 1=${lesson.key})`,
+                );
+              } else {
+                onStatusMessage(
+                  `已加载布鲁斯课程「${lesson.title}」(${lesson.bpm} BPM · 1=${lesson.key})`,
+                );
+              }
+            }}
+            onToggleBluesStep={(step) => {
+              const prevDone = loadCompletedBluesCourseSteps().includes(step);
+              const updated = toggleBluesCourseStepCompleted(step);
+              if (!prevDone && updated.includes(step)) {
+                recordPracticeSession({ source: 'curriculum', seconds: 120 });
+              }
+              setCompletedBluesSteps(updated);
+            }}
             onSelectLesson={(lesson, withJam = false) => {
               setActiveCurriculumDay(lesson.day);
               setCustomTitle(lesson.title);

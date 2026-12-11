@@ -16,33 +16,47 @@ import {
   resolveCurriculumTrack,
 } from '../../core/gradedCurriculum';
 import { HarmonicaType } from '../../core/harmonicaMap';
+import {
+  BLUES_CROSS_HARP_SONGS,
+  type BluesCourseSongEntry,
+} from '../../core/bluesCrossHarpCourse';
 import { computeSongMasteryStars } from '../../core/practiceStats';
 import type { PracticePbRecord } from './followAlongStorage';
 import { MasteryStarsBadge } from './MasteryStarsBadge';
 
-export type CurriculumDrawerView = 'diatonic' | 'chromatic' | 'chromatic_songs';
+export type CurriculumDrawerView =
+  | 'diatonic'
+  | 'blues_cross_harp'
+  | 'chromatic'
+  | 'chromatic_songs';
 
 export interface CurriculumDrawerProps {
   harmonicaType?: HarmonicaType;
   completedDays: number[];
+  completedBluesSteps?: number[];
   activeDay: number | null;
   activeSongId?: string | null;
   pbMap?: Record<string, PracticePbRecord>;
   onSelectLesson: (lesson: CurriculumDayLesson, withJam?: boolean) => void;
   onSelectChromaticSong?: (song: ChromaticSongEntry, withJam?: boolean) => void;
+  onSelectBluesLesson?: (lesson: BluesCourseSongEntry, withJam?: boolean) => void;
   onToggleCompleteDay: (day: number, track: CurriculumTrack) => void;
+  onToggleBluesStep?: (step: number) => void;
   onClose: () => void;
 }
 
 export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
   harmonicaType = 'diatonic10',
   completedDays,
+  completedBluesSteps = [],
   activeDay,
   activeSongId,
   pbMap = {},
   onSelectLesson,
   onSelectChromaticSong,
+  onSelectBluesLesson,
   onToggleCompleteDay,
+  onToggleBluesStep,
   onClose,
 }) => {
   const defaultTrack = resolveCurriculumTrack(harmonicaType);
@@ -54,6 +68,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
     const nextTrack = resolveCurriculumTrack(harmonicaType);
     setView((prev) => {
       if (nextTrack === 'chromatic' && prev === 'chromatic_songs') return prev;
+      if (nextTrack === 'diatonic' && prev === 'blues_cross_harp') return prev;
       return nextTrack;
     });
   }, [harmonicaType]);
@@ -72,6 +87,10 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
     return loadCompletedCurriculumDays(activeTrack);
   }, [activeTrack, defaultTrack, completedDays]);
   const completedSet = React.useMemo(() => new Set(viewCompletedDays), [viewCompletedDays]);
+  const completedBluesSet = React.useMemo(
+    () => new Set(completedBluesSteps),
+    [completedBluesSteps],
+  );
 
   const filteredSongs = React.useMemo(
     () => CHROMATIC_GRADED_SONGS.filter((s) => s.tier === songTier),
@@ -84,9 +103,17 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <GraduationCap className="h-4 w-4 text-emerald-400" />
           <span className="font-semibold text-emerald-300">
-            {view === 'chromatic_songs' ? '半音阶分级曲库' : '30 天分级练琴路径'}
+            {view === 'chromatic_songs'
+              ? '半音阶分级曲库'
+              : view === 'blues_cross_harp'
+                ? '布鲁斯 Cross Harp（二把位）'
+                : '30 天分级练琴路径'}
           </span>
-          {view !== 'chromatic_songs' ? (
+          {view === 'blues_cross_harp' ? (
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-hs-2xs text-amber-300">
+              已完成 {completedBluesSteps.length}/{BLUES_CROSS_HARP_SONGS.length} 课
+            </span>
+          ) : view !== 'chromatic_songs' ? (
             <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-hs-2xs text-emerald-300">
               已完成 {viewCompletedDays.length}/30
             </span>
@@ -107,6 +134,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
             {(
               [
                 { id: 'diatonic', label: '十孔 30 天' },
+                { id: 'blues_cross_harp', label: '布鲁斯二把位' },
                 { id: 'chromatic', label: '半音阶 30 天' },
                 { id: 'chromatic_songs', label: '半音阶曲库' },
               ] as const
@@ -128,7 +156,11 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {view !== 'chromatic_songs'
+          {view === 'blues_cross_harp' ? (
+            <span className="rounded-hs-control border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-hs-2xs text-amber-300">
+              C 调十孔 · 1=G 二把位 · 配套 12 小节布鲁斯 Jam
+            </span>
+          ) : view !== 'chromatic_songs'
             ? (['beginner', 'intermediate', 'advanced'] as const).map((tKey) => (
                 <button
                   key={tKey}
@@ -167,7 +199,69 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
         </div>
       </div>
 
-      {view !== 'chromatic_songs' ? (
+      {view === 'blues_cross_harp' ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {BLUES_CROSS_HARP_SONGS.map((lesson) => {
+            const done = completedBluesSet.has(lesson.step);
+            const isActive = activeSongId === lesson.id;
+            return (
+              <div
+                key={lesson.id}
+                className={`flex items-center justify-between gap-2 rounded-hs-control border px-2.5 py-2 transition ${
+                  isActive
+                    ? 'border-amber-400 bg-amber-500/15'
+                    : 'border-hs-border bg-hs-card hover:border-amber-500/45'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectBluesLesson?.(lesson, false)}
+                  title={lesson.techniqueTip}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-hs-text truncate">
+                    <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 text-[10px] text-amber-300">
+                      {lesson.techniqueTag}
+                    </span>
+                    <span className="truncate">{lesson.title}</span>
+                    <MasteryStarsBadge
+                      bestScore={pbMap[lesson.id]?.bestScore ?? 0}
+                      playCount={pbMap[lesson.id]?.playCount ?? 0}
+                      compact
+                    />
+                  </div>
+                  <div className="mt-0.5 text-hs-2xs text-hs-muted truncate">
+                    {lesson.focus} · {lesson.bpm} BPM
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectBluesLesson?.(lesson, true)}
+                  title="载入课程并开启 12 小节布鲁斯伴奏"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-hs-control border border-amber-500/35 bg-amber-500/15 px-1.5 py-1 text-hs-2xs font-medium text-amber-300 hover:bg-amber-500/25 transition"
+                >
+                  <Drum className="h-3 w-3" />
+                  <span>带伴奏</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleBluesStep?.(lesson.step)}
+                  title={done ? '取消打卡' : '标记本课已完成'}
+                  className={`shrink-0 rounded-hs-control p-1 transition ${
+                    done
+                      ? 'text-emerald-400 hover:text-emerald-300'
+                      : 'text-hs-muted hover:text-hs-text'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : view !== 'chromatic_songs' ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {lessons.map((lesson) => {
             const done = completedSet.has(lesson.day);

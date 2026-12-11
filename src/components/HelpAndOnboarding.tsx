@@ -388,10 +388,10 @@ export const HelpModal: React.FC<{
             </h3>
             <p>
               {isEn
-                ? 'Click the Daily Goal Ring in the top bar to open the Practice Motivation & Accuracy Dashboard. Complete at least 1 minute of Follow-Along, Curriculum, Improv, or Recording Analysis each day to extend your strict streak (no retroactive make-up check-ins). Follow-Along songs award 1–3★ using both best score and completion count (3★ requires ≥92% and ≥3 plays), and 10 achievement badges track your milestones.'
+                ? 'Click the Daily Goal Ring in the top bar to open the Practice Motivation & Accuracy Dashboard. Complete at least 1 minute of Follow-Along, Curriculum, Improv, or Recording Analysis each day to extend your strict streak (no retroactive make-up check-ins). Follow-Along songs award 1–3★ using both best score and completion count (3★ requires ≥92% and ≥3 plays), 10 achievement badges track your milestones, and separate Diatonic/Chromatic Rank Exams plus the 6-step Blues Cross Harp course (with 12-bar Jam) help guide your progression.'
                 : isJa
-                  ? '上部バーの目標リングをクリックすると「練習モチベーション＆音程ダッシュボード」が開きます。動的譜面・カリキュラム・即興・録音診断のいずれかを1日1分以上行うと連続記録が更新されます（過去日の補填不可）。曲ごとの星ランク（1〜3★）は最高点と完走回数の両条件（3★は92点以上かつ3回以上）で判定され、10種のバッジが成長を記録します。'
-                  : '点击顶栏「今日目标环」即可打开练习动力与音准仪表盘。完成跟吹、课程打卡、即兴伴奏或录音技巧诊断均会计入当日时长；每日累计满 1 分钟自动打卡并延续连击（严格按自然日计算，不支持补签）。跟吹曲目按「最佳得分 + 完成次数」双条件解锁 1–3★（3★ 需 ≥92 分且至少完整演奏 3 遍），还有 10 项成就徽章墙见证你的进步。'}
+                  ? '上部バーの目標リングをクリックすると「練習モチベーション＆音程ダッシュボード」が開きます。動的譜面・カリキュラム・即興・録音診断のいずれかを1日1分以上行うと連続記録が更新されます（過去日の補填不可）。曲ごとの星ランク（1〜3★）は最高点と完走回数の両条件（3★は92点以上かつ3回以上）で判定され、10種のバッジや10ホール/クロマチック別段位検定・ブルース2ndポジション講座（12小節Jam連動）も利用できます。'
+                  : '点击顶栏「今日目标环」即可打开练习动力与音准仪表盘。完成跟吹、课程打卡、即兴伴奏或录音技巧诊断均会计入当日时长；每日累计满 1 分钟自动打卡并延续连击（严格按自然日计算，不支持补签）。跟吹曲目按「最佳得分 + 完成次数」双条件解锁 1–3★（3★ 需 ≥92 分且至少完整演奏 3 遍），支持十孔/半音阶独立段位考核（软性解锁称号）、10 项成就徽章墙，以及配套 12 小节 Jam 伴奏的「布鲁斯二把位（Cross Harp）」6 课专项课程。'}
             </p>
           </section>
 

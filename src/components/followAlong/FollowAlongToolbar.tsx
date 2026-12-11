@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Award,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -33,6 +34,8 @@ export interface FollowAlongToolbarProps {
   notationMode: 'fixed' | 'movable';
   showPracticeSettings: boolean;
   showCurriculum?: boolean;
+  showRankExam?: boolean;
+  highestRankTitle?: string | null;
   jamPracticeRunning?: boolean;
   fileInputRef: React.RefObject<HTMLInputElement>;
   onToggleCollapsed: () => void;
@@ -44,6 +47,7 @@ export interface FollowAlongToolbarProps {
   onChangeNotationMode: (mode: 'fixed' | 'movable') => void;
   onOpenImageImport: () => void;
   onToggleCurriculum?: () => void;
+  onToggleRankExam?: () => void;
   onToggleJamPractice?: () => void;
   onTogglePracticeSettings: () => void;
   onTogglePractice: () => void;
@@ -66,6 +70,8 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   notationMode,
   showPracticeSettings,
   showCurriculum = false,
+  showRankExam = false,
+  highestRankTitle = null,
   jamPracticeRunning = false,
   fileInputRef,
   onToggleCollapsed,
@@ -77,6 +83,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   onChangeNotationMode,
   onOpenImageImport,
   onToggleCurriculum,
+  onToggleRankExam,
   onToggleJamPractice,
   onTogglePracticeSettings,
   onTogglePractice,
@@ -229,6 +236,23 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             }`}
           >
             <span>30天课程/曲库</span>
+          </button>
+        )}
+
+        {onToggleRankExam && (
+          <button
+            type="button"
+            disabled={isPracticing || isCountingIn}
+            onClick={onToggleRankExam}
+            title="打开分乐器段位考核（十孔布鲁斯 / 半音阶独立段位，软性解锁）"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 disabled:opacity-50 ${
+              showRankExam
+                ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
+                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-amber-400/60 hover:text-amber-300'
+            }`}
+          >
+            <Award className="h-3 w-3 text-amber-400" />
+            <span>{highestRankTitle ? `段位·${highestRankTitle}` : '段位考核'}</span>
           </button>
         )}
 

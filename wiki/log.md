@@ -2,6 +2,12 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-11] feat | M15：分乐器段位考核与布鲁斯 Cross Harp（二把位）专项课程（v0.66.0）
+- **批 1（段位考核数据层）**：新增 `src/core/rankExam.ts`，为十孔布鲁斯（`diatonic`）与半音阶（`chromatic`）各自构建 3 阶软性解锁段位（阈值 60%/80%/92%），支持重复挑战保留最高分与 PB 记录融合；补充 `rankExam.test.ts`。
+- **批 2（段位考核 UI 与仪表盘）**：新增 `src/components/followAlong/RankExamDrawer.tsx` 并在 `FollowAlongToolbar`/`FollowAlongPanel` 接入考核入口、进行中横幅与跟吹自动结算；在 `AccuracyTrackerModal` 新增「分乐器段位与称号」展示卡片。
+- **批 3（布鲁斯 Cross Harp 课程数据）**：新增 `src/core/bluesCrossHarpCourse.ts`，提供 6 课渐进式二把位课程（C 调十孔演奏 `1=G`，涵盖根音 b7、4/3 孔压音、喉颤音、芝加哥 Riff 与 12 小节综合独奏）并配套 `blues12`/`blues12_quick` Jam 伴奏；补充 `bluesCrossHarpCourse.test.ts` 逐音校验孔位映射。
+- **批 4（课程集成、并入段位与收尾）**：在 `CurriculumDrawer` 新增「布鲁斯二把位」页签与一键带伴奏开练，并将 Cross Harp 核心曲目并入十孔二/三阶考核；升级 `storageMigration.ts` 至 Schema v4，同步三语帮助文档、`roadmap.md` 与版本号 `v0.66.0`。
+
 ## [2026-12-10] feat & polish | M12：UI 全面优化（设计体系、三档界面缩放、布局重排与交互细节收尾，v0.63.0）
 - **批 1（设计体系、三档界面缩放与基础原语）**：
   - 扩展 `tailwind.config.js` 与 `src/index.css` 引入 `hs-*` 语义颜色、`--hs-scale` 联动字号阶梯、圆角/阴影/动效令牌与 `.hs-modal-in` 动效，清理重复 `input[type='range']` 规则。
