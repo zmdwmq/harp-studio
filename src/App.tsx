@@ -981,6 +981,8 @@ export default function App() {
     handleCheckMixLoudness,
     syncLoudnessReportPreset,
     handleExport,
+    handleExportWithJam,
+    isExportingJamMix,
     handleExportVideo,
     handleSaveProject,
     handleOpenProject,
@@ -1832,6 +1834,8 @@ export default function App() {
             onChangeExportFormat={setExportFormat}
             videoExportProgress={videoExportProgress}
             onExportAudio={(fmt) => void handleExport(fmt)}
+            onExportWithJam={(fmt) => void handleExportWithJam(fmt)}
+            isExportingJamMix={isExportingJamMix}
             onExportVideo={() => void handleExportVideo(videoExportConfig)}
             videoFormatLabel={videoExportConfig.containerPref === 'webm' ? 'WEBM' : 'MP4'}
             videoConfigSummary={formatVideoConfigSummary(videoExportConfig)}

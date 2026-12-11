@@ -59,6 +59,8 @@ interface RecordingExportCardProps {
   onChangeExportFormat: (fmt: 'wav' | 'flac' | 'mp3' | 'video') => void;
   videoExportProgress: number | null;
   onExportAudio: (fmt: 'wav' | 'flac' | 'mp3') => void;
+  onExportWithJam?: (fmt: 'wav' | 'flac' | 'mp3') => void;
+  isExportingJamMix?: boolean;
   onExportVideo: () => void;
   videoFormatLabel?: 'MP4' | 'WEBM';
   videoConfigSummary?: string;
@@ -129,6 +131,8 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onChangeExportFormat,
   videoExportProgress,
   onExportAudio,
+  onExportWithJam,
+  isExportingJamMix = false,
   onExportVideo,
   videoFormatLabel = 'MP4',
   videoConfigSummary,
@@ -659,6 +663,25 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
           {videoExportProgress !== null ? `${Math.round(videoExportProgress * 100)}%` : '导出成品'}
         </button>
       </div>
+
+      {onExportWithJam && exportFormat !== 'video' && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-hs-2xs text-hs-muted">
+            用 Jam 即兴伴奏录了口琴？无需手动渲染底轨：
+          </span>
+          <Button
+            type="button"
+            size="xs"
+            variant="accent-soft"
+            disabled={tracks.length === 0 || isExportingJamMix || videoExportProgress !== null}
+            onClick={() => onExportWithJam(exportFormat)}
+            title="离线渲染当前即兴伴奏（上限 300 秒）并与录音轨一键混缩导出"
+            className="shrink-0 font-semibold"
+          >
+            {isExportingJamMix ? '正在渲染并混缩...' : `Jam + 录音一键导出 (${exportFormat.toUpperCase()})`}
+          </Button>
+        </div>
+      )}
     </div>
 
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hs-border pt-3">

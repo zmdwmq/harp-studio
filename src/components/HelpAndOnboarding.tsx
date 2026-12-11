@@ -397,7 +397,24 @@ export const HelpModal: React.FC<{
 
           <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
             <h3 className="mb-1.5 text-sm font-bold text-sky-300">
-              {isEn ? '12. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '12. よくある質問（エコー・SmartScreen）' : '十二、常见问题：耳机回声与首次安装拦截'}
+              {isEn
+                ? '12. Achievement Posters & One-Click Jam Mixdown Export'
+                : isJa
+                  ? '12. 実績ポスター作成 & Jam＋録音ワンクリック書き出し'
+                  : '十二、练琴成就海报与 Jam 一键混缩导出'}
+            </h3>
+            <p>
+              {isEn
+                ? 'Click "Share Poster" inside the Practice Motivation & Accuracy Dashboard to generate a 1080×1350 local PNG poster summarizing your streak, stars, badges, and Diatonic/Chromatic rank titles (with 4 theme palettes, PNG save, and clipboard copy—100% local, never uploaded). In the Recording & Export card, click "Jam + Recording 1-Click Export" to bounce your active Jam backing (up to 300s) and recorded harmonica tracks into WAV/FLAC/MP3 in one step.'
+                : isJa
+                  ? '練習ダッシュボード内の「実績ポスター作成」から、連続日数・星ランク・バッジ・各楽器の段位称号をまとめた 1080×1350 PNG ポスターを完全ローカル生成できます（4種配色・PNG保存・クリップボードコピー対応）。録音＆書き出しパネルの「Jam + 録音ワンクリック書き出し」では、即興伴奏（最大300秒）と録音を1ステップでWAV/FLAC/MP3へミックス出力できます。'
+                  : '在「练习动力与音准仪表盘」右下角点击「生成分享海报」，即可纯本地生成 1080×1350 高清竖版练琴成就与段位海报（内置 4 套主题配色，支持保存 PNG 与复制到剪贴板，绝不联网上传）。此外，在「录音与成品导出」面板点击「Jam + 录音一键导出」，可自动将当前即兴伴奏（上限 300 秒）离线渲染并与录音轨一键混缩为 WAV/FLAC/MP3 成品。'}
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-[#283042] bg-[#0c0e14] p-4">
+            <h3 className="mb-1.5 text-sm font-bold text-sky-300">
+              {isEn ? '13. FAQ: Echo in Headphones & Windows SmartScreen' : isJa ? '13. よくある質問（エコー・SmartScreen）' : '十三、常见问题：耳机回声与首次安装拦截'}
             </h3>
             <p>
               {isEn

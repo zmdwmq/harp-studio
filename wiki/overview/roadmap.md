@@ -86,3 +86,9 @@
 - [x] **批 2（段位考核 UI 与仪表盘接入）**：新增 `RankExamDrawer` 考核抽屉与 `FollowAlongPanel` 考核横幅/自动成绩结算，在 `AccuracyTrackerModal` 新增「分乐器段位与称号」展示卡片并补充冒烟测试
 - [x] **批 3（布鲁斯 Cross Harp 专项课程数据）**：新增 `bluesCrossHarpCourse.ts`（C 调十孔 `1=G` 二把位 6 课渐进课程 + 4/3 孔压音/颤音/芝加哥 Riff/12 小节独奏），配套 `blues12` Jam 预设与全音符孔位映射单测
 - [x] **批 4（课程抽屉集成、并入段位考核与收尾）**：在 `CurriculumDrawer` 新增「布鲁斯二把位」页签与一键带伴奏开练，将 Cross Harp 课程曲目并入十孔二/三阶考核；升级 Schema v4、三语帮助文档与版本号 `v0.66.0` 并完成全量验证
+
+## M16：作品产出与分享（已完成 ✅，v0.67.0）
+- [x] **批 1（海报渲染核心 `shareCard.ts`）**：抽出 `PracticeReportModal` 单曲成绩卡绘制并新增 `buildAchievementCardData` / `drawAchievementCard`（1080×1350 竖版、4 套主题配色），补充 `shareCard.test.ts`
+- [x] **批 2（海报预览与分享 UI）**：新增懒加载 `ShareCardModal` 并在 `AccuracyTrackerModal` 接入「生成分享海报」入口，支持主题切换、本地 PNG 下载与剪贴板图片复制（纯本地生成、不联网上传）
+- [x] **批 3（Jam + 录音一键混缩导出）**：在 `jamBandEngine.ts` / `AudioEngine.ts` / `jamExportHelper.ts` / `useProjectAndExport.ts` 与 `RecordingExportCard.tsx` 接入一键离线渲染 Jam 伴奏并混缩导出 WAV/FLAC/MP3（含 300 秒上限提示与单测 `jamExportHelper.test.ts`）
+- [x] **批 4（主题/大字冒烟测试与文档收尾）**：在 `smoke.test.tsx` 补充海报/Jam 导出/三档字号回归校验，同步三语帮助文档、`roadmap.md`、`log.md` 与版本号 `v0.67.0` 并通过全量验证

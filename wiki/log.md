@@ -2,6 +2,12 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-11] feat | M16：作品产出与分享（练琴成就海报与 Jam 一键混缩导出，v0.67.0）
+- **批 1（海报渲染核心）**：新增 `src/core/shareCard.ts`，抽离 `PracticeReportModal` 单曲成绩卡绘制逻辑，并新增 `buildAchievementCardData` 与 `drawAchievementCard`（1080×1350 竖版，支持深海夜色/浅色极简/暖纸护眼/复古木调 4 套配色）；补充 `shareCard.test.ts`。
+- **批 2（海报预览与剪贴板分享 UI）**：新增懒加载 `src/components/ShareCardModal.tsx`，在 `AccuracyTrackerModal` 接入「生成分享海报」入口，支持配色实时预览、本地 PNG 导出与剪贴板图片复制，并补齐 `i18n.ts` 三语文案。
+- **批 3（Jam + 录音一键混缩导出）**：在 `jamBandEngine.ts` / `AudioEngine.ts` 新增 `estimateJamRenderDurationSec` 与 `getLastJamConfig()`，新增 `src/core/jamExportHelper.ts` 并在 `useProjectAndExport.ts` / `RecordingExportCard.tsx` 接入「Jam + 录音一键导出」流程（自动提示 300 秒上限）；补充 `jamExportHelper.test.ts`。
+- **批 4（主题/大字冒烟测试与收尾）**：在 `smoke.test.tsx` 新增海报、Jam 一键导出与三档字号回归测试；更新 `HelpAndOnboarding.tsx` 三语帮助第 12 节、`roadmap.md` 与版本号 `v0.67.0`。
+
 ## [2026-12-11] feat | M15：分乐器段位考核与布鲁斯 Cross Harp（二把位）专项课程（v0.66.0）
 - **批 1（段位考核数据层）**：新增 `src/core/rankExam.ts`，为十孔布鲁斯（`diatonic`）与半音阶（`chromatic`）各自构建 3 阶软性解锁段位（阈值 60%/80%/92%），支持重复挑战保留最高分与 PB 记录融合；补充 `rankExam.test.ts`。
 - **批 2（段位考核 UI 与仪表盘）**：新增 `src/components/followAlong/RankExamDrawer.tsx` 并在 `FollowAlongToolbar`/`FollowAlongPanel` 接入考核入口、进行中横幅与跟吹自动结算；在 `AccuracyTrackerModal` 新增「分乐器段位与称号」展示卡片。

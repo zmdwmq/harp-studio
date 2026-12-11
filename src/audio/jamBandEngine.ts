@@ -321,6 +321,32 @@ function scheduleJamStepAudio(
  * 离线渲染即兴伴奏为标准双声道 AudioBuffer（可直接作为录音底轨或导出混音）。
  * 当 cfg.loops === 0（无限循环）时默认渲染 2 遍，最长不超过 300 秒。
  */
+export const JAM_MAX_RENDER_DURATION_SEC = 300;
+
+export function estimateJamRenderDurationSec(cfg: JamConfig): {
+  totalSec: number;
+  effectiveSec: number;
+  truncated: boolean;
+} {
+  const bars = buildProgression(cfg.progressionId, cfg.keyPc, cfg.customText ?? '');
+  if (bars.length === 0) {
+    return { totalSec: 0, effectiveSec: 0, truncated: false };
+  }
+  const compiled = compileStyle(getJamStyle(cfg.styleId));
+  const totalLoops = cfg.loops > 0 ? Math.min(16, cfg.loops) : 2;
+  let totalSec = 0.02;
+  for (let loopIdx = 0; loopIdx < totalLoops; loopIdx++) {
+    for (let barIdx = 0; barIdx < bars.length; barIdx++) {
+      for (let step = 0; step < compiled.stepsPerBar; step++) {
+        totalSec += stepDurationSec(compiled.style, cfg.bpm, step);
+      }
+    }
+  }
+  const truncated = totalSec > JAM_MAX_RENDER_DURATION_SEC;
+  const effectiveSec = truncated ? JAM_MAX_RENDER_DURATION_SEC : totalSec;
+  return { totalSec, effectiveSec, truncated };
+}
+
 export async function renderJamToAudioBuffer(
   cfg: JamConfig,
   sampleRate = 44100
@@ -330,7 +356,7 @@ export async function renderJamToAudioBuffer(
   if (bars.length === 0) return null;
   const compiled = compileStyle(getJamStyle(cfg.styleId));
   const totalLoops = cfg.loops > 0 ? Math.min(16, cfg.loops) : 2;
-  const maxDurationSec = 300;
+  const maxDurationSec = JAM_MAX_RENDER_DURATION_SEC;
 
   let cursor = 0.02;
   const events: Array<{ barIdx: number; nextBarIdx: number; step: number; time: number }> = [];
@@ -431,6 +457,10 @@ export class JamBandEngine {
 
   getBars(): JamBar[] {
     return this.bars;
+  }
+
+  getConfig(): JamConfig | null {
+    return this.cfg ? { ...this.cfg, volumes: { ...this.cfg.volumes } } : null;
   }
 
   private ensureGraph(ctx: AudioContext): void {

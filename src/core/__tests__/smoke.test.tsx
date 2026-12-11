@@ -22,7 +22,12 @@ import { TechniqueCoachModal } from '../../components/TechniqueCoachModal';
 import { ProjectHubModal } from '../../components/ProjectHubModal';
 import { PedalConfigModal } from '../../components/PedalConfigModal';
 import { PresetPanel } from '../../components/PresetPanel';
+import { ShareCardModal } from '../../components/ShareCardModal';
 import { BUILTIN_DSP_PRESETS } from '../dspPresets';
+import { UI_SCALE_OPTIONS, resolveEffectiveUiScale, type UiScaleTier } from '../uiScale';
+import { buildAchievementCardData } from '../shareCard';
+import { buildPracticeMotivationSnapshot } from '../practiceStats';
+import { buildTrackRankSummary } from '../rankExam';
 import { BUILTIN_FOLLOW_ALONG_PLUGIN } from '../pluginSystem';
 import { DEFAULT_PEDAL_BINDINGS } from '../pedalController';
 import { DEFAULT_VIDEO_EXPORT_CONFIG } from '../videoExportPresets';
@@ -685,5 +690,83 @@ describe('UI component SSR smoke tests', () => {
     expect(presetHtml).toContain('自定义模版');
     expect(presetHtml).toContain('干声无损');
     expect(presetHtml).toContain('A/B 对比');
+  });
+
+  it('renders ShareCardModal & RecordingExportCard with Jam mixdown and theme/font-scale classes cleanly', () => {
+    const t = TRANSLATIONS.zh;
+    const cardData = buildAchievementCardData({
+      snapshot: buildPracticeMotivationSnapshot({
+        dailyLog: [],
+        dailyGoalMinutes: 15,
+        pbMap: {},
+        completedCurriculumDaysCount: 0,
+        improvHistory: [],
+        techniqueHistory: [],
+        todayKey: '2026-12-11',
+      }),
+      diatonicRank: buildTrackRankSummary('diatonic', {}, {}),
+      chromaticRank: buildTrackRankSummary('chromatic', {}, {}),
+      appVersion: 'v0.67',
+      dateLabel: '2026-12-11',
+    });
+
+    const shareHtml = renderToStaticMarkup(
+      <ShareCardModal open={true} data={cardData} onClose={() => {}} />,
+    );
+    expect(shareHtml).toContain(t.shareCard.modalTitle);
+    expect(shareHtml).toContain('暖纸护眼');
+    expect(shareHtml).toContain('1080');
+
+    const jamExportHtml = renderToStaticMarkup(
+      <RecordingExportCard
+        t={t}
+        uiMode="advanced"
+        countInEnabled={false}
+        onChangeCountInEnabled={() => {}}
+        recordWithBacking={true}
+        onChangeRecordWithBacking={() => {}}
+        latencyCompensationMs={0}
+        onChangeLatencyCompensationMs={() => {}}
+        noiseGateEnabled={false}
+        onChangeNoiseGateEnabled={() => {}}
+        noiseGateThresholdDb={-45}
+        onChangeNoiseGateThresholdDb={() => {}}
+        isSamplingNoise={false}
+        hasNoiseProfile={false}
+        onCaptureNoiseProfile={() => {}}
+        showRecSettings={false}
+        onToggleRecSettings={() => {}}
+        isCalibrating={false}
+        onCalibrateLatency={() => {}}
+        isRecording={false}
+        punchInPhase="idle"
+        countInBeat={null}
+        metroBeats={4}
+        tracks={[]}
+        track={null}
+        onToggleRecord={() => {}}
+        onPreviewMix={() => {}}
+        onTogglePunchIn={() => {}}
+        loopA={0}
+        loopB={0}
+        exportFormat="wav"
+        onChangeExportFormat={() => {}}
+        videoExportProgress={null}
+        onExportAudio={() => {}}
+        onExportWithJam={() => {}}
+        onExportVideo={() => {}}
+        backingVol={1}
+        onChangeBackingVol={() => {}}
+        onOpenProject={() => {}}
+        onSaveProject={() => {}}
+      />,
+    );
+    expect(jamExportHtml).toContain('Jam + 录音一键导出');
+    expect(jamExportHtml).toContain('text-hs-sm');
+
+    for (const opt of UI_SCALE_OPTIONS) {
+      expect(opt.label).toBeTruthy();
+      expect(resolveEffectiveUiScale(opt.id as UiScaleTier)).toBe(opt.id);
+    }
   });
 });

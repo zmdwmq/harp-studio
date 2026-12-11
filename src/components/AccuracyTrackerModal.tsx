@@ -1,6 +1,10 @@
 import React from 'react';
-import { Activity, Award, CheckCircle2, Flame, RotateCcw, ShieldCheck, Star, Target, Trash2, Trophy } from 'lucide-react';
+import { Activity, Award, CheckCircle2, Flame, Image as ImageIcon, RotateCcw, ShieldCheck, Star, Target, Trash2, Trophy } from 'lucide-react';
+import { TRANSLATIONS } from '../core/i18n';
+import { loadLocalePreference } from '../hooks/useAppPreferences';
 import type { AccuracyDailyRecord, HoleDiagnosticStat } from '../core/pluginSystem';
+import { buildAchievementCardData } from '../core/shareCard';
+import { APP_VERSION } from '../core/version';
 import { loadPracticePbMap } from './followAlong/followAlongStorage';
 import {
   DAILY_GOAL_PRESETS,
@@ -26,6 +30,10 @@ import {
 } from '../core/rankExam';
 import { loadTechniqueHistory } from '../core/techniqueHistory';
 import { Button, Card, EmptyState, Modal, Pill } from './ui';
+
+const ShareCardModal = React.lazy(() =>
+  import('./ShareCardModal').then((m) => ({ default: m.ShareCardModal })),
+);
 
 interface AccuracyTrackerModalProps {
   stats: {
@@ -56,6 +64,8 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   const [dailyGoalFrames, setDailyGoalFrames] = React.useState<number>(() => loadDailyGoalFrames());
   const [dailyGoalMinutes, setDailyGoalMinutes] = React.useState<number>(() => loadDailyMinutesGoal());
   const [statsTick, setStatsTick] = React.useState(0);
+  const [showShareCard, setShowShareCard] = React.useState(false);
+  const shareLabels = TRANSLATIONS[loadLocalePreference()].shareCard;
 
   React.useEffect(() => {
     const onStatsUpdate = () => setStatsTick((v) => v + 1);
@@ -149,9 +159,20 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
               清空历史
             </Button>
           </div>
-          <Button type="button" size="sm" variant="primary" onClick={onClose}>
-            关闭
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowShareCard(true)}
+              leftIcon={<ImageIcon className="h-3.5 w-3.5 text-sky-400" />}
+            >
+              {shareLabels.openButton}
+            </Button>
+            <Button type="button" size="sm" variant="primary" onClick={onClose}>
+              关闭
+            </Button>
+          </div>
         </div>
       }
     >
@@ -567,6 +588,21 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
           </div>
         )}
       </Card>
+
+      {showShareCard && (
+        <React.Suspense fallback={null}>
+          <ShareCardModal
+            open={showShareCard}
+            data={buildAchievementCardData({
+              snapshot: motivation,
+              diatonicRank: rankSummaries.diatonic,
+              chromaticRank: rankSummaries.chromatic,
+              appVersion: APP_VERSION,
+            })}
+            onClose={() => setShowShareCard(false)}
+          />
+        </React.Suspense>
+      )}
     </Modal>
   );
 };

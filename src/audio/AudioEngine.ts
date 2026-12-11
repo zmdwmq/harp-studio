@@ -761,6 +761,10 @@ export class AudioEngine {
     return this.jamBand.isRunning();
   }
 
+  getLastJamConfig(): JamConfig | null {
+    return this.jamBand.getConfig();
+  }
+
   setOnJamPosition(cb: ((pos: JamPosition | null) => void) | null): void {
     this.jamBand.setOnPosition(cb);
   }

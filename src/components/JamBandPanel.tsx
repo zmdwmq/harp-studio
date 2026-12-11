@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Disc3, Drum, History, Play, Sparkles, Square } from 'lucide-react';
+import { Award, ChevronDown, ChevronUp, Disc3, Drum, History, Play, Sparkles, Square } from 'lucide-react';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { JamConfig, JamPartVolumes, JamPosition } from '../audio/jamBandEngine';
 import {
@@ -56,6 +56,7 @@ export interface JamBandPanelProps {
 }
 
 const STORAGE_KEY = 'harpstudio_jam_band_v1';
+const COLLAPSED_STORAGE_KEY = 'harpstudio_jam_collapsed_v1';
 
 interface PersistedJamPrefs {
   styleId: JamStyleId;
@@ -172,6 +173,25 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
   const [loops, setLoops] = React.useState<number>(initial.loops);
   const [syncMetroBpm, setSyncMetroBpm] = React.useState<boolean>(initial.syncMetroBpm);
   const [muteMetroOnJam, setMuteMetroOnJam] = React.useState<boolean>(initial.muteMetroOnJam);
+  const [collapsedState, setCollapsedState] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem(COLLAPSED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const collapsed = embedded ? false : collapsedState;
+  const toggleCollapsed = () => {
+    setCollapsedState((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(COLLAPSED_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const [running, setRunning] = React.useState<boolean>(() => engine.isJamRunning());
   const [position, setPosition] = React.useState<JamPosition | null>(null);
@@ -407,7 +427,32 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
       className="space-y-3"
       aria-label="即兴伴奏面板"
     >
-      {/* Top control bar */}
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={!collapsed}
+            className="inline-flex items-center gap-1.5 text-hs-xs font-semibold uppercase tracking-wider text-hs-muted transition hover:text-sky-300"
+          >
+            {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+            <Drum className="h-4 w-4 text-emerald-400" />
+            <span>即兴伴奏与即兴教练（插件）</span>
+            <span className="ml-1 rounded-full border border-hs-border bg-hs-bg px-2 py-0.5 font-mono text-[10px] text-hs-sub">
+              {getJamStyle(styleId).label} · {bpm} BPM
+            </span>
+            {running && (
+              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                伴奏运行中
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {!collapsed && (
+        <>
+          {/* Top control bar */}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -868,6 +913,8 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
     </Card>
   );

@@ -1,5 +1,7 @@
 import React from 'react';
 import { AudioEngine, BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
+import { estimateJamRenderDurationSec, JAM_MAX_RENDER_DURATION_SEC } from '../audio/jamBandEngine';
+import { buildJamMixExportTrackName, resolveJamConfigForMixExport } from '../core/jamExportHelper';
 import { VideoJianpuSubtitle, VideoThemeColors, startVideoExport } from '../audio/VideoExporter';
 import {
   DEFAULT_VIDEO_EXPORT_CONFIG,
@@ -231,6 +233,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
   const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
   const [loudnessReport, setLoudnessReport] = React.useState<LoudnessSelfCheckReport | null>(null);
   const [isCheckingLoudness, setIsCheckingLoudness] = React.useState(false);
+  const [isExportingJamMix, setIsExportingJamMix] = React.useState(false);
   const [lastExportLoudnessSummary, setLastExportLoudnessSummary] = React.useState<string | null>(null);
 
   const [hubConfig, setHubConfig] = React.useState<ProjectHubConfig | null>(null);
@@ -300,6 +303,90 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       }
     },
     [engine, track, t, setStatusMsg]
+  );
+
+  const handleExportWithJam = React.useCallback(
+    async (format: 'wav' | 'mp3' | 'flac') => {
+      if (isExportingJamMix) return;
+      const cfg = resolveJamConfigForMixExport(engine.getLastJamConfig(), readStoredJamConfig());
+      if (!cfg) {
+        setStatusMsg('未检测到即兴伴奏配置，请先在「即兴伴奏」面板配置或启动一次即兴伴奏');
+        return;
+      }
+      setIsExportingJamMix(true);
+      try {
+        const est = estimateJamRenderDurationSec(cfg);
+        if (est.truncated) {
+          setStatusMsg(
+            `即兴伴奏预计 ${Math.round(est.totalSec)} 秒，超过 ${JAM_MAX_RENDER_DURATION_SEC} 秒渲染上限，已自动截取前 ${JAM_MAX_RENDER_DURATION_SEC} 秒进行混缩...`
+          );
+        } else {
+          setStatusMsg('正在离线渲染即兴伴奏并混缩导出...');
+        }
+        const trackName = buildJamMixExportTrackName(cfg);
+        const info = await engine.renderJamToBackingTrack(cfg, trackName);
+        if (!info) {
+          setStatusMsg('即兴伴奏渲染失败：请检查和弦进行或音频环境');
+          return;
+        }
+        setVocalCutStrength?.(0);
+        engine.setBackingVocalCut(0);
+        setTrack(info);
+        setLoopA(0);
+        setLoopB(info.durationSec);
+        setSectionMarkers?.([]);
+        setCurrentTimeSec(0);
+        setIsPlaying(false);
+
+        const bytes =
+          format === 'mp3'
+            ? await engine.exportMixMp3(320)
+            : format === 'flac'
+              ? await engine.exportMixFlac()
+              : await engine.exportMixWav();
+        if (!bytes) {
+          setStatusMsg(t.status.exportEmpty);
+          return;
+        }
+        const baseName = info.name.replace(/\.[^.]+$/, '');
+        const result = await platformAdapter.saveAudioFile(
+          `${baseName}_HarpStudio.${format}`,
+          bytes,
+          format
+        );
+        if (result.saved) {
+          const lRes = engine.getLastExportLoudnessResult();
+          let summarySuffix = '';
+          if (lRes) {
+            const summary = formatExportLoudnessSummary(lRes);
+            setLastExportLoudnessSummary(summary);
+            summarySuffix = ` (${summary})`;
+          }
+          setStatusMsg(
+            `${t.status.exportDone}${result.filePath ?? `${baseName}.${format}`}${summarySuffix}`
+          );
+        } else {
+          setStatusMsg(t.status.exportCanceled);
+        }
+      } catch (err) {
+        setStatusMsg(`即兴伴奏一键混缩失败：${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        setIsExportingJamMix(false);
+      }
+    },
+    [
+      isExportingJamMix,
+      engine,
+      t,
+      setStatusMsg,
+      setVocalCutStrength,
+      setTrack,
+      setLoopA,
+      setLoopB,
+      setSectionMarkers,
+      setCurrentTimeSec,
+      setIsPlaying,
+    ]
   );
 
   const handleExportVideo = React.useCallback(
@@ -818,6 +905,8 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
     handleCheckMixLoudness,
     syncLoudnessReportPreset,
     handleExport,
+    handleExportWithJam,
+    isExportingJamMix,
     handleExportVideo,
     handleSaveProject,
     handleOpenProject,
