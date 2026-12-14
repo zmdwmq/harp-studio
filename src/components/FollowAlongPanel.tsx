@@ -258,6 +258,19 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const rafRef = React.useRef<number>(0);
   const cancelCountInRef = React.useRef<(() => void) | null>(null);
   const notePillRefs = React.useRef<Record<number, HTMLDivElement | null>>({});
+  const lastTargetCueKeyRef = React.useRef<string>('');
+  const lastBeatUiRef = React.useRef<number>(-1);
+  const lastActiveIdxRef = React.useRef<number>(-2);
+
+  const emitTargetCue = React.useCallback(
+    (cue: { hole: number; action: BreathAction } | null) => {
+      const key = cue ? `${cue.hole}:${cue.action}` : '';
+      if (key === lastTargetCueKeyRef.current) return;
+      lastTargetCueKeyRef.current = key;
+      onTargetCueChange(cue);
+    },
+    [onTargetCueChange]
+  );
 
   const activeSong = React.useMemo(
     () => allSongs.find((tb) => tb.id === selectedTabId) ?? null,
@@ -365,8 +378,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       }
       setIsCountingIn(false);
       setIsPracticing(false);
+      lastActiveIdxRef.current = -1;
+      lastBeatUiRef.current = -1;
       setActiveNoteIdx(-1);
-      onTargetCueChange(null);
+      emitTargetCue(null);
       if (showResult && parsedNotes.length > 0) {
         const rep = scorerRef.current.buildReport(songTitle, notationMode);
         setReport(rep);
@@ -658,21 +673,27 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       setLivePracticeBpm(activePracticeBpm);
       setRampStreak(0);
       let waitIdx = hasValidLoop && loopRange ? loopRange.startIdx : 0;
-      let holdFrames = 0;
+      let holdAccumMs = 0;
       let restStartMs = performance.now();
+      let lastTickPerfMs = restStartMs;
+      lastBeatUiRef.current = -1;
+      lastActiveIdxRef.current = -2;
 
       onStatusMessage(
         `正在跟吹：${songTitle} (${activePracticeBpm} BPM${speedRate !== 1 ? ` · ${speedRate}x` : ''}${waitForNote ? ' · 卡点等音' : ''}${hasValidLoop ? ' · A-B循环' : ''}${autoRampBpm && hasValidLoop ? ' · 自动提速(连2遍≥90分)' : ''}${useBackingClock ? ' · 伴奏同步' : ''})`
       );
 
-      const tick = () => {
+      const tick = (nowPerfMs: number) => {
+        const dtMs = Math.min(50, Math.max(0, nowPerfMs - lastTickPerfMs));
+        lastTickPerfMs = nowPerfMs;
+
         if (waitForNote) {
           const endBound = hasValidLoop && loopRange ? loopRange.endIdx : parsedNotes.length - 1;
           if (waitIdx > endBound) {
             if (hasValidLoop && loopRange) {
               waitIdx = loopRange.startIdx;
-              holdFrames = 0;
-              restStartMs = performance.now();
+              holdAccumMs = 0;
+              restStartMs = nowPerfMs;
             } else {
               stopPractice(true);
               return;
@@ -683,16 +704,22 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             stopPractice(true);
             return;
           }
-          setCurrentBeat(cur.startBeat);
-          setActiveNoteIdx(waitIdx);
+          if (Math.abs(cur.startBeat - lastBeatUiRef.current) >= 0.02) {
+            lastBeatUiRef.current = cur.startBeat;
+            setCurrentBeat(cur.startBeat);
+          }
+          if (waitIdx !== lastActiveIdxRef.current) {
+            lastActiveIdxRef.current = waitIdx;
+            setActiveNoteIdx(waitIdx);
+          }
 
           if (cur.isRest) {
-            onTargetCueChange(null);
+            emitTargetCue(null);
             const restMs = (cur.durationBeats * 60000) / activePracticeBpm;
-            if (performance.now() - restStartMs >= restMs) {
+            if (nowPerfMs - restStartMs >= restMs) {
               waitIdx++;
-              holdFrames = 0;
-              restStartMs = performance.now();
+              holdAccumMs = 0;
+              restStartMs = nowPerfMs;
             }
             rafRef.current = requestAnimationFrame(tick);
             return;
@@ -711,26 +738,26 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
               guideSynthRef.current?.playChord(chordNameToMidiNotes(cur.chord), noteDurSec * 1.8);
             }
           }
-          onTargetCueChange(
+          emitTargetCue(
             cur.mapped ? { hole: cur.mapped.hole, action: cur.mapped.action } : null
           );
           scorerRef.current.recordFrame(cur.startBeat, matchRef.current);
 
           if (isPitchMatchForNote(cur, matchRef.current)) {
-            holdFrames++;
+            holdAccumMs += dtMs;
           } else {
-            holdFrames = Math.max(0, holdFrames - 1);
+            holdAccumMs = Math.max(0, holdAccumMs - dtMs * 0.8);
           }
-          if (holdFrames >= 4) {
+          if (holdAccumMs >= 65) {
             waitIdx++;
-            holdFrames = 0;
-            restStartMs = performance.now();
+            holdAccumMs = 0;
+            restStartMs = nowPerfMs;
           }
           rafRef.current = requestAnimationFrame(tick);
           return;
         }
 
-        const elapsedSec = (performance.now() - loopStartPerfMs) / 1000;
+        const elapsedSec = (nowPerfMs - loopStartPerfMs) / 1000;
         const clockSec =
           useBackingClock && backingTimeRef.current > 0
             ? Math.max(0, backingTimeRef.current - backingOffsetSec)
@@ -773,10 +800,16 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           scorerRef.current.reset(parsedNotes);
         }
         const beat = hasValidLoop ? loopStartBeat + (rawBeat % loopSpan) : rawBeat;
-        setCurrentBeat(beat);
+        if (Math.abs(beat - lastBeatUiRef.current) >= 0.02) {
+          lastBeatUiRef.current = beat;
+          setCurrentBeat(beat);
+        }
 
         const idx = scorerRef.current.recordFrame(beat, matchRef.current);
-        setActiveNoteIdx(idx);
+        if (idx !== lastActiveIdxRef.current) {
+          lastActiveIdxRef.current = idx;
+          setActiveNoteIdx(idx);
+        }
         const cur = idx >= 0 ? parsedNotes[idx] : null;
         if (cur && !cur.isRest && idx !== lastGuidedNoteRef.current) {
           lastGuidedNoteRef.current = idx;
@@ -791,7 +824,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             guideSynthRef.current?.playChord(chordNameToMidiNotes(cur.chord), noteDurSec * 1.8);
           }
         }
-        onTargetCueChange(
+        emitTargetCue(
           cur?.mapped ? { hole: cur.mapped.hole, action: cur.mapped.action } : null
         );
 

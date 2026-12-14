@@ -642,12 +642,30 @@ export default function App() {
   }, [engine, pluginManager]);
 
   React.useEffect(() => {
+    if (!micActive && !isPlaying && !isRecording) return;
     let rafId = 0;
-    const tick = () => {
-      if (micActive) {
+    const UI_INTERVAL_MS = 33; // 固定 ~30Hz 更新频率，消除 144Hz/240Hz 高刷屏下的冗余重渲染风暴
+    let lastMeterAt = -UI_INTERVAL_MS;
+    let lastPlayUiAt = -UI_INTERVAL_MS;
+    let lastRenderedTimeSec = -1;
+
+    const tick = (now: number) => {
+      if (micActive && now - lastMeterAt >= UI_INTERVAL_MS) {
+        lastMeterAt = now;
         const frame = engine.pollMeterAndPitch();
-        setMeter(frame);
         pluginManager.emitPitch(frame.match, frame.pitchHz);
+        setMeter((prev) => {
+          if (
+            prev.pitchHz === null &&
+            frame.pitchHz === null &&
+            Math.abs(prev.rms - frame.rms) < 0.002 &&
+            Math.abs(prev.peak - frame.peak) < 0.002 &&
+            prev.clipping === frame.clipping
+          ) {
+            return prev;
+          }
+          return frame;
+        });
       }
       if (isPlaying || isRecording) {
         const nextSec = engine.getCurrentPlayTimeSec();
@@ -661,9 +679,15 @@ export default function App() {
           engine.resyncMetronomeBeatOne(metroBeat1OffsetMs);
         }
         prevPlayTimeRef.current = nextSec;
-        setCurrentTimeSec(nextSec);
-        if (isRecording) {
-          syncLiveRecordingPeaks();
+        if (now - lastPlayUiAt >= UI_INTERVAL_MS) {
+          lastPlayUiAt = now;
+          if (Math.abs(nextSec - lastRenderedTimeSec) >= 0.005) {
+            lastRenderedTimeSec = nextSec;
+            setCurrentTimeSec(nextSec);
+          }
+          if (isRecording) {
+            syncLiveRecordingPeaks();
+          }
         }
       }
       rafId = requestAnimationFrame(tick);

@@ -271,6 +271,11 @@ export class AudioEngine {
   private inputChannelMode: InputChannelMode = 'ch1';
   private wasapiPollTimer: number | null = null;
   private latestWasapiFrame: NativeMeterFrame | null = null;
+  private meterTimeDomainBuf: Float32Array<ArrayBuffer> | null = null;
+  private wasapiPollInFlight = false;
+  private wasapiFrameSeq = 0;
+  private lastConsumedWasapiSeq = -1;
+  private lastWasapiMeterFrame: MeterAndPitchFrame | null = null;
   private onMicEndedCallback: (() => void) | null = null;
 
   setOnMicEndedCallback(cb: (() => void) | null): void {
@@ -473,12 +478,18 @@ export class AudioEngine {
       await wasapiSetMonitorEnabled(this.monitorEnabled);
       await wasapiStartCapture(queryName || undefined);
       this.wasapiPollTimer = window.setInterval(() => {
+        if (this.wasapiPollInFlight) return;
+        this.wasapiPollInFlight = true;
         void wasapiPollMeterFrame()
           .then((frame) => {
             this.latestWasapiFrame = frame;
+            this.wasapiFrameSeq++;
           })
           .catch(() => {
             // ignore poll error
+          })
+          .finally(() => {
+            this.wasapiPollInFlight = false;
           });
       }, 25);
       return;
@@ -600,6 +611,10 @@ export class AudioEngine {
       window.clearInterval(this.wasapiPollTimer);
       this.wasapiPollTimer = null;
     }
+    this.wasapiPollInFlight = false;
+    this.wasapiFrameSeq = 0;
+    this.lastConsumedWasapiSeq = -1;
+    this.lastWasapiMeterFrame = null;
     this.latestWasapiFrame = null;
     if (isTauriRuntime()) {
       void wasapiStopCapture();
@@ -1835,14 +1850,20 @@ export class AudioEngine {
 
   pollMeterAndPitch(): MeterAndPitchFrame {
     if (this.audioBackend === 'wasapi' && isTauriRuntime() && this.latestWasapiFrame) {
+      if (this.wasapiFrameSeq === this.lastConsumedWasapiSeq && this.lastWasapiMeterFrame) {
+        return this.lastWasapiMeterFrame;
+      }
+      this.lastConsumedWasapiSeq = this.wasapiFrameSeq;
       const f = this.latestWasapiFrame;
-      return this.buildPitchMatchFrame(
+      const matched = this.buildPitchMatchFrame(
         f.rms,
         f.peak,
         f.clipping,
         f.pitchHz,
         f.confidence
       );
+      this.lastWasapiMeterFrame = matched;
+      return matched;
     }
     if (!this.analyser || !this.ctx) {
       return {
@@ -1855,7 +1876,10 @@ export class AudioEngine {
         tuner: null,
       };
     }
-    const buf = new Float32Array(this.analyser.fftSize);
+    if (!this.meterTimeDomainBuf || this.meterTimeDomainBuf.length !== this.analyser.fftSize) {
+      this.meterTimeDomainBuf = new Float32Array(this.analyser.fftSize);
+    }
+    const buf = this.meterTimeDomainBuf;
     this.analyser.getFloatTimeDomainData(buf);
 
     let sumSq = 0;

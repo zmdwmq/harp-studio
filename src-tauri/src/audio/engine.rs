@@ -11,7 +11,7 @@ use std::thread::{self, JoinHandle};
 
 const RING_CAPACITY: usize = 2048;
 const REC_RING_CAPACITY: usize = 1 << 17; // 131072 samples (~2.7s @ 48kHz), power of 2
-const MONITOR_RING_CAPACITY: usize = 1 << 13; // 8192 samples (~170ms @ 48kHz), power of 2
+const MONITOR_RING_CAPACITY: usize = 1 << 14; // 16384 samples (~85ms @ 192kHz / ~340ms @ 48kHz), power of 2
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,6 +53,7 @@ pub struct WasapiStatsSnapshot {
 
 struct CaptureShared {
     ring: Mutex<VecDeque<f32>>,
+    ring_capacity: usize,
     rec_ring: SpscRing,
     monitor_ring: SpscRing,
     pre_buffer: Mutex<VecDeque<f32>>,
@@ -167,8 +168,10 @@ impl WasapiEngine {
             cpal::BufferSize::Default
         };
 
+        let ring_capacity = ((sample_rate as usize * 43) / 1000).clamp(RING_CAPACITY, 8192);
         let shared = Arc::new(CaptureShared {
-            ring: Mutex::new(VecDeque::with_capacity(RING_CAPACITY)),
+            ring: Mutex::new(VecDeque::with_capacity(ring_capacity)),
+            ring_capacity,
             rec_ring: SpscRing::new(REC_RING_CAPACITY),
             monitor_ring: SpscRing::new(MONITOR_RING_CAPACITY),
             pre_buffer: Mutex::new(VecDeque::with_capacity(sample_rate as usize * 2)),
@@ -185,6 +188,7 @@ impl WasapiEngine {
         let shared_thread = Arc::clone(&shared);
 
         let handle = thread::spawn(move || {
+            boost_audio_thread_priority();
             let err_fn = |err| {
                 eprintln!("[HarpStudio WASAPI] input stream error: {err}");
             };
@@ -506,6 +510,7 @@ impl WasapiEngine {
         let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), String>>();
 
         let handle = thread::spawn(move || {
+            boost_audio_thread_priority();
             let err_fn = |err| eprintln!("[HarpStudio WASAPI] monitor output error: {err}");
             let mut state = MonitorResampleState {
                 in_sr,
@@ -867,7 +872,7 @@ fn push_mono_samples<T: Copy>(
         };
 
         if let Some(ref mut ring) = ring_guard {
-            if ring.len() >= RING_CAPACITY {
+            if ring.len() >= shared.ring_capacity {
                 ring.pop_front();
             }
             ring.push_back(mono);
@@ -878,6 +883,16 @@ fn push_mono_samples<T: Copy>(
         if is_mon {
             shared.monitor_ring.push(mono);
         }
+    }
+}
+
+fn boost_audio_thread_priority() {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        use windows::Win32::System::Threading::{
+            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+        };
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     }
 }
 

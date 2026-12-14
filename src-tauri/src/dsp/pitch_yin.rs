@@ -14,19 +14,26 @@ pub fn detect_pitch_yin(buffer: &[f32], sample_rate: f32, threshold: f32) -> Opt
         return None;
     }
 
+    let min_tau = ((sample_rate / 3500.0).floor() as usize).max(2);
+    let max_tau = ((sample_rate / 90.0).floor() as usize).min(half_len.saturating_sub(2));
+    if min_tau >= max_tau {
+        return None;
+    }
+
     let rms_sq = buffer.iter().map(|&x| x * x).sum::<f32>() / buffer.len() as f32;
     if rms_sq.sqrt() < 0.008 {
         return None;
     }
 
-    let mut yin_buffer = vec![0.0f32; half_len];
-    for tau in 0..half_len {
+    let calc_len = (max_tau + 2).min(half_len);
+    let mut yin_buffer = vec![0.0f32; calc_len];
+    for (tau, slot) in yin_buffer.iter_mut().enumerate() {
         let mut sum = 0.0f32;
         for i in 0..half_len {
             let delta = buffer[i] - buffer[i + tau];
             sum += delta * delta;
         }
-        yin_buffer[tau] = sum;
+        *slot = sum;
     }
 
     yin_buffer[0] = 1.0;
@@ -38,12 +45,6 @@ pub fn detect_pitch_yin(buffer: &[f32], sample_rate: f32, threshold: f32) -> Opt
         } else {
             1.0
         };
-    }
-
-    let min_tau = ((sample_rate / 3500.0).floor() as usize).max(2);
-    let max_tau = ((sample_rate / 90.0).floor() as usize).min(half_len.saturating_sub(2));
-    if min_tau >= max_tau {
-        return None;
     }
 
     let mut tau_estimate: Option<usize> = None;
@@ -61,7 +62,7 @@ pub fn detect_pitch_yin(buffer: &[f32], sample_rate: f32, threshold: f32) -> Opt
 
     let tau_est = tau_estimate?;
     let x0 = if tau_est > 0 { tau_est - 1 } else { tau_est };
-    let x2 = if tau_est + 1 < half_len {
+    let x2 = if tau_est + 1 < calc_len {
         tau_est + 1
     } else {
         tau_est

@@ -8,13 +8,19 @@ export interface YinResult {
   confidence: number;
 }
 
+let reusableYinBuffer: Float32Array | null = null;
+
 export function detectPitchYin(
   buffer: Float32Array,
   sampleRate: number,
   threshold = 0.15
 ): YinResult | null {
   const halfLen = Math.floor(buffer.length / 2);
-  if (halfLen < 64) return null;
+  if (halfLen < 64 || sampleRate <= 0) return null;
+
+  const minTau = Math.max(2, Math.floor(sampleRate / 3500));
+  const maxTau = Math.min(halfLen - 2, Math.floor(sampleRate / 90));
+  if (minTau >= maxTau) return null;
 
   // 1. 计算均方根音量，静音直接返回 null
   let rms = 0;
@@ -24,10 +30,14 @@ export function detectPitchYin(
   rms = Math.sqrt(rms / buffer.length);
   if (rms < 0.008) return null;
 
-  const yinBuffer = new Float32Array(halfLen);
+  const calcLen = Math.min(halfLen, maxTau + 2);
+  if (!reusableYinBuffer || reusableYinBuffer.length < calcLen) {
+    reusableYinBuffer = new Float32Array(calcLen);
+  }
+  const yinBuffer = reusableYinBuffer;
 
-  // 2. 差分函数 d(tau)
-  for (let tau = 0; tau < halfLen; tau++) {
+  // 2. 差分函数 d(tau)（仅计算到搜索上限 maxTau + 2）
+  for (let tau = 0; tau < calcLen; tau++) {
     let sum = 0;
     for (let i = 0; i < halfLen; i++) {
       const delta = buffer[i] - buffer[i + tau];
@@ -39,15 +49,12 @@ export function detectPitchYin(
   // 3. 累积均值归一化差分函数 CMNDF
   yinBuffer[0] = 1;
   let runningSum = 0;
-  for (let tau = 1; tau < halfLen; tau++) {
+  for (let tau = 1; tau < calcLen; tau++) {
     runningSum += yinBuffer[tau];
     yinBuffer[tau] = runningSum > 0 ? (yinBuffer[tau] * tau) / runningSum : 1;
   }
 
   // 4. 搜索第一个低于阈值的局部极小值
-  const minTau = Math.max(2, Math.floor(sampleRate / 3500));
-  const maxTau = Math.min(halfLen - 2, Math.floor(sampleRate / 90));
-
   let tauEstimate = -1;
   for (let tau = minTau; tau < maxTau; tau++) {
     if (yinBuffer[tau] < threshold) {
@@ -63,7 +70,7 @@ export function detectPitchYin(
 
   // 5. 抛物线插值提高亚采样精度
   const x0 = tauEstimate > 0 ? tauEstimate - 1 : tauEstimate;
-  const x2 = tauEstimate + 1 < halfLen ? tauEstimate + 1 : tauEstimate;
+  const x2 = tauEstimate + 1 < calcLen ? tauEstimate + 1 : tauEstimate;
   let betterTau = tauEstimate;
 
   if (x0 !== tauEstimate && x2 !== tauEstimate) {
