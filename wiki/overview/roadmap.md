@@ -97,3 +97,10 @@
 - [x] **批 1（稳定性与数据安全）**：新增全局 `ErrorBoundary`（支持一键导出 JSON 诊断报告/复制错误/重载）；`AudioEngine` 与 `useAudioDevicesAndMonitor` 增加音频设备热插拔自动回落系统默认设备及 `track.onended` 监听；`storageMigration.ts` 升至 Schema v5，`projectSerializer.ts` 增加 `harmonicaType` 回退校验；`App.tsx` 增加录音/未保存音轨 `beforeunload` 防误关提示
 - [x] **批 2（三语一致性与审计）**：新增 `i18nParity.test.ts` 自动校验 `zh/en/ja` key 集合完全一致且无空串；补齐 `ShareCardModal` 四套配色名称三语文案
 - [x] **批 3（发布文档、主题巡检与正式说明书）**：更新 `README.md`（公开 Release 链接、SmartScreen 放行与 SHA256 校验）；将 `HelpAndOnboarding` 与 `PluginManagerModal` 迁移至 `hs-*` 四主题/缩放令牌；编撰图文并茂的《HarpStudio 官方使用手册》`docs/manual/HarpStudio_User_Manual_zh.pdf` 并发布 `v1.0.0` 正式版
+
+## M18：1.0 后收口、稳定性加固与架构拆分（已完成 ✅，v1.0.2–v1.1.0）
+- [x] **批 0（收口并发布 `v1.0.2`）**：验证并提交工作区导出进度弹窗（`ExportProgressModal`）、48% 响度标准化卡死修复、FLAC 二进制 IPC、伴奏启停去爆音及离线 Ed25519 Pro 授权体系，推送 `v1.0.2` 标签与中文 Release 说明
+- [x] **批 1（稳定性与数据安全）**：Rust 端 `file_io.rs` 与 `save_diagnostics_file` 全量切换 `atomic_write_bytes`（写失败自动清理 `.tmp` 防止半成品）；`exportPipeline.ts` 增加 FLAC 256MB IPC 前置限制提示；`diagnostics.ts` 新增导出结果记录与运行时设备上下文快照，供 `ErrorBoundary` 崩溃导出自动附带
+- [x] **批 2（大文件模块化拆分）**：从 `App.tsx` 抽出 30Hz 节流轮询 hook `useMeterAndPitchLoop.ts`；从 `AudioEngine.ts` 抽出纯计算音高匹配与电平处理器 `meterPitchProcessor.ts`（行为零变化）
+- [x] **批 3（测试与性能回归基线）**：从 `modules.test.ts` 拆出 `chromaticScales.test.ts`；新增 `exportAndPitchRegression.test.ts`（覆盖 FLAC IPC 上限、诊断快照、`meterPitchProcessor` 与 100 帧 YIN 性能回归基线）；补充 `ExportProgressModal` DOM 测试并消除 `ProGate` 测试 `act(...)` 警告
+- [x] **批 4（文档与发布 `v1.1.0`）**：同步更新 `roadmap.md`、`log.md` 与版本号 `v1.1.0` 并通过全量前后端测试与 Clippy 校验

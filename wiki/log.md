@@ -2,6 +2,11 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | M18：HarpStudio v1.1.0 稳定性加固、模块化拆分与回归基线
+- **稳定性与原子写入**：[projects.rs](file:///f:/google/harp-studio/src-tauri/src/projects.rs)、[file_io.rs](file:///f:/google/harp-studio/src-tauri/src/file_io.rs) 与 [lib.rs](file:///f:/google/harp-studio/src-tauri/src/lib.rs) 对音频/工程/分享包/诊断报告写入全量切换为 `atomic_write_bytes`（含写失败清理 `.tmp`）；[exportPipeline.ts](file:///f:/google/harp-studio/src/audio/exportPipeline.ts) 新增 FLAC 256MB IPC 前置拦截提示；[diagnostics.ts](file:///f:/google/harp-studio/src/core/diagnostics.ts) 与 [useProjectAndExport.ts](file:///f:/google/harp-studio/src/hooks/useProjectAndExport.ts) 接入最近导出记录与运行时设备上下文快照。
+- **模块化拆分**：从 [App.tsx](file:///f:/google/harp-studio/src/App.tsx) 拆出 [useMeterAndPitchLoop.ts](file:///f:/google/harp-studio/src/hooks/useMeterAndPitchLoop.ts)，从 [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts) 拆出 [meterPitchProcessor.ts](file:///f:/google/harp-studio/src/audio/meterPitchProcessor.ts)，保持实时音频路径行为零变化。
+- **测试与性能基线**：拆出 `chromaticScales.test.ts`，新增 `exportAndPitchRegression.test.ts`（含 100 帧 YIN 性能回归基线）与 `ExportProgressModal` DOM 测试，全量测试通过（前端 18 文件 163 项，Rust 27 项）且无警告；版本号升至 `v1.1.0`。
+
 ## [2026-12-15] release | HarpStudio v1.0.2（导出进度弹窗、48% 卡死与伴奏去爆音修复 + 离线 Pro 授权体系）
 - **统一导出/保存进度弹窗 (`ExportProgressModal.tsx`)**：新增 `ExportProgressModal`（采用 `hs-panel` / `hs-border-strong` / `hs-backdrop` 实底遮罩与透明修复），在 `useProjectAndExport.ts` / `AppModalsLayer.tsx` 接入音频导出（WAV/MP3/FLAC/Jam 混缩）、工程保存（`.harpproj` / 曲目中心 / `.harppack`）与视频导出（含取消按钮）全链路进度提示；新增 `encodeMp3Async` 与 `serializeEngineProjectAsync` 分片让出主线程。
 - **48% 卡死与 FLAC IPC 优化**：移除 `exportPipeline.ts` 中将整段 PCM 转为 JSON 数组跨 IPC 调用 `dspNormalizeLufsRust` 的慢路径，改为分帧让出主线程后原位执行 `normalizeAudioChannelsToLufs`；同步将 `tauriDspBridge.ts` / `src-tauri/src/lib.rs` 中的 `dsp_encode_flac` 升级为二进制 `tauri::ipc::Request` + `spawn_blocking` 异步编码，避免大音频导出长时间阻塞。
