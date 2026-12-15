@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioEngine } from '../../audio/AudioEngine';
 import { AppFooterBar } from '../../components/AppFooterBar';
 import { HeaderBar } from '../../components/HeaderBar';
+import { ExportProgressModal } from '../../components/ExportProgressModal';
 import { LicenseModal } from '../../components/LicenseModal';
 import { ProjectHubModal } from '../../components/ProjectHubModal';
 import { RecordingExportCard } from '../../components/RecordingExportCard';
@@ -847,7 +848,9 @@ describe('UI DOM interaction regression tests', () => {
     await clickButton(findButtonByText('解锁 Pro 买断版'));
     expect(upgradeCalls).toEqual(['即兴伴奏']);
 
-    __setLicenseStatusForTest({ isPro: true });
+    await act(async () => {
+      __setLicenseStatusForTest({ isPro: true });
+    });
     await renderNode(
       <ProGate feature="jam_band_accompaniment" featureLabel="即兴伴奏">
         <div>PRO_CONTENT</div>
@@ -887,5 +890,26 @@ describe('UI DOM interaction regression tests', () => {
     });
     expect(document.body.textContent).toContain('Pro 买断版已激活');
     expect(document.body.textContent).toContain('order-999');
+  });
+
+  it('12. ExportProgressModal renders percentage, stage and triggers onCancel', async () => {
+    const onCancel = vi.fn();
+    await renderNode(
+      <ExportProgressModal
+        locale="zh"
+        task={{
+          kind: 'audio',
+          title: '正在导出 WAV 音频',
+          stage: '正在写入磁盘...',
+          progress: 0.48,
+          onCancel,
+        }}
+      />
+    );
+    expect(container.textContent).toContain('正在导出 WAV 音频');
+    expect(container.textContent).toContain('正在写入磁盘...');
+    expect(container.textContent).toContain('48%');
+    await clickButton(findButtonByText('取消导出'));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
