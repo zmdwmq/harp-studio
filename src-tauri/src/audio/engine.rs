@@ -104,6 +104,13 @@ impl Default for WasapiEngine {
     }
 }
 
+impl Drop for WasapiEngine {
+    fn drop(&mut self) {
+        self.stop_capture();
+        self.stop_monitor_output();
+    }
+}
+
 impl WasapiEngine {
     pub fn list_input_devices(&self) -> Result<Vec<AudioDeviceEntry>, String> {
         let host = cpal::default_host();
@@ -190,7 +197,9 @@ impl WasapiEngine {
         let handle = thread::spawn(move || {
             boost_audio_thread_priority();
             let err_fn = |err| {
-                eprintln!("[HarpStudio WASAPI] input stream error: {err}");
+                let msg = format!("input stream error: {err}");
+                eprintln!("[HarpStudio WASAPI] {msg}");
+                crate::push_runtime_log("ERROR", "wasapi", &msg);
             };
             let shared_cb = Arc::clone(&shared_thread);
 
@@ -284,7 +293,9 @@ impl WasapiEngine {
                     .unwrap_or_else(|e| e.into_inner()) = Some(handle);
                 if self.monitor_enabled.load(Ordering::Relaxed) {
                     if let Err(err) = self.start_monitor_output(shared) {
-                        eprintln!("[HarpStudio WASAPI] auto monitor start failed: {err}");
+                        let msg = format!("auto monitor start failed: {err}");
+                        eprintln!("[HarpStudio WASAPI] {msg}");
+                        crate::push_runtime_log("ERROR", "wasapi", &msg);
                     }
                 }
                 Ok(sample_rate)
@@ -511,7 +522,11 @@ impl WasapiEngine {
 
         let handle = thread::spawn(move || {
             boost_audio_thread_priority();
-            let err_fn = |err| eprintln!("[HarpStudio WASAPI] monitor output error: {err}");
+            let err_fn = |err| {
+                let msg = format!("monitor output error: {err}");
+                eprintln!("[HarpStudio WASAPI] {msg}");
+                crate::push_runtime_log("ERROR", "wasapi", &msg);
+            };
             let mut state = MonitorResampleState {
                 in_sr,
                 out_sr,
@@ -765,7 +780,11 @@ impl WasapiEngine {
         thread::spawn(move || {
             let mut sample_idx = 0usize;
 
-            let err_fn = |err| eprintln!("[HarpStudio WASAPI] output error: {err}");
+            let err_fn = |err| {
+                let msg = format!("output error: {err}");
+                eprintln!("[HarpStudio WASAPI] {msg}");
+                crate::push_runtime_log("ERROR", "wasapi", &msg);
+            };
             let stream = match config.sample_format() {
                 cpal::SampleFormat::F32 => device.build_output_stream(
                     &config.into(),
@@ -994,5 +1013,11 @@ mod tests {
         assert_eq!(stats.capture_overruns, 0);
         assert_eq!(stats.monitor_overruns, 0);
         assert_eq!(stats.monitor_underruns, 0);
+    }
+
+    #[test]
+    fn wasapi_engine_drop_is_safe_when_idle() {
+        let engine = WasapiEngine::default();
+        drop(engine);
     }
 }

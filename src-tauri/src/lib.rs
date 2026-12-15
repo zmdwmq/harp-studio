@@ -45,7 +45,7 @@ fn active_log_dir() -> PathBuf {
         .unwrap_or_else(|| std::env::temp_dir().join("harpstudio_logs"))
 }
 
-fn push_runtime_log(level: &str, source: &str, message: &str) {
+pub(crate) fn push_runtime_log(level: &str, source: &str, message: &str) {
     let ts_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())

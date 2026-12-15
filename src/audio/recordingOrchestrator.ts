@@ -3,6 +3,7 @@ import {
   wasapiStartRecording,
   wasapiStopRecording,
 } from '../adapters/tauriDspBridge';
+import { recordDiagnosticEvent } from '../core/diagnostics';
 import type { DspPresetId } from '../core/dspPresets';
 import type { RecordedPitchPoint } from '../core/projectSerializer';
 import { computeWaveformPeaks } from './audioEngineProjectIO';
@@ -110,32 +111,41 @@ export function startPunchInSession(
     host.resetRecorderBuffers(true);
     host.setIsRecording(true);
     if (useWasapi) {
-      void wasapiStartRecording();
+      void wasapiStartRecording().catch((err) => {
+        recordDiagnosticEvent('ERROR', 'punch-in-start', err instanceof Error ? err.message : String(err));
+      });
     }
     onPhaseChange('recording');
 
     stopTimer = window.setTimeout(() => {
       void (async () => {
         if (canceled) return;
-        let meta: TrackMetaSnapshot | null = null;
-        if (useWasapi) {
+        let finalized: TrackMetaSnapshot | null = null;
+        try {
+          let meta: TrackMetaSnapshot | null = null;
+          if (useWasapi) {
+            host.setIsRecording(false);
+            host.stopPlayback(true);
+            const list = await host.stopNativeWasapiRecordingAndAddTrack(undefined, true);
+            meta = list && list.length > 0 ? list[list.length - 1] : null;
+          } else {
+            await host.flushRecorderWorkletIfNeeded();
+            meta = host.stopRecording();
+          }
+          finalized = meta
+            ? host.finalizePunchTrack(meta.id, targetPunchSec, safeA, safeB) ?? meta
+            : null;
+        } catch (err) {
+          recordDiagnosticEvent('ERROR', 'punch-in-stop', err instanceof Error ? err.message : String(err));
+        } finally {
           host.setIsRecording(false);
           host.stopPlayback(true);
-          const list = await host.stopNativeWasapiRecordingAndAddTrack(undefined, true);
-          meta = list && list.length > 0 ? list[list.length - 1] : null;
-        } else {
-          await host.flushRecorderWorkletIfNeeded();
-          meta = host.stopRecording();
+          if (prevLoop.enabled) {
+            host.setLoop(true, prevLoop.a, prevLoop.b);
+          }
+          onPhaseChange('done');
+          onAutoStop(finalized);
         }
-
-        const finalized = meta
-          ? host.finalizePunchTrack(meta.id, targetPunchSec, safeA, safeB) ?? meta
-          : null;
-        if (prevLoop.enabled) {
-          host.setLoop(true, prevLoop.a, prevLoop.b);
-        }
-        onPhaseChange('done');
-        onAutoStop(finalized);
       })();
     }, punchDurMs + postRollSafetyMs);
   };
@@ -259,7 +269,9 @@ export function startLoopTakeSession(
   host.setIsRecording(true);
 
   if (useWasapi) {
-    void wasapiStartRecording();
+    void wasapiStartRecording().catch((err) => {
+      recordDiagnosticEvent('ERROR', 'loop-take-start', err instanceof Error ? err.message : String(err));
+    });
   }
   host.startPlayback(a, true);
 
@@ -268,49 +280,56 @@ export function startLoopTakeSession(
   const createdIds: string[] = [];
 
   const finalizeCurrentTake = async (restartNext: boolean) => {
-    let buf: AudioBuffer | null = null;
-    let pitchSnap: RecordedPitchPoint[] = [];
+    try {
+      let buf: AudioBuffer | null = null;
+      let pitchSnap: RecordedPitchPoint[] = [];
 
-    if (useWasapi) {
-      const payload = await wasapiStopRecording().catch(() => null);
-      if (restartNext && !stopped) {
-        void wasapiStartRecording();
-      }
-      if (payload && payload.samples.length > 0 && payload.sampleRate > 0) {
-        buf = ctx.createBuffer(1, payload.samples.length, payload.sampleRate);
-        buf.copyToChannel(new Float32Array(payload.samples), 0);
-      }
-      pitchSnap = host.resetTakeTiming(restartNext);
-    } else {
-      const webData = host.consumeWebRecordedAndPitch(restartNext);
-      pitchSnap = webData.pitchSnap;
-      const totalLen = webData.chunks.reduce((acc, c) => acc + c.length, 0);
-      if (totalLen > 0) {
-        const merged = new Float32Array(totalLen);
-        let off = 0;
-        for (const c of webData.chunks) {
-          merged.set(c, off);
-          off += c.length;
+      if (useWasapi) {
+        const payload = await wasapiStopRecording().catch(() => null);
+        if (restartNext && !stopped) {
+          void wasapiStartRecording().catch((err) => {
+            recordDiagnosticEvent('ERROR', 'loop-take-restart', err instanceof Error ? err.message : String(err));
+          });
         }
-        buf = ctx.createBuffer(1, totalLen, ctx.sampleRate);
-        buf.copyToChannel(merged, 0);
+        if (payload && payload.samples.length > 0 && payload.sampleRate > 0) {
+          buf = ctx.createBuffer(1, payload.samples.length, payload.sampleRate);
+          buf.copyToChannel(new Float32Array(payload.samples), 0);
+        }
+        pitchSnap = host.resetTakeTiming(restartNext);
+      } else {
+        const webData = host.consumeWebRecordedAndPitch(restartNext);
+        pitchSnap = webData.pitchSnap;
+        const totalLen = webData.chunks.reduce((acc, c) => acc + c.length, 0);
+        if (totalLen > 0) {
+          const merged = new Float32Array(totalLen);
+          let off = 0;
+          for (const c of webData.chunks) {
+            merged.set(c, off);
+            off += c.length;
+          }
+          buf = ctx.createBuffer(1, totalLen, ctx.sampleRate);
+          buf.copyToChannel(merged, 0);
+        }
       }
-    }
 
-    if (!buf) return null;
-    const currentTake = takeIdx++;
-    const committed = host.commitLoopTakeTrack(
-      buf,
-      pitchSnap,
-      currentTake,
-      a,
-      b,
-      restartNext,
-      createdIds
-    );
-    createdIds.push(committed.id);
-    onTakeAdded(committed.tracks, currentTake);
-    return committed.meta;
+      if (!buf) return null;
+      const currentTake = takeIdx++;
+      const committed = host.commitLoopTakeTrack(
+        buf,
+        pitchSnap,
+        currentTake,
+        a,
+        b,
+        restartNext,
+        createdIds
+      );
+      createdIds.push(committed.id);
+      onTakeAdded(committed.tracks, currentTake);
+      return committed.meta;
+    } catch (err) {
+      recordDiagnosticEvent('ERROR', 'loop-take-finalize', err instanceof Error ? err.message : String(err));
+      return null;
+    }
   };
 
   const timer = window.setInterval(() => {
@@ -323,12 +342,16 @@ export function startLoopTakeSession(
       if (stopped) return null;
       stopped = true;
       window.clearInterval(timer);
-      host.setIsRecording(false);
-      host.stopPlayback(true);
-      if (!useWasapi) {
-        await host.flushRecorderWorkletIfNeeded();
+      try {
+        host.setIsRecording(false);
+        host.stopPlayback(true);
+        if (!useWasapi) {
+          await host.flushRecorderWorkletIfNeeded().catch(() => {});
+        }
+        return await finalizeCurrentTake(false);
+      } finally {
+        host.setIsRecording(false);
       }
-      return finalizeCurrentTake(false);
     },
   };
 }

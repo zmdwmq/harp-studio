@@ -2,6 +2,12 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | HarpStudio v1.1.6（M24 稳定性加固：GS 防重试风暴 · 录音防锁死 · Rust WASAPI Drop & 错误入库 · 存储配额保护）
+- **GS 音色引擎加固（[soundFontService.ts](file:///f:/google/harp-studio/src/audio/soundFontService.ts)）**：新增 `.sf2` 失败 15s 退避冷却、已关闭 `AudioContext` 拦截、MIDI 调度异常回退及离线渲染边界钳制。
+- **录音编排器防锁死（[recordingOrchestrator.ts](file:///f:/google/harp-studio/src/audio/recordingOrchestrator.ts)）**：`startPunchInSession` / `startLoopTakeSession` 增加 `try / catch / finally` 兜底与诊断入库，确保异常不锁死录音态。
+- **Rust WASAPI 优雅退出与错误入库（[engine.rs](file:///f:/google/harp-studio/src-tauri/src/audio/engine.rs)）**：实现 `Drop for WasapiEngine`，并将 4 处 WASAPI 流异常同步写入 `append_runtime_log`。
+- **存储配额保护与工程容错（[storageMigration.ts](file:///f:/google/harp-studio/src/core/storageMigration.ts) / [userDataBackup.ts](file:///f:/google/harp-studio/src/core/userDataBackup.ts) / [projectSerializer.ts](file:///f:/google/harp-studio/src/core/projectSerializer.ts)）**：新增 `safeStorageSetItem` 防御 `QuotaExceededError`、修复 `chromatic14` 工程迁移白名单遗漏，补充回归测试并发布 `v1.1.6`。
+
 ## [2026-12-15] release | HarpStudio v1.1.5（M23 细节打磨：四主题黑块清理 · Modal Esc 关闭 · 谱纸自适应与拍号推断 · M22 三语对齐）
 - **四主题令牌迁移**：清理 `FollowAlong*`、`Metronome*`、`LiveTabTranscriberPanel`、`EarTrainingPanel`、`JianpuImageImportModal` 等 13 个组件中约 260 处硬编码暗色背景/边框/文字类，消除「浅色 / 护眼米黄」主题黑块。
 - **弹窗交互与反馈**：`ui/Modal.tsx` 统一内置 `Escape` 键关闭；`TabSheetExportModal` 与 `UserBackupModal` 新增弹窗内即时成功反馈条。

@@ -1,5 +1,6 @@
 import type { SpessaSynthProcessor } from 'spessasynth_core';
 import type { WorkletSynthesizer } from 'spessasynth_lib';
+import { recordDiagnosticEvent } from '../core/diagnostics';
 import { getLicenseSnapshot } from '../core/license';
 
 export type SoundEngineMode = 'gs' | 'synth';
@@ -23,6 +24,7 @@ export const SOUND_ENGINE_STORAGE_KEY = 'harpstudio_midi_engine_v1';
 export const GUIDE_PROGRAM_STORAGE_KEY = 'harpstudio_guide_program_v1';
 export const SOUNDFONT_URL = '/soundfonts/GeneralUser_GS.sf2';
 export const WORKLET_URL = '/worklets/spessasynth_processor.min.js';
+export const SF2_RETRY_COOLDOWN_MS = 15_000;
 
 export type SoundFontLoadState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -44,6 +46,7 @@ interface ContextSynthEntry {
 let cachedSf2Buffer: ArrayBuffer | null = null;
 let sf2LoadPromise: Promise<ArrayBuffer | null> | null = null;
 let loadState: SoundFontLoadState = 'idle';
+let lastSf2FailureAt = 0;
 
 const contextEntries = new WeakMap<AudioContext, ContextSynthEntry>();
 const contextInitPromises = new WeakMap<AudioContext, Promise<ContextSynthEntry | null>>();
@@ -91,8 +94,19 @@ export function getEffectiveSoundEngineMode(): SoundEngineMode {
   return getLicenseSnapshot().isPro && currentEngineMode === 'gs' ? 'gs' : 'synth';
 }
 
+export function resetSoundFontRetryCooldown(): void {
+  lastSf2FailureAt = 0;
+  if (loadState === 'error') {
+    loadState = 'idle';
+    notifyListeners();
+  }
+}
+
 export function setSoundEngineMode(mode: SoundEngineMode): void {
   currentEngineMode = mode;
+  if (mode === 'gs') {
+    resetSoundFontRetryCooldown();
+  }
   try {
     localStorage.setItem(SOUND_ENGINE_STORAGE_KEY, mode);
   } catch {
@@ -124,6 +138,9 @@ export async function loadGeneralUserSf2Buffer(): Promise<ArrayBuffer | null> {
   if (cachedSf2Buffer) return cachedSf2Buffer;
   if (sf2LoadPromise) return sf2LoadPromise;
   if (typeof fetch !== 'function') return null;
+  if (lastSf2FailureAt > 0 && Date.now() - lastSf2FailureAt < SF2_RETRY_COOLDOWN_MS) {
+    return null;
+  }
 
   loadState = 'loading';
   notifyListeners();
@@ -132,22 +149,27 @@ export async function loadGeneralUserSf2Buffer(): Promise<ArrayBuffer | null> {
     try {
       const resp = await fetch(SOUNDFONT_URL);
       if (!resp.ok) {
+        lastSf2FailureAt = Date.now();
         loadState = 'error';
         notifyListeners();
         return null;
       }
       const buf = await resp.arrayBuffer();
       if (!buf || buf.byteLength < 1024) {
+        lastSf2FailureAt = Date.now();
         loadState = 'error';
         notifyListeners();
         return null;
       }
       cachedSf2Buffer = buf;
+      lastSf2FailureAt = 0;
       loadState = 'ready';
       notifyListeners();
       return buf;
-    } catch {
+    } catch (err) {
+      lastSf2FailureAt = Date.now();
       loadState = 'error';
+      recordDiagnosticEvent('WARN', 'soundfont', err instanceof Error ? err.message : String(err));
       notifyListeners();
       return null;
     } finally {
@@ -171,6 +193,7 @@ export async function ensureSoundFontForContext(
   ctx: AudioContext,
 ): Promise<ContextSynthEntry | null> {
   if (getEffectiveSoundEngineMode() !== 'gs') return null;
+  if (!ctx || ctx.state === 'closed') return null;
   const existing = contextEntries.get(ctx);
   if (existing?.ready) return existing;
 
@@ -236,6 +259,7 @@ export function tryPlaySoundFontNote(
   },
 ): boolean {
   if (getEffectiveSoundEngineMode() !== 'gs') return false;
+  if (!ctx || ctx.state === 'closed') return false;
 
   const entry = contextEntries.get(ctx);
   if (!entry || !entry.ready) {
@@ -243,28 +267,33 @@ export function tryPlaySoundFontNote(
     return false;
   }
 
-  const ch = Math.max(0, Math.min(15, opts.channel));
-  const midi = Math.max(0, Math.min(127, Math.round(opts.midi)));
-  const vel = Math.max(1, Math.min(127, Math.round(opts.velocity ?? 100)));
-  const startTime = Math.max(ctx.currentTime, opts.startTimeSec);
-  const stopTime = startTime + Math.max(0.04, opts.durationSec);
+  try {
+    const ch = Math.max(0, Math.min(15, opts.channel));
+    const midi = Math.max(0, Math.min(127, Math.round(opts.midi)));
+    const vel = Math.max(1, Math.min(127, Math.round(opts.velocity ?? 100)));
+    const startTime = Math.max(ctx.currentTime, opts.startTimeSec);
+    const stopTime = startTime + Math.max(0.04, opts.durationSec);
 
-  if (ch !== 9 && typeof opts.program === 'number') {
-    const prog = Math.max(0, Math.min(127, Math.round(opts.program)));
-    if (entry.lastPrograms.get(ch) !== prog) {
-      entry.synth.programChange(ch, prog, { time: startTime });
-      entry.lastPrograms.set(ch, prog);
+    if (ch !== 9 && typeof opts.program === 'number') {
+      const prog = Math.max(0, Math.min(127, Math.round(opts.program)));
+      if (entry.lastPrograms.get(ch) !== prog) {
+        entry.synth.programChange(ch, prog, { time: startTime });
+        entry.lastPrograms.set(ch, prog);
+      }
     }
-  }
 
-  if (typeof opts.channelVolume === 'number') {
-    const volByte = Math.max(0, Math.min(127, Math.round(opts.channelVolume * 127)));
-    entry.synth.controllerChange(ch, 7, volByte, { time: startTime });
-  }
+    if (typeof opts.channelVolume === 'number') {
+      const volByte = Math.max(0, Math.min(127, Math.round(opts.channelVolume * 127)));
+      entry.synth.controllerChange(ch, 7, volByte, { time: startTime });
+    }
 
-  entry.synth.noteOn(ch, midi, vel, { time: startTime });
-  entry.synth.noteOff(ch, midi, { time: stopTime });
-  return true;
+    entry.synth.noteOn(ch, midi, vel, { time: startTime });
+    entry.synth.noteOff(ch, midi, { time: stopTime });
+    return true;
+  } catch (err) {
+    recordDiagnosticEvent('WARN', 'soundfont-play', err instanceof Error ? err.message : String(err));
+    return false;
+  }
 }
 
 export function stopSoundFontAll(ctx?: AudioContext | null): void {
@@ -287,6 +316,11 @@ export async function renderOfflineSoundFontEvents(
   sampleRate = 44100,
 ): Promise<[Float32Array, Float32Array] | null> {
   if (getEffectiveSoundEngineMode() !== 'gs') return null;
+  if (!Array.isArray(events) || !Number.isFinite(totalDurationSec) || totalDurationSec <= 0) {
+    return null;
+  }
+  const safeDurationSec = Math.max(0.05, Math.min(600, totalDurationSec));
+  const safeSampleRate = Math.max(8000, Math.min(96000, Math.round(Number.isFinite(sampleRate) ? sampleRate : 44100)));
   const sf2Buf = await loadGeneralUserSf2Buffer();
   if (!sf2Buf) return null;
 
@@ -295,20 +329,22 @@ export async function renderOfflineSoundFontEvents(
       'spessasynth_core'
     );
     const bank = SoundBankLoader.fromArrayBuffer(sf2Buf.slice(0));
-    const processor = new ProcessorCtor(sampleRate);
+    const processor = new ProcessorCtor(safeSampleRate);
     processor.soundBankManager.addSoundBank(bank, 'main');
     await processor.ready;
 
-    const totalFrames = Math.max(1, Math.ceil(totalDurationSec * sampleRate));
+    const totalFrames = Math.max(1, Math.ceil(safeDurationSec * safeSampleRate));
     const left = new Float32Array(totalFrames);
     const right = new Float32Array(totalFrames);
 
-    const sorted = [...events].sort((a, b) => a.timeSec - b.timeSec);
+    const sorted = events
+      .filter((ev) => ev && Number.isFinite(ev.timeSec))
+      .sort((a, b) => a.timeSec - b.timeSec);
     let eventIdx = 0;
     const blockSize = 128;
 
     for (let frame = 0; frame < totalFrames; frame += blockSize) {
-      const currentSec = frame / sampleRate;
+      const currentSec = frame / safeSampleRate;
       while (eventIdx < sorted.length && sorted[eventIdx].timeSec <= currentSec) {
         const ev = sorted[eventIdx++];
         if (ev.type === 'program') {

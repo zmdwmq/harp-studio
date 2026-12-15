@@ -1,3 +1,4 @@
+import { recordDiagnosticEvent } from './diagnostics';
 import { APP_VERSION } from './version';
 
 export const SETTINGS_SCHEMA_VERSION = 5;
@@ -144,4 +145,25 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
     repairedKeys,
     migratedAt: nowIso,
   };
+}
+
+/** Safe localStorage setter that catches QuotaExceededError and records diagnostic warning. */
+export function safeStorageSetItem(
+  key: string,
+  value: string,
+  storageArg?: Storage,
+): boolean {
+  const storage = getStorage(storageArg);
+  if (!storage) return false;
+  try {
+    storage.setItem(key, value);
+    return true;
+  } catch (err) {
+    recordDiagnosticEvent(
+      'WARN',
+      'storage-quota',
+      `Failed writing "${key}": ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return false;
+  }
 }

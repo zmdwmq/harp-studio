@@ -134,3 +134,9 @@
 - [x] **批 2（公共 `Modal` `Esc` 关闭与弹窗内反馈）**：`ui/Modal.tsx` 统一支持 `closeOnEscape`（默认开启），为 `TabSheetExportModal` 与 `UserBackupModal` 增加就地成功确认条
 - [x] **批 3（孔位谱纸排版与拍号自动推断）**：`tabSheetExporter.ts` 新增 `inferBeatsPerMeasure`（自动识别 3/4、4/4 等拍号）、`drawRoundedRect` 兼容封装与密集小节自适应字号排版
 - [x] **批 4（M22 三语化对齐与发版 `v1.1.5`）**：将谱纸导出、个人数据备份弹窗及入口文案全面迁移至 `i18n.ts`（`zh/en/ja`），补充 `Esc` 与英文界面回归测试并发布 `v1.1.5`
+
+## M24：稳定性加固与可观测性增强（代码已发布 v1.1.6，待真机实测 📋）
+- [x] **批 1（GS 音色引擎防重试风暴与关闭保护）**：`soundFontService.ts` 新增 15s 失败冷却退避（切回 `'gs'` 时重置）、已关闭 `AudioContext` 拦截、调度异常兜底回退与离线渲染参数边界钳制
+- [x] **批 2（录音编排器防状态锁死）**：为 `startPunchInSession` 与 `startLoopTakeSession` 补齐 `try / catch / finally` 与异步错误诊断入库，确保极端异常下仍恢复录音状态与原 AB 循环
+- [x] **批 3（Rust WASAPI `Drop` 回收与流错误入库）**：`WasapiEngine` 实现 `Drop` 自动停止采集与耳返线程；4 处 WASAPI 流错误同步写入 `append_runtime_log` 供诊断包捕获
+- [x] **批 4（存储配额保护、工程容错与发版 `v1.1.6`）**：新增 `safeStorageSetItem` 防御 `QuotaExceededError`、修复 `projectSerializer.ts` 遗漏 `chromatic14` 类型回退、补充 `stabilityHardening.test.ts` 与 Rust `Drop` 单测并发布 `v1.1.6`

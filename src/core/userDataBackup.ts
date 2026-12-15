@@ -1,4 +1,4 @@
-import { runSettingsMigrations, SETTINGS_SCHEMA_VERSION } from './storageMigration';
+import { runSettingsMigrations, safeStorageSetItem, SETTINGS_SCHEMA_VERSION } from './storageMigration';
 import { APP_VERSION } from './version';
 
 export const BACKUP_FORMAT_ID = 'harpstudio-user-backup';
@@ -269,8 +269,11 @@ export function restoreUserDataBackup(
       skippedKeys += 1;
       continue;
     }
-    storage.setItem(key, value);
-    restoredKeys += 1;
+    if (safeStorageSetItem(key, value, storage)) {
+      restoredKeys += 1;
+    } else {
+      skippedKeys += 1;
+    }
   }
 
   runSettingsMigrations(storage);
