@@ -34,7 +34,12 @@ import {
 } from '../core/loudnessNormalizer';
 import { HarpPocketMode } from '../core/mixPocket';
 import { PluginTheme } from '../core/pluginSystem';
-import { recordSchemaMigration, recordSlowOperation } from '../core/diagnostics';
+import {
+  recordDiagnosticEvent,
+  recordExportOutcome,
+  recordSchemaMigration,
+  recordSlowOperation,
+} from '../core/diagnostics';
 import {
   BackingSectionMarker,
   SerializedJamConfig,
@@ -280,6 +285,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
   const handleExport = React.useCallback(
     async (format: 'wav' | 'mp3' | 'flac') => {
       if (busyProgressTask) return;
+      const t0 = performance.now();
       const fmtUpper = format.toUpperCase();
       const title = `正在导出 ${fmtUpper} 音频`;
       setStatusMsg(t.status.exporting);
@@ -301,6 +307,13 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
               : await engine.exportMixWav(onProgress);
         if (!bytes) {
           setStatusMsg(t.status.exportEmpty);
+          recordExportOutcome({
+            kind: 'audio',
+            format,
+            status: 'canceled',
+            durationMs: performance.now() - t0,
+            detail: 'empty-audio-or-unavailable',
+          });
           return;
         }
         setBusyProgressTask({
@@ -323,14 +336,37 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
             setLastExportLoudnessSummary(summary);
             summarySuffix = ` (${summary})`;
           }
+          recordExportOutcome({
+            kind: 'audio',
+            format,
+            status: 'ok',
+            durationMs: performance.now() - t0,
+            bytes: bytes.byteLength,
+          });
           setStatusMsg(
             `${t.status.exportDone}${result.filePath ?? `${baseName}.${format}`}${summarySuffix}`
           );
         } else {
+          recordExportOutcome({
+            kind: 'audio',
+            format,
+            status: 'canceled',
+            durationMs: performance.now() - t0,
+            bytes: bytes.byteLength,
+          });
           setStatusMsg(t.status.exportCanceled);
         }
       } catch (err) {
-        setStatusMsg(`导出 ${fmtUpper} 失败：${err instanceof Error ? err.message : String(err)}`);
+        const msg = err instanceof Error ? err.message : String(err);
+        recordDiagnosticEvent('ERROR', 'export', `${fmtUpper}: ${msg}`);
+        recordExportOutcome({
+          kind: 'audio',
+          format,
+          status: 'error',
+          durationMs: performance.now() - t0,
+          detail: msg,
+        });
+        setStatusMsg(`导出 ${fmtUpper} 失败：${msg}`);
       } finally {
         setBusyProgressTask(null);
       }
@@ -346,6 +382,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
         setStatusMsg('未检测到即兴伴奏配置，请先在「即兴伴奏」面板配置或启动一次即兴伴奏');
         return;
       }
+      const t0 = performance.now();
       const fmtUpper = format.toUpperCase();
       const title = `正在导出 Jam + 录音 (${fmtUpper})`;
       setIsExportingJamMix(true);
@@ -367,6 +404,13 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
         const trackName = buildJamMixExportTrackName(cfg);
         const info = await engine.renderJamToBackingTrack(cfg, trackName);
         if (!info) {
+          recordExportOutcome({
+            kind: 'jam',
+            format,
+            status: 'error',
+            durationMs: performance.now() - t0,
+            detail: 'renderJamToBackingTrack returned null',
+          });
           setStatusMsg('即兴伴奏渲染失败：请检查和弦进行或音频环境');
           return;
         }
@@ -394,6 +438,13 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
               ? await engine.exportMixFlac(onProgress)
               : await engine.exportMixWav(onProgress);
         if (!bytes) {
+          recordExportOutcome({
+            kind: 'jam',
+            format,
+            status: 'canceled',
+            durationMs: performance.now() - t0,
+            detail: 'empty-audio-or-unavailable',
+          });
           setStatusMsg(t.status.exportEmpty);
           return;
         }
@@ -417,14 +468,37 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
             setLastExportLoudnessSummary(summary);
             summarySuffix = ` (${summary})`;
           }
+          recordExportOutcome({
+            kind: 'jam',
+            format,
+            status: 'ok',
+            durationMs: performance.now() - t0,
+            bytes: bytes.byteLength,
+          });
           setStatusMsg(
             `${t.status.exportDone}${result.filePath ?? `${baseName}.${format}`}${summarySuffix}`
           );
         } else {
+          recordExportOutcome({
+            kind: 'jam',
+            format,
+            status: 'canceled',
+            durationMs: performance.now() - t0,
+            bytes: bytes.byteLength,
+          });
           setStatusMsg(t.status.exportCanceled);
         }
       } catch (err) {
-        setStatusMsg(`即兴伴奏一键混缩失败：${err instanceof Error ? err.message : String(err)}`);
+        const msg = err instanceof Error ? err.message : String(err);
+        recordDiagnosticEvent('ERROR', 'exportJam', `${fmtUpper}: ${msg}`);
+        recordExportOutcome({
+          kind: 'jam',
+          format,
+          status: 'error',
+          durationMs: performance.now() - t0,
+          detail: msg,
+        });
+        setStatusMsg(`即兴伴奏一键混缩失败：${msg}`);
       } finally {
         setBusyProgressTask(null);
         setIsExportingJamMix(false);

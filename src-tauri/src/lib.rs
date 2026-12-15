@@ -563,7 +563,12 @@ async fn save_diagnostics_file(
     };
 
     let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(&path_buf, content.as_bytes()).map_err(|e| e.to_string())?;
+    let path_for_write = path_buf.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        projects::atomic_write_bytes(&path_for_write, content.as_bytes())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     Ok(SaveResult {
         saved: true,
         file_path: Some(path_to_string(&path_buf)),

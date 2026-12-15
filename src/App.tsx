@@ -17,6 +17,7 @@ import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
 import type { ImprovOverlayContext } from './core/improvCoach';
 import { TRANSLATIONS } from './core/i18n';
+import { setDiagnosticsContextSnapshot } from './core/diagnostics';
 import { onProUpgradeRequested, refreshLicenseStatus } from './core/license';
 import { useRecordingStudio } from './hooks/useRecordingStudio';
 import { useAudioDevicesAndMonitor } from './hooks/useAudioDevicesAndMonitor';
@@ -297,6 +298,16 @@ export default function App() {
       if (!micActive) await handleToggleMic();
     };
   }, [micActive, handleToggleMic]);
+
+  React.useEffect(() => {
+    setDiagnosticsContextSnapshot({
+      audioBackend,
+      bufferFrames: wasapiBufferFrames,
+      micActive,
+      monitorEnabled,
+      monitorFxMode,
+    });
+  }, [audioBackend, wasapiBufferFrames, micActive, monitorEnabled, monitorFxMode]);
 
   const {
     metroEnabled,

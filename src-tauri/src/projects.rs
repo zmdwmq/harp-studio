@@ -140,8 +140,11 @@ pub fn atomic_write_bytes(target: &Path, bytes: &[u8]) -> Result<(), String> {
 
     {
         let mut f = File::create(&tmp_path).map_err(|e| e.to_string())?;
-        f.write_all(bytes).map_err(|e| e.to_string())?;
-        f.flush().map_err(|e| e.to_string())?;
+        if let Err(e) = f.write_all(bytes).and_then(|_| f.flush()) {
+            drop(f);
+            let _ = fs::remove_file(&tmp_path);
+            return Err(e.to_string());
+        }
         let _ = f.sync_all();
     }
 
@@ -507,6 +510,19 @@ mod tests {
         assert_eq!(patched.tags, vec!["已定稿".to_string()]);
         assert_eq!(load_project_bytes(&dir, "song_meta").unwrap(), b"binary-blob");
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn atomic_write_leaves_no_tmp_or_bak_on_success() {
+        let dir = temp_hub_dir("atomic_clean");
+        fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("export.wav");
+        atomic_write_bytes(&target, b"first").unwrap();
+        atomic_write_bytes(&target, b"second").unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"second");
+        assert!(!dir.join("export.wav.tmp").exists());
+        assert!(!dir.join("export.wav.bak").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

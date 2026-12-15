@@ -118,11 +118,17 @@ pub async fn save_audio_file(
         });
     };
     let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(&path_buf, data).map_err(|e| e.to_string())?;
+    atomic_write_blocking(path_buf.clone(), data).await?;
     Ok(SaveResult {
         saved: true,
         file_path: Some(path_to_string(&path_buf)),
     })
+}
+
+async fn atomic_write_blocking(path_buf: PathBuf, data: Vec<u8>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || atomic_write_bytes(&path_buf, &data))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -173,7 +179,7 @@ pub async fn save_project_file(
         });
     };
     let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(&path_buf, data).map_err(|e| e.to_string())?;
+    atomic_write_blocking(path_buf.clone(), data).await?;
     Ok(SaveResult {
         saved: true,
         file_path: Some(path_to_string(&path_buf)),
@@ -228,7 +234,7 @@ pub async fn save_harppack_file(
         });
     };
     let path_buf = file_path.into_path().map_err(|e| e.to_string())?;
-    std::fs::write(&path_buf, data).map_err(|e| e.to_string())?;
+    atomic_write_blocking(path_buf.clone(), data).await?;
     Ok(SaveResult {
         saved: true,
         file_path: Some(path_to_string(&path_buf)),

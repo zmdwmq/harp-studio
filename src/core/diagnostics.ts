@@ -28,6 +28,16 @@ export interface SchemaMigrationEntry {
   warnings: string[];
 }
 
+export interface ExportOutcomeEntry {
+  at: string;
+  kind: 'audio' | 'jam' | 'project' | 'harppack' | 'video';
+  format: string;
+  status: 'ok' | 'canceled' | 'error';
+  durationMs: number;
+  bytes?: number;
+  detail?: string;
+}
+
 export interface DiagnosticsRuntimeContext {
   audioBackend?: string;
   sampleRate?: number;
@@ -51,9 +61,12 @@ export interface DiagnosticsRuntimeContext {
 const MAX_FRONTEND_LOG_ENTRIES = 150;
 const MAX_SLOW_OPS = 30;
 const MAX_SCHEMA_MIGRATIONS = 20;
+const MAX_EXPORT_OUTCOMES = 12;
 const frontendEventBuffer: DiagnosticEventEntry[] = [];
 const slowOpBuffer: SlowOperationEntry[] = [];
 const schemaMigrationBuffer: SchemaMigrationEntry[] = [];
+const exportOutcomeBuffer: ExportOutcomeEntry[] = [];
+let latestContextSnapshot: DiagnosticsRuntimeContext = {};
 let errorCaptureInstalled = false;
 
 export function recordDiagnosticEvent(
@@ -122,6 +135,30 @@ export function getSchemaMigrations(): SchemaMigrationEntry[] {
   return [...schemaMigrationBuffer];
 }
 
+export function recordExportOutcome(entry: Omit<ExportOutcomeEntry, 'at'>): void {
+  if (exportOutcomeBuffer.length >= MAX_EXPORT_OUTCOMES) {
+    exportOutcomeBuffer.shift();
+  }
+  exportOutcomeBuffer.push({
+    at: new Date().toISOString(),
+    ...entry,
+    durationMs: Math.max(0, Math.round(entry.durationMs)),
+    detail: entry.detail?.slice(0, 240),
+  });
+}
+
+export function getExportOutcomes(): ExportOutcomeEntry[] {
+  return [...exportOutcomeBuffer];
+}
+
+export function setDiagnosticsContextSnapshot(patch: Partial<DiagnosticsRuntimeContext>): void {
+  latestContextSnapshot = { ...latestContextSnapshot, ...patch };
+}
+
+export function getDiagnosticsContextSnapshot(): DiagnosticsRuntimeContext {
+  return { ...latestContextSnapshot };
+}
+
 export function installGlobalErrorCapture(): void {
   if (errorCaptureInstalled || typeof window === 'undefined') return;
   errorCaptureInstalled = true;
@@ -160,6 +197,7 @@ export interface DiagnosticsBundle {
   settingsMigration: unknown;
   schemaMigrations: SchemaMigrationEntry[];
   recentSlowOps: SlowOperationEntry[];
+  recentExports: ExportOutcomeEntry[];
   audioContext: DiagnosticsRuntimeContext;
   frontendEvents: DiagnosticEventEntry[];
   native: NativeDiagnosticsSnapshot | null;
@@ -177,7 +215,8 @@ export async function buildDiagnosticsBundle(
     settingsMigration: readSettingsSchemaSnapshot(),
     schemaMigrations: getSchemaMigrations(),
     recentSlowOps: getSlowOperations(),
-    audioContext: context,
+    recentExports: getExportOutcomes(),
+    audioContext: { ...latestContextSnapshot, ...context },
     frontendEvents: getDiagnosticEvents(),
     native,
   };

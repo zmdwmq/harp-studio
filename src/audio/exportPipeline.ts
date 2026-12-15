@@ -103,7 +103,16 @@ export async function encodeAudioBufferToMp3Async(
   );
 }
 
+export const MAX_FLAC_IPC_BYTES = 256 * 1024 * 1024;
+
 export async function encodeAudioBufferToFlac(buffer: AudioBuffer): Promise<Uint8Array | null> {
   if (!isTauriRuntime()) return null;
+  const payloadBytes = 12 + buffer.numberOfChannels * buffer.length * 4;
+  if (payloadBytes > MAX_FLAC_IPC_BYTES) {
+    const durationMin = (buffer.length / Math.max(1, buffer.sampleRate) / 60).toFixed(1);
+    throw new Error(
+      `音频时长过长（约 ${durationMin} 分钟，超出单次原生 FLAC 编码 256 MB 限制），请改用 WAV/MP3 导出或分段导出`
+    );
+  }
   return dspEncodeFlacRust([buffer.getChannelData(0), buffer.getChannelData(1)], buffer.sampleRate);
 }
