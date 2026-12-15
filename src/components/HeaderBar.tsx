@@ -31,6 +31,10 @@ import { HeaderPrefsPopover, PrefsPopoverPos } from './header/HeaderPrefsPopover
 import { PracticeGoalPill } from './header/PracticeGoalPill';
 import { Button } from './ui';
 
+const LazyUserBackupModal = React.lazy(() =>
+  import('./UserBackupModal').then((m) => ({ default: m.UserBackupModal })),
+);
+
 export type ThemePreference = 'system' | 'dark' | 'light' | 'warm_paper' | 'vintage' | (string & {});
 export type WorkspaceView = 'all' | 'practice' | 'record';
 
@@ -143,6 +147,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 }) => {
   const { isPro } = useLicense();
   const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | null>(null);
+  const [showBackupModal, setShowBackupModal] = React.useState(false);
   const [prefsPos, setPrefsPos] = React.useState<PrefsPopoverPos | null>(null);
   const headerRef = React.useRef<HTMLElement | null>(null);
   const prefsBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -469,6 +474,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 reducedMotion={reducedMotion}
                 onToggleReducedMotion={onToggleReducedMotion}
                 onOpenShortcuts={onOpenShortcuts}
+                onOpenBackup={() => setShowBackupModal(true)}
               />
             )}
           </div>
@@ -518,6 +524,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
+      )}
+
+      {showBackupModal && (
+        <React.Suspense fallback={null}>
+          <LazyUserBackupModal open={showBackupModal} onClose={() => setShowBackupModal(false)} />
+        </React.Suspense>
       )}
     </header>
   );

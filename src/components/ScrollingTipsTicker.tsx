@@ -30,6 +30,9 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '没有伴奏音频也能练！打开「即兴伴奏」即可按调实时合成 6 种风格伴奏，孔位舞台还会实时标注和弦内音并给即兴打分！',
     '半音阶「30天课程/曲库」现已内置 30 天专属路径与 18 首带推杆标记曲目，还支持推杆干净度与 3/7 孔换气四维技巧点评！',
     '顶部「今日目标环」可实时追踪练习时长与严格连续打卡（不支持补签），点击即可打开成就徽章墙，跟吹曲目按准确度与次数解锁 1–3★！',
+    '戴耳机叠录对不准？点击录音区「校准 Xms」胶囊可用「8 拍对拍校准」测算耳机与声卡真实延迟，且按 WebAudio/WASAPI 分别记忆！',
+    'Pro 用户已内置 GeneralUser GS 真实乐器音色库（支持钢琴/电钢琴/口琴/尼龙吉他示范切换），还能一键导出高清 PNG / A4 可打印孔位谱纸！',
+    '换电脑或重装系统前，在「设置 → 个人数据备份」或动力仪表盘免费导出 .harpbackup.json，完整带走打卡、段位、自建曲谱与调音台预设！',
   ],
   en: [
     'Using a hardware-monitoring interface (e.g. AG06mk2)? Keep Software Monitor OFF to avoid echo.',
@@ -58,6 +61,9 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     'No backing file needed: open "Jam Backing" to synthesize 6 live grooves with real-time chord/scale hole guidance, or render it straight to a recording stem!',
     'Chromatic players now get a 30-day curriculum, 18 graded songs with slide markers, 32 categorized licks, 12 templates & Slide/Breath/Octave coaching!',
     'Click the top Daily Goal Ring to track minutes, strict daily streaks (no make-up), 10 achievement badges & dual-criteria 1–3★ song mastery!',
+    'Headphone overdub out of sync? Click the Recording calibration pill for the 8-Beat Tap Sync wizard—compensated separately for WebAudio & WASAPI!',
+    'Pro unlocks the built-in GeneralUser GS SoundFont (Piano/EP/Harmonica/Guitar guide tones) plus 1-click high-DPI PNG & A4 printable hole tab sheets!',
+    'Moving PCs? Export a free .harpbackup.json from Settings or Practice Tracker to keep your streaks, rank exams, custom tabs & DSP presets safe!',
   ],
   ja: [
     'AG06mk2 などハードウェアモニター付き機器を使う場合、「モニター：OFF」にするとエコーを防げます。',
@@ -86,6 +92,9 @@ const TIPS_BY_LOCALE: Record<AppLocale, string[]> = {
     '伴奏音源がなくても練習OK！「即興伴奏」で6スタイルをリアルタイム合成し、ステージ上のコードトーン指引や即興採点、録音底トラック書き出しが使えます！',
     'クロマチック向けに専用30日コース、18曲の段階別レパートリー（⇥スライド記号付）、32フレーズ、スライド/息継ぎ/オクターブ診断を新搭載！',
     '上部の「今日の目標リング」から練習時間・厳格な連続記録（補填不可）・10種バッジ・正確度＆回数による曲別1〜3★習熟度を確認できます！',
+    'ヘッドホン録音でズレる時は録音カードの補正バッジから「8拍タップ同期」を実行！WebAudio / WASAPI 別に自動で遅延を記憶します。',
+    'Pro 版では内蔵 GeneralUser GS リアル音源（ピアノ/エレピ/ハーモニカ等切替可）に加え、高画質 PNG / A4 印刷用ホール譜面の書き出しに対応！',
+    'PC移行時は設定やダッシュボードから無料で .harpbackup.json を書き出し可能！連続記録・段位・自作譜面・音色プリセットを丸ごと復元できます。',
   ],
 };
 

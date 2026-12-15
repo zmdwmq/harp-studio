@@ -12,6 +12,8 @@ import { ProjectHubModal } from '../../components/ProjectHubModal';
 import { RecordingExportCard } from '../../components/RecordingExportCard';
 import { StudioExtensionCard, type StudioDockTab } from '../../components/StudioExtensionCard';
 import { TechniqueCoachModal } from '../../components/TechniqueCoachModal';
+import { UserBackupModal } from '../../components/UserBackupModal';
+import { FollowAlongToolbar } from '../../components/followAlong/FollowAlongToolbar';
 import { Button, Card, CardHeader, EmptyState, Modal, Pill, ProGate, Slider } from '../../components/ui';
 import { __setLicenseStatusForTest, onProUpgradeRequested } from '../license';
 import {
@@ -1070,5 +1072,56 @@ describe('UI DOM interaction regression tests', () => {
     expect(compMs).toBe(20);
     await clickButton(findButtonByText('归零'));
     expect(compMs).toBe(0);
+  });
+
+  it('15. FollowAlongToolbar shows Pro badge on Export Sheet for Free users & UserBackupModal summarizes assets', async () => {
+    await act(async () => {
+      __setLicenseStatusForTest({ isPro: false });
+    });
+
+    const onOpenExport = vi.fn();
+    const fileInputRef = React.createRef<HTMLInputElement>();
+
+    await renderNode(
+      <FollowAlongToolbar
+        embedded={true}
+        theaterMode={false}
+        collapsed={false}
+        showCustomEditor={false}
+        selectedTabId="tab_ode_to_joy"
+        allSongs={[{ id: 'tab_ode_to_joy', title: '欢乐颂', harmonicaType: 'diatonic10', notation: '3 3 4 5', bpm: 100 }]}
+        importedSongs={[]}
+        isPracticing={false}
+        isCountingIn={false}
+        harpKey="C"
+        songKey="C"
+        notationMode="movable"
+        showPracticeSettings={false}
+        fileInputRef={fileInputRef}
+        onToggleCollapsed={() => {}}
+        onSelectSongOrCustom={() => {}}
+        onDeleteImportedSong={() => {}}
+        onImportJianpuFile={() => {}}
+        onChangeSongKey={() => {}}
+        onChangeNotationMode={() => {}}
+        onOpenImageImport={() => {}}
+        onOpenTabSheetExport={onOpenExport}
+        onTogglePracticeSettings={() => {}}
+        onTogglePractice={() => {}}
+        onToggleTheaterMode={() => {}}
+      />,
+    );
+
+    const exportBtn = findButtonByText('导出谱纸');
+    expect(exportBtn).toBeDefined();
+    expect(exportBtn!.textContent).toContain('PRO');
+    await clickButton(exportBtn!);
+    expect(onOpenExport).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem('harpstudio_practice_log_v1', JSON.stringify({ '2026-12-15': 180 }));
+    await renderNode(<UserBackupModal open={true} onClose={() => {}} />);
+    expect(container.textContent).toContain('个人练琴与配置全量备份 / 恢复（免费）');
+    expect(container.textContent).toContain('1 天');
+    expect(container.textContent).toContain('导出备份 (.harpbackup.json)');
   });
 });

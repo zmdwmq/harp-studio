@@ -2,6 +2,11 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | HarpStudio v1.1.4（M22 孔位谱纸导出 · 个人数据全量备份 · 使用手册与三语帮助同步）
+- **口琴孔位谱纸导出与 A4 打印（Pro，[tabSheetExporter.ts](file:///f:/google/harp-studio/src/core/tabSheetExporter.ts) / [TabSheetExportModal.tsx](file:///f:/google/harp-studio/src/components/followAlong/TabSheetExportModal.tsx) / [FollowAlongToolbar.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongToolbar.tsx)）**：支持将任意曲谱按当前口琴/调性生成带十孔吹吸/压音与半音阶 `⇥` 推杆标记的高清 PNG（支持 2/4 小节每行与白底/米黄切换）、A4 可打印 HTML/PDF 与纯文本 `.txt`，接入 `tab_sheet_export` Pro 门控。
+- **个人练琴与配置全量备份/恢复（免费，[userDataBackup.ts](file:///f:/google/harp-studio/src/core/userDataBackup.ts) / [UserBackupModal.tsx](file:///f:/google/harp-studio/src/components/UserBackupModal.tsx)）**：支持导出带 FNV-1a checksum 校验的 `.harpbackup.json`（涵盖打卡、成就、段位、自定义曲谱、DSP 预设、校准值与偏好），支持合并/覆盖恢复且不触碰 Pro 离线授权。
+- **文档与手册同步（[HelpAndOnboarding.tsx](file:///f:/google/harp-studio/src/components/HelpAndOnboarding.tsx) / [ScrollingTipsTicker.tsx](file:///f:/google/harp-studio/src/components/ScrollingTipsTicker.tsx) / `docs/manual/`）**：补齐 M20–M22 三语指引，重新生成 `HarpStudio_User_Manual_zh.pdf`，并升版发布 `v1.1.4`。
+
 ## [2026-12-15] release | HarpStudio v1.1.3（M21 细节体验打磨：GS 分包预热 · 节拍器 GS 采样 · 长曲续吹与快循环 · 多语言清理）
 - **GS 动态分包与预热（[soundFontService.ts](file:///f:/google/harp-studio/src/audio/soundFontService.ts) / [FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) / [JamBandPanel.tsx](file:///f:/google/harp-studio/src/components/JamBandPanel.tsx)）**：将 `spessasynth_lib` / `spessasynth_core` 改为动态按需导入，消除 `audio-engine` 大包告警，并在进入练琴/即兴面板时静默预热 `.sf2`。
 - **就近音色控制与节拍器 GS 敲击（[Metronome.ts](file:///f:/google/harp-studio/src/audio/Metronome.ts) / [FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) / [JamBandPanel.tsx](file:///f:/google/harp-studio/src/components/JamBandPanel.tsx)）**：在跟吹与 Jam 面板提供就近音色/状态切换；Pro+GS 模式下将节拍器木鱼/鼓组/牛铃/沙锤接入 GM Channel 9 真实敲击采样。

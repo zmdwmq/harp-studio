@@ -122,3 +122,9 @@
 - [x] **批 2（就近音色切换 + 节拍器 GS 真实敲击采样）**：在 `FollowAlongPanel` 与 `JamBandPanel` 提供就近示范音色/GS 状态切换入口；`Metronome.ts` 的 `woodblock` / `drumkit` / `cowbell` / `shaker` 在 Pro+GS 模式下自动升级为 GM Channel 9 真实敲击音色
 - [x] **批 3（长曲跟吹小节进度、续吹与 4 小节快循环）**：新增 `computeFourBarLoopRange`、实时「第 X / N 小节」进度、一键「循环本4小节」与暂停后「从第 X 小节续吹」
 - [x] **批 4（多语言硬编码清理与单测回归）**：清理 `RecordingExportCard` 与 `HeaderPrefsPopover` 硬编码中文并同步 `i18n.ts` 三语键，补齐单测并发布 `v1.1.3`（使用手册暂延后更新）
+
+## M22：口琴孔位谱纸导出、个人数据全量备份与文档手册同步（代码已发布 v1.1.4，待真机实测 📋）
+- [x] **批 1（口琴孔位谱纸排版与导出引擎，Pro）**：新增 `tabSheetExporter.ts` 与懒加载 `TabSheetExportModal`，支持 A4 比例高清 PNG、A4 打印/另存为 PDF 与纯文本孔位对照 `.txt`（覆盖十孔压音与半音阶 `⇥` 推杆标记），在 `FollowAlongToolbar` 接入 `tab_sheet_export` Pro 门控
+- [x] **批 2（个人练琴与配置全量备份/恢复，免费）**：新增 `userDataBackup.ts` 与懒加载 `UserBackupModal`，支持带 FNV-1a checksum 校验的 `.harpbackup.json` 导出及合并/覆盖两种安全恢复模式（不触碰离线 Pro 授权），并在 `HeaderPrefsPopover` 与 `AccuracyTrackerModal` 提供免费入口
+- [x] **批 3（三语帮助中心、滚动提示与官方使用手册同步）**：在 `HelpAndOnboarding` 与 `ScrollingTipsTicker` 补齐 M20–M22 三语指引；同步更新 `docs/manual/manual.html` 与 `generate_pdf.py` 并重新生成 `HarpStudio_User_Manual_zh.pdf`
+- [x] **批 4（回归测试与发版 `v1.1.4`）**：新增 `tabSheetAndBackup.test.ts` 与 `uiInteractions.test.tsx` 回归用例，版本号升至 `v1.1.4` 并完成全量验证与中文 Release 发布

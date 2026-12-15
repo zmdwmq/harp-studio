@@ -444,6 +444,46 @@ export const HelpModal: React.FC<{
                   : '音色库鸣谢：GeneralUser GS SoundFont (S. Christian Collins)，作为 Pro 专享高音质 MIDI 伴奏与示范音色引擎内置分发（详见安装包 soundfonts/LICENSE_GeneralUser_GS.txt）。'}
             </p>
           </section>
+
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
+              {isEn
+                ? '15. Latency Calibration Wizard, GS Real SoundFont, Tab Sheet Print & Data Backup'
+                : isJa
+                  ? '15. 遅延補正ウィザード・GS リアル音源・譜面印刷・データバックアップ'
+                  : '十五、声学延迟校准向导、GS 真实音色、孔位谱纸与个人数据备份'}
+            </h3>
+            <ul className="list-disc space-y-1.5 pl-4 text-hs-sub">
+              <li>
+                {isEn
+                  ? 'Latency Calibration Wizard: Click the calibration pill on the Recording card to choose Path A (Speaker Loopback) or Path B (Headphone 8-Beat Tap Sync at 100 BPM); compensation is remembered separately for WebAudio and WASAPI.'
+                  : isJa
+                    ? '遅延補正ウィザード：録音カード上の補正バッジから「スピーカー・ループバック」または「ヘッドホン 8 拍タップ同期」を選択可能。WebAudio / WASAPI 別に補正値を記憶します。'
+                    : '声学延迟校准向导：点击录音区「校准 Xms」胶囊即可打开向导，支持「外放声学回环」与「戴耳机 8 拍对拍校准（100 BPM 中位数测定）」，并按 WebAudio / WASAPI 分别记忆补偿值。'}
+              </li>
+              <li>
+                {isEn
+                  ? 'GeneralUser GS SoundFont (Pro): Enable GS Real SoundFont in Settings or Follow-Along / Jam panels for acoustic-grade Guide Melody (Piano / Electric Piano / Harmonica / Nylon Guitar), Chord Drone, Metronome GM percussion, and offline Jam stems.'
+                  : isJa
+                    ? 'GeneralUser GS リアル音源（Pro）：設定や練習パネルで GS 音源を有効にすると、ガイドメロディ（ピアノ/エレピ/ハーモニカ/ガットギター）・コードドローン・メトロノーム打楽器・Jam 書き出しが高品位サンプリング音になります。'
+                    : 'GeneralUser GS 真实音色库（Pro）：开启后，动态简谱示范（支持钢琴/电钢琴/口琴/尼龙吉他切换）、和弦长音、节拍器真实打击乐与 Jam 离线混缩均使用真实乐器采样渲染。'}
+              </li>
+              <li>
+                {isEn
+                  ? 'Full Built-in Scores, 4-Bar Loop, Resume & Printable Tab Sheets (Pro): Built-in songs feature complete 12–30 bar arrangements with 1-click 4-bar loop and bar-level resume; Pro users can export high-DPI PNG, A4 Print/PDF, or .txt hole tab sheets.'
+                  : isJa
+                    ? '完全版内蔵曲・4 小節ループ・途中再開＆譜面印刷（Pro）：内蔵曲は 12〜30 小節の完全構成で、4 小節ワンクリック反復や現在小節からの再開に対応。Pro 版は高解像度 PNG / A4 印刷 / .txt 譜面を書き出せます。'
+                    : '完整曲库、4 小节循环、续吹与孔位谱纸导出（Pro）：内置曲目已扩展至 12–30 小节完整编排，支持「循环本 4 小节」与「从第 X 小节续吹」；Pro 用户可一键导出高清 PNG、A4 打印 PDF 或纯文本孔位谱。'}
+              </li>
+              <li>
+                {isEn
+                  ? 'Full Personal Data Backup (Free): Open Settings -> Data Backup / Restore or the Practice Tracker footer to export/import .harpbackup.json (streaks, stars, rank exams, custom tabs, DSP presets) without touching your offline Pro license.'
+                  : isJa
+                    ? '個人データ完全バックアップ（無料）：設定または練習ダッシュボードから .harpbackup.json を書き出し/復元でき、連続記録・習熟度・検定・自作譜面・DSP プリセットを安全に移行できます。'
+                    : '个人练琴与配置全量备份（免费）：在顶栏「设置 → 个人数据备份 / 恢复」或「练习动力仪表盘」可一键导出/合并/覆盖恢复 .harpbackup.json（含打卡、星级、段位、自定义曲谱与 DSP 预设，不影响 Pro 离线授权）。'}
+              </li>
+            </ul>
+          </section>
         </div>
 
         {updateState && (

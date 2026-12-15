@@ -77,6 +77,12 @@ const LazyJianpuImageImportModal = React.lazy(() =>
   })),
 );
 
+const LazyTabSheetExportModal = React.lazy(() =>
+  import('./followAlong/TabSheetExportModal').then((m) => ({
+    default: m.TabSheetExportModal,
+  })),
+);
+
 interface FollowAlongPanelProps {
   tabs: PluginTabSong[];
   harmonicaType: HarmonicaType;
@@ -262,6 +268,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   } | null>(null);
   const [showReviewOverlay, setShowReviewOverlay] = React.useState<boolean>(true);
   const [showImageImportModal, setShowImageImportModal] = React.useState<boolean>(false);
+  const [showTabSheetExportModal, setShowTabSheetExportModal] = React.useState<boolean>(false);
   const measureAnchorRef = React.useRef<number | null>(null);
   const livePracticeBpmRef = React.useRef<number>(84);
 
@@ -1075,6 +1082,13 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           }
           setShowImageImportModal(true);
         }}
+        onOpenTabSheetExport={() => {
+          if (!isPro) {
+            requestProUpgrade('tab_sheet_export', '口琴孔位谱纸导出与 A4 打印');
+            return;
+          }
+          setShowTabSheetExportModal(true);
+        }}
         onToggleCurriculum={() => {
           if (collapsed) setCollapsed(false);
           setShowRankExam(false);
@@ -1633,6 +1647,24 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           }}
           onClose={() => setShowImageImportModal(false)}
         />
+        </React.Suspense>
+      )}
+
+      {showTabSheetExportModal && (
+        <React.Suspense fallback={null}>
+          <LazyTabSheetExportModal
+            open={showTabSheetExportModal}
+            notes={parsedNotes}
+            title={songTitle}
+            bpm={bpm}
+            beatsPerMeasure={4}
+            harmonicaType={harmonicaType}
+            harpKey={harpKey}
+            songKey={songKey}
+            notationMode={notationMode}
+            onClose={() => setShowTabSheetExportModal(false)}
+            onStatusMessage={onStatusMessage}
+          />
         </React.Suspense>
       )}
     </section>

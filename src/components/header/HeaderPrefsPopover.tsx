@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Database,
   Eye,
   Footprints,
   Globe,
@@ -70,6 +71,7 @@ export interface HeaderPrefsPopoverProps {
   reducedMotion: boolean;
   onToggleReducedMotion?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenBackup?: () => void;
 }
 
 export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
@@ -106,6 +108,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
   reducedMotion,
   onToggleReducedMotion,
   onOpenShortcuts,
+  onOpenBackup,
 }) => {
   const license = useLicense();
   const [, setSfTick] = React.useState(0);
@@ -455,6 +458,23 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
           </button>
         )}
       </div>
+
+      {onOpenBackup && (
+        <button
+          type="button"
+          onClick={() => {
+            onCloseMenu();
+            onOpenBackup();
+          }}
+          className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-bg px-3 py-2 text-hs-sm text-hs-sub hover:border-emerald-400 hover:text-emerald-300 transition duration-hs-fast"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Database className="h-3.5 w-3.5 text-emerald-400" />
+            <span>个人数据备份 / 恢复</span>
+          </span>
+          <span className="text-hs-2xs text-emerald-400/90">免费</span>
+        </button>
+      )}
     </div>,
     document.body,
   );

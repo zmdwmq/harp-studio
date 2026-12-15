@@ -150,7 +150,7 @@
       <p class="cover-sub">集练琴指导、实时音准监测、即兴伴奏、多轨录音与出片于一体的口琴工作站</p>
     </div>
     <div class="cover-meta">
-      <div><strong>适用版本</strong>：HarpStudio v1.1.1（Windows 10 / 11 x64 · Tauri 2 + Rust + WASAPI）</div>
+      <div><strong>适用版本</strong>：HarpStudio v1.1.4（Windows 10 / 11 x64 · Tauri 2 + Rust + WASAPI）</div>
       <div><strong>数据隐私</strong>：纯本地离线运行，录音、打卡成就与分享海报均在本地完成，不上传云端</div>
       <div><strong>开源与下载</strong>：github.com/zmdwmq/harp-studio-releases</div>
     </div>
@@ -204,6 +204,7 @@
     <li><strong>声卡输入通道（ch1 / ch2 / mix）</strong>：单麦或插在声卡 Input 1 时保持默认 <code>通道 1</code>；麦插在双口声卡 Input 2 时选 <code>通道 2</code>；仅使用双麦立体声拾音时才选 <code>立体声混合</code>（避免空载通道底噪与电平减半）。</li>
     <li><strong>热插拔兜底</strong>：使用过程中若 USB 麦克风/声卡意外断开，软件会自动回落至系统默认麦克风并给出状态提示。</li>
     <li><strong>防回声与蓝牙提示</strong>：若声卡自带硬件直通监听，请关闭软件内「耳返」；蓝牙耳机存在 120–250ms 固有延迟，实时耳返与录音建议使用有线耳机。</li>
+    <li><strong>声学与戴耳机对拍延迟校准向导</strong>：点击录音卡片上的 <code>校准 Xms</code> 状态胶囊即可打开校准向导，支持<strong>路径 A（外放声学回环自动测算）</strong>与<strong>路径 B（戴耳机 8 拍 100 BPM 对拍起音中位数测算）</strong>，补偿值按 WebAudio 与 WASAPI 分别持久化记忆。</li>
   </ul>
 
   <!-- 第 4 章 -->
@@ -213,7 +214,8 @@
   <!-- 第 5 章 -->
   <h2>第 5 章 · 系统化练琴体系</h2>
   <ul>
-    <li><strong>动态简谱跟吹</strong>：支持 <code>.txt / .json / .mid</code> 导入、卡点等音、点击小节 A-B 循环（连续 2 遍 ≥90 分自动提速 +5 BPM）与练后抢拍/拖拍复盘。</li>
+    <li><strong>动态简谱跟吹</strong>：内置曲库已升级为 12–30 小节完整编排（保留音阶/Riff 专项短练），支持 <code>.txt / .json / .mid</code> 导入、卡点等音、点击小节 A-B 循环（连续 2 遍 ≥90 分自动提速 +5 BPM）、<strong>一键循环本 4 小节</strong>、<strong>从当前小节续吹</strong>与练后抢拍/拖拍复盘。</li>
+    <li><strong>GeneralUser GS 真实采样音色（Pro）与孔位谱纸导出（Pro）</strong>：Pro 用户可开启内置 <code>GeneralUser GS</code> 真实音色库（支持钢琴/电钢琴/口琴/尼龙吉他示范切换、节拍器真实打击乐与 Jam 离线混缩）；点击工具栏「导出谱纸」可导出高清 PNG、A4 可打印 PDF 或纯文本孔位谱。</li>
     <li><strong>分乐器 30 天课程与半音阶体系</strong>：内置十孔与半音阶双轨 30 天课程、18 首带推杆指示（<code>推杆：松开 / ⇥ 按下</code>）半音阶曲库、半音阶 12 调基本功与听音找孔训练。</li>
     <li><strong>布鲁斯二把位（Cross Harp）</strong>：C 调十孔演奏 <code>1=G</code> 6 课专项课程，配套 12 小节 Jam 伴奏。</li>
   </ul>
@@ -226,7 +228,7 @@
 
   <!-- 第 7 章 -->
   <h2 class="chapter-break">第 7 章 · 练习动力、段位考核与分享海报</h2>
-  <p>点击顶栏「今日目标环」可查看每日练琴分钟目标、严格自然日连续打卡、1–3★ 曲目星级、10 项成就徽章墙与十孔/半音阶独立 3 阶考核，并可一键生成 <code>1080×1350</code> 高清本地成就海报。</p>
+  <p>点击顶栏「今日目标环」可查看每日练琴分钟目标、严格自然日连续打卡、1–3★ 曲目星级、10 项成就徽章墙与十孔/半音阶独立 3 阶考核，并可一键生成 <code>1080×1350</code> 高清本地成就海报。在「设置 → 个人数据备份 / 恢复」或仪表盘底部，还可<strong>免费导出/导入 <code>.harpbackup.json</code></strong>，一键备份打卡、星级、段位、自定义曲谱与 DSP 预设（不影响 Pro 离线授权）。</p>
   <figure class="shot"><img src="assets/04-tracker-poster.png" onerror="this.parentElement.style.display='none'" alt="动力仪表盘与分享海报" /><figcaption class="shot-cap">图 7-1 练习动力仪表盘与本地分享海报</figcaption></figure>
 
   <!-- 第 8 章 -->
@@ -244,10 +246,10 @@
     </thead>
     <tbody>
       <tr><td>孔位舞台 / 实时音高与音分监测</td><td>完整可用</td><td>完整可用</td></tr>
-      <tr><td>动态简谱跟吹 / 曲库</td><td>入门精选 5 首</td><td>全量分级曲库 + 自定义导入 / 图片识谱</td></tr>
+      <tr><td>动态简谱跟吹 / 曲库</td><td>入门精选 5 首 + 4 小节循环/续吹</td><td>全量分级曲库 + 自定义导入 / 图片识谱 / 孔位谱纸导出打印</td></tr>
       <tr><td>半音阶 12 调 / 听音找孔 / 段位考级</td><td>基础 C 调查看</td><td>12 调大师 + 盲听训练 + 3 阶考级</td></tr>
-      <tr><td>即兴伴奏 Jam / 伴奏移调变速</td><td>原速原调伴奏播放</td><td>全风格 Jam 乐队 + 无损移调与变速不变调</td></tr>
-      <tr><td>多轨录音 / DSP 混响 / 导出</td><td>单轨录音 + WAV / MP3</td><td>多轨机架 / IR 混响 / FLAC / 1080p 视频</td></tr>
+      <tr><td>即兴伴奏 Jam / 伴奏移调变速 / 音色库</td><td>原速原调伴奏 + 轻量合成音</td><td>全风格 Jam 乐队 + 无损移调变速 + GeneralUser GS 真实采样音色</td></tr>
+      <tr><td>多轨录音 / DSP 混响 / 导出与备份</td><td>单轨录音 + WAV/MP3 + 个人数据全量备份</td><td>多轨机架 / IR 混响 / FLAC / 1080p 视频</td></tr>
     </tbody>
   </table>
   <h3>9.1 离线激活步骤</h3>

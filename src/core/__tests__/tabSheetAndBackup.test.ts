@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { parseJianpuTab } from '../tabParser';
+import {
+  buildPrintableTabSheetHtml,
+  formatHoleNotation,
+  formatTabSheetText,
+  groupNotesByMeasure,
+} from '../tabSheetExporter';
+import {
+  BACKUP_FORMAT_ID,
+  createUserDataBackup,
+  parseAndValidateUserBackup,
+  restoreUserDataBackup,
+} from '../userDataBackup';
+
+function createMemoryStorage(initial: Record<string, string> = {}): Storage {
+  const store = new Map<string, string>(Object.entries(initial));
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.has(key) ? store.get(key)! : null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, value);
+    },
+  };
+}
+
+describe('tabSheetExporter', () => {
+  it('formats blow, draw, bend, and chromatic slide hole notations accurately', () => {
+    expect(formatHoleNotation({ hole: 4, holeLabel: '4', action: 'blow', bendDepth: 0 }).text).toBe('4+');
+    expect(formatHoleNotation({ hole: 4, holeLabel: '4', action: 'draw', bendDepth: 0 }).text).toBe('4-');
+    expect(formatHoleNotation({ hole: 3, holeLabel: '3', action: 'draw_bend', bendDepth: 2 }).text).toBe("3-''");
+    expect(formatHoleNotation({ hole: 5, holeLabel: '5', action: 'slide_blow', bendDepth: 0 }).text).toBe('⇥5+');
+    expect(formatHoleNotation({ hole: 6, holeLabel: '6', action: 'slide_draw', bendDepth: 0 }).text).toBe('⇥6-');
+  });
+
+  it('groups notes by measure and builds aligned plain-text & A4 printable HTML', () => {
+    const notes = parseJianpuTab(
+      '1 2 3 4 | 5 #4 3 1 | 6 5 4 3 | 2 1 5, 1',
+      'chromatic12',
+      'C',
+      'richter',
+      'solo',
+    );
+    const measures = groupNotesByMeasure(notes);
+    expect(measures.length).toBe(4);
+
+    const txt = formatTabSheetText(notes, {
+      title: '测试曲目',
+      bpm: 96,
+      beatsPerMeasure: 4,
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+      songKey: 'C',
+      notationMode: 'fixed',
+      measuresPerRow: 2,
+    });
+    expect(txt).toContain('测试曲目');
+    expect(txt).toContain('[M1  |  M2]');
+    expect(txt).toContain('⇥');
+    expect(txt).toContain('Holes');
+
+    const html = buildPrintableTabSheetHtml(notes, {
+      title: '测试曲目',
+      bpm: 96,
+      beatsPerMeasure: 4,
+      harmonicaType: 'chromatic12',
+      harpKey: 'C',
+      songKey: 'C',
+      notationMode: 'fixed',
+      measuresPerRow: 4,
+      paperTheme: 'warm_paper',
+    });
+    expect(html).toContain('@page { size: A4 portrait;');
+    expect(html).toContain('#fdf8ee');
+    expect(html).toContain('M4');
+  });
+});
+
+describe('userDataBackup', () => {
+  it('exports allowed keys, excludes license keys, and validates checksum', () => {
+    const storage = createMemoryStorage({
+      harpstudio_practice_log_v1: JSON.stringify({ '2026-12-15': 300 }),
+      harpstudio_imported_jianpu_v1: JSON.stringify([{ id: 's1', title: 'Test' }]),
+      harpstudio_custom_presets_v1: JSON.stringify([{ id: 'p1', name: 'Warm' }]),
+      harpstudio_license_cache_v1: 'SECRET_LICENSE_DO_NOT_EXPORT',
+      unrelated_key: 'ignored',
+    });
+
+    const backup = createUserDataBackup(storage);
+    expect(backup.format).toBe(BACKUP_FORMAT_ID);
+    expect(backup.summary.practiceDays).toBe(1);
+    expect(backup.summary.customSongsCount).toBe(1);
+    expect(backup.summary.customPresetsCount).toBe(1);
+    expect(backup.entries['harpstudio_license_cache_v1']).toBeUndefined();
+    expect(backup.entries['unrelated_key']).toBeUndefined();
+
+    const ok = parseAndValidateUserBackup(JSON.stringify(backup));
+    expect(ok.ok).toBe(true);
+
+    const tampered = {
+      ...backup,
+      entries: { ...backup.entries, harpstudio_practice_log_v1: '{}' },
+    };
+    const bad = parseAndValidateUserBackup(JSON.stringify(tampered));
+    expect(bad.ok).toBe(false);
+  });
+
+  it('restores backup in merge and overwrite modes without removing existing non-backup keys', () => {
+    const srcStorage = createMemoryStorage({
+      harpstudio_practice_log_v1: JSON.stringify({ '2026-12-14': 120, '2026-12-15': 240 }),
+      harpstudio_locale_v1: 'ja',
+    });
+    const backup = createUserDataBackup(srcStorage);
+
+    const targetMerge = createMemoryStorage({
+      harpstudio_locale_v1: 'zh',
+      unrelated_flag: 'keep',
+    });
+    const mergeReport = restoreUserDataBackup(backup, 'merge', targetMerge);
+    expect(mergeReport.restoredKeys).toBe(1);
+    expect(mergeReport.skippedKeys).toBe(1);
+    expect(targetMerge.getItem('harpstudio_locale_v1')).toBe('zh');
+    expect(targetMerge.getItem('harpstudio_practice_log_v1')).toContain('2026-12-15');
+    expect(targetMerge.getItem('unrelated_flag')).toBe('keep');
+
+    const overwriteReport = restoreUserDataBackup(backup, 'overwrite', targetMerge);
+    expect(overwriteReport.restoredKeys).toBe(2);
+    expect(targetMerge.getItem('harpstudio_locale_v1')).toBe('ja');
+    expect(targetMerge.getItem('unrelated_flag')).toBe('keep');
+  });
+});

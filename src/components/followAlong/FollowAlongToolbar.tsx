@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Drum,
+  FileSpreadsheet,
   Maximize2,
   Minimize2,
   Play,
@@ -16,6 +17,7 @@ import { HARMONICA_KEYS, HarmonicaKey } from '../../core/harmonicaMap';
 import { FREE_FOLLOW_SONG_LIMIT, useLicense } from '../../core/license';
 import { PluginTabSong } from '../../core/pluginSystem';
 import { computeSongMasteryStars } from '../../core/practiceStats';
+import { ProBadge } from '../ui';
 import type { PracticePbRecord } from './followAlongStorage';
 import { MasteryStarsBadge } from './MasteryStarsBadge';
 
@@ -47,6 +49,7 @@ export interface FollowAlongToolbarProps {
   onChangeSongKey: (key: HarmonicaKey) => void;
   onChangeNotationMode: (mode: 'fixed' | 'movable') => void;
   onOpenImageImport: () => void;
+  onOpenTabSheetExport?: () => void;
   onToggleCurriculum?: () => void;
   onToggleRankExam?: () => void;
   onToggleJamPractice?: () => void;
@@ -83,6 +86,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   onChangeSongKey,
   onChangeNotationMode,
   onOpenImageImport,
+  onOpenTabSheetExport,
   onToggleCurriculum,
   onToggleRankExam,
   onToggleJamPractice,
@@ -272,6 +276,20 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           >
             <Drum className="h-3 w-3" />
             <span>{jamPracticeRunning ? '停伴奏' : '伴奏开'}</span>
+          </button>
+        )}
+
+        {onOpenTabSheetExport && (
+          <button
+            type="button"
+            disabled={isPracticing || isCountingIn}
+            onClick={onOpenTabSheetExport}
+            title="导出高清口琴孔位谱纸 PNG / A4 打印 PDF / 纯文本"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/60 hover:text-amber-300 transition active:scale-95 disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-3 w-3 text-amber-400" />
+            <span>导出谱纸</span>
+            {!isPro && <ProBadge />}
           </button>
         )}
 

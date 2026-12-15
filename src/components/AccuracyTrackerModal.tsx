@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Award, CheckCircle2, Flame, Image as ImageIcon, RotateCcw, ShieldCheck, Star, Target, Trash2, Trophy } from 'lucide-react';
+import { Activity, Award, CheckCircle2, Database, Flame, Image as ImageIcon, RotateCcw, ShieldCheck, Star, Target, Trash2, Trophy } from 'lucide-react';
 import { TRANSLATIONS } from '../core/i18n';
 import { loadLocalePreference } from '../hooks/useAppPreferences';
 import type { AccuracyDailyRecord, HoleDiagnosticStat } from '../core/pluginSystem';
@@ -35,6 +35,10 @@ const ShareCardModal = React.lazy(() =>
   import('./ShareCardModal').then((m) => ({ default: m.ShareCardModal })),
 );
 
+const LazyUserBackupModal = React.lazy(() =>
+  import('./UserBackupModal').then((m) => ({ default: m.UserBackupModal })),
+);
+
 interface AccuracyTrackerModalProps {
   stats: {
     totalFrames: number;
@@ -65,6 +69,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   const [dailyGoalMinutes, setDailyGoalMinutes] = React.useState<number>(() => loadDailyMinutesGoal());
   const [statsTick, setStatsTick] = React.useState(0);
   const [showShareCard, setShowShareCard] = React.useState(false);
+  const [showBackupModal, setShowBackupModal] = React.useState(false);
   const shareLabels = TRANSLATIONS[loadLocalePreference()].shareCard;
 
   React.useEffect(() => {
@@ -160,6 +165,15 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
             </Button>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowBackupModal(true)}
+              leftIcon={<Database className="h-3.5 w-3.5 text-emerald-400" />}
+            >
+              数据备份/恢复
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -601,6 +615,11 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
             })}
             onClose={() => setShowShareCard(false)}
           />
+        </React.Suspense>
+      )}
+      {showBackupModal && (
+        <React.Suspense fallback={null}>
+          <LazyUserBackupModal open={showBackupModal} onClose={() => setShowBackupModal(false)} />
         </React.Suspense>
       )}
     </Modal>

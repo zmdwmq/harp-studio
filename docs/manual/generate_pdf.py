@@ -249,7 +249,7 @@ def build_pdf(output_path: Path = OUTPUT_PDF) -> Path:
         rightMargin=18 * mm,
         topMargin=19 * mm,
         bottomMargin=17 * mm,
-        title="HarpStudio 口琴录音工坊 官方使用手册 v1.0.0",
+        title="HarpStudio 口琴录音工坊 官方使用手册 v1.1.4",
         author="HarpStudio Official",
     )
     doc._body_font = body_font
@@ -271,7 +271,7 @@ def build_pdf(output_path: Path = OUTPUT_PDF) -> Path:
         make_styled_table(
             [
                 ["<b>项目信息</b>", "<b>详细说明</b>"],
-                ["适用版本", "HarpStudio v1.0.0（Windows 10 / 11 64 位 · Tauri 2 + Rust + WASAPI）"],
+                ["适用版本", "HarpStudio v1.1.4（Windows 10 / 11 64 位 · Tauri 2 + Rust + WASAPI）"],
                 ["运行与隐私", "100% 纯本地离线运行：录音、YIN 音高识别、打卡段位与海报渲染均在本地完成，不上传任何音频或个人数据"],
                 ["工程默认目录", "文档\\HarpStudio\\Projects（若系统开启受控文件夹拦截，将自动安全回退至 AppData 本地目录）"],
                 ["支持口琴类型", "10 孔布鲁斯口琴（Richter）、12 / 14 / 16 孔半音阶口琴、24 孔复音口琴（支持全部 12 个调性）"],
@@ -434,6 +434,12 @@ def build_pdf(output_path: Path = OUTPUT_PDF) -> Path:
     story.append(
         Paragraph(
             "• <b>USB 热插拔自动兜底</b>：练琴或录音过程中若麦克风意外拔出或掉线，HarpStudio 会自动切换回系统默认可用设备并弹出提示，不会卡死或闪退。",
+            styles["bullet"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "• <b>声学与戴耳机对拍延迟校准向导</b>：点击录音卡片上的「校准 Xms」胶囊即可打开向导，支持<b>外放声学回环</b>与<b>戴耳机 8 拍 100 BPM 对拍校准</b>（通过起音中位数测算延迟，解决戴耳机叠录无法回环痛点），补偿值按 WebAudio 与 WASAPI 分别记忆。",
             styles["bullet"],
         )
     )
@@ -693,8 +699,14 @@ def build_pdf(output_path: Path = OUTPUT_PDF) -> Path:
     story.append(Paragraph("10.1 曲目与项目中心（Ctrl+Shift+P）", styles["h2"]))
     story.append(
         Paragraph(
-            "「曲目与项目中心」采用「一首歌一个独立工程」理念，将某首曲目的伴奏、多轨录音、波形段落标记、当前调性、音色预设与关联简谱集中打包管理。支持收藏星标、按最近更新/名称排序、在全局设置中自定义或迁移工程存储目录，以及导出轻量（仅工程参数）或完整（含音频）<b>.harppack 分享包</b>。若录音未保存时误触关闭窗口，软件会弹出离开确认防止丢轨。",
+            "「曲目与项目中心」采用「一首歌一个独立工程」理念，将某首曲目的伴奏、多轨录音、波形段落标记、当前调性、音色预设与关联简谱集中打包管理。支持收藏星标、按最近更新/名称排序、在全局设置中自定义或迁移工程存储目录，以及导出轻量（仅工程参数）或完整（含音频）<b>.harppack 分享包</b>。此外，在顶栏「设置 → 个人数据备份 / 恢复」或动力仪表盘中，所有用户均可<b>免费导出/导入 <code>.harpbackup.json</code></b>，一键迁移打卡记录、星级、段位、自定义曲谱与 DSP 预设（不影响 Pro 离线授权）；若录音未保存时误触关闭窗口，软件会弹出离开确认防止丢轨。",
             styles["body"],
+        )
+    )
+    story.append(
+        Paragraph(
+            "• <b>GeneralUser GS 真实采样音色 &amp; 孔位谱纸导出（Pro 专享）</b>：Pro 用户可开启内置 GeneralUser GS 真实音色库（支持钢琴 / 电钢琴 / 口琴 / 尼龙吉他示范切换、节拍器真实打击乐与 Jam 离线混缩），并可在动态简谱工具栏一键导出高清 PNG 谱图、A4 可打印 PDF 或纯文本孔位谱。",
+            styles["bullet"],
         )
     )
     add_screenshot(story, "06-project-hub.png", "图 10-1 曲目与项目中心（支持新建、加载、收藏、备份与 .harppack 分享）", styles)
