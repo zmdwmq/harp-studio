@@ -2,6 +2,11 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | M19：HarpStudio v1.1.1 商业化与 Pro 体验闭环
+- **Free/Pro 门控对齐与修复**：修复 [StudioExtensionCard.tsx](file:///f:/google/harp-studio/src/components/StudioExtensionCard.tsx) 免费版录音误弹 `LiveTabTranscriberPanel` 锁定卡的问题；[ProGate.tsx](file:///f:/google/harp-studio/src/components/ui/ProGate.tsx) 接入 `zh/en/ja` 三语文案；[FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) 落实前 5 首免费与导入/考级引导，[WaveformPanel.tsx](file:///f:/google/harp-studio/src/components/WaveformPanel.tsx) 落实移调与变速 Pro 引导。
+- **离线授权 UX 与健壮性**：[license.rs](file:///f:/google/harp-studio/src-tauri/src/license.rs) 改用 `atomic_write_bytes` 持久化 `license.hslic`；[license.ts](file:///f:/google/harp-studio/src/core/license.ts) 与 [LicenseModal.tsx](file:///f:/google/harp-studio/src/components/LicenseModal.tsx) 新增 ¥68 / $9.9 购买渠道说明、三语错误本地化、拖拽 `.hslic` 激活、申请模板复制与移除授权二次确认；新增 [licenseUX.test.ts](file:///f:/google/harp-studio/src/core/__tests__/licenseUX.test.ts)。
+- **文档与发版**：更新 [HelpAndOnboarding.tsx](file:///f:/google/harp-studio/src/components/HelpAndOnboarding.tsx)、官方中文 PDF 说明书与三语 README；版本号升至 `v1.1.1`。
+
 ## [2026-12-15] release | M18：HarpStudio v1.1.0 稳定性加固、模块化拆分与回归基线
 - **稳定性与原子写入**：[projects.rs](file:///f:/google/harp-studio/src-tauri/src/projects.rs)、[file_io.rs](file:///f:/google/harp-studio/src-tauri/src/file_io.rs) 与 [lib.rs](file:///f:/google/harp-studio/src-tauri/src/lib.rs) 对音频/工程/分享包/诊断报告写入全量切换为 `atomic_write_bytes`（含写失败清理 `.tmp`）；[exportPipeline.ts](file:///f:/google/harp-studio/src/audio/exportPipeline.ts) 新增 FLAC 256MB IPC 前置拦截提示；[diagnostics.ts](file:///f:/google/harp-studio/src/core/diagnostics.ts) 与 [useProjectAndExport.ts](file:///f:/google/harp-studio/src/hooks/useProjectAndExport.ts) 接入最近导出记录与运行时设备上下文快照。
 - **模块化拆分**：从 [App.tsx](file:///f:/google/harp-studio/src/App.tsx) 拆出 [useMeterAndPitchLoop.ts](file:///f:/google/harp-studio/src/hooks/useMeterAndPitchLoop.ts)，从 [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts) 拆出 [meterPitchProcessor.ts](file:///f:/google/harp-studio/src/audio/meterPitchProcessor.ts)，保持实时音频路径行为零变化。

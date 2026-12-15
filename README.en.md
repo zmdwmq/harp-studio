@@ -2,9 +2,9 @@
 
 # HarpStudio
 
-> A modern harmonica practice, backing-track transposing, and multi-track recording workstation (Web / Electron desktop).
+> A modern harmonica practice, backing-track transposing, and multi-track recording workstation (Windows **Tauri 2 + Rust + WASAPI** / Web).
 
-- **Download (Windows Installer / Portable ZIP)**: Get `HarpStudio-Setup-*.exe` (standard NSIS installer) or `.zip` (extract-and-run) from [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) — fast cold startup without per-launch self-extraction.
+- **Download (Windows Installer / Portable ZIP)**: Get `HarpStudio_*_x64-setup.exe` (standard NSIS installer) or `HarpStudio_*_x64-portable.zip` (extract-and-run) from [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest).
 
 ## Features
 
@@ -13,6 +13,7 @@
 - **Backing Track Practice Tools**: Import backing tracks, transpose pitch (semitone shift), adjust playback tempo independently, and practice with A-B looping.
 - **Collapsible Multi-Track Recorder**: Multi-track overdubbing with per-track volume/pan controls and WAV/MP3 export.
 - **Plugin Architecture**: Extensible via `HarpStudioPlugin` ([src/core/pluginSystem.ts](src/core/pluginSystem.ts)) for custom DSP presets, tunings, UI themes (`PluginTheme`), quick actions, and pitch/recording hooks.
+- **Free vs Pro Offline License**: The Free edition includes the full hole/pitch stage, single-track recording, WAV/MP3 export, and 5 starter follow-along songs. **HarpStudio Pro ($9.9 early-bird one-time purchase, zero-backend Ed25519 offline license)** unlocks the full song library, custom score import/OCR, 12-key chromatic mastery, ear training, 3-tier rank exams, Jam band, pitch/tempo shift, multi-track DSP, and FLAC/video export. Click the top `Free` badge to copy your request code and email `support@harpstudio.app` to obtain your `.hslic` key.
 
 ## Quick Start
 

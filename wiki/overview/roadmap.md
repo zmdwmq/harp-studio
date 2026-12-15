@@ -104,3 +104,8 @@
 - [x] **批 2（大文件模块化拆分）**：从 `App.tsx` 抽出 30Hz 节流轮询 hook `useMeterAndPitchLoop.ts`；从 `AudioEngine.ts` 抽出纯计算音高匹配与电平处理器 `meterPitchProcessor.ts`（行为零变化）
 - [x] **批 3（测试与性能回归基线）**：从 `modules.test.ts` 拆出 `chromaticScales.test.ts`；新增 `exportAndPitchRegression.test.ts`（覆盖 FLAC IPC 上限、诊断快照、`meterPitchProcessor` 与 100 帧 YIN 性能回归基线）；补充 `ExportProgressModal` DOM 测试并消除 `ProGate` 测试 `act(...)` 警告
 - [x] **批 4（文档与发布 `v1.1.0`）**：同步更新 `roadmap.md`、`log.md` 与版本号 `v1.1.0` 并通过全量前后端测试与 Clippy 校验
+
+## M19：商业化与 Pro 体验闭环（已完成 ✅，v1.1.1）
+- [x] **批 1（Free / Pro 门控体验修复与对齐）**：修复 `StudioExtensionCard` 免费版录音误弹复盘简谱轨锁定卡；`ProGate` 支持 `zh/en/ja` 三语；`FollowAlongPanel` / `FollowAlongToolbar` 接入前 5 首免费、导入与段位考核引导；`WaveformPanel` / `WaveformMixDrawer` 对移调与变速接入 Pro 引导与 `ProBadge`
+- [x] **批 2（离线授权交互打磨与健壮性）**：Rust `license_activate` 切换 `atomic_write_bytes` 原子写；`license.ts` 新增三语错误本地化 `formatLicenseError`、申请模板生成与 `PRO_PURCHASE_INFO`（早鸟买断 ¥68 / $9.9 + `support@harpstudio.app`）；`LicenseModal` 新增购买引导卡片、拖拽 `.hslic` 激活与移除授权二次确认；补充 `licenseUX.test.ts` 与 `uiInteractions.test.tsx` 回归测试
+- [x] **批 3（官方文档、三语 README 与发布 `v1.1.1`）**：更新 `HelpAndOnboarding` 第 14 节、官方中文说明书 `manual.html` / `HarpStudio_User_Manual_zh.pdf` 与三语 `README`；版本号升至 `v1.1.1` 并通过全量验证

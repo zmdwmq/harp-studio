@@ -424,6 +424,19 @@ export const HelpModal: React.FC<{
                   : '① 使用雅马哈 AG06mk2 等带硬件直通监听的声卡时，请保持右上角「耳返：关」，避免监听叠加产生回声。② 新版本未购买 EV 商业签名时若遇 Windows SmartScreen 拦截提示，可核对发布页 SHA256SUMS.txt 后点「更多信息 → 仍要运行」；如「我的文档」被安全软件保护，曲目中心会自动回退至 AppData 安全存储。'}
             </p>
           </section>
+
+          <section className="rounded-xl border border-hs-border bg-hs-bg p-4">
+            <h3 className="mb-1.5 text-hs-sm font-bold text-hs-accent">
+              {isEn ? '14. Free Edition vs Pro Lifetime Offline License' : isJa ? '14. 無料版と Pro 買い切りオフライン認証' : '十四、免费版与 Pro 买断版离线激活指南'}
+            </h3>
+            <p>
+              {isEn
+                ? 'Free edition includes full hole/pitch stage, single-track recording, WAV/MP3 export, and 5 starter follow-along songs. HarpStudio Pro ($9.9 early-bird one-time purchase) unlocks the full song library, custom score import, 12-key chromatic mastery, ear training, 3-tier rank exams, Jam band, HQ pitch/tempo, FLAC & 1080p video export. Click the top Free/PRO pill to copy your Machine Request Code and send it to support@harpstudio.app; paste the HSPRO1... code or drag & drop the .hslic file to activate offline permanently.'
+                : isJa
+                  ? '無料版ではホールステージ、単一トラック録音、WAV/MP3 書き出し、入門 5 曲の練習が利用可能です。HarpStudio Pro（買い切り ¥1,500 / $9.9）で全曲ライブラリ、楽譜インポート、12 調マスター、聴音訓練、3 段階検定、ジャム伴奏、高音質移調/速度、FLAC・動画出力が解放されます。上部の Free/PRO バッジからリクエストコードをコピーして support@harpstudio.app へご連絡ください。受領した HSPRO1... コードまたは .hslic ファイル（ドラッグ＆ドロップ対応）で完全オフライン認証できます。'
+                  : '基础免费版永久开放孔位/音高舞台、单轨录音、WAV/MP3 导出与入门 5 首跟吹。Pro 一次性买断版（早鸟价 ¥68，一机一码纯离线永久有效）解锁全量曲库、自定义识谱/导入、半音阶 12 调大师、听音找孔、3 阶段位考核、Jam 乐队、伴奏移调变速、多轨 DSP 混响及 FLAC/视频导出。点击顶栏 Free/PRO 徽章复制「本机请求码」发送至 support@harpstudio.app 获取激活码，粘贴 HSPRO1... 或直接拖入 .hslic 文件即可离线激活。'}
+            </p>
+          </section>
         </div>
 
         {updateState && (

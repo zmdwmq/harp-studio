@@ -150,7 +150,7 @@
       <p class="cover-sub">集练琴指导、实时音准监测、即兴伴奏、多轨录音与出片于一体的口琴工作站</p>
     </div>
     <div class="cover-meta">
-      <div><strong>适用版本</strong>：HarpStudio v1.0（Windows 10 / 11 x64 · Tauri 2 + Rust + WASAPI）</div>
+      <div><strong>适用版本</strong>：HarpStudio v1.1.1（Windows 10 / 11 x64 · Tauri 2 + Rust + WASAPI）</div>
       <div><strong>数据隐私</strong>：纯本地离线运行，录音、打卡成就与分享海报均在本地完成，不上传云端</div>
       <div><strong>开源与下载</strong>：github.com/zmdwmq/harp-studio-releases</div>
     </div>
@@ -168,6 +168,7 @@
       <li>即兴伴奏引擎（Jam）与即兴教练</li>
       <li>练习动力系统、段位考核与成就海报分享</li>
       <li>多轨录音、智能后期与曲目中心（.harpproj / .harppack）</li>
+      <li>免费版与 Pro 买断版离线激活指南</li>
       <li>附录：全局快捷键与常见问题排查</li>
     </ol>
   </section>
@@ -233,6 +234,29 @@
   <p>支持 15 步撤销/重做（<code>Ctrl+Z / Ctrl+Y</code>）、框选静音/裁剪/消咔哒/压呼吸声/防喷麦、FFT 频谱降噪、多平台响度自检（<code>-14 / -16 / -12 LUFS</code>），以及按歌曲归档的「曲目中心」（默认保存于 <code>文档\HarpStudio\Projects</code>，支持 <code>.harpproj</code> 与 <code>.harppack</code> 分享包）。</p>
   <figure class="shot"><img src="assets/05-recording-export.png" onerror="this.parentElement.style.display='none'" alt="多轨录音与导出" /><figcaption class="shot-cap">图 8-1 多轨机架与一键导出</figcaption></figure>
   <figure class="shot"><img src="assets/06-project-hub.png" onerror="this.parentElement.style.display='none'" alt="曲目中心" /><figcaption class="shot-cap">图 8-2 曲目与项目中心</figcaption></figure>
+
+  <!-- 第 9 章 -->
+  <h2 class="chapter-break">第 9 章 · 免费版与 Pro 买断版离线激活指南</h2>
+  <p>HarpStudio 采用<strong>基础免费 + 一次性买断 Pro</strong>（早鸟价 <strong>¥68</strong>，零后端纯离线一机一码永久有效）模式：</p>
+  <table>
+    <thead>
+      <tr><th>能力模块</th><th>基础免费版</th><th>Pro 买断版（¥68）</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>孔位舞台 / 实时音高与音分监测</td><td>完整可用</td><td>完整可用</td></tr>
+      <tr><td>动态简谱跟吹 / 曲库</td><td>入门精选 5 首</td><td>全量分级曲库 + 自定义导入 / 图片识谱</td></tr>
+      <tr><td>半音阶 12 调 / 听音找孔 / 段位考级</td><td>基础 C 调查看</td><td>12 调大师 + 盲听训练 + 3 阶考级</td></tr>
+      <tr><td>即兴伴奏 Jam / 伴奏移调变速</td><td>原速原调伴奏播放</td><td>全风格 Jam 乐队 + 无损移调与变速不变调</td></tr>
+      <tr><td>多轨录音 / DSP 混响 / 导出</td><td>单轨录音 + WAV / MP3</td><td>多轨机架 / IR 混响 / FLAC / 1080p 视频</td></tr>
+    </tbody>
+  </table>
+  <h3>9.1 离线激活步骤</h3>
+  <ol>
+    <li>点击顶部栏右上角 <code>Free</code>（或 <code>PRO</code>）徽章，打开「HarpStudio Pro 授权管理」弹窗。</li>
+    <li>点击<strong>「复制请求码」</strong>（或「复制申请信息」），将 <code>HSREQ-XXXX-XXXX-XXXX</code> 发送至官方邮箱 <code>support@harpstudio.app</code>（邮件标题注明 HarpStudio Pro 购买）。</li>
+    <li>收到 <code>HSPRO1...</code> 激活码或 <code>.hslic</code> 授权文件后，粘贴激活码点击<strong>「立即激活 Pro」</strong>，或<strong>直接将 <code>.hslic</code> 文件拖入输入框</strong>即可永久离线激活。</li>
+    <li>如需解绑重装，可点击「移除本机授权 → 确认移除」（二次确认防误删）。</li>
+  </ol>
 
   <!-- 附录 -->
   <h2 class="chapter-break">附录 · 快捷键速查与问题排查</h2>
