@@ -6,17 +6,28 @@ import {
   Globe,
   Headphones,
   Keyboard,
+  Music,
   Palette,
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import {
+  GUIDE_INSTRUMENT_PRESETS,
+  getEffectiveSoundEngineMode,
+  getGuideInstrumentProgram,
+  getSoundFontLoadState,
+  setGuideInstrumentProgram,
+  setSoundEngineMode,
+  subscribeSoundFontState,
+} from '../../audio/soundFontService';
+import { requestProUpgrade, useLicense } from '../../core/license';
 import type { AudioInputDevice, AudioOutputDevice } from '../../audio/AudioEngine';
 import type { InputChannelMode } from '../../audio/recorderWorklet';
 import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../../core/i18n';
 import type { PluginTheme } from '../../core/pluginSystem';
 import { UI_SCALE_OPTIONS, UiScaleTier } from '../../core/uiScale';
 import type { ThemePreference } from '../HeaderBar';
-import { Button } from '../ui';
+import { Button, ProBadge } from '../ui';
 
 export interface PrefsPopoverPos {
   top: number;
@@ -96,6 +107,14 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
   onToggleReducedMotion,
   onOpenShortcuts,
 }) => {
+  const license = useLicense();
+  const [, setSfTick] = React.useState(0);
+  React.useEffect(() => subscribeSoundFontState(() => setSfTick((v) => v + 1)), []);
+
+  const effectiveSoundMode = getEffectiveSoundEngineMode();
+  const guideProgram = getGuideInstrumentProgram();
+  const sfLoadState = getSoundFontLoadState();
+
   if (typeof document === 'undefined') return null;
 
   return createPortal(
@@ -338,6 +357,67 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
           {midiDeviceCount > 0 ? `已连 ${midiDeviceCount} 台` : '配置'}
         </span>
       </button>
+
+      {/* MIDI 音色引擎（GeneralUser GS Pro 独享 / 轻量合成切换 + 示范乐器） */}
+      <div className="space-y-2 rounded-hs-control border border-hs-border bg-hs-bg/80 p-2.5">
+        <div className="flex items-center justify-between gap-2 text-hs-xs">
+          <span className="inline-flex items-center gap-1.5 font-medium text-hs-sub">
+            <Music className="h-3.5 w-3.5 text-sky-400" />
+            <span>{t.soundEngineLabel}</span>
+            {!license.isPro && <ProBadge />}
+          </span>
+          {sfLoadState === 'loading' && (
+            <span className="text-hs-2xs text-sky-300">GS 加载中...</span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-1 rounded-hs-control border border-hs-border bg-hs-panel p-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (!license.isPro) {
+                onCloseMenu();
+                requestProUpgrade('soundfont_gs', t.soundEngineGs);
+                return;
+              }
+              setSoundEngineMode('gs');
+            }}
+            className={`rounded-hs-control px-2 py-1 text-hs-xs font-medium transition duration-hs-fast ${
+              effectiveSoundMode === 'gs'
+                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                : 'text-hs-muted hover:text-hs-text'
+            }`}
+          >
+            {t.soundEngineGs}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSoundEngineMode('synth')}
+            className={`rounded-hs-control px-2 py-1 text-hs-xs font-medium transition duration-hs-fast ${
+              effectiveSoundMode === 'synth'
+                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                : 'text-hs-muted hover:text-hs-text'
+            }`}
+          >
+            {t.soundEngineSynth}
+          </button>
+        </div>
+
+        <label className="flex items-center justify-between gap-2 text-hs-xs text-hs-muted">
+          <span>{t.guideInstrumentLabel}</span>
+          <select
+            value={guideProgram}
+            disabled={!license.isPro || effectiveSoundMode !== 'gs'}
+            onChange={(e) => setGuideInstrumentProgram(Number(e.target.value))}
+            className="rounded-hs-control border border-hs-border bg-hs-panel px-2 py-1 text-hs-xs text-hs-text disabled:opacity-50"
+          >
+            {GUIDE_INSTRUMENT_PRESETS.map((p) => (
+              <option key={p.program} value={p.program}>
+                {p.labelZh} / {p.labelEn}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
         {onToggleReducedMotion && (

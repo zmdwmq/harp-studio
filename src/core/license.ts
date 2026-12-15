@@ -24,7 +24,8 @@ export type ProFeatureKey =
   | 'video_export'
   | 'live_tab_transcriber'
   | 'metronome_trainer_ext'
-  | 'flac_export';
+  | 'flac_export'
+  | 'soundfont_gs';
 
 export interface LicenseStatus {
   isPro: boolean;

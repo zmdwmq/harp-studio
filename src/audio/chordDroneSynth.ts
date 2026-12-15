@@ -1,6 +1,8 @@
+import { stopSoundFontAll, tryPlaySoundFontNote } from './soundFontService';
+
 /**
  * 纯 Web Audio 柔和和弦伴奏 / Walking Bass + 爵士 Comping 合成器
- * 用于半音阶 12 调音阶、ii-V-I 与 Blues 练习时提供柔和的和声与律动语境，不干扰麦克风音高检测。
+ * 支持 Pro 启用 GeneralUser GS 真实音色 + 轻量合成音兜底。
  */
 export class ChordDroneSynth {
   private ctx: AudioContext | null = null;
@@ -36,6 +38,32 @@ export class ChordDroneSynth {
 
     this.currentKey = signature;
     const now = ctx.currentTime;
+
+    const droneVel = Math.round(Math.min(84, Math.max(38, volume * 900)));
+    if (
+      tryPlaySoundFontNote(ctx, {
+        channel: 1,
+        program: 89, // Warm Pad
+        midi: midis[0],
+        velocity: droneVel,
+        startTimeSec: now,
+        durationSec: 12,
+        channelVolume: 0.55,
+      })
+    ) {
+      for (let i = 1; i < midis.length; i++) {
+        tryPlaySoundFontNote(ctx, {
+          channel: 1,
+          program: 89,
+          midi: midis[i],
+          velocity: Math.max(32, Math.round(droneVel * 0.85)),
+          startTimeSec: now,
+          durationSec: 12,
+          channelVolume: 0.55,
+        });
+      }
+      return;
+    }
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -82,6 +110,38 @@ export class ChordDroneSynth {
     // 4 拍 Walking Bass 轮廓：1 -> 3 -> 5 -> 导音(7或半音逼近)
     const bassLine = [root - 12, third - 12, fifth - 12, seventh - 12];
     const bassMidi = bassLine[this.jazzBeat % bassLine.length];
+    const beatInBar = this.jazzBeat % 4;
+    const compDelay = swing ? 0.045 : 0;
+
+    if (
+      tryPlaySoundFontNote(ctx, {
+        channel: 2,
+        program: 32, // Acoustic Bass
+        midi: bassMidi,
+        velocity: 92,
+        startTimeSec: now,
+        durationSec: 0.36,
+        channelVolume: 0.85,
+      })
+    ) {
+      if (beatInBar === 1 || beatInBar === 3) {
+        const compStart = now + compDelay;
+        for (const m of this.jazzMidis.slice(1)) {
+          tryPlaySoundFontNote(ctx, {
+            channel: 1,
+            program: 4, // Electric Piano
+            midi: m + 12,
+            velocity: 68,
+            startTimeSec: compStart,
+            durationSec: 0.24,
+            channelVolume: 0.65,
+          });
+        }
+      }
+      this.jazzBeat++;
+      return;
+    }
+
     const bassFreq = 440 * Math.pow(2, (bassMidi - 69) / 12);
 
     const bassOsc = ctx.createOscillator();
@@ -103,9 +163,7 @@ export class ChordDroneSynth {
     bassOsc.stop(now + 0.38);
 
     // 2、4 拍加入柔和 EP Comping 和弦点缀
-    const beatInBar = this.jazzBeat % 4;
     if (beatInBar === 1 || beatInBar === 3) {
-      const compDelay = swing ? 0.045 : 0;
       const compStart = now + compDelay;
       const compFilter = ctx.createBiquadFilter();
       compFilter.type = 'lowpass';
@@ -152,6 +210,7 @@ export class ChordDroneSynth {
       this.jazzTimer = null;
     }
     this.currentKey = '';
+    stopSoundFontAll(this.ctx);
     const ctx = this.ctx;
     const master = this.masterGain;
     const oscs = this.activeOscs;

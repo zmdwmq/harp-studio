@@ -2,6 +2,29 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | HarpStudio v1.1.2（M20 声学延迟校准向导 + GeneralUser GS 音色库 + 完整内置曲谱）
+- **声学延迟校准向导**：新增 `LatencyCalibrationModal`（外放回环引导 + 戴耳机 8 拍节拍器起音对拍校准 + 按 `WebAudio` / `WASAPI` 分开持久化补偿值）。
+- **GeneralUser GS 真实 MIDI 音色库（Pro 独享）**：内置 `GeneralUser_GS.sf2` 与 `spessasynth_lib`，全面升级 `GuideMelodySynth`（默认钢琴，支持电钢/口琴/吉他切换）、`ChordDroneSynth` 与 `JamBandEngine`（含离线混缩导出）。
+- **完整内置曲谱扩写**：补全 `pluginSystem.ts` 与 `chromaticSongLibrary.ts` 内置歌曲至 12–30 小节完整段落，保留音阶/Riff 专项短练；版本号升至 `v1.1.2`。
+
+## [2026-12-15] feat | M20 批 4：接入 GeneralUser GS (.sf2) 真实 MIDI 音色库（Pro 独享，待真机实测）
+- **SoundFont 核心引擎与内置分发（[soundFontService.ts](file:///f:/google/harp-studio/src/audio/soundFontService.ts) / `public/soundfonts/GeneralUser_GS.sf2` / `public/worklets/spessasynth_processor.min.js`）**：
+  - 引入 `spessasynth_lib` 与 `GeneralUser_GS.sf2`（附官方 `LICENSE_GeneralUser_GS.txt`），实现懒加载缓存、`WorkletSynthesizer` 实时调度与 `SpessaSynthProcessor` 纯 CPU 离线渲染。
+- **三大合成器无缝升级（[guideSynth.ts](file:///f:/google/harp-studio/src/audio/guideSynth.ts) / [chordDroneSynth.ts](file:///f:/google/harp-studio/src/audio/chordDroneSynth.ts) / [jamBandEngine.ts](file:///f:/google/harp-studio/src/audio/jamBandEngine.ts)）**：
+  - `GuideMelodySynth`（跟吹/练耳/和弦示范）、`ChordDroneSynth`（12 调和弦与爵士 Walking Bass）及 `JamBandEngine`（实时鼓/贝斯/铺底 + `renderJamToAudioBuffer` 离线导出）统一优先走 GS 采样，未就绪或 Free 版自动无感回退原 `OscillatorNode` 路径。
+- **Pro 门控、示范音色切换与测试（[HeaderPrefsPopover.tsx](file:///f:/google/harp-studio/src/components/header/HeaderPrefsPopover.tsx) / [license.ts](file:///f:/google/harp-studio/src/core/license.ts) / [HelpAndOnboarding.tsx](file:///f:/google/harp-studio/src/components/HelpAndOnboarding.tsx) / [soundFontService.test.ts](file:///f:/google/harp-studio/src/core/__tests__/soundFontService.test.ts)）**：
+  - 在偏好弹窗新增「GS 真实采样 / 轻量合成音」切换（Pro 独享，Free 点击引导升级）与示范音色切换（默认原声钢琴 GM 0，可选电钢/口琴/尼龙吉他）；在帮助文档补充 GeneralUser GS 鸣谢；全量前端验证通过（21 文件 173 项）。
+
+## [2026-12-15] feat | M20：声学延迟校准向导弹窗与戴耳机对拍校准（待真机实测）
+- **入口清理与向导弹窗（[RecordingExportCard.tsx](file:///f:/google/harp-studio/src/components/RecordingExportCard.tsx) / [LatencyCalibrationModal.tsx](file:///f:/google/harp-studio/src/components/LatencyCalibrationModal.tsx) / [AppModalsLayer.tsx](file:///f:/google/harp-studio/src/components/AppModalsLayer.tsx) / [App.tsx](file:///f:/google/harp-studio/src/App.tsx)）**：
+  - 将状态条 `校准 Xms` 升级为可点击 Pill 入口，折叠区按钮改为打开校准向导，并移除耳返区重复的第二个校准按钮。
+  - 新增懒加载 `LatencyCalibrationModal`（路径 A 外放声学回环前置检查 + 失败转戴耳机对拍引导；路径 B 8 拍节拍器起音对拍；底部 `-5/+5 ms`、滑块与归零微调）。
+- **戴耳机对拍算法与按后端分存（[tapLatencyCalibration.ts](file:///f:/google/harp-studio/src/audio/tapLatencyCalibration.ts) / [AudioEngine.ts](file:///f:/google/harp-studio/src/audio/AudioEngine.ts) / [useRecordingStudio.ts](file:///f:/google/harp-studio/src/hooks/useRecordingStudio.ts)）**：
+  - 实现 `analyzeTapCalibrationOffsets` 与 `runTapLatencyProbe`，支持剔除首拍与离群值取起音偏移中位数，并暴露 `engine.measureTapLatencyMs`。
+  - 按 `webaudio` / `wasapi` 分别持久化 `harpstudio_latency_webaudio_ms_v1` 与 `harpstudio_latency_wasapi_ms_v1`。
+- **三语文案与测试（[i18n.ts](file:///f:/google/harp-studio/src/core/i18n.ts) / [tapLatencyCalibration.test.ts](file:///f:/google/harp-studio/src/core/__tests__/tapLatencyCalibration.test.ts) / [uiInteractions.test.tsx](file:///f:/google/harp-studio/src/core/__tests__/uiInteractions.test.tsx)）**：
+  - 补齐 `zh/en/ja` 文案与单测/DOM 测试，`npm run typecheck`、`npm test`（20 文件 170 项）及 `npm run build:web` 全量通过；真机实测延后。
+
 ## [2026-12-15] release | M19：HarpStudio v1.1.1 商业化与 Pro 体验闭环
 - **Free/Pro 门控对齐与修复**：修复 [StudioExtensionCard.tsx](file:///f:/google/harp-studio/src/components/StudioExtensionCard.tsx) 免费版录音误弹 `LiveTabTranscriberPanel` 锁定卡的问题；[ProGate.tsx](file:///f:/google/harp-studio/src/components/ui/ProGate.tsx) 接入 `zh/en/ja` 三语文案；[FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) 落实前 5 首免费与导入/考级引导，[WaveformPanel.tsx](file:///f:/google/harp-studio/src/components/WaveformPanel.tsx) 落实移调与变速 Pro 引导。
 - **离线授权 UX 与健壮性**：[license.rs](file:///f:/google/harp-studio/src-tauri/src/license.rs) 改用 `atomic_write_bytes` 持久化 `license.hslic`；[license.ts](file:///f:/google/harp-studio/src/core/license.ts) 与 [LicenseModal.tsx](file:///f:/google/harp-studio/src/components/LicenseModal.tsx) 新增 ¥68 / $9.9 购买渠道说明、三语错误本地化、拖拽 `.hslic` 激活、申请模板复制与移除授权二次确认；新增 [licenseUX.test.ts](file:///f:/google/harp-studio/src/core/__tests__/licenseUX.test.ts)。

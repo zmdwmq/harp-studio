@@ -1,11 +1,35 @@
 import React from 'react';
 import { AudioEngine, BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
+import type { LoopbackLatencyResult } from '../audio/audioEngineLatencyProbe';
+import type { TapLatencyResult } from '../audio/tapLatencyCalibration';
 import { MetronomeSound } from '../audio/Metronome';
 import { I18nDict } from '../core/i18n';
+
+function readBackendLatencyMs(backend: 'webaudio' | 'wasapi'): number {
+  try {
+    const backendKey = `harpstudio_latency_${backend}_ms_v1`;
+    const raw = localStorage.getItem(backendKey);
+    const fallback = backend === 'webaudio' ? localStorage.getItem('harpstudio_latency_ms_v1') : null;
+    const saved = Number(raw ?? fallback);
+    return Number.isFinite(saved) ? Math.max(-500, Math.min(500, Math.round(saved))) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeBackendLatencyMs(backend: 'webaudio' | 'wasapi', ms: number): void {
+  try {
+    localStorage.setItem(`harpstudio_latency_${backend}_ms_v1`, String(ms));
+    localStorage.setItem('harpstudio_latency_ms_v1', String(ms));
+  } catch {
+    // ignore
+  }
+}
 
 interface UseRecordingStudioArgs {
   engine: AudioEngine;
   t: I18nDict;
+  audioBackend?: 'webaudio' | 'wasapi';
   micActive: boolean;
   onEnsureMicActive: () => Promise<void>;
   isRecording: boolean;
@@ -28,6 +52,7 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   const {
     engine,
     t,
+    audioBackend = 'webaudio',
     micActive,
     onEnsureMicActive,
     isRecording,
@@ -75,14 +100,13 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   const [liveRecordingPeaks, setLiveRecordingPeaks] = React.useState<number[]>([]);
   const lastLiveWaveUpdateRef = React.useRef<number>(0);
 
-  const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem('harpstudio_latency_ms_v1'));
-      return Number.isFinite(saved) ? Math.max(-500, Math.min(500, Math.round(saved))) : 0;
-    } catch {
-      return 0;
-    }
-  });
+  const activeBackendRef = React.useRef<'webaudio' | 'wasapi'>(audioBackend);
+  const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() =>
+    readBackendLatencyMs(audioBackend),
+  );
+  const [measuredLatencyMs, setMeasuredLatencyMs] = React.useState<number | null>(() =>
+    engine.getMeasuredRoundTripMs(),
+  );
   const [isCalibrating, setIsCalibrating] = React.useState(false);
   const [noiseGateEnabled, setNoiseGateEnabled] = React.useState<boolean>(() => {
     try {
@@ -101,12 +125,16 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   });
 
   React.useEffect(() => {
+    if (activeBackendRef.current === audioBackend) return;
+    activeBackendRef.current = audioBackend;
+    const next = readBackendLatencyMs(audioBackend);
+    setLatencyCompensationMs(next);
+    engine.setLatencyCompensationMs(next);
+  }, [audioBackend, engine]);
+
+  React.useEffect(() => {
     engine.setLatencyCompensationMs(latencyCompensationMs);
-    try {
-      localStorage.setItem('harpstudio_latency_ms_v1', String(latencyCompensationMs));
-    } catch {
-      // ignore
-    }
+    writeBackendLatencyMs(activeBackendRef.current, latencyCompensationMs);
   }, [engine, latencyCompensationMs]);
 
   React.useEffect(() => {
@@ -339,8 +367,10 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
     }
   };
 
-  const handleCalibrateLatency = async () => {
-    if (isCalibrating || isRecording) return;
+  const handleCalibrateLatency = async (): Promise<LoopbackLatencyResult> => {
+    if (isCalibrating || isRecording) {
+      return { ok: false, reason: 'no_signal' };
+    }
     if (!micActive) {
       await onEnsureMicActive();
     }
@@ -350,10 +380,39 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
       const res = await engine.measureLoopbackLatencyMs();
       if (res.ok && res.latencyMs !== undefined) {
         setLatencyCompensationMs(res.latencyMs);
+        setMeasuredLatencyMs(res.latencyMs);
         setStatusMsg(`校准完成：测得往返延迟 ${res.latencyMs} ms，后续叠录将自动对齐`);
       } else {
-        setStatusMsg('未检测到扬声器回环脉冲（若戴耳机请使用下方 -5/+5 手动微调延迟）');
+        setStatusMsg('未检测到扬声器回环脉冲（若戴耳机请使用戴耳机对拍校准或 -5/+5 微调）');
       }
+      return res;
+    } finally {
+      setIsCalibrating(false);
+    }
+  };
+
+  const handleTapCalibrateLatency = async (
+    onBeat?: (beatIndex: number, totalBeats: number) => void,
+    isCancelled?: () => boolean,
+  ): Promise<TapLatencyResult> => {
+    if (isCalibrating || isRecording) {
+      return { ok: false, reason: 'too_few_beats' };
+    }
+    if (!micActive) {
+      await onEnsureMicActive();
+    }
+    setIsCalibrating(true);
+    setStatusMsg('正在播放 8 拍节拍器，请戴耳机跟着节拍吹音或轻拍...');
+    try {
+      const res = await engine.measureTapLatencyMs(onBeat, isCancelled);
+      if (res.ok && res.latencyMs !== undefined) {
+        setLatencyCompensationMs(res.latencyMs);
+        setMeasuredLatencyMs(res.latencyMs);
+        setStatusMsg(`对拍校准完成：建议延迟补偿 ${res.latencyMs} ms`);
+      } else if (res.reason !== 'cancelled') {
+        setStatusMsg('有效起音拍数不足，请提高麦克风增益或再试一次');
+      }
+      return res;
     } finally {
       setIsCalibrating(false);
     }
@@ -379,6 +438,7 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
     syncLiveRecordingPeaks,
     latencyCompensationMs,
     setLatencyCompensationMs,
+    measuredLatencyMs,
     isCalibrating,
     noiseGateEnabled,
     setNoiseGateEnabled,
@@ -390,5 +450,6 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
     handleToggleLoopTake,
     handleCaptureNoiseProfile,
     handleCalibrateLatency,
+    handleTapCalibrateLatency,
   };
 }

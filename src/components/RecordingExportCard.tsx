@@ -43,6 +43,7 @@ interface RecordingExportCardProps {
   onToggleRecSettings: () => void;
   isCalibrating: boolean;
   onCalibrateLatency: () => void;
+  onOpenLatencyModal?: () => void;
   isRecording: boolean;
   punchInPhase: 'idle' | 'preroll' | 'recording';
   countInBeat: number | null;
@@ -114,6 +115,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onToggleRecSettings,
   isCalibrating,
   onCalibrateLatency,
+  onOpenLatencyModal,
   isRecording,
   punchInPhase,
   countInBeat,
@@ -202,17 +204,26 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
       </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control bg-white/[0.03] px-3 py-1.5 text-hs-xs">
-          <span className="font-mono text-hs-muted">
-            校准 {latencyCompensationMs}ms
-            {typeof measuredLatencyMs === 'number' && (
-              <span className="ml-1 text-sky-300">(实测 {measuredLatencyMs}ms)</span>
-            )}{' '}
-            · 降噪门{' '}
-            {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
-            <span className={activeLoudnessPreset.targetLufs !== null ? 'text-emerald-400' : 'text-hs-muted'}>
-              {activeLoudnessPreset.shortLabel}
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-hs-muted">
+            <button
+              type="button"
+              onClick={() => (onOpenLatencyModal ? onOpenLatencyModal() : onCalibrateLatency())}
+              title={t.latencyModalTitle}
+              className="inline-flex items-center gap-1 rounded-hs-pill border border-hs-border bg-hs-surface px-2 py-0.5 text-hs-xs text-hs-text transition duration-hs-fast hover:border-sky-500/40 hover:text-sky-300"
+            >
+              <span>校准 {latencyCompensationMs}ms</span>
+              {typeof measuredLatencyMs === 'number' && (
+                <span className="text-sky-300">(实测 {measuredLatencyMs}ms)</span>
+              )}
+            </button>
+            <span>
+              · 降噪门{' '}
+              {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
+              <span className={activeLoudnessPreset.targetLufs !== null ? 'text-emerald-400' : 'text-hs-muted'}>
+                {activeLoudnessPreset.shortLabel}
+              </span>
             </span>
-          </span>
+          </div>
           <div className="flex items-center gap-1.5">
             <Button
               type="button"
@@ -271,11 +282,11 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 type="button"
                 size="xs"
                 variant="accent-soft"
-                onClick={onCalibrateLatency}
+                onClick={() => (onOpenLatencyModal ? onOpenLatencyModal() : onCalibrateLatency())}
                 disabled={isCalibrating || isRecording || countInBeat !== null}
                 className="text-hs-xs"
               >
-                {isCalibrating ? t.calibratingBtn : t.calibrateBtn}
+                {isCalibrating ? t.calibratingBtn : t.latencyWizardBtn}
               </Button>
             </div>
           </Card>
@@ -391,20 +402,6 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                       </button>
                     ))}
                   </div>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="accent-soft"
-                    onClick={onCalibrateLatency}
-                    disabled={isCalibrating || isRecording || countInBeat !== null}
-                    title="播放探测脉冲并实测硬件+驱动真实往返延迟"
-                  >
-                    {isCalibrating
-                      ? '测延迟中...'
-                      : typeof measuredLatencyMs === 'number'
-                        ? `实测往返 ${measuredLatencyMs}ms (重测)`
-                        : '实测往返延迟'}
-                  </Button>
                 </div>
               )}
             </Card>

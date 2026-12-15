@@ -261,6 +261,7 @@ export default function App() {
   } = useAppPreferences(pluginThemes);
 
   const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
+  const [showLatencyModal, setShowLatencyModal] = React.useState(false);
   const [isRecording, setIsRecording] = React.useState(false);
   const [tracks, setTracks] = React.useState<HarpTrackMeta[]>([]);
   const ensureMicRef = React.useRef<() => Promise<void>>(async () => {});
@@ -577,6 +578,7 @@ export default function App() {
     syncLiveRecordingPeaks,
     latencyCompensationMs,
     setLatencyCompensationMs,
+    measuredLatencyMs,
     isCalibrating,
     noiseGateEnabled,
     setNoiseGateEnabled,
@@ -588,9 +590,11 @@ export default function App() {
     handleToggleLoopTake,
     handleCaptureNoiseProfile,
     handleCalibrateLatency,
+    handleTapCalibrateLatency,
   } = useRecordingStudio({
     engine,
     t,
+    audioBackend,
     micActive,
     onEnsureMicActive: () => ensureMicRef.current(),
     isRecording,
@@ -1832,6 +1836,7 @@ export default function App() {
             onToggleRecSettings={() => setShowRecSettings((v) => !v)}
             isCalibrating={isCalibrating}
             onCalibrateLatency={handleCalibrateLatency}
+            onOpenLatencyModal={() => setShowLatencyModal(true)}
             isRecording={isRecording}
             punchInPhase={punchInPhase}
             countInBeat={countInBeat}
@@ -1875,7 +1880,7 @@ export default function App() {
             }}
             monitorFxMode={monitorFxMode}
             onChangeMonitorFxMode={handleChangeMonitorFxMode}
-            measuredLatencyMs={engine.getMeasuredRoundTripMs()}
+            measuredLatencyMs={measuredLatencyMs}
             isGainChecking={isGainChecking}
             gainCheckHint={gainCheckHint}
             onRunGainCheck={() => void handleRunGainCheck()}
@@ -2005,6 +2010,16 @@ export default function App() {
           setShowLicenseModal(false);
           setLockedFeatureLabel(null);
         }}
+        showLatencyModal={showLatencyModal}
+        onCloseLatencyModal={() => setShowLatencyModal(false)}
+        audioBackend={audioBackend}
+        latencyCompensationMs={latencyCompensationMs}
+        onChangeLatencyCompensationMs={setLatencyCompensationMs}
+        measuredLatencyMs={measuredLatencyMs}
+        isCalibrating={isCalibrating}
+        isRecording={isRecording}
+        onRunLoopbackCalibration={handleCalibrateLatency}
+        onRunTapCalibration={handleTapCalibrateLatency}
         setStatusMsg={setStatusMsg}
       />
     </div>

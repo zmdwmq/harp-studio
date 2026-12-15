@@ -1,5 +1,11 @@
+import {
+  getGuideInstrumentProgram,
+  stopSoundFontAll,
+  tryPlaySoundFontNote,
+} from './soundFontService';
+
 /**
- * 轻量级 Web Audio 示范旋律引导音合成器（用于动态简谱跟吹引导）
+ * 轻量级 Web Audio 示范旋律引导音合成器（支持 Pro 启用 GeneralUser GS 真实音色 + 轻量合成音兜底）
  */
 export class GuideMelodySynth {
   private ctx: AudioContext | null = null;
@@ -22,6 +28,21 @@ export class GuideMelodySynth {
 
     const now = ctx.currentTime;
     const dur = Math.max(0.08, Math.min(8, durationSec));
+    const sfVelocity = Math.round(Math.min(1, Math.max(0.2, volume / 0.2)) * 112);
+    if (
+      tryPlaySoundFontNote(ctx, {
+        channel: 0,
+        program: getGuideInstrumentProgram(),
+        midi,
+        velocity: sfVelocity,
+        startTimeSec: now,
+        durationSec: dur,
+        channelVolume: 0.9,
+      })
+    ) {
+      return;
+    }
+
     const freq = 440 * Math.pow(2, (midi - 69) / 12);
 
     const osc = ctx.createOscillator();
@@ -60,6 +81,38 @@ export class GuideMelodySynth {
   /** 播放柔和电钢/和弦垫底伴奏（用于简谱和弦标记 [C] / [Am] / [G7]） */
   playChord(midiNotes: number[], durationSec: number, volume = 0.055): void {
     if (midiNotes.length === 0) return;
+    const ctx = this.ensureContext();
+    if (ctx) {
+      const now = ctx.currentTime;
+      const dur = Math.max(0.08, Math.min(8, durationSec));
+      const perVel = Math.round(
+        Math.min(95, Math.max(36, (volume / Math.sqrt(midiNotes.length)) * 1100)),
+      );
+      if (
+        tryPlaySoundFontNote(ctx, {
+          channel: 1,
+          program: 4, // Electric Piano
+          midi: midiNotes[0],
+          velocity: perVel,
+          startTimeSec: now,
+          durationSec: dur,
+          channelVolume: 0.65,
+        })
+      ) {
+        for (let i = 1; i < midiNotes.length; i++) {
+          tryPlaySoundFontNote(ctx, {
+            channel: 1,
+            program: 4,
+            midi: midiNotes[i],
+            velocity: perVel,
+            startTimeSec: now,
+            durationSec: dur,
+            channelVolume: 0.65,
+          });
+        }
+        return;
+      }
+    }
     const perNoteVol = Math.max(0.02, volume / Math.sqrt(midiNotes.length));
     for (const midi of midiNotes) {
       this.playNote(midi, durationSec, perNoteVol);
@@ -96,6 +149,7 @@ export class GuideMelodySynth {
   }
 
   stopAll(): void {
+    stopSoundFontAll(this.ctx);
     for (const handle of this.activeNodes) {
       try {
         handle.osc.stop();

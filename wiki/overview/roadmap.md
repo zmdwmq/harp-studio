@@ -109,3 +109,10 @@
 - [x] **批 1（Free / Pro 门控体验修复与对齐）**：修复 `StudioExtensionCard` 免费版录音误弹复盘简谱轨锁定卡；`ProGate` 支持 `zh/en/ja` 三语；`FollowAlongPanel` / `FollowAlongToolbar` 接入前 5 首免费、导入与段位考核引导；`WaveformPanel` / `WaveformMixDrawer` 对移调与变速接入 Pro 引导与 `ProBadge`
 - [x] **批 2（离线授权交互打磨与健壮性）**：Rust `license_activate` 切换 `atomic_write_bytes` 原子写；`license.ts` 新增三语错误本地化 `formatLicenseError`、申请模板生成与 `PRO_PURCHASE_INFO`（早鸟买断 ¥68 / $9.9 + `support@harpstudio.app`）；`LicenseModal` 新增购买引导卡片、拖拽 `.hslic` 激活与移除授权二次确认；补充 `licenseUX.test.ts` 与 `uiInteractions.test.tsx` 回归测试
 - [x] **批 3（官方文档、三语 README 与发布 `v1.1.1`）**：更新 `HelpAndOnboarding` 第 14 节、官方中文说明书 `manual.html` / `HarpStudio_User_Manual_zh.pdf` 与三语 `README`；版本号升至 `v1.1.1` 并通过全量验证
+
+## M20：声学延迟校准向导、GeneralUser GS 音色与完整内置曲库（代码已发布 v1.1.2，待真机实测 📋）
+- [x] **批 1（入口清理与延迟校准向导弹窗 + 外放回环引导）**：将 `RecordingExportCard` 状态条 `校准 Xms` 改为可点击弹窗入口并移除耳返区重复校准按钮；新建 `LatencyCalibrationModal`，接入外放声学回环前置检查、实测反馈与失败转引导
+- [x] **批 2（戴耳机节拍对拍校准与按后端持久化）**：新增固定节拍起音对拍校准算法（`tapLatencyCalibration.ts`）与弹窗交互（播放 8 拍节拍器采集起音时间差中位数，解决戴耳机叠录无法回环痛点），并按 WebAudio / WASAPI 分别持久化补偿值
+- [x] **批 3（三语文案、单测回归）**：补齐 `zh/en/ja` 文案、对拍算法单测（`tapLatencyCalibration.test.ts`）与弹窗 DOM 回归测试（`uiInteractions.test.tsx`），全量前端测试与构建通过
+- [x] **批 4（GeneralUser GS 真实 MIDI 音色库接入）**：内置 `GeneralUser_GS.sf2` 与 `spessasynth_lib`，实现 Pro 专享 GS 真实采样引擎与轻量合成音切换（含 `GuideMelodySynth`、`ChordDroneSynth`、`JamBandEngine` 实时/离线混缩导出与默认钢琴等 4 种示范音色切换）
+- [ ] **真机实测收口（延后）**：待后续安排真机实测（WASAPI + WebAudio + 戴耳机叠录 + GS 真实音色试听与导出）验证对齐精度与音质

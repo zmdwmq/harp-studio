@@ -5,6 +5,13 @@
  */
 import { normalizeAudioChannelsToLufs } from '../core/loudnessNormalizer';
 import {
+  OfflineMidiEvent,
+  getEffectiveSoundEngineMode,
+  renderOfflineSoundFontEvents,
+  stopSoundFontAll,
+  tryPlaySoundFontNote,
+} from './soundFontService';
+import {
   JamBar,
   JamChord,
   JamProgressionId,
@@ -254,6 +261,18 @@ interface JamPartGains {
   comp: GainNode;
 }
 
+function resolveJamPrograms(style: JamStyle): {
+  bassProgram: number;
+  compProgram: number;
+} {
+  const acousticBass =
+    style.id.includes('jazz') || style.id.includes('bossa') || style.id.includes('folk');
+  const bassProgram = acousticBass ? 32 : 33; // Acoustic Bass / Electric Finger Bass
+  const compProgram =
+    style.compTone === 'organ' ? 16 : style.compTone === 'epiano' ? 4 : 27;
+  return { bassProgram, compProgram };
+}
+
 function scheduleJamStepAudio(
   ctx: BaseAudioContext,
   parts: JamPartGains,
@@ -269,12 +288,99 @@ function scheduleJamStepAudio(
   const stepSec = 60 / Math.max(20, bpm) / style.stepsPerBeat;
 
   const k = cs.kick.get(step);
-  if (k) synthKick(ctx, parts.drums, t, k);
   const s = cs.snare.get(step);
-  if (s) synthSnare(ctx, parts.drums, t, s);
   const h = cs.hat.get(step);
-  if (h) synthHat(ctx, parts.drums, t, h);
   const r = cs.ride.get(step);
+
+  // 实时 AudioContext 下优先走 GeneralUser GS 采样（Pro 且已就绪），否则走轻量合成兜底
+  const liveCtx = typeof AudioContext !== 'undefined' && ctx instanceof AudioContext ? ctx : null;
+  if (liveCtx && getEffectiveSoundEngineMode() === 'gs') {
+    const { bassProgram, compProgram } = resolveJamPrograms(style);
+    const drumVol = Math.min(1, Math.max(0, parts.drums.gain.value));
+    const bassVol = Math.min(1, Math.max(0, parts.bass.gain.value));
+    const compVol = Math.min(1, Math.max(0, parts.comp.gain.value));
+
+    let sfUsed = false;
+    const tryDrum = (midi: number, vel: number) => {
+      const ok = tryPlaySoundFontNote(liveCtx, {
+        channel: 9,
+        midi,
+        velocity: Math.round(Math.min(127, Math.max(20, vel * 115))),
+        startTimeSec: t,
+        durationSec: 0.28,
+        channelVolume: drumVol,
+      });
+      if (ok) sfUsed = true;
+      return ok;
+    };
+
+    let sfReady = true;
+    if (k) sfReady = tryDrum(36, k) && sfReady;
+    if (s) sfReady = tryDrum(38, s) && sfReady;
+    if (h) sfReady = tryDrum(42, h) && sfReady;
+    if (r) sfReady = tryDrum(51, r) && sfReady;
+
+    if (sfReady && chord) {
+      for (const ev of style.bass) {
+        if (ev.step !== step) continue;
+        const lookStep = step + ev.durSteps;
+        const nextChord =
+          lookStep < cs.stepsPerBar
+            ? chordAtStep(bar, lookStep, cs.stepsPerBar)
+            : chordAtStep(nextBar, 0, cs.stepsPerBar);
+        const midi = resolveBassMidi(ev.tone, chord, nextChord);
+        if (
+          tryPlaySoundFontNote(liveCtx, {
+            channel: 2,
+            program: bassProgram,
+            midi,
+            velocity: 102,
+            startTimeSec: t,
+            durationSec: Math.max(0.08, ev.durSteps * stepSec * 0.92),
+            channelVolume: bassVol,
+          })
+        ) {
+          sfUsed = true;
+        } else {
+          sfReady = false;
+        }
+      }
+      if (sfReady) {
+        for (const ev of style.comp) {
+          if (ev.step !== step) continue;
+          const midis = chordVoicingMidis(chord, ev.voicing);
+          const segSteps = cs.stepsPerBar / Math.max(1, bar.chords.length);
+          const segEnd = (Math.floor(step / segSteps) + 1) * segSteps;
+          const durSteps = Math.min(ev.durSteps, segEnd - step);
+          const vel = Math.round(Math.min(115, Math.max(35, (ev.velocity ?? 1) * 86)));
+          for (const m of midis) {
+            if (
+              tryPlaySoundFontNote(liveCtx, {
+                channel: 1,
+                program: compProgram,
+                midi: m,
+                velocity: vel,
+                startTimeSec: t,
+                durationSec: Math.max(0.08, durSteps * stepSec * 0.9),
+                channelVolume: compVol,
+              })
+            ) {
+              sfUsed = true;
+            } else {
+              sfReady = false;
+            }
+          }
+        }
+      }
+    }
+    if (sfUsed && sfReady) {
+      return chord;
+    }
+  }
+
+  if (k) synthKick(ctx, parts.drums, t, k);
+  if (s) synthSnare(ctx, parts.drums, t, s);
+  if (h) synthHat(ctx, parts.drums, t, h);
   if (r) synthRide(ctx, parts.drums, t, r);
 
   if (chord) {
@@ -372,8 +478,88 @@ export async function renderJamToAudioBuffer(
   }
 
   const lengthFrames = Math.max(1, Math.ceil((cursor + 0.6) * sampleRate));
-  const offline = new OfflineAudioContext(2, lengthFrames, sampleRate);
   const clamp = (v: number) => Math.max(0, Math.min(1.5, v));
+
+  if (getEffectiveSoundEngineMode() === 'gs') {
+    const { bassProgram, compProgram } = resolveJamPrograms(compiled.style);
+    const masterGain = clamp(cfg.master);
+    const drumVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.drums) * 127));
+    const bassVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.bass) * 127));
+    const compVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.comp) * 127));
+
+    const midiEvents: OfflineMidiEvent[] = [
+      { timeSec: 0, type: 'program', channel: 1, a: compProgram, b: 0 },
+      { timeSec: 0, type: 'program', channel: 2, a: bassProgram, b: 0 },
+      { timeSec: 0, type: 'cc', channel: 9, a: 7, b: drumVol },
+      { timeSec: 0, type: 'cc', channel: 2, a: 7, b: bassVol },
+      { timeSec: 0, type: 'cc', channel: 1, a: 7, b: compVol },
+    ];
+
+    const pushNote = (ch: number, midi: number, vel: number, startSec: number, durSec: number) => {
+      midiEvents.push({ timeSec: startSec, type: 'noteOn', channel: ch, a: midi, b: vel });
+      midiEvents.push({
+        timeSec: startSec + Math.max(0.05, durSec),
+        type: 'noteOff',
+        channel: ch,
+        a: midi,
+        b: 0,
+      });
+    };
+
+    for (const ev of events) {
+      const bar = bars[ev.barIdx];
+      const nextBar = bars[ev.nextBarIdx];
+      const step = ev.step;
+      const t = ev.time;
+      const stepSec = 60 / Math.max(20, cfg.bpm) / compiled.style.stepsPerBeat;
+      const chord = chordAtStep(bar, step, compiled.stepsPerBar);
+
+      const k = compiled.kick.get(step);
+      if (k) pushNote(9, 36, Math.round(Math.min(127, k * 115)), t, 0.25);
+      const s = compiled.snare.get(step);
+      if (s) pushNote(9, 38, Math.round(Math.min(127, s * 115)), t, 0.25);
+      const h = compiled.hat.get(step);
+      if (h) pushNote(9, 42, Math.round(Math.min(127, h * 110)), t, 0.18);
+      const r = compiled.ride.get(step);
+      if (r) pushNote(9, 51, Math.round(Math.min(127, r * 110)), t, 0.32);
+
+      if (chord) {
+        for (const bEv of compiled.style.bass) {
+          if (bEv.step !== step) continue;
+          const lookStep = step + bEv.durSteps;
+          const nextChord =
+            lookStep < compiled.stepsPerBar
+              ? chordAtStep(bar, lookStep, compiled.stepsPerBar)
+              : chordAtStep(nextBar, 0, compiled.stepsPerBar);
+          const midi = resolveBassMidi(bEv.tone, chord, nextChord);
+          pushNote(2, midi, 102, t, bEv.durSteps * stepSec * 0.92);
+        }
+        for (const cEv of compiled.style.comp) {
+          if (cEv.step !== step) continue;
+          const midis = chordVoicingMidis(chord, cEv.voicing);
+          const segSteps = compiled.stepsPerBar / Math.max(1, bar.chords.length);
+          const segEnd = (Math.floor(step / segSteps) + 1) * segSteps;
+          const durSteps = Math.min(cEv.durSteps, segEnd - step);
+          const vel = Math.round(Math.min(115, Math.max(35, (cEv.velocity ?? 1) * 86)));
+          for (const m of midis) {
+            pushNote(1, m, vel, t, durSteps * stepSec * 0.9);
+          }
+        }
+      }
+    }
+
+    const pcm = await renderOfflineSoundFontEvents(midiEvents, cursor + 0.6, sampleRate);
+    if (pcm) {
+      normalizeAudioChannelsToLufs(pcm, sampleRate, -14, -1.0);
+      const offline = new OfflineAudioContext(2, pcm[0].length, sampleRate);
+      const buf = offline.createBuffer(2, pcm[0].length, sampleRate);
+      buf.getChannelData(0).set(pcm[0]);
+      buf.getChannelData(1).set(pcm[1]);
+      return buf;
+    }
+  }
+
+  const offline = new OfflineAudioContext(2, lengthFrames, sampleRate);
   const master = offline.createGain();
   master.gain.setValueAtTime(clamp(cfg.master), 0);
   master.connect(offline.destination);
@@ -536,6 +722,7 @@ export class JamBandEngine {
     const wasRunning = this.running;
     this.running = false;
     this.ending = false;
+    stopSoundFontAll(this.outCtx);
     if (this.timerId !== null) {
       window.clearInterval(this.timerId);
       this.timerId = null;

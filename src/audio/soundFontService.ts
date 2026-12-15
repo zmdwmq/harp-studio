@@ -1,0 +1,324 @@
+import { SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core';
+import { WorkletSynthesizer } from 'spessasynth_lib';
+import { getLicenseSnapshot } from '../core/license';
+
+export type SoundEngineMode = 'gs' | 'synth';
+
+export interface GuideInstrumentPreset {
+  program: number;
+  labelZh: string;
+  labelEn: string;
+  labelJa: string;
+}
+
+export const GUIDE_INSTRUMENT_PRESETS: readonly GuideInstrumentPreset[] = [
+  { program: 0, labelZh: '原声钢琴', labelEn: 'Acoustic Piano', labelJa: 'ピアノ' },
+  { program: 4, labelZh: '电钢琴', labelEn: 'Electric Piano', labelJa: 'エレピ' },
+  { program: 22, labelZh: '口琴', labelEn: 'Harmonica', labelJa: 'ハーモニカ' },
+  { program: 24, labelZh: '尼龙吉他', labelEn: 'Nylon Guitar', labelJa: 'ガットギター' },
+];
+
+export const DEFAULT_GUIDE_PROGRAM = 0; // 默认钢琴
+export const SOUND_ENGINE_STORAGE_KEY = 'harpstudio_midi_engine_v1';
+export const GUIDE_PROGRAM_STORAGE_KEY = 'harpstudio_guide_program_v1';
+export const SOUNDFONT_URL = '/soundfonts/GeneralUser_GS.sf2';
+export const WORKLET_URL = '/worklets/spessasynth_processor.min.js';
+
+export type SoundFontLoadState = 'idle' | 'loading' | 'ready' | 'error';
+
+export interface OfflineMidiEvent {
+  timeSec: number;
+  type: 'program' | 'noteOn' | 'noteOff' | 'cc';
+  channel: number;
+  a: number;
+  b: number;
+}
+
+interface ContextSynthEntry {
+  synth: WorkletSynthesizer;
+  gain: GainNode;
+  ready: boolean;
+  lastPrograms: Map<number, number>;
+}
+
+let cachedSf2Buffer: ArrayBuffer | null = null;
+let sf2LoadPromise: Promise<ArrayBuffer | null> | null = null;
+let loadState: SoundFontLoadState = 'idle';
+
+const contextEntries = new WeakMap<AudioContext, ContextSynthEntry>();
+const contextInitPromises = new WeakMap<AudioContext, Promise<ContextSynthEntry | null>>();
+const stateListeners = new Set<() => void>();
+
+let currentEngineMode: SoundEngineMode = (() => {
+  try {
+    const saved = localStorage.getItem(SOUND_ENGINE_STORAGE_KEY);
+    return saved === 'synth' ? 'synth' : 'gs';
+  } catch {
+    return 'gs';
+  }
+})();
+
+let currentGuideProgram: number = (() => {
+  try {
+    const saved = Number(localStorage.getItem(GUIDE_PROGRAM_STORAGE_KEY));
+    if (Number.isFinite(saved) && saved >= 0 && saved <= 127) {
+      return Math.round(saved);
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_GUIDE_PROGRAM;
+})();
+
+function notifyListeners(): void {
+  for (const fn of stateListeners) {
+    fn();
+  }
+}
+
+export function subscribeSoundFontState(listener: () => void): () => void {
+  stateListeners.add(listener);
+  return () => {
+    stateListeners.delete(listener);
+  };
+}
+
+export function getSoundEngineMode(): SoundEngineMode {
+  return currentEngineMode;
+}
+
+export function getEffectiveSoundEngineMode(): SoundEngineMode {
+  return getLicenseSnapshot().isPro && currentEngineMode === 'gs' ? 'gs' : 'synth';
+}
+
+export function setSoundEngineMode(mode: SoundEngineMode): void {
+  currentEngineMode = mode;
+  try {
+    localStorage.setItem(SOUND_ENGINE_STORAGE_KEY, mode);
+  } catch {
+    // ignore
+  }
+  notifyListeners();
+}
+
+export function getGuideInstrumentProgram(): number {
+  return currentGuideProgram;
+}
+
+export function setGuideInstrumentProgram(program: number): void {
+  const clamped = Math.max(0, Math.min(127, Math.round(program)));
+  currentGuideProgram = clamped;
+  try {
+    localStorage.setItem(GUIDE_PROGRAM_STORAGE_KEY, String(clamped));
+  } catch {
+    // ignore
+  }
+  notifyListeners();
+}
+
+export function getSoundFontLoadState(): SoundFontLoadState {
+  return loadState;
+}
+
+export async function loadGeneralUserSf2Buffer(): Promise<ArrayBuffer | null> {
+  if (cachedSf2Buffer) return cachedSf2Buffer;
+  if (sf2LoadPromise) return sf2LoadPromise;
+  if (typeof fetch !== 'function') return null;
+
+  loadState = 'loading';
+  notifyListeners();
+
+  sf2LoadPromise = (async () => {
+    try {
+      const resp = await fetch(SOUNDFONT_URL);
+      if (!resp.ok) {
+        loadState = 'error';
+        notifyListeners();
+        return null;
+      }
+      const buf = await resp.arrayBuffer();
+      if (!buf || buf.byteLength < 1024) {
+        loadState = 'error';
+        notifyListeners();
+        return null;
+      }
+      cachedSf2Buffer = buf;
+      loadState = 'ready';
+      notifyListeners();
+      return buf;
+    } catch {
+      loadState = 'error';
+      notifyListeners();
+      return null;
+    } finally {
+      sf2LoadPromise = null;
+    }
+  })();
+
+  return sf2LoadPromise;
+}
+
+export async function ensureSoundFontForContext(
+  ctx: AudioContext,
+): Promise<ContextSynthEntry | null> {
+  if (getEffectiveSoundEngineMode() !== 'gs') return null;
+  const existing = contextEntries.get(ctx);
+  if (existing?.ready) return existing;
+
+  const inflight = contextInitPromises.get(ctx);
+  if (inflight) return inflight;
+
+  if (typeof ctx.audioWorklet?.addModule !== 'function') {
+    return null;
+  }
+
+  const initPromise = (async (): Promise<ContextSynthEntry | null> => {
+    try {
+      const sf2Buf = await loadGeneralUserSf2Buffer();
+      if (!sf2Buf) return null;
+
+      await ctx.audioWorklet.addModule(WORKLET_URL);
+      const synth = new WorkletSynthesizer(ctx);
+      await synth.soundBankManager.addSoundBank(sf2Buf.slice(0), 'main');
+      await synth.isReady;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 1.0;
+      synth.connect(gain);
+      gain.connect(ctx.destination);
+
+      const entry: ContextSynthEntry = {
+        synth,
+        gain,
+        ready: true,
+        lastPrograms: new Map(),
+      };
+      contextEntries.set(ctx, entry);
+      notifyListeners();
+      return entry;
+    } catch {
+      loadState = 'error';
+      notifyListeners();
+      return null;
+    } finally {
+      contextInitPromises.delete(ctx);
+    }
+  })();
+
+  contextInitPromises.set(ctx, initPromise);
+  return initPromise;
+}
+
+/**
+ * 若对应 AudioContext 的 GS 音色库已就绪且用户为 Pro + GS 模式，则触发异步/同步播放并返回 true；
+ * 否则在后台预热加载，并立即返回 false 以便调用方无缝走轻量合成音兜底。
+ */
+export function tryPlaySoundFontNote(
+  ctx: AudioContext,
+  opts: {
+    channel: number;
+    program?: number;
+    midi: number;
+    velocity?: number;
+    startTimeSec: number;
+    durationSec: number;
+    channelVolume?: number;
+  },
+): boolean {
+  if (getEffectiveSoundEngineMode() !== 'gs') return false;
+
+  const entry = contextEntries.get(ctx);
+  if (!entry || !entry.ready) {
+    void ensureSoundFontForContext(ctx);
+    return false;
+  }
+
+  const ch = Math.max(0, Math.min(15, opts.channel));
+  const midi = Math.max(0, Math.min(127, Math.round(opts.midi)));
+  const vel = Math.max(1, Math.min(127, Math.round(opts.velocity ?? 100)));
+  const startTime = Math.max(ctx.currentTime, opts.startTimeSec);
+  const stopTime = startTime + Math.max(0.04, opts.durationSec);
+
+  if (ch !== 9 && typeof opts.program === 'number') {
+    const prog = Math.max(0, Math.min(127, Math.round(opts.program)));
+    if (entry.lastPrograms.get(ch) !== prog) {
+      entry.synth.programChange(ch, prog, { time: startTime });
+      entry.lastPrograms.set(ch, prog);
+    }
+  }
+
+  if (typeof opts.channelVolume === 'number') {
+    const volByte = Math.max(0, Math.min(127, Math.round(opts.channelVolume * 127)));
+    entry.synth.controllerChange(ch, 7, volByte, { time: startTime });
+  }
+
+  entry.synth.noteOn(ch, midi, vel, { time: startTime });
+  entry.synth.noteOff(ch, midi, { time: stopTime });
+  return true;
+}
+
+export function stopSoundFontAll(ctx?: AudioContext | null): void {
+  if (!ctx) return;
+  const entry = contextEntries.get(ctx);
+  if (!entry?.ready) return;
+  try {
+    entry.synth.stopAll(false);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 纯 CPU 离线渲染 MIDI 事件为立体声 PCM，用于 Jam + 录音混缩导出（避开 OfflineAudioContext Worklet 限制）。
+ */
+export async function renderOfflineSoundFontEvents(
+  events: OfflineMidiEvent[],
+  totalDurationSec: number,
+  sampleRate = 44100,
+): Promise<[Float32Array, Float32Array] | null> {
+  if (getEffectiveSoundEngineMode() !== 'gs') return null;
+  const sf2Buf = await loadGeneralUserSf2Buffer();
+  if (!sf2Buf) return null;
+
+  try {
+    const bank = SoundBankLoader.fromArrayBuffer(sf2Buf.slice(0));
+    const processor = new SpessaSynthProcessor(sampleRate);
+    processor.soundBankManager.addSoundBank(bank, 'main');
+    await processor.ready;
+
+    const totalFrames = Math.max(1, Math.ceil(totalDurationSec * sampleRate));
+    const left = new Float32Array(totalFrames);
+    const right = new Float32Array(totalFrames);
+
+    const sorted = [...events].sort((a, b) => a.timeSec - b.timeSec);
+    let eventIdx = 0;
+    const blockSize = 128;
+
+    for (let frame = 0; frame < totalFrames; frame += blockSize) {
+      const currentSec = frame / sampleRate;
+      while (eventIdx < sorted.length && sorted[eventIdx].timeSec <= currentSec) {
+        const ev = sorted[eventIdx++];
+        if (ev.type === 'program') {
+          processor.programChange(ev.channel, ev.a);
+        } else if (ev.type === 'cc') {
+          processor.controllerChange(
+            ev.channel,
+            ev.a as Parameters<SpessaSynthProcessor['controllerChange']>[1],
+            ev.b,
+          );
+        } else if (ev.type === 'noteOn') {
+          processor.noteOn(ev.channel, ev.a, ev.b);
+        } else if (ev.type === 'noteOff') {
+          processor.noteOff(ev.channel, ev.a);
+        }
+      }
+
+      const count = Math.min(blockSize, totalFrames - frame);
+      processor.process(left, right, frame, count);
+    }
+
+    return [left, right];
+  } catch {
+    return null;
+  }
+}

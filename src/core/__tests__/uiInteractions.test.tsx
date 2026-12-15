@@ -6,6 +6,7 @@ import type { AudioEngine } from '../../audio/AudioEngine';
 import { AppFooterBar } from '../../components/AppFooterBar';
 import { HeaderBar } from '../../components/HeaderBar';
 import { ExportProgressModal } from '../../components/ExportProgressModal';
+import { LatencyCalibrationModal } from '../../components/LatencyCalibrationModal';
 import { LicenseModal } from '../../components/LicenseModal';
 import { ProjectHubModal } from '../../components/ProjectHubModal';
 import { RecordingExportCard } from '../../components/RecordingExportCard';
@@ -1010,5 +1011,64 @@ describe('UI DOM interaction regression tests', () => {
       />
     );
     expect(container.textContent).not.toContain('解锁录音/伴奏自动扒谱转简谱');
+  });
+
+  it('18. LatencyCalibrationModal handles loopback failure -> tap sync switch and manual fine-tune', async () => {
+    let compMs = 15;
+    const setCompMs: React.Dispatch<React.SetStateAction<number>> = (next) => {
+      compMs = typeof next === 'function' ? next(compMs) : next;
+    };
+    const onLoopback = vi.fn(async () => ({ ok: false, reason: 'no_signal' as const }));
+    const onTap = vi.fn(async () => ({
+      ok: true,
+      latencyMs: 38,
+      beatOffsets: [
+        { beatIndex: 0, offsetMs: null },
+        { beatIndex: 1, offsetMs: 38 },
+        { beatIndex: 2, offsetMs: 39 },
+        { beatIndex: 3, offsetMs: 37 },
+      ],
+      usedCount: 3,
+    }));
+
+    const renderModal = async () => {
+      await renderNode(
+        <LatencyCalibrationModal
+          open={true}
+          onClose={() => {}}
+          t={TRANSLATIONS.zh}
+          audioBackend="wasapi"
+          latencyCompensationMs={compMs}
+          onChangeLatencyCompensationMs={setCompMs}
+          measuredLatencyMs={38}
+          isCalibrating={false}
+          isRecording={false}
+          onRunLoopbackCalibration={onLoopback}
+          onRunTapCalibration={onTap}
+        />,
+      );
+    };
+
+    await renderModal();
+    expect(container.textContent).toContain('WASAPI');
+    expect(container.textContent).toContain('15 ms');
+
+    // Run loopback -> fails -> offers switch to tap sync
+    await clickButton(findButtonByText('开始外放探测'));
+    expect(onLoopback).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('切换到戴耳机对拍');
+
+    // Switch to tap sync tab and run 8-beat calibration
+    await clickButton(findButtonByText('切换到戴耳机对拍'));
+    await clickButton(findButtonByText('开始 8 拍对拍校准'));
+    expect(onTap).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('38 ms');
+    expect(container.textContent).toContain('+39');
+
+    // Manual fine-tune +5ms & reset
+    await clickButton(findButtonByText('+5ms'));
+    expect(compMs).toBe(20);
+    await clickButton(findButtonByText('归零'));
+    expect(compMs).toBe(0);
   });
 });

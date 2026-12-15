@@ -436,6 +436,13 @@ export const HelpModal: React.FC<{
                   ? '無料版ではホールステージ、単一トラック録音、WAV/MP3 書き出し、入門 5 曲の練習が利用可能です。HarpStudio Pro（買い切り ¥1,500 / $9.9）で全曲ライブラリ、楽譜インポート、12 調マスター、聴音訓練、3 段階検定、ジャム伴奏、高音質移調/速度、FLAC・動画出力が解放されます。上部の Free/PRO バッジからリクエストコードをコピーして support@harpstudio.app へご連絡ください。受領した HSPRO1... コードまたは .hslic ファイル（ドラッグ＆ドロップ対応）で完全オフライン認証できます。'
                   : '基础免费版永久开放孔位/音高舞台、单轨录音、WAV/MP3 导出与入门 5 首跟吹。Pro 一次性买断版（早鸟价 ¥68，一机一码纯离线永久有效）解锁全量曲库、自定义识谱/导入、半音阶 12 调大师、听音找孔、3 阶段位考核、Jam 乐队、伴奏移调变速、多轨 DSP 混响及 FLAC/视频导出。点击顶栏 Free/PRO 徽章复制「本机请求码」发送至 support@harpstudio.app 获取激活码，粘贴 HSPRO1... 或直接拖入 .hslic 文件即可离线激活。'}
             </p>
+            <p className="mt-1.5 text-hs-xs text-hs-muted">
+              {isEn
+                ? 'SoundFont Credits: GeneralUser GS SoundFont by S. Christian Collins (bundled under GeneralUser GS License, Pro exclusive MIDI/guide sound engine).'
+                : isJa
+                  ? '音源クレジット：GeneralUser GS SoundFont by S. Christian Collins（Pro 版専用リアル MIDI / ガイド音源として同梱）。'
+                  : '音色库鸣谢：GeneralUser GS SoundFont (S. Christian Collins)，作为 Pro 专享高音质 MIDI 伴奏与示范音色引擎内置分发（详见安装包 soundfonts/LICENSE_GeneralUser_GS.txt）。'}
+            </p>
           </section>
         </div>
 

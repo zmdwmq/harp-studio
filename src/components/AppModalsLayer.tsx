@@ -16,6 +16,8 @@ import type { ThemePreference } from './HeaderBar';
 import type { StudioDockTab } from './StudioExtensionCard';
 import { resolveThemeVideoColors, type BusyProgressTask } from '../hooks/useProjectAndExport';
 import { ExportProgressModal } from './ExportProgressModal';
+import type { LoopbackLatencyResult } from '../audio/audioEngineLatencyProbe';
+import type { TapLatencyResult } from '../audio/tapLatencyCalibration';
 
 const HelpModal = React.lazy(() =>
   import('./HelpAndOnboarding').then((m) => ({ default: m.HelpModal })),
@@ -49,6 +51,11 @@ const TechniqueCoachModal = React.lazy(() =>
 );
 const ProjectHubModal = React.lazy(() =>
   import('./ProjectHubModal').then((m) => ({ default: m.ProjectHubModal })),
+);
+const LatencyCalibrationModal = React.lazy(() =>
+  import('./LatencyCalibrationModal').then((m) => ({
+    default: m.LatencyCalibrationModal,
+  })),
 );
 
 const ONBOARDED_STORAGE_KEY = 'harpstudio_onboarded_v1';
@@ -149,6 +156,19 @@ export interface AppModalsLayerProps {
   showLicenseModal?: boolean;
   lockedFeatureLabel?: string | null;
   onCloseLicenseModal?: () => void;
+  showLatencyModal?: boolean;
+  onCloseLatencyModal?: () => void;
+  audioBackend?: 'webaudio' | 'wasapi';
+  latencyCompensationMs?: number;
+  onChangeLatencyCompensationMs?: React.Dispatch<React.SetStateAction<number>>;
+  measuredLatencyMs?: number | null;
+  isCalibrating?: boolean;
+  isRecording?: boolean;
+  onRunLoopbackCalibration?: () => Promise<LoopbackLatencyResult>;
+  onRunTapCalibration?: (
+    onBeat?: (beatIndex: number, totalBeats: number) => void,
+    isCancelled?: () => boolean,
+  ) => Promise<TapLatencyResult>;
   setStatusMsg: (msg: string) => void;
 }
 
@@ -217,6 +237,16 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   showLicenseModal = false,
   lockedFeatureLabel = null,
   onCloseLicenseModal,
+  showLatencyModal = false,
+  onCloseLatencyModal,
+  audioBackend = 'webaudio',
+  latencyCompensationMs = 0,
+  onChangeLatencyCompensationMs,
+  measuredLatencyMs = null,
+  isCalibrating = false,
+  isRecording = false,
+  onRunLoopbackCalibration,
+  onRunTapCalibration,
   showProjectHub = false,
   onCloseProjectHub,
   hubConfig = null,
@@ -494,6 +524,25 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
       />
     )}
     <ExportProgressModal task={busyProgressTask} locale={locale} />
+    {showLatencyModal &&
+      onCloseLatencyModal &&
+      onChangeLatencyCompensationMs &&
+      onRunLoopbackCalibration &&
+      onRunTapCalibration && (
+        <LatencyCalibrationModal
+          open={showLatencyModal}
+          onClose={onCloseLatencyModal}
+          t={t}
+          audioBackend={audioBackend}
+          latencyCompensationMs={latencyCompensationMs}
+          onChangeLatencyCompensationMs={onChangeLatencyCompensationMs}
+          measuredLatencyMs={measuredLatencyMs}
+          isCalibrating={isCalibrating}
+          isRecording={isRecording}
+          onRunLoopbackCalibration={onRunLoopbackCalibration}
+          onRunTapCalibration={onRunTapCalibration}
+        />
+      )}
   </React.Suspense>
   );
 };

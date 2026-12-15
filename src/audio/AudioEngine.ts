@@ -117,6 +117,7 @@ import {
 } from './jamBandEngine';
 import { applyNoiseGateToBuffer, applyTrackFadeEnvelope } from './mixRenderer';
 import { LoopbackLatencyResult, measureLoopbackLatencyProbe } from './audioEngineLatencyProbe';
+import { TapLatencyResult, runTapLatencyProbe } from './tapLatencyCalibration';
 import {
   InputChannelMode,
   createRecorderWorkletNode,
@@ -873,6 +874,37 @@ export class AudioEngine {
         this.calibratingChunks = [];
         return chunks;
       },
+    });
+    if (res.ok && typeof res.latencyMs === 'number') {
+      this.measuredRoundTripMs = res.latencyMs;
+      this.setLatencyCompensationMs(res.latencyMs);
+    }
+    return res;
+  }
+
+  /**
+   * 戴耳机节拍对拍校准：
+   * 播放 8 拍固定节拍器，采集每次吹奏/轻拍起音并计算与理论拍点的时间差中位数（ms）。
+   */
+  async measureTapLatencyMs(
+    onBeat?: (beatIndex: number, totalBeats: number) => void,
+    isCancelled?: () => boolean,
+  ): Promise<TapLatencyResult> {
+    const res = await runTapLatencyProbe({
+      useWasapi: this.audioBackend === 'wasapi' && isTauriRuntime(),
+      hasWebAudioMic: Boolean(this.micStream && this.ctx),
+      ensureContext: () => this.ensureContext(),
+      setCalibrating: (active) => {
+        if (active) this.calibratingChunks = [];
+        this.isCalibrating = active;
+      },
+      consumeWebAudioChunks: () => {
+        const chunks = this.calibratingChunks;
+        this.calibratingChunks = [];
+        return chunks;
+      },
+      onBeat,
+      isCancelled,
     });
     if (res.ok && typeof res.latencyMs === 'number') {
       this.measuredRoundTripMs = res.latencyMs;
