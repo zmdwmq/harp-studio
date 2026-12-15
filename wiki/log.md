@@ -2,6 +2,12 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | HarpStudio v1.1.5（M23 细节打磨：四主题黑块清理 · Modal Esc 关闭 · 谱纸自适应与拍号推断 · M22 三语对齐）
+- **四主题令牌迁移**：清理 `FollowAlong*`、`Metronome*`、`LiveTabTranscriberPanel`、`EarTrainingPanel`、`JianpuImageImportModal` 等 13 个组件中约 260 处硬编码暗色背景/边框/文字类，消除「浅色 / 护眼米黄」主题黑块。
+- **弹窗交互与反馈**：`ui/Modal.tsx` 统一内置 `Escape` 键关闭；`TabSheetExportModal` 与 `UserBackupModal` 新增弹窗内即时成功反馈条。
+- **孔位谱纸细节精修（[tabSheetExporter.ts](file:///f:/google/harp-studio/src/core/tabSheetExporter.ts)）**：新增 `inferBeatsPerMeasure` 自动推断拍号、`drawRoundedRect` 兼容封装与密集小节字号自适应。
+- **M22 界面三语对齐（[i18n.ts](file:///f:/google/harp-studio/src/core/i18n.ts)）**：补齐 `zh / en / ja` 三语键并完成全量回归测试，发布 `v1.1.5`。
+
 ## [2026-12-15] release | HarpStudio v1.1.4（M22 孔位谱纸导出 · 个人数据全量备份 · 使用手册与三语帮助同步）
 - **口琴孔位谱纸导出与 A4 打印（Pro，[tabSheetExporter.ts](file:///f:/google/harp-studio/src/core/tabSheetExporter.ts) / [TabSheetExportModal.tsx](file:///f:/google/harp-studio/src/components/followAlong/TabSheetExportModal.tsx) / [FollowAlongToolbar.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongToolbar.tsx)）**：支持将任意曲谱按当前口琴/调性生成带十孔吹吸/压音与半音阶 `⇥` 推杆标记的高清 PNG（支持 2/4 小节每行与白底/米黄切换）、A4 可打印 HTML/PDF 与纯文本 `.txt`，接入 `tab_sheet_export` Pro 门控。
 - **个人练琴与配置全量备份/恢复（免费，[userDataBackup.ts](file:///f:/google/harp-studio/src/core/userDataBackup.ts) / [UserBackupModal.tsx](file:///f:/google/harp-studio/src/components/UserBackupModal.tsx)）**：支持导出带 FNV-1a checksum 校验的 `.harpbackup.json`（涵盖打卡、成就、段位、自定义曲谱、DSP 预设、校准值与偏好），支持合并/覆盖恢复且不触碰 Pro 离线授权。

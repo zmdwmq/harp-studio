@@ -134,7 +134,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
   }, [loopRange, measureCount, parsedNotes]);
 
   return (
-    <div className="hs-fade-in mb-2.5 space-y-2 rounded-xl border border-[#283042] bg-[#0c0e14]/80 px-3 py-2 text-[11px]">
+    <div className="hs-fade-in mb-2.5 space-y-2 rounded-xl border border-hs-border bg-hs-bg/80 px-3 py-2 text-[11px]">
       <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.05] pb-2">
         <button
           type="button"
@@ -166,7 +166,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition disabled:opacity-50 ${
             showCustomEditor
               ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-              : 'border-[#283042] bg-[#141821] text-slate-300 hover:text-sky-300'
+              : 'border-hs-border bg-hs-panel text-hs-sub hover:text-sky-300'
           }`}
         >
           <Edit3 className="h-3 w-3" />
@@ -204,19 +204,19 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             onStatusMessage(`已导出简谱插件包：${songTitle}.harp-plugin.json`);
           }}
           title="将当前简谱导出为 .harp-plugin.json 曲谱包分享"
-          className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 disabled:opacity-40 transition"
+          className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-panel px-2 py-1 text-[11px] text-hs-sub hover:border-sky-400 hover:text-sky-300 disabled:opacity-40 transition"
         >
           <Download className="h-3 w-3" />
           <span>分享</span>
         </button>
 
-        <div className="flex items-center gap-0.5 rounded-lg border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[11px]">
+        <div className="flex items-center gap-0.5 rounded-lg border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[11px]">
           <button
             type="button"
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.max(-24, s - 12))}
             title="整体降八度 (-12 半音)"
-            className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
           >
             -8va
           </button>
@@ -225,7 +225,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.max(-24, s - 1))}
             title="降 1 个半音"
-            className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
           >
             -1
           </button>
@@ -235,7 +235,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             onClick={() => onChangeTransposeSemis(0)}
             title="恢复原调 (0 半音)"
             className={`rounded px-1.5 py-0.5 font-mono ${
-              transposeSemis === 0 ? 'text-slate-300' : 'font-bold text-amber-300'
+              transposeSemis === 0 ? 'text-hs-sub' : 'font-bold text-amber-300'
             }`}
           >
             {transposeSemis === 0
@@ -247,7 +247,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.min(24, s + 1))}
             title="升 1 个半音"
-            className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
           >
             +1
           </button>
@@ -256,7 +256,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.min(24, s + 12))}
             title="整体升八度 (+12 半音)"
-            className="rounded px-1 py-0.5 text-slate-400 hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
           >
             +8va
           </button>
@@ -293,8 +293,8 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-2 py-0.5 font-mono">
-          <span className="text-slate-400">BPM</span>
+        <div className="flex items-center gap-1 rounded border border-hs-border bg-hs-panel px-2 py-0.5 font-mono">
+          <span className="text-hs-muted">BPM</span>
           <input
             type="number"
             min={40}
@@ -311,7 +311,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           value={speedRate}
           onChange={(e) => onChangeSpeedRate(Number(e.target.value) as 0.5 | 0.75 | 1 | 1.25)}
           title="跟吹倍速（慢速攻克难点）"
-          className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-slate-200 disabled:opacity-50"
+          className="rounded border border-hs-border bg-hs-panel px-2 py-0.5 text-hs-text disabled:opacity-50"
         >
           <option value={0.5}>0.5x 慢练</option>
           <option value={0.75}>0.75x 慢速</option>
@@ -326,7 +326,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           className={`rounded border px-2 py-0.5 font-medium transition ${
             layoutView === 'multiline'
               ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-              : 'border-[#283042] bg-[#141821] text-slate-300 hover:border-sky-400'
+              : 'border-hs-border bg-hs-panel text-hs-sub hover:border-sky-400'
           }`}
         >
           {layoutView === 'multiline' ? '多行谱面' : '单行滚动'}
@@ -334,10 +334,10 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
 
         {measureCount > 1 && (
           <div
-            className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 text-[10px] text-slate-300"
+            className="flex items-center gap-1 rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[10px] text-hs-sub"
             title="按小节区间框选 A-B 循环（也可直接点击下方谱面中的 M1/M2 小节号）"
           >
-            <span className="text-slate-400">小节</span>
+            <span className="text-hs-muted">小节</span>
             <select
               disabled={locked}
               value={barStart}
@@ -351,7 +351,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
               className="bg-transparent font-mono text-amber-300 outline-none disabled:opacity-50"
             >
               {Array.from({ length: measureCount }, (_, i) => (
-                <option key={i} value={i} className="bg-[#141821]">
+                <option key={i} value={i} className="bg-hs-panel">
                   M{i + 1}
                 </option>
               ))}
@@ -370,7 +370,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
               className="bg-transparent font-mono text-amber-300 outline-none disabled:opacity-50"
             >
               {Array.from({ length: measureCount }, (_, i) => (
-                <option key={i} value={i} className="bg-[#141821]">
+                <option key={i} value={i} className="bg-hs-panel">
                   M{i + 1}
                 </option>
               ))}
@@ -388,7 +388,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
               className={`rounded border px-2 py-0.5 font-semibold transition disabled:opacity-50 ${
                 loopEnabled
                   ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
-                  : 'border-[#283042] bg-[#141821] text-slate-300 hover:border-amber-400'
+                  : 'border-hs-border bg-hs-panel text-hs-sub hover:border-amber-400'
               }`}
             >
               {loopEnabled
@@ -414,7 +414,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
         )}
 
         <label
-          className="flex items-center gap-1 text-slate-300 cursor-pointer"
+          className="flex items-center gap-1 text-hs-sub cursor-pointer"
           title="新手慢练模式：只有吹出当前目标音后才自动跳到下一个音符"
         >
           <input
@@ -427,7 +427,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           卡点等音
         </label>
 
-        <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="非练习时点击音符卡片直接试听该音高">
+        <label className="flex items-center gap-1 text-hs-sub cursor-pointer" title="非练习时点击音符卡片直接试听该音高">
           <input
             type="checkbox"
             checked={auditionOnClick}
@@ -438,7 +438,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
         </label>
 
         <label
-          className="flex items-center gap-1 text-slate-300 cursor-pointer"
+          className="flex items-center gap-1 text-hs-sub cursor-pointer"
           title="双手持琴快捷键 & 蓝牙翻页踏板：Space 启停 · R / PageDown 重练 · PageUp / ← / → 切歌"
         >
           <input
@@ -450,7 +450,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           踏板/快捷键
         </label>
 
-        <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="开启后按简谱音高合成柔和旋律引导音">
+        <label className="flex items-center gap-1 text-hs-sub cursor-pointer" title="开启后按简谱音高合成柔和旋律引导音">
           <input
             type="checkbox"
             checked={guideSynthEnabled}
@@ -474,7 +474,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
 
         {hasBackingTrack && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <label className="flex items-center gap-1 text-slate-300 cursor-pointer" title="与已导入的伴奏音轨同步播放与走谱">
+            <label className="flex items-center gap-1 text-hs-sub cursor-pointer" title="与已导入的伴奏音轨同步播放与走谱">
               <input
                 type="checkbox"
                 checked={syncBacking}
@@ -485,8 +485,8 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
               伴奏同步
             </label>
             {syncBacking && (
-              <div className="flex items-center gap-1 rounded border border-[#283042] bg-[#141821] px-1.5 py-0.5 font-mono text-[10px]">
-                <span className="text-slate-400">前奏</span>
+              <div className="flex items-center gap-1 rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 font-mono text-[10px]">
+                <span className="text-hs-muted">前奏</span>
                 <input
                   type="number"
                   step={0.1}
@@ -517,7 +517,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           </div>
         )}
 
-        <label className="flex items-center gap-1 text-slate-300 cursor-pointer">
+        <label className="flex items-center gap-1 text-hs-sub cursor-pointer">
           <input
             type="checkbox"
             checked={useCountIn}

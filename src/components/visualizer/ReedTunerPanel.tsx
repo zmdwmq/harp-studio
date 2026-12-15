@@ -33,7 +33,7 @@ export const ReedTunerPanel: React.FC<ReedTunerPanelProps> = ({
         : t.tunerSharp;
 
   return (
-    <div className="rounded-lg border border-[#283042] bg-[#0c0e14] p-4">
+    <div className="rounded-lg border border-hs-border bg-hs-bg p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="text-xs text-slate-400">{t.a4Ref}</span>
@@ -92,7 +92,7 @@ export const ReedTunerPanel: React.FC<ReedTunerPanelProps> = ({
             <span className="text-orange-400">{t.sharpLabel}</span>
           </div>
 
-          <div className="relative h-5 overflow-hidden rounded-full border border-[#283042] bg-[#141821]">
+          <div className="relative h-5 overflow-hidden rounded-full border border-hs-border bg-hs-panel">
             {/* ±3 cents 完美绿区 */}
             <div className="absolute left-1/2 top-0 h-full w-[6%] -translate-x-1/2 bg-emerald-500/20 border-x border-emerald-500/40" />
             <div className="absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 bg-emerald-400" />

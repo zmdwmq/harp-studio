@@ -97,6 +97,55 @@ export function groupNotesByMeasure(notes: TabNoteEvent[]): TabSheetMeasure[] {
     .map(([measureIndex, mNotes]) => ({ measureIndex, notes: mNotes }));
 }
 
+/** Infer common time-signature numerator (2/3/4/6) by taking the mode of bar beat totals. */
+export function inferBeatsPerMeasure(notes: TabNoteEvent[]): number {
+  const measures = groupNotesByMeasure(notes);
+  if (measures.length === 0) return 4;
+  const counts = new Map<number, number>();
+  for (const m of measures) {
+    const sum = m.notes.reduce((acc, n) => acc + (Number.isFinite(n.durationBeats) ? n.durationBeats : 1), 0);
+    const rounded = Math.round(sum);
+    if (rounded >= 2 && rounded <= 12) {
+      counts.set(rounded, (counts.get(rounded) ?? 0) + 1);
+    }
+  }
+  let bestBeats = 4;
+  let bestFreq = 0;
+  for (const [beats, freq] of counts.entries()) {
+    if (freq > bestFreq) {
+      bestFreq = freq;
+      bestBeats = beats;
+    }
+  }
+  return bestBeats;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, radius);
+    return;
+  }
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.arcTo(x + w, y, x + w, y + radius, radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.arcTo(x + w, y + h, x + w - radius, y + h, radius);
+  ctx.lineTo(x + radius, y + h);
+  ctx.arcTo(x, y + h, x, y + h - radius, radius);
+  ctx.lineTo(x, y + radius);
+  ctx.arcTo(x, y, x + radius, y, radius);
+  ctx.closePath();
+}
+
 export function formatTabNoteToken(
   note: TabNoteEvent,
   notationMode: 'fixed' | 'movable',
@@ -399,8 +448,7 @@ export function renderTabSheetPages(
         ctx.fillStyle = cardBg;
         ctx.strokeStyle = '#cbd5e1';
         ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(x, y, cellW, h, 10);
+        drawRoundedRect(ctx, x, y, cellW, h, 10);
         ctx.fill();
         ctx.stroke();
 
@@ -412,9 +460,12 @@ export function renderTabSheetPages(
         const slotCount = Math.max(1, tokens.length);
         const innerW = cellW - 24;
         const stepX = Math.min(54, innerW / slotCount);
+        const isDense = slotCount >= 6 || stepX < 34;
+        const jianpuFontSize = isDense ? 18 : 24;
+        const holeFontSize = isDense ? 11 : 13;
 
         tokens.forEach((tk, tIdx) => {
-          const cx = x + 16 + stepX * tIdx + stepX / 2;
+          const cx = x + 12 + stepX * tIdx + stepX / 2;
 
           if (options.showChords !== false && tk.chord) {
             ctx.fillStyle = '#b45309';
@@ -431,7 +482,7 @@ export function renderTabSheetPages(
           }
 
           ctx.fillStyle = tk.isRest ? '#94a3b8' : '#0f172a';
-          ctx.font = 'bold 24px "Microsoft YaHei", system-ui, sans-serif';
+          ctx.font = `bold ${jianpuFontSize}px "Microsoft YaHei", system-ui, sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillText(`${tk.jianpu}${tk.durationLabel}`, cx, y + 80);
 
@@ -442,7 +493,7 @@ export function renderTabSheetPages(
           }
 
           // Hole pill
-          const pillW = Math.max(30, Math.min(stepX - 4, tk.holeText.length * 10 + 14));
+          const pillW = Math.max(isDense ? 24 : 30, Math.min(stepX - 3, tk.holeText.length * 9 + 12));
           const pillY = y + 104;
           if (!tk.isRest) {
             ctx.fillStyle = tk.hasSlide
@@ -460,8 +511,7 @@ export function renderTabSheetPages(
                   ? '#7dd3fc'
                   : '#fdba74';
             ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.roundRect(cx - pillW / 2, pillY, pillW, 24, 6);
+            drawRoundedRect(ctx, cx - pillW / 2, pillY, pillW, 24, 6);
             ctx.fill();
             ctx.stroke();
           }
@@ -475,7 +525,7 @@ export function renderTabSheetPages(
                 : tk.isBlow
                   ? '#0369a1'
                   : '#c2410c';
-          ctx.font = 'bold 13px system-ui, sans-serif';
+          ctx.font = `bold ${holeFontSize}px system-ui, sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillText(tk.holeText, cx, pillY + 17);
 

@@ -128,3 +128,9 @@
 - [x] **批 2（个人练琴与配置全量备份/恢复，免费）**：新增 `userDataBackup.ts` 与懒加载 `UserBackupModal`，支持带 FNV-1a checksum 校验的 `.harpbackup.json` 导出及合并/覆盖两种安全恢复模式（不触碰离线 Pro 授权），并在 `HeaderPrefsPopover` 与 `AccuracyTrackerModal` 提供免费入口
 - [x] **批 3（三语帮助中心、滚动提示与官方使用手册同步）**：在 `HelpAndOnboarding` 与 `ScrollingTipsTicker` 补齐 M20–M22 三语指引；同步更新 `docs/manual/manual.html` 与 `generate_pdf.py` 并重新生成 `HarpStudio_User_Manual_zh.pdf`
 - [x] **批 4（回归测试与发版 `v1.1.4`）**：新增 `tabSheetAndBackup.test.ts` 与 `uiInteractions.test.tsx` 回归用例，版本号升至 `v1.1.4` 并完成全量验证与中文 Release 发布
+
+## M23：细节打磨与四主题/三语一致性收口（代码已发布 v1.1.5，待真机实测 📋）
+- [x] **批 1（四主题设计令牌迁移）**：将 `FollowAlong*`、`Metronome*`、`LiveTabTranscriberPanel`、`EarTrainingPanel`、`JianpuImageImportModal`、`TechniqueCoachModal`、`ReedTunerPanel` 共 13 个组件中约 260 处硬编码暗色色值迁移至 `hs-*` 语义令牌，消除浅色/护眼米黄主题黑块（保留乐器舞台/示波器高对比深底）
+- [x] **批 2（公共 `Modal` `Esc` 关闭与弹窗内反馈）**：`ui/Modal.tsx` 统一支持 `closeOnEscape`（默认开启），为 `TabSheetExportModal` 与 `UserBackupModal` 增加就地成功确认条
+- [x] **批 3（孔位谱纸排版与拍号自动推断）**：`tabSheetExporter.ts` 新增 `inferBeatsPerMeasure`（自动识别 3/4、4/4 等拍号）、`drawRoundedRect` 兼容封装与密集小节自适应字号排版
+- [x] **批 4（M22 三语化对齐与发版 `v1.1.5`）**：将谱纸导出、个人数据备份弹窗及入口文案全面迁移至 `i18n.ts`（`zh/en/ja`），补充 `Esc` 与英文界面回归测试并发布 `v1.1.5`

@@ -70,7 +70,8 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   const [statsTick, setStatsTick] = React.useState(0);
   const [showShareCard, setShowShareCard] = React.useState(false);
   const [showBackupModal, setShowBackupModal] = React.useState(false);
-  const shareLabels = TRANSLATIONS[loadLocalePreference()].shareCard;
+  const localeLabels = TRANSLATIONS[loadLocalePreference()];
+  const shareLabels = localeLabels.shareCard;
 
   React.useEffect(() => {
     const onStatsUpdate = () => setStatsTick((v) => v + 1);
@@ -172,7 +173,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
               onClick={() => setShowBackupModal(true)}
               leftIcon={<Database className="h-3.5 w-3.5 text-emerald-400" />}
             >
-              数据备份/恢复
+              {localeLabels.trackerBackupBtn}
             </Button>
             <Button
               type="button"

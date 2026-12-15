@@ -495,7 +495,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
                       </Button>
                     )}
                   </div>
-                  <svg width="220" height="64" viewBox="0 0 220 64" className="w-full rounded bg-[#0c0e14]">
+                  <svg width="220" height="64" viewBox="0 0 220 64" className="w-full rounded bg-hs-bg">
                     <rect
                       x="0"
                       y={yTop}
@@ -573,7 +573,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
                       </Button>
                     )}
                   </div>
-                  <svg width="220" height="56" viewBox="0 0 220 56" className="w-full rounded bg-[#0c0e14]">
+                  <svg width="220" height="56" viewBox="0 0 220 56" className="w-full rounded bg-hs-bg">
                     <line
                       x1="0"
                       y1="28"

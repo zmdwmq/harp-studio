@@ -1,11 +1,13 @@
 import React from 'react';
 import { CheckCircle2, Download, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
+import { TRANSLATIONS } from '../core/i18n';
 import {
   createUserDataBackup,
   HarpUserBackupFile,
   parseAndValidateUserBackup,
   restoreUserDataBackup,
 } from '../core/userDataBackup';
+import { loadLocalePreference } from '../hooks/useAppPreferences';
 import { Button, Card, Modal } from './ui';
 
 export interface UserBackupModalProps {
@@ -19,10 +21,12 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
   onClose,
   onStatusMessage,
 }) => {
+  const labels = TRANSLATIONS[loadLocalePreference()].userBackup;
   const [currentBackup, setCurrentBackup] = React.useState<HarpUserBackupFile | null>(null);
   const [pendingImport, setPendingImport] = React.useState<HarpUserBackupFile | null>(null);
   const [restoreMode, setRestoreMode] = React.useState<'merge' | 'overwrite'>('merge');
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [exportNotice, setExportNotice] = React.useState<string | null>(null);
   const [restoredCount, setRestoredCount] = React.useState<number | null>(null);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -31,6 +35,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
     setCurrentBackup(createUserDataBackup());
     setPendingImport(null);
     setErrorMsg(null);
+    setExportNotice(null);
     setRestoredCount(null);
   }, [open]);
 
@@ -46,7 +51,9 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
     a.download = `HarpStudio_Backup_${dateTag}.harpbackup.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onStatusMessage?.(`已导出个人数据备份（共 ${payload.summary.totalKeys} 项配置与记录）`);
+    const msg = `${labels.exportedDone} (${payload.summary.totalKeys})`;
+    setExportNotice(msg);
+    onStatusMessage?.(msg);
   };
 
   const handleSelectFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,6 +61,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
     e.target.value = '';
     if (!file) return;
     setErrorMsg(null);
+    setExportNotice(null);
     setRestoredCount(null);
     try {
       const text = await file.text();
@@ -66,7 +74,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
       setPendingImport(res.backup);
     } catch {
       setPendingImport(null);
-      setErrorMsg('读取备份文件失败，请确认文件可读且编码为 UTF-8。');
+      setErrorMsg(labels.readErr);
     }
   };
 
@@ -75,9 +83,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
     const report = restoreUserDataBackup(pendingImport, restoreMode);
     setRestoredCount(report.restoredKeys);
     setCurrentBackup(createUserDataBackup());
-    onStatusMessage?.(
-      `已${restoreMode === 'overwrite' ? '覆盖' : '合并'}恢复 ${report.restoredKeys} 项个人数据`,
-    );
+    onStatusMessage?.(`${labels.restoredDonePrefix} ${report.restoredKeys} ${labels.restoredDoneSuffix}`);
   };
 
   const summary = currentBackup?.summary;
@@ -86,42 +92,42 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      title="个人练琴与配置全量备份 / 恢复（免费）"
-      subtitle="涵盖打卡记录、成就、段位、自定义曲谱、DSP 预设、延迟校准与界面偏好（不影响 Pro 离线授权）"
+      title={labels.modalTitle}
+      subtitle={labels.modalSubtitle}
       size="lg"
     >
       <div className="space-y-4 text-xs">
         <Card variant="inset" padding="sm">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-semibold text-hs-text">本机当前可备份资产</span>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-hs-text">{labels.currentAssets}</span>
             <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
               <ShieldCheck className="h-3.5 w-3.5" />
-              纯本地导出，不上传云端
+              {labels.localOnly}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
-              <div className="text-[11px] text-hs-muted">打卡天数</div>
+              <div className="text-[11px] text-hs-muted">{labels.practiceDays}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
-                {summary?.practiceDays ?? 0} 天
+                {summary?.practiceDays ?? 0} {labels.daysUnit}
               </div>
             </div>
             <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
-              <div className="text-[11px] text-hs-muted">自定义曲谱</div>
+              <div className="text-[11px] text-hs-muted">{labels.customSongs}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
-                {summary?.customSongsCount ?? 0} 首
+                {summary?.customSongsCount ?? 0} {labels.songsUnit}
               </div>
             </div>
             <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
-              <div className="text-[11px] text-hs-muted">自定义音色</div>
+              <div className="text-[11px] text-hs-muted">{labels.customPresets}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
-                {summary?.customPresetsCount ?? 0} 套
+                {summary?.customPresetsCount ?? 0} {labels.presetsUnit}
               </div>
             </div>
             <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
-              <div className="text-[11px] text-hs-muted">已过段位</div>
+              <div className="text-[11px] text-hs-muted">{labels.rankPassed}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
-                {summary?.rankExamsPassed ?? 0} 阶
+                {summary?.rankExamsPassed ?? 0} {labels.tiersUnit}
               </div>
             </div>
           </div>
@@ -130,7 +136,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Button variant="primary" className="justify-center" onClick={handleExport}>
             <Download className="h-4 w-4" />
-            <span>导出备份 (.harpbackup.json)</span>
+            <span>{labels.exportBtn}</span>
           </Button>
           <Button
             variant="secondary"
@@ -138,7 +144,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
             onClick={() => fileRef.current?.click()}
           >
             <Upload className="h-4 w-4" />
-            <span>选择备份文件恢复</span>
+            <span>{labels.importBtn}</span>
           </Button>
           <input
             ref={fileRef}
@@ -148,6 +154,13 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
             className="hidden"
           />
         </div>
+
+        {exportNotice && (
+          <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{exportNotice}</span>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-rose-300">
@@ -159,16 +172,16 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
           <Card variant="inset" padding="sm" className="space-y-3 border-sky-500/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-semibold text-sky-300">
-                已校验备份：v{pendingImport.appVersion} ·{' '}
+                {labels.verifiedLabel}: v{pendingImport.appVersion} ·{' '}
                 {pendingImport.exportedAt.slice(0, 10)}
               </div>
               <div className="text-[11px] text-hs-muted">
-                共 {pendingImport.summary.totalKeys} 项（{pendingImport.summary.practiceDays} 天打卡 ·{' '}
-                {pendingImport.summary.customSongsCount} 首自建谱）
+                {pendingImport.summary.totalKeys} keys ({pendingImport.summary.practiceDays} {labels.daysUnit} ·{' '}
+                {pendingImport.summary.customSongsCount} {labels.songsUnit})
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => setRestoreMode('merge')}
@@ -178,8 +191,8 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
                     : 'border-hs-border bg-hs-surface text-hs-muted'
                 }`}
               >
-                <div className="font-semibold">合并恢复（推荐）</div>
-                <div className="text-[11px] opacity-80">仅补全本机缺失项，不覆盖现有记录</div>
+                <div className="font-semibold">{labels.mergeTitle}</div>
+                <div className="text-[11px] opacity-80">{labels.mergeDesc}</div>
               </button>
               <button
                 type="button"
@@ -190,14 +203,14 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
                     : 'border-hs-border bg-hs-surface text-hs-muted'
                 }`}
               >
-                <div className="font-semibold">完全覆盖恢复</div>
-                <div className="text-[11px] opacity-80">清空当前记录并还原为备份文件状态</div>
+                <div className="font-semibold">{labels.overwriteTitle}</div>
+                <div className="text-[11px] opacity-80">{labels.overwriteDesc}</div>
               </button>
             </div>
 
             <div className="flex justify-end">
               <Button variant="primary" size="sm" onClick={handleConfirmRestore}>
-                确认执行恢复
+                {labels.confirmRestore}
               </Button>
             </div>
           </Card>
@@ -206,8 +219,8 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
         {restoredCount !== null && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-emerald-300">
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4" />
-              成功恢复 {restoredCount} 项数据！刷新页面后全部界面状态立即生效。
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {labels.restoredDonePrefix} {restoredCount} {labels.restoredDoneSuffix}
             </span>
             <Button
               size="xs"
@@ -215,7 +228,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
               onClick={() => window.location.reload()}
               leftIcon={<RefreshCw className="h-3 w-3" />}
             >
-              立即刷新
+              {labels.reloadNow}
             </Button>
           </div>
         )}

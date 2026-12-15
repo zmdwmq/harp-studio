@@ -14,6 +14,7 @@ export interface ModalProps {
   footer?: React.ReactNode;
   size?: ModalSize;
   closeOnBackdrop?: boolean;
+  closeOnEscape?: boolean;
   className?: string;
   bodyClassName?: string;
   children: React.ReactNode;
@@ -37,10 +38,23 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   size = 'md',
   closeOnBackdrop = true,
+  closeOnEscape = true,
   className,
   bodyClassName,
   children,
 }) => {
+  React.useEffect(() => {
+    if (!open || !closeOnEscape) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, closeOnEscape, onClose]);
+
   if (!open) return null;
 
   return (

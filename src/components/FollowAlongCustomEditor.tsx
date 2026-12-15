@@ -19,15 +19,15 @@ export const FollowAlongCustomEditor: React.FC<FollowAlongCustomEditorProps> = (
   onSaveToLibrary,
 }) => {
   return (
-    <div className="rounded-lg border border-[#283042] bg-[#0c0e14] p-2.5 text-xs space-y-2">
+    <div className="rounded-lg border border-hs-border bg-hs-bg p-2.5 text-xs space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[11px] text-slate-400">
+        <div className="text-[11px] text-hs-muted">
           标准简谱语法：中音 <code className="text-sky-300">1–7</code>、升降{' '}
           <code className="text-purple-300">#4 / b3</code>、低音加逗号{' '}
           <code className="text-orange-300">5,</code>、高音加撇{' '}
           <code className="text-sky-300">1&apos;</code>、括号拍数{' '}
           <code className="text-emerald-300">5(2)</code>、歌词{' '}
-          <code className="text-amber-300">1[词]</code>、<code className="text-slate-300">0</code> 休止
+          <code className="text-amber-300">1[词]</code>、<code className="text-hs-sub">0</code> 休止
         </div>
         <div className="flex items-center gap-1.5">
           <input
@@ -35,7 +35,7 @@ export const FollowAlongCustomEditor: React.FC<FollowAlongCustomEditorProps> = (
             value={customTitle}
             onChange={(e) => onChangeTitle(e.target.value)}
             placeholder="曲目名称"
-            className="w-32 rounded border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-sky-400"
+            className="w-32 rounded border border-hs-border bg-hs-panel px-2 py-1 text-[11px] text-hs-text outline-none focus:border-sky-400"
           />
           <button
             type="button"
@@ -52,7 +52,7 @@ export const FollowAlongCustomEditor: React.FC<FollowAlongCustomEditorProps> = (
         rows={2}
         value={customNotation}
         onChange={(e) => onChangeNotation(e.target.value)}
-        className="w-full rounded border border-[#283042] bg-[#141821] p-2 font-mono text-xs text-slate-200 outline-none focus:border-sky-400"
+        className="w-full rounded border border-hs-border bg-hs-panel p-2 font-mono text-xs text-hs-text outline-none focus:border-sky-400"
       />
     </div>
   );

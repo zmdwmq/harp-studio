@@ -262,7 +262,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
       className={
         embedded
           ? 'p-2'
-          : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
+          : 'rounded-xl border border-hs-border bg-hs-panel p-4 shadow-lg'
       }
     >
       <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
@@ -302,7 +302,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                 setMode(nextMode);
                 if (isTraining) issueNextQuestion(nextMode);
               }}
-              className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-slate-200"
+              className="rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-xs text-slate-200"
             >
               <option value="bend_ladder">压音阶梯靶心 (稳音专训)</option>
               <option value="bend_focus">压音 / 推杆专项 ({pool.length} 音)</option>
@@ -312,7 +312,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
             </select>
 
             <label
-              className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-[11px] text-slate-300 cursor-pointer"
               title="优先抽取历史命中率 < 80% 或偏差 > 18¢ 的薄弱孔位"
             >
               <input
@@ -327,7 +327,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
             <button
               type="button"
               onClick={() => setShowAnswer((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1 text-slate-300 hover:border-sky-400 hover:text-sky-300 active:scale-95 transition"
+              className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-bg px-2.5 py-1 text-slate-300 hover:border-sky-400 hover:text-sky-300 active:scale-95 transition"
             >
               {showAnswer ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
               {showAnswer ? '隐藏答案' : '提示孔位'}
@@ -352,7 +352,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
       {!collapsed && (
         <div className="hs-fade-in space-y-3">
           {/* 当前题目卡片 */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#0c0e14] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-hs-bg p-3.5">
             <div className="space-y-1.5">
               <div className="text-xs text-slate-400">
                 {question
@@ -369,7 +369,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                           ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.22)]'
                           : idx === stepIdx
                             ? 'border-violet-400 bg-violet-500/20 text-violet-200 shadow-[0_0_12px_rgba(139,92,246,0.3)]'
-                            : 'border-[#283042] bg-[#141821] text-slate-400'
+                            : 'border-hs-border bg-hs-panel text-slate-400'
                       }`}
                     >
                       {showAnswer || idx < stepIdx
@@ -395,7 +395,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                         : '等待吹奏...'}
                     </span>
                   </div>
-                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#141821]">
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-hs-panel">
                     <div className="absolute inset-y-0 left-[38%] right-[38%] bg-emerald-500/25" />
                     {match && (
                       <div
@@ -410,7 +410,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-slate-400">稳音充能</span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#141821]">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hs-panel">
                       <div
                         className="h-full bg-emerald-400 transition-all duration-75"
                         style={{ width: `${holdProgressPct}%` }}
@@ -435,7 +435,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleSkipQuestion}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#141821] px-3 py-1.5 text-xs text-slate-300 hover:border-amber-400/50 hover:text-amber-300 active:scale-95 transition"
+                  className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-panel px-3 py-1.5 text-xs text-slate-300 hover:border-amber-400/50 hover:text-amber-300 active:scale-95 transition"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                   跳过
@@ -446,7 +446,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
 
           {/* 孔位准确率热力图 */}
           {statList.length > 0 && (
-            <div className="rounded-xl border border-[#283042] bg-[#0c0e14] p-3 space-y-2">
+            <div className="rounded-xl border border-hs-border bg-hs-bg p-3 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-300">
                   弱项孔位准确率热力图（按命中率升序）

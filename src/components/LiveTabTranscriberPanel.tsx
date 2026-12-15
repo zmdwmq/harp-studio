@@ -520,7 +520,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
       } ${
         embedded
           ? 'p-2'
-          : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
+          : 'rounded-xl border border-hs-border bg-hs-panel p-4 shadow-lg'
       }`}
     >
       <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
@@ -586,7 +586,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
             type="button"
             disabled={events.length === 0}
             onClick={() => void handleCopy()}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 disabled:opacity-40 transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 disabled:opacity-40 transition"
           >
             {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
             {copied ? '已复制' : '复制'}
@@ -596,7 +596,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
             disabled={events.length === 0}
             onClick={handleExportLrc}
             title="导出带时间戳的 .lrc 复盘简谱字幕"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 disabled:opacity-40 transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 disabled:opacity-40 transition"
           >
             <Download className="h-3 w-3" />
             .lrc
@@ -646,7 +646,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
               setEvents([]);
             }}
             title="清空当前复盘记录"
-            className="rounded-lg border border-[#283042] bg-[#0c0e14] p-1 text-slate-400 hover:text-rose-400 disabled:opacity-35 transition"
+            className="rounded-lg border border-hs-border bg-hs-bg p-1 text-slate-400 hover:text-rose-400 disabled:opacity-35 transition"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -655,7 +655,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
 
       {!collapsed &&
         (displayEvents.length === 0 ? (
-          <div className="space-y-2.5 rounded-lg border border-dashed border-[#283042] bg-[#0c0e14] py-4 px-3 text-center text-xs text-slate-500">
+          <div className="space-y-2.5 rounded-lg border border-dashed border-hs-border bg-hs-bg py-4 px-3 text-center text-xs text-slate-500">
             <p>
               点击主面板「开始录音」、右上角「自由吹奏记谱」，或直接「导入音频 / 从已录音轨离线转谱」，均可自动切分节奏并生成标准简谱。
             </p>
@@ -666,7 +666,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                     <select
                       value={auditionTrackId}
                       onChange={(e) => setAuditionTrackId(e.target.value)}
-                      className="rounded border border-[#283042] bg-[#141821] px-2 py-1 text-[11px] text-slate-200"
+                      className="rounded border border-hs-border bg-hs-panel px-2 py-1 text-[11px] text-slate-200"
                     >
                       {tracks.map((tr) => (
                         <option key={tr.id} value={tr.id}>
@@ -719,12 +719,12 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                   <span>
                     离线转谱来源：<strong className="text-white">{transcriptionMeta.sourceLabel}</strong>
                   </span>
-                  <span className="rounded bg-[#0c0e14] px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                  <span className="rounded bg-hs-bg px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
                     {transcriptionMeta.bpm} BPM
                     {transcriptionMeta.usedBeatGrid ? ' · 已对齐节拍网格' : ''}
                   </span>
                   {transcriptionMeta.detectedKey && (
-                    <span className="rounded bg-[#0c0e14] px-1.5 py-0.5 text-[10px] text-amber-300">
+                    <span className="rounded bg-hs-bg px-1.5 py-0.5 text-[10px] text-amber-300">
                       推测调性：{transcriptionMeta.detectedKey.recommendedPos1Key} 调 (置信度{' '}
                       {Math.round(transcriptionMeta.detectedKey.confidence * 100)}%)
                     </span>
@@ -742,7 +742,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                   )}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2 rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2 text-[11px] sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 rounded-lg border border-hs-border bg-hs-bg px-3 py-2 text-[11px] sm:grid-cols-4">
               <div>
                 <span className="text-slate-500">捕获音符</span>
                 <div className="font-mono font-bold text-slate-200">{summary.totalNotes} 音</div>
@@ -778,7 +778,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                   <select
                     value={quantizeGrid}
                     onChange={(e) => setQuantizeGrid(e.target.value as QuantizeGrid)}
-                    className="rounded border border-[#283042] bg-[#0c0e14] px-1.5 py-0.5 text-[11px] text-amber-300"
+                    className="rounded border border-hs-border bg-hs-bg px-1.5 py-0.5 text-[11px] text-amber-300"
                   >
                     <option value="1/4">1/4 拍</option>
                     <option value="1/8">1/8 拍 (推荐)</option>
@@ -793,7 +793,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                       type="checkbox"
                       checked={useBackingBeatGrid}
                       onChange={(e) => setUseBackingBeatGrid(e.target.checked)}
-                      className="rounded border-[#283042] bg-[#0c0e14] accent-emerald-500"
+                      className="rounded border-hs-border bg-hs-bg accent-emerald-500"
                     />
                     对齐拍点网格
                   </label>
@@ -803,7 +803,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                     type="checkbox"
                     checked={includeRests}
                     onChange={(e) => setIncludeRests(e.target.checked)}
-                    className="rounded border-[#283042] bg-[#0c0e14] accent-sky-500"
+                    className="rounded border-hs-border bg-hs-bg accent-sky-500"
                   />
                   休止符 0
                 </label>
@@ -812,7 +812,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                     type="checkbox"
                     checked={useDashNotation}
                     onChange={(e) => setUseDashNotation(e.target.checked)}
-                    className="rounded border-[#283042] bg-[#0c0e14] accent-amber-500"
+                    className="rounded border-hs-border bg-hs-bg accent-amber-500"
                   />
                   延音线 -
                 </label>
@@ -822,7 +822,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                   <select
                     value={auditionTrackId}
                     onChange={(e) => setAuditionTrackId(e.target.value)}
-                    className="rounded border border-[#283042] bg-[#0c0e14] px-2 py-0.5 text-[11px] text-slate-200"
+                    className="rounded border border-hs-border bg-hs-bg px-2 py-0.5 text-[11px] text-slate-200"
                   >
                     {tracks.map((tr) => (
                       <option key={tr.id} value={tr.id}>
@@ -853,7 +853,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
               )}
             </div>
 
-            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-[#283042] bg-[#0c0e14] p-2.5">
+            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-hs-border bg-hs-bg p-2.5">
               {displayEvents.map((ev) => {
                 const absCents = Math.abs(ev.avgCentsOffset);
                 const isSelected = selectedEventId === ev.id;
@@ -906,21 +906,21 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                   <button
                     type="button"
                     onClick={() => handleTransposeSelected(-1)}
-                    className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-200 hover:border-sky-400 transition"
+                    className="rounded border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-slate-200 hover:border-sky-400 transition"
                   >
                     -1 半音
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTransposeSelected(1)}
-                    className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-200 hover:border-sky-400 transition"
+                    className="rounded border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-slate-200 hover:border-sky-400 transition"
                   >
                     +1 半音
                   </button>
                   <button
                     type="button"
                     onClick={handleMergeSelectedWithNext}
-                    className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-amber-300 hover:border-amber-400 transition"
+                    className="rounded border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-amber-300 hover:border-amber-400 transition"
                   >
                     合并下一音
                   </button>
@@ -934,7 +934,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
                   <button
                     type="button"
                     onClick={() => setSelectedEventId(null)}
-                    className="rounded border border-[#283042] bg-[#141821] px-2 py-0.5 text-[10px] text-slate-400 hover:text-slate-200 transition"
+                    className="rounded border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-slate-400 hover:text-slate-200 transition"
                   >
                     完成
                   </button>
@@ -943,7 +943,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
             )}
 
             {shownNotation && (
-              <div className="rounded-lg border border-[#283042] bg-[#0c0e14] px-3 py-2 font-mono text-xs text-slate-300 break-words">
+              <div className="rounded-lg border border-hs-border bg-hs-bg px-3 py-2 font-mono text-xs text-slate-300 break-words">
                 <span className="mr-2 text-[10px] uppercase text-slate-500">
                   简谱 ({effectiveKey}调):
                 </span>

@@ -5,6 +5,7 @@ import {
   formatHoleNotation,
   formatTabSheetText,
   groupNotesByMeasure,
+  inferBeatsPerMeasure,
 } from '../tabSheetExporter';
 import {
   BACKUP_FORMAT_ID,
@@ -56,6 +57,10 @@ describe('tabSheetExporter', () => {
     );
     const measures = groupNotesByMeasure(notes);
     expect(measures.length).toBe(4);
+    expect(inferBeatsPerMeasure(notes)).toBe(4);
+
+    const waltzNotes = parseJianpuTab('1 2 3 | 4 5 6 | 5(2) 3 | 1(3)', 'diatonic10', 'C');
+    expect(inferBeatsPerMeasure(waltzNotes)).toBe(3);
 
     const txt = formatTabSheetText(notes, {
       title: '测试曲目',

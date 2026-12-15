@@ -50,6 +50,7 @@ import {
   parseJianpuTab,
   parseJianpuTextMeta,
 } from '../core/tabParser';
+import { inferBeatsPerMeasure } from '../core/tabSheetExporter';
 import { midiBytesToJianpu } from '../core/midiParser';
 import { GuideMelodySynth } from '../audio/guideSynth';
 import {
@@ -1005,10 +1006,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       data-follow-theater={theaterMode ? '1' : undefined}
       className={
         theaterMode
-          ? 'hs-titlebar-no-drag fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-[#0c0e14]/98 px-6 pb-6 pt-12 backdrop-blur-md'
+          ? 'hs-titlebar-no-drag fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-hs-bg/98 px-6 pb-6 pt-12 backdrop-blur-md'
           : embedded
             ? 'p-2'
-            : 'rounded-xl border border-[#283042] bg-[#141821] p-4 shadow-lg'
+            : 'rounded-xl border border-hs-border bg-hs-panel p-4 shadow-lg'
       }
     >
       <FollowAlongToolbar
@@ -1433,7 +1434,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             const gsActive = getEffectiveSoundEngineMode() === 'gs';
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14]/90 px-2.5 py-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hs-border bg-hs-bg/90 px-2.5 py-1.5 text-[11px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-slate-300">
                     第 {curMeasureNum} / {totalMeasures} 小节
@@ -1459,7 +1460,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                     className={`rounded-md border px-2 py-0.5 transition ${
                       loopEnabled && loopRange
                         ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                        : 'border-[#283042] bg-[#141821] text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
+                        : 'border-hs-border bg-hs-panel text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
                     }`}
                     title="从当前小节起循环连续 4 小节"
                   >
@@ -1489,7 +1490,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                       }
                       setGuideInstrumentProgram(Number(e.target.value));
                     }}
-                    className="rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[11px] text-slate-200"
+                    className="rounded-md border border-hs-border bg-hs-panel px-2 py-0.5 text-[11px] text-slate-200"
                     title={gsActive ? '切换 GS 示范乐器' : 'GS 真实音色（Pro 独享）'}
                   >
                     {GUIDE_INSTRUMENT_PRESETS.map((p) => (
@@ -1657,7 +1658,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             notes={parsedNotes}
             title={songTitle}
             bpm={bpm}
-            beatsPerMeasure={4}
+            beatsPerMeasure={inferBeatsPerMeasure(parsedNotes)}
             harmonicaType={harmonicaType}
             harpKey={harpKey}
             songKey={songKey}

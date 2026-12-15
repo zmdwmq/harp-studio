@@ -1123,5 +1123,16 @@ describe('UI DOM interaction regression tests', () => {
     expect(container.textContent).toContain('个人练琴与配置全量备份 / 恢复（免费）');
     expect(container.textContent).toContain('1 天');
     expect(container.textContent).toContain('导出备份 (.harpbackup.json)');
+
+    // Modal Escape key closes dialog & UserBackupModal renders English copy under en locale
+    const onCloseModal = vi.fn();
+    localStorage.setItem('harpstudio_locale_v1', 'en');
+    await renderNode(<UserBackupModal open={true} onClose={onCloseModal} />);
+    expect(container.textContent).toContain('Full Practice & Settings Backup / Restore (Free)');
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(onCloseModal).toHaveBeenCalledTimes(1);
+    localStorage.setItem('harpstudio_locale_v1', 'zh');
   });
 });

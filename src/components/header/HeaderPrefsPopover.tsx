@@ -470,9 +470,9 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
         >
           <span className="inline-flex items-center gap-1.5">
             <Database className="h-3.5 w-3.5 text-emerald-400" />
-            <span>个人数据备份 / 恢复</span>
+            <span>{t.prefsDataBackup}</span>
           </span>
-          <span className="text-hs-2xs text-emerald-400/90">免费</span>
+          <span className="text-hs-2xs text-emerald-400/90">{t.freeBadge}</span>
         </button>
       )}
     </div>,

@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { HARMONICA_KEYS, HarmonicaKey } from '../../core/harmonicaMap';
 import { FREE_FOLLOW_SONG_LIMIT, useLicense } from '../../core/license';
+import { TRANSLATIONS } from '../../core/i18n';
+import { loadLocalePreference } from '../../hooks/useAppPreferences';
 import { PluginTabSong } from '../../core/pluginSystem';
 import { computeSongMasteryStars } from '../../core/practiceStats';
 import { ProBadge } from '../ui';
@@ -95,10 +97,11 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   onToggleTheaterMode,
 }) => {
   const { isPro } = useLicense();
+  const tabSheetLabels = TRANSLATIONS[loadLocalePreference()].tabSheet;
   return (
     <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
       {embedded && !theaterMode ? (
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-hs-sub">
           <BookOpen className="h-4 w-4 text-emerald-400" />
           <span>动态简谱跟吹 & 孔位映射</span>
         </div>
@@ -106,7 +109,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
         <button
           type="button"
           onClick={onToggleCollapsed}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-hs-muted hover:text-sky-300 transition"
         >
           {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
           <BookOpen className="h-4 w-4 text-emerald-400" />
@@ -119,7 +122,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           value={showCustomEditor ? '__custom__' : selectedTabId}
           disabled={isPracticing || isCountingIn}
           onChange={(e) => onSelectSongOrCustom(e.target.value)}
-          className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-slate-200 disabled:opacity-50"
+          className="rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-xs text-hs-text disabled:opacity-50"
         >
           {allSongs.map((tb, idx) => {
             const rec = pbMap[tb.id];
@@ -149,7 +152,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             disabled={isPracticing || isCountingIn}
             onClick={() => onDeleteImportedSong(selectedTabId)}
             title="删除当前导入/自建的简谱"
-            className="rounded-lg border border-[#283042] bg-[#0c0e14] p-1 text-slate-400 hover:border-rose-400 hover:text-rose-400 disabled:opacity-40 transition"
+            className="rounded-lg border border-hs-border bg-hs-bg p-1 text-hs-muted hover:border-rose-400 hover:text-rose-400 disabled:opacity-40 transition"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -168,7 +171,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             disabled={isPracticing || isCountingIn}
             onChange={(e) => onChangeHarpKey(e.target.value as HarmonicaKey)}
             title="选择当前吹奏的口琴调性"
-            className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-sky-300 disabled:opacity-50"
+            className="rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-[11px] text-sky-300 disabled:opacity-50"
           >
             {HARMONICA_KEYS.map((k) => (
               <option key={k.key} value={k.key}>
@@ -183,7 +186,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           disabled={isPracticing || isCountingIn}
           onChange={(e) => onChangeSongKey(e.target.value as HarmonicaKey)}
           title="选择曲谱原调（1=?），系统将据此计算固定调简谱与实际孔位"
-          className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-emerald-300 disabled:opacity-50"
+          className="rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-[11px] text-emerald-300 disabled:opacity-50"
         >
           {HARMONICA_KEYS.map((k) => (
             <option key={k.key} value={k.key}>
@@ -193,7 +196,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
         </select>
 
         <div
-          className="inline-flex rounded-md border border-[#283042] bg-[#0c0e14] p-0.5"
+          className="inline-flex rounded-md border border-hs-border bg-hs-bg p-0.5"
           title="切换固定调简谱（1=C，随曲谱调性与移调实时变化）或首调简谱（曲谱原谱）"
         >
           <button
@@ -202,7 +205,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
               notationMode === 'fixed'
                 ? 'bg-sky-500/25 text-sky-300'
-                : 'text-slate-400 hover:text-slate-200'
+                : 'text-hs-muted hover:text-hs-text'
             }`}
           >
             固定调 1=C
@@ -213,7 +216,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
               notationMode === 'movable'
                 ? 'bg-sky-500/25 text-sky-300'
-                : 'text-slate-400 hover:text-slate-200'
+                : 'text-hs-muted hover:text-hs-text'
             }`}
           >
             首调原谱
@@ -239,7 +242,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 disabled:opacity-50 ${
               showCurriculum
                 ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-emerald-400/60 hover:text-emerald-300'
+                : 'border-hs-border bg-hs-bg text-hs-sub hover:border-emerald-400/60 hover:text-emerald-300'
             }`}
           >
             <span>30天课程/曲库</span>
@@ -255,7 +258,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 disabled:opacity-50 ${
               showRankExam
                 ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-amber-400/60 hover:text-amber-300'
+                : 'border-hs-border bg-hs-bg text-hs-sub hover:border-amber-400/60 hover:text-amber-300'
             }`}
           >
             <Award className="h-3 w-3 text-amber-400" />
@@ -271,7 +274,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 ${
               jamPracticeRunning
                 ? 'border-amber-400/60 bg-amber-500/20 text-amber-300'
-                : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400 hover:text-sky-300'
+                : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400 hover:text-sky-300'
             }`}
           >
             <Drum className="h-3 w-3" />
@@ -284,11 +287,11 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
             type="button"
             disabled={isPracticing || isCountingIn}
             onClick={onOpenTabSheetExport}
-            title="导出高清口琴孔位谱纸 PNG / A4 打印 PDF / 纯文本"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/60 hover:text-amber-300 transition active:scale-95 disabled:opacity-50"
+            title={tabSheetLabels.toolbarTitle}
+            className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-bg px-2.5 py-1 text-[11px] text-hs-sub hover:border-amber-400/60 hover:text-amber-300 transition active:scale-95 disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3 w-3 text-amber-400" />
-            <span>导出谱纸</span>
+            <span>{tabSheetLabels.toolbarBtn}</span>
             {!isPro && <ProBadge />}
           </button>
         )}
@@ -300,7 +303,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition active:scale-95 ${
             showPracticeSettings
               ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-              : 'border-[#283042] bg-[#0c0e14] text-slate-300 hover:border-sky-400'
+              : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400'
           }`}
         >
           <SlidersHorizontal className="h-3 w-3" />
@@ -324,7 +327,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           type="button"
           onClick={onToggleTheaterMode}
           title={theaterMode ? '退出全屏沉浸模式' : '进入全屏沉浸跟吹模式'}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-400 hover:text-sky-300 active:scale-95 transition"
+          className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-[11px] text-hs-sub hover:border-sky-400 hover:text-sky-300 active:scale-95 transition"
         >
           {theaterMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           <span>{theaterMode ? '退出沉浸' : '沉浸'}</span>

@@ -19,14 +19,14 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
   beatsPerBar,
   onChangeSectionMap,
 }) => (
-  <div className="flex flex-wrap items-center gap-2 rounded-md border border-teal-500/25 bg-[#141821]/80 px-2.5 py-1.5">
+  <div className="flex flex-wrap items-center gap-2 rounded-md border border-teal-500/25 bg-hs-panel/80 px-2.5 py-1.5">
     {sectionMap.map((sec, idx) => (
       <div
         key={sec.id}
         className={`flex items-center gap-1 rounded border px-1.5 py-0.5 ${
           activeSectionIndex === idx
             ? 'border-teal-400/60 bg-teal-500/15'
-            : 'border-[#283042] bg-[#0b0e15]'
+            : 'border-hs-border bg-[#0b0e15]'
         }`}
       >
         <input
@@ -37,7 +37,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
             next[idx] = { ...sec, label: e.target.value };
             onChangeSectionMap(next);
           }}
-          className="w-16 bg-transparent text-slate-200 outline-none"
+          className="w-16 bg-transparent text-hs-text outline-none"
         />
         <input
           type="number"
@@ -72,15 +72,15 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
             next[idx] = { ...sec, beatsPerBar: Number(e.target.value) };
             onChangeSectionMap(next);
           }}
-          className="bg-transparent text-[10px] text-slate-300 outline-none"
+          className="bg-transparent text-[10px] text-hs-sub outline-none"
           title="本段拍号"
         >
-          <option value={4} className="bg-[#141821]">4/4</option>
-          <option value={3} className="bg-[#141821]">3/4</option>
-          <option value={2} className="bg-[#141821]">2/4</option>
-          <option value={6} className="bg-[#141821]">6/8</option>
-          <option value={5} className="bg-[#141821]">5/4</option>
-          <option value={7} className="bg-[#141821]">7/8</option>
+          <option value={4} className="bg-hs-panel">4/4</option>
+          <option value={3} className="bg-hs-panel">3/4</option>
+          <option value={2} className="bg-hs-panel">2/4</option>
+          <option value={6} className="bg-hs-panel">6/8</option>
+          <option value={5} className="bg-hs-panel">5/4</option>
+          <option value={7} className="bg-hs-panel">7/8</option>
         </select>
         <button
           type="button"
@@ -92,7 +92,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
           className={`rounded px-1 text-[10px] ${
             sec.muted
               ? 'bg-amber-500/25 text-amber-300'
-              : 'text-slate-500 hover:text-slate-300'
+              : 'text-slate-500 hover:text-hs-sub'
           }`}
           title="切换本段是否静音盲打"
         >
