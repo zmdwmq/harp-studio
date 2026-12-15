@@ -878,6 +878,8 @@ describe('UI DOM interaction regression tests', () => {
     );
     expect(document.body.textContent).toContain('HSREQ-ABCD-1234-EF56');
     expect(document.body.textContent).toContain('当前为免费版');
+    expect(document.body.textContent).toContain('¥68');
+    expect(document.body.textContent).toContain('support@harpstudio.app');
     expect(document.body.textContent).toContain('即兴伴奏');
     expect(document.body.textContent).toContain('免费版 vs Pro 一次性买断版');
 
@@ -890,6 +892,20 @@ describe('UI DOM interaction regression tests', () => {
     });
     expect(document.body.textContent).toContain('Pro 买断版已激活');
     expect(document.body.textContent).toContain('order-999');
+
+    // Two-step confirmation for deactivating local license
+    const deactivateBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('移除本机授权')
+    );
+    expect(deactivateBtn).toBeTruthy();
+    await clickButton(deactivateBtn!);
+    expect(document.body.textContent).toContain('确认移除');
+    const cancelBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '取消'
+    );
+    expect(cancelBtn).toBeTruthy();
+    await clickButton(cancelBtn!);
+    expect(document.body.textContent).toContain('移除本机授权');
   });
 
   it('12. ExportProgressModal renders percentage, stage and triggers onCancel', async () => {
@@ -911,5 +927,88 @@ describe('UI DOM interaction regression tests', () => {
     expect(container.textContent).toContain('48%');
     await clickButton(findButtonByText('取消导出'));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('13. ProGate switches copy by locale & Free recording on Follow tab does not pop transcriber lock card', async () => {
+    await act(async () => {
+      __setLicenseStatusForTest({ isPro: false });
+    });
+
+    await renderNode(
+      <ProGate feature="jam_band_accompaniment" featureLabel="Jam Band" locale="en">
+        <div>PRO_EN</div>
+      </ProGate>
+    );
+    expect(container.textContent).toContain('Unlock Pro');
+    expect(container.textContent).toContain('one-time offline license');
+
+    const mockEngine = {
+      setHarmonicaConfig: () => {},
+      startCountIn: () => {},
+      getA4Hz: () => 440,
+      previewTrackRegion: () => {},
+      getTrackPcm: () => null,
+      decodeAudioFileToMono: async () => ({
+        samples: new Float32Array(0),
+        sampleRate: 48000,
+        durationSec: 0,
+      }),
+      startJam: vi.fn(() => true),
+      updateJam: vi.fn(),
+      stopJam: vi.fn(),
+      isJamRunning: vi.fn(() => false),
+      setOnJamPosition: vi.fn(),
+    } as unknown as AudioEngine;
+
+    await renderNode(
+      <StudioExtensionCard
+        studioDockTab="follow"
+        onSelectStudioDockTab={() => {}}
+        pluginTabs={[
+          { id: 't1', title: '小星星', harmonicaType: 'diatonic10', notation: '1 1 5 5', bpm: 90 },
+        ]}
+        injectedChromaticTabs={[]}
+        externalFollowTabId={null}
+        chromaticMasteryPluginEnabled={false}
+        liveTabTranscriberPluginEnabled={true}
+        earTrainingPluginEnabled={false}
+        jamBandPluginEnabled={false}
+        engine={mockEngine}
+        harpType="diatonic10"
+        onChangeHarpType={() => {}}
+        harpKey="C"
+        onChangeHarpKey={() => {}}
+        diatonicTuning="richter"
+        chromaticTuning="solo"
+        meter={{
+          rms: 0,
+          peak: 0,
+          clipping: false,
+          pitchHz: null,
+          confidence: 0,
+          match: null,
+          tuner: null,
+        }}
+        micActive={false}
+        onToggleMic={async () => {}}
+        metroBpm={90}
+        metroBeats={4}
+        metroSound={DEFAULT_METRONOME_PREFS.sound}
+        metroVol={0.6}
+        isRecording={true}
+        tracks={[]}
+        track={null}
+        currentTimeSec={0}
+        isPlaying={false}
+        onTogglePlay={() => {}}
+        onStopPlay={() => {}}
+        onTargetCueChange={() => {}}
+        onRenderJamToBackingTrack={async () => {}}
+        onStatusMessage={() => {}}
+        onSendChromaticToFollow={() => {}}
+        onSubtitleStateChange={() => {}}
+      />
+    );
+    expect(container.textContent).not.toContain('解锁录音/伴奏自动扒谱转简谱');
   });
 });

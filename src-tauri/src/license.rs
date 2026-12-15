@@ -362,11 +362,7 @@ pub fn license_activate(app: tauri::AppHandle, input: String) -> Result<LicenseS
     let token = extract_license_token(&input)?;
 
     let path = license_file_path(&app)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|e| format!("Failed to create app data directory: {e}"))?;
-    }
-    fs::write(&path, format!("{token}\n"))
+    crate::projects::atomic_write_bytes(&path, format!("{token}\n").as_bytes())
         .map_err(|e| format!("Failed to persist license file: {e}"))?;
 
     Ok(LicenseStatus {

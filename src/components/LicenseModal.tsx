@@ -1,12 +1,22 @@
 import React from 'react';
-import { Check, Copy, Crown, FileUp, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
-import { I18nDict } from '../core/i18n';
+import { Check, Copy, Crown, FileUp, KeyRound, Mail, ShieldCheck, Trash2, X } from 'lucide-react';
+import { AppLocale, I18nDict } from '../core/i18n';
 import {
+  PRO_PURCHASE_INFO,
   activateProLicense,
+  buildLicenseRequestMessage,
   deactivateProLicenseLocal,
+  formatLicenseError,
   useLicense,
 } from '../core/license';
+import { APP_VERSION } from '../core/version';
 import { Button, Card, Modal } from './ui';
+
+function resolveModalLocale(t: I18nDict): AppLocale {
+  if (t.license.activateBtn === 'Activate Pro') return 'en';
+  if (t.license.activateBtn.includes('Pro を有効化')) return 'ja';
+  return 'zh';
+}
 
 export interface LicenseModalProps {
   t: I18nDict;
@@ -22,12 +32,16 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
   onClose,
 }) => {
   const lt = t.license;
+  const locale = resolveModalLocale(t);
   const { isPro, requestCode, note, issuedAt, error: statusError, isPreviewMode } = useLicense();
 
   const [tokenInput, setTokenInput] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [localError, setLocalError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
+  const [copiedTemplate, setCopiedTemplate] = React.useState(false);
+  const [confirmDeactivate, setConfirmDeactivate] = React.useState(false);
+  const [isDraggingFile, setIsDraggingFile] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleCopyReq = async () => {
@@ -37,6 +51,17 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleCopyTemplate = async () => {
+    const msg = buildLicenseRequestMessage(requestCode, APP_VERSION, locale);
+    try {
+      await navigator.clipboard.writeText(msg);
+      setCopiedTemplate(true);
+      window.setTimeout(() => setCopiedTemplate(false), 1800);
+    } catch {
+      setCopiedTemplate(false);
     }
   };
 
@@ -74,11 +99,27 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
     setLocalError(null);
     try {
       await deactivateProLicenseLocal();
+      setConfirmDeactivate(false);
       onStatusMessage(lt.deactivatedOk);
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleDropLicenseFile = async (e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    if (busy || isPreviewMode) return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setTokenInput(text.trim());
+      await runActivate(text);
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -90,7 +131,20 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
     { feature: lt.rowExport, free: lt.rowExportFree, pro: lt.rowExportPro },
   ];
 
-  const displayError = localError || statusError;
+  const rawError = localError || statusError;
+  const displayError = rawError ? formatLicenseError(rawError, locale) : null;
+  const priceText =
+    locale === 'en'
+      ? PRO_PURCHASE_INFO.priceEn
+      : locale === 'ja'
+        ? PRO_PURCHASE_INFO.priceJa
+        : PRO_PURCHASE_INFO.priceZh;
+  const channelText =
+    locale === 'en'
+      ? PRO_PURCHASE_INFO.channelLabelEn
+      : locale === 'ja'
+        ? PRO_PURCHASE_INFO.channelLabelJa
+        : PRO_PURCHASE_INFO.channelLabelZh;
 
   return (
     <Modal open={true} onClose={onClose} size="lg">
@@ -140,17 +194,39 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                 {isPro ? lt.statusPro : lt.statusFree}
               </span>
             </div>
-            {isPro && (
+            {isPro && !confirmDeactivate && (
               <Button
                 type="button"
                 size="xs"
                 variant="subtle"
-                onClick={() => void handleDeactivate()}
+                onClick={() => setConfirmDeactivate(true)}
                 disabled={busy}
                 leftIcon={<Trash2 className="h-3 w-3" />}
               >
                 {lt.deactivateBtn}
               </Button>
+            )}
+            {isPro && confirmDeactivate && (
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="danger"
+                  onClick={() => void handleDeactivate()}
+                  disabled={busy}
+                >
+                  {lt.confirmDeactivateBtn}
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="subtle"
+                  onClick={() => setConfirmDeactivate(false)}
+                  disabled={busy}
+                >
+                  {lt.cancelBtn}
+                </Button>
+              </div>
             )}
           </div>
 
@@ -193,7 +269,43 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
         </Card>
 
         {!isPro && (
-          <Card variant="inset" padding="md" className="space-y-2.5">
+          <Card variant="inset" padding="md" className="space-y-2 border-amber-500/25">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-hs-xs font-semibold text-amber-300">
+                <Mail className="h-3.5 w-3.5" />
+                <span>{lt.purchaseTitle}</span>
+              </div>
+              <span className="rounded-hs-pill border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-hs-xs font-semibold text-amber-200">
+                {priceText}
+              </span>
+            </div>
+            <p className="text-hs-xs text-hs-sub leading-relaxed">{channelText}</p>
+            <div className="flex items-center justify-end">
+              <Button
+                type="button"
+                size="xs"
+                variant="accent-soft"
+                onClick={() => void handleCopyTemplate()}
+                leftIcon={copiedTemplate ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              >
+                {copiedTemplate ? lt.copiedTemplate : lt.copyRequestTemplate}
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {!isPro && (
+          <Card
+            variant="inset"
+            padding="md"
+            className={`space-y-2.5 transition ${isDraggingFile ? 'border-sky-400 bg-sky-500/10' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(true);
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={(e) => void handleDropLicenseFile(e)}
+          >
             <label className="block space-y-1.5">
               <span className="flex items-center gap-1.5 text-hs-xs font-medium text-hs-sub">
                 <KeyRound className="h-3.5 w-3.5 text-amber-400" />
@@ -207,6 +319,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                 className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-3 py-2 font-mono text-hs-xs text-hs-text placeholder:text-hs-muted focus:border-sky-400 focus:outline-none"
               />
             </label>
+            <p className="text-[11px] text-hs-muted">{lt.dropZoneHint}</p>
 
             {displayError && (
               <div className="rounded-hs-control border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-hs-xs text-rose-300">
