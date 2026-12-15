@@ -3,6 +3,7 @@ import { parseJianpuTab } from '../tabParser';
 import {
   buildPrintableTabSheetHtml,
   formatHoleNotation,
+  formatTabNoteToken,
   formatTabSheetText,
   groupNotesByMeasure,
   inferBeatsPerMeasure,
@@ -61,6 +62,15 @@ describe('tabSheetExporter', () => {
 
     const waltzNotes = parseJianpuTab('1 2 3 | 4 5 6 | 5(2) 3 | 1(3)', 'diatonic10', 'C');
     expect(inferBeatsPerMeasure(waltzNotes)).toBe(3);
+
+    // Standard Jianpu rhythm notation tokens (dotted, half-beat underline, extension dash)
+    const odeBar4 = parseJianpuTab('3(1.5) 2(0.5) 2(2)', 'diatonic10', 'C');
+    const tkDotted = formatTabNoteToken(odeBar4[0], 'movable');
+    const tkEighth = formatTabNoteToken(odeBar4[1], 'movable');
+    const tkHalf = formatTabNoteToken(odeBar4[2], 'movable');
+    expect(tkDotted.hasDot).toBe(true);
+    expect(tkEighth.underlineCount).toBe(1);
+    expect(tkHalf.dashCount).toBe(1);
 
     const txt = formatTabSheetText(notes, {
       title: '测试曲目',

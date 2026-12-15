@@ -31,6 +31,9 @@ export interface FormattedSheetToken {
   isBlow: boolean;
   isRest: boolean;
   durationLabel: string;
+  underlineCount: 0 | 1 | 2;
+  hasDot: boolean;
+  dashCount: number;
   lyric?: string;
   chord?: string;
 }
@@ -146,6 +149,37 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function resolveJianpuRhythm(durRaw: number): {
+  underlineCount: 0 | 1 | 2;
+  hasDot: boolean;
+  dashCount: number;
+  durationLabel: string;
+} {
+  const dur = Number.isFinite(durRaw) && durRaw > 0 ? durRaw : 1;
+  if (dur <= 0.3) {
+    return { underlineCount: 2, hasDot: false, dashCount: 0, durationLabel: '' };
+  }
+  if (dur <= 0.65) {
+    return { underlineCount: 1, hasDot: false, dashCount: 0, durationLabel: '' };
+  }
+  if (Math.abs(dur - 0.75) < 0.08) {
+    return { underlineCount: 1, hasDot: true, dashCount: 0, durationLabel: '·' };
+  }
+  if (Math.abs(dur - 1.5) < 0.08) {
+    return { underlineCount: 0, hasDot: true, dashCount: 0, durationLabel: '·' };
+  }
+  if (dur >= 1.9) {
+    const dashes = Math.min(3, Math.max(1, Math.round(dur) - 1));
+    return {
+      underlineCount: 0,
+      hasDot: false,
+      dashCount: dashes,
+      durationLabel: ` ${'- '.repeat(dashes).trim()}`,
+    };
+  }
+  return { underlineCount: 0, hasDot: false, dashCount: 0, durationLabel: '' };
+}
+
 export function formatTabNoteToken(
   note: TabNoteEvent,
   notationMode: 'fixed' | 'movable',
@@ -153,9 +187,7 @@ export function formatTabNoteToken(
   const display = notationMode === 'fixed' ? note.fixedDo : note;
   const isRest = Boolean(note.isRest || note.degree === 0);
   const jianpu = isRest ? '0' : `${display.accidental || ''}${display.degree}`;
-  const dur = note.durationBeats;
-  const durationLabel =
-    dur === 1 ? '' : Number.isInteger(dur) ? `(${dur})` : `(${Number(dur.toFixed(2))})`;
+  const rhythm = resolveJianpuRhythm(note.durationBeats);
 
   if (isRest) {
     return {
@@ -166,7 +198,10 @@ export function formatTabNoteToken(
       isBend: false,
       isBlow: true,
       isRest: true,
-      durationLabel,
+      durationLabel: rhythm.durationLabel,
+      underlineCount: rhythm.underlineCount,
+      hasDot: rhythm.hasDot,
+      dashCount: rhythm.dashCount,
       lyric: note.lyric,
       chord: note.chord,
     };
@@ -181,7 +216,10 @@ export function formatTabNoteToken(
     isBend: hole.isBend,
     isBlow: hole.isBlow,
     isRest: false,
-    durationLabel,
+    durationLabel: rhythm.durationLabel,
+    underlineCount: rhythm.underlineCount,
+    hasDot: rhythm.hasDot,
+    dashCount: rhythm.dashCount,
     lyric: note.lyric,
     chord: note.chord,
   };
@@ -291,10 +329,15 @@ export function buildPrintableTabSheetHtml(
               options.showLyrics !== false && tk.lyric
                 ? `<div class="lyric">${escapeHtml(tk.lyric)}</div>`
                 : '';
+            const underCls =
+              tk.underlineCount === 2 ? ' under-2' : tk.underlineCount === 1 ? ' under-1' : '';
+            const dotText = tk.hasDot ? '·' : '';
+            const dashHtml =
+              tk.dashCount > 0 ? `<span class="dash">${' -'.repeat(tk.dashCount)}</span>` : '';
             return `<div class="note-col">
               ${chordHtml}
               <div class="dots-top">${highDots || '&nbsp;'}</div>
-              <div class="jianpu">${escapeHtml(tk.jianpu)}<span class="dur">${escapeHtml(tk.durationLabel)}</span></div>
+              <div class="jianpu${underCls}">${escapeHtml(tk.jianpu)}${dotText}${dashHtml}</div>
               <div class="dots-bot">${lowDots || '&nbsp;'}</div>
               <div class="${holeCls}">${escapeHtml(tk.holeText)}</div>
               ${lyricHtml}
@@ -335,10 +378,12 @@ export function buildPrintableTabSheetHtml(
   .m-notes { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
   .note-col { display: flex; flex-direction: column; align-items: center; min-width: 24px; }
   .chord { font-size: 10px; font-weight: 700; color: #b45309; line-height: 1.2; }
-  .dots-top, .dots-bot { font-size: 11px; font-weight: 900; line-height: 8px; color: #0f172a; }
-  .jianpu { font-size: 17px; font-weight: 800; line-height: 1.2; }
-  .dur { font-size: 10px; font-weight: 600; color: #64748b; margin-left: 1px; }
-  .hole { margin-top: 3px; font-size: 11px; font-weight: 700; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; }
+  .dots-top, .dots-bot { font-size: 12px; font-weight: 900; line-height: 10px; height: 10px; color: #0f172a; }
+  .jianpu { font-size: 17px; font-weight: 800; line-height: 1.25; padding-bottom: 1px; }
+  .jianpu.under-1 { border-bottom: 1.5px solid #0f172a; }
+  .jianpu.under-2 { border-bottom: 3px double #0f172a; }
+  .dash { font-weight: 700; color: #475569; margin-left: 2px; }
+  .hole { margin-top: 4px; font-size: 11px; font-weight: 700; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; }
   .hole.blow { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
   .hole.draw { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
   .hole.bend { background: #f3e8ff; color: #7e22ce; border-color: #d8b4fe; }
@@ -383,7 +428,7 @@ export function renderTabSheetPages(
   const MARGIN_X = 64;
   const TOP_Y = 160;
   const BOTTOM_Y = PAGE_H - 96;
-  const ROW_H = options.showLyrics !== false || options.showChords !== false ? 186 : 154;
+  const ROW_H = options.showLyrics !== false || options.showChords !== false ? 196 : 166;
   const perRow = options.measuresPerRow ?? 4;
   const rowsPerPage = Math.max(1, Math.floor((BOTTOM_Y - TOP_Y) / ROW_H));
 
@@ -457,15 +502,19 @@ export function renderTabSheetPages(
         ctx.fillText(`M${m.measureIndex + 1}`, x + 12, y + 22);
 
         const tokens = m.notes.map((n) => formatTabNoteToken(n, options.notationMode));
-        const slotCount = Math.max(1, tokens.length);
+        const weights = tokens.map((tk) => 1 + tk.dashCount * 0.65 + (tk.hasDot ? 0.2 : 0));
+        const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
         const innerW = cellW - 24;
-        const stepX = Math.min(54, innerW / slotCount);
-        const isDense = slotCount >= 6 || stepX < 34;
-        const jianpuFontSize = isDense ? 18 : 24;
+        const unitW = Math.min(54, innerW / totalWeight);
+        const isDense = tokens.length >= 6 || unitW < 34;
+        const jianpuFontSize = isDense ? 19 : 24;
         const holeFontSize = isDense ? 11 : 13;
 
+        let cursorX = x + 12;
         tokens.forEach((tk, tIdx) => {
-          const cx = x + 12 + stepX * tIdx + stepX / 2;
+          const slotW = unitW * weights[tIdx];
+          const cx = cursorX + unitW * 0.5;
+          cursorX += slotW;
 
           if (options.showChords !== false && tk.chord) {
             ctx.fillStyle = '#b45309';
@@ -476,25 +525,58 @@ export function renderTabSheetPages(
 
           if (tk.octaveDiff > 0) {
             ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 16px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('·'.repeat(Math.min(2, tk.octaveDiff)), cx, y + 54);
+            const dotCount = Math.min(2, tk.octaveDiff);
+            for (let d = 0; d < dotCount; d += 1) {
+              ctx.beginPath();
+              ctx.arc(cx, y + 52 - d * 6, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
 
           ctx.fillStyle = tk.isRest ? '#94a3b8' : '#0f172a';
           ctx.font = `bold ${jianpuFontSize}px "Microsoft YaHei", system-ui, sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText(`${tk.jianpu}${tk.durationLabel}`, cx, y + 80);
+          const noteLabel = `${tk.jianpu}${tk.hasDot ? '·' : ''}`;
+          ctx.fillText(noteLabel, cx, y + 80);
+
+          // Draw extension dashes `-` cleanly in their allocated slot space
+          if (tk.dashCount > 0) {
+            ctx.fillStyle = '#475569';
+            ctx.font = `bold ${jianpuFontSize - 2}px "Microsoft YaHei", system-ui, sans-serif`;
+            for (let d = 0; d < tk.dashCount; d += 1) {
+              const dashX = cx + unitW * (0.52 + d * 0.58);
+              ctx.fillText('–', dashX, y + 79);
+            }
+          }
+
+          // Draw Jianpu duration underlines (eighth / sixteenth notes)
+          if (tk.underlineCount > 0) {
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.8;
+            const lineHalfW = Math.min(12, unitW * 0.34);
+            for (let u = 0; u < tk.underlineCount; u += 1) {
+              const ly = y + 86 + u * 4.5;
+              ctx.beginPath();
+              ctx.moveTo(cx - lineHalfW, ly);
+              ctx.lineTo(cx + lineHalfW, ly);
+              ctx.stroke();
+            }
+          }
 
           if (tk.octaveDiff < 0) {
             ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 16px system-ui, sans-serif';
-            ctx.fillText('·'.repeat(Math.min(2, Math.abs(tk.octaveDiff))), cx, y + 96);
+            const dotCount = Math.min(2, Math.abs(tk.octaveDiff));
+            const baseDotY = tk.underlineCount > 0 ? y + 96 + tk.underlineCount * 3.5 : y + 95;
+            for (let d = 0; d < dotCount; d += 1) {
+              ctx.beginPath();
+              ctx.arc(cx, baseDotY + d * 5.5, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
 
-          // Hole pill
-          const pillW = Math.max(isDense ? 24 : 30, Math.min(stepX - 3, tk.holeText.length * 9 + 12));
-          const pillY = y + 104;
+          // Hole pill (positioned cleanly below low-octave dots)
+          const pillW = Math.max(isDense ? 24 : 30, Math.min(unitW - 3, tk.holeText.length * 9 + 12));
+          const pillY = y + 112;
           if (!tk.isRest) {
             ctx.fillStyle = tk.hasSlide
               ? '#fef3c7'
@@ -532,7 +614,7 @@ export function renderTabSheetPages(
           if (options.showLyrics !== false && tk.lyric) {
             ctx.fillStyle = '#334155';
             ctx.font = '13px "Microsoft YaHei", sans-serif';
-            ctx.fillText(tk.lyric, cx, y + 148);
+            ctx.fillText(tk.lyric, cx, y + 154);
           }
           ctx.textAlign = 'left';
         });
