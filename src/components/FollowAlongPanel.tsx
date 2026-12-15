@@ -10,6 +10,7 @@ import {
   toggleBluesCourseStepCompleted,
 } from '../core/bluesCrossHarpCourse';
 import { abcToJianpu, musicXmlToJianpu } from '../core/scoreImporter';
+import { FREE_FOLLOW_SONG_LIMIT, requestProUpgrade, useLicense } from '../core/license';
 import {
   loadCompletedCurriculumDays,
   resolveCurriculumTrack,
@@ -140,9 +141,14 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       return [];
     }
   });
+  const { isPro } = useLicense();
   const allSongs = React.useMemo(
     () => [...tabs, ...importedSongs, ...BLUES_CROSS_HARP_SONGS, ...CHROMATIC_GRADED_SONGS],
     [tabs, importedSongs],
+  );
+  const freeSongIds = React.useMemo(
+    () => new Set(allSongs.slice(0, FREE_FOLLOW_SONG_LIMIT).map((s) => s.id)),
+    [allSongs],
   );
   const curriculumTrack = resolveCurriculumTrack(harmonicaType);
   const [selectedTabId, setSelectedTabId] = React.useState<string>(
@@ -896,10 +902,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         if (isPracticing || isCountingIn) {
           stopPracticeRef.current(true);
         } else if (allSongs.length > 1) {
-          const idx = allSongs.findIndex((s) => s.id === selectedTabId);
-          const prevIdx = (idx - 1 + allSongs.length) % allSongs.length;
+          const pool = isPro ? allSongs : allSongs.slice(0, FREE_FOLLOW_SONG_LIMIT);
+          const idx = Math.max(0, pool.findIndex((s) => s.id === selectedTabId));
+          const prevIdx = (idx - 1 + pool.length) % pool.length;
           setShowCustomEditor(false);
-          setSelectedTabId(allSongs[prevIdx].id);
+          setSelectedTabId(pool[prevIdx].id);
         }
         return;
       }
@@ -907,17 +914,18 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       if ((e.code === 'ArrowRight' || e.code === 'ArrowLeft') && !isPracticing && !isCountingIn) {
         if (allSongs.length > 1) {
           e.preventDefault();
-          const idx = allSongs.findIndex((s) => s.id === selectedTabId);
+          const pool = isPro ? allSongs : allSongs.slice(0, FREE_FOLLOW_SONG_LIMIT);
+          const idx = Math.max(0, pool.findIndex((s) => s.id === selectedTabId));
           const delta = e.code === 'ArrowRight' ? 1 : -1;
-          const nextIdx = (idx + delta + allSongs.length) % allSongs.length;
+          const nextIdx = (idx + delta + pool.length) % pool.length;
           setShowCustomEditor(false);
-          setSelectedTabId(allSongs[nextIdx].id);
+          setSelectedTabId(pool[nextIdx].id);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pedalShortcutsEnabled, collapsed, isPracticing, isCountingIn, allSongs, selectedTabId]);
+  }, [pedalShortcutsEnabled, collapsed, isPracticing, isCountingIn, allSongs, selectedTabId, isPro]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -978,9 +986,13 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             setShowCustomEditor(true);
             setActiveJamPreset(null);
           } else {
+            const found = allSongs.find((s) => s.id === val);
+            if (!isPro && !freeSongIds.has(val)) {
+              requestProUpgrade('follow_full_library', `全量曲库（${found?.title ?? '进阶曲目'}）`);
+              return;
+            }
             setShowCustomEditor(false);
             setSelectedTabId(val);
-            const found = allSongs.find((s) => s.id === val);
             if (found) {
               setBpm(found.bpm ?? 84);
               setSongKey(found.key ?? 'C');
@@ -1011,18 +1023,38 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         onChangeHarpKey={onChangeHarpKey}
         onChangeSongKey={setSongKey}
         onChangeNotationMode={setNotationMode}
-        onOpenImageImport={() => setShowImageImportModal(true)}
+        onOpenImageImport={() => {
+          if (!isPro) {
+            requestProUpgrade('custom_score_import', '图片识谱 / 自定义曲谱导入');
+            return;
+          }
+          setShowImageImportModal(true);
+        }}
         onToggleCurriculum={() => {
           if (collapsed) setCollapsed(false);
           setShowRankExam(false);
           setShowCurriculum((v) => !v);
         }}
         onToggleRankExam={() => {
+          if (!isPro) {
+            requestProUpgrade('rank_exam', '分乐器 3 阶段位考核');
+            return;
+          }
           if (collapsed) setCollapsed(false);
           setShowCurriculum(false);
           setShowRankExam((v) => !v);
         }}
-        onToggleJamPractice={onStartJamPractice ? handleToggleJamPractice : undefined}
+        onToggleJamPractice={
+          onStartJamPractice
+            ? () => {
+                if (!isPro) {
+                  requestProUpgrade('jam_band_accompaniment', '课程/曲目实时合成伴奏');
+                  return;
+                }
+                handleToggleJamPractice();
+              }
+            : undefined
+        }
         onTogglePracticeSettings={() => setShowPracticeSettings((v) => !v)}
         onTogglePractice={handleTogglePractice}
         onToggleTheaterMode={() => {
@@ -1195,8 +1227,20 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         <FollowAlongPracticeSettings
           isPracticing={isPracticing}
           isCountingIn={isCountingIn}
-          onTriggerImport={() => fileInputRef.current?.click()}
-          onOpenImageImport={() => setShowImageImportModal(true)}
+          onTriggerImport={() => {
+            if (!isPro) {
+              requestProUpgrade('custom_score_import', '自定义曲谱导入（MusicXML / ABC / MIDI）');
+              return;
+            }
+            fileInputRef.current?.click();
+          }}
+          onOpenImageImport={() => {
+            if (!isPro) {
+              requestProUpgrade('custom_score_import', '图片识谱 / 自定义曲谱导入');
+              return;
+            }
+            setShowImageImportModal(true);
+          }}
           showCustomEditor={showCustomEditor}
           onToggleCustomEditor={() => setShowCustomEditor((v) => !v)}
           parsedNotes={parsedNotes}

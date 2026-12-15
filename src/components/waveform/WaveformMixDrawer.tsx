@@ -11,7 +11,8 @@ import {
 import type { I18nDict } from '../../core/i18n';
 import type { BackingSectionMarker } from '../../core/projectSerializer';
 import { VOCAL_CUT_PRESETS } from '../../core/vocalCut';
-import { Button, Card, Pill } from '../ui';
+import { useLicense } from '../../core/license';
+import { Button, Card, Pill, ProBadge } from '../ui';
 
 export interface WaveformMixDrawerProps {
   t: I18nDict;
@@ -90,6 +91,7 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
   onOpenCircleOfFifths,
   formatTime,
 }) => {
+  const { isPro } = useLicense();
   return (
     <>
       {/* 进阶抽屉：移调变速 + 节拍网格 + 高音质引擎 + 消原唱 + 段落标签 */}
@@ -98,8 +100,9 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
-                <span className="text-hs-sm text-hs-muted">
+                <span className="inline-flex items-center gap-1 text-hs-sm text-hs-muted">
                   {t.pitchShift}
+                  {!isPro && <ProBadge />}
                 </span>
                 <input
                   type="range"
@@ -125,8 +128,9 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
               <div className="h-3.5 w-px bg-hs-border" />
 
               <div className="flex items-center gap-2">
-                <span className="text-hs-sm text-hs-muted">
+                <span className="inline-flex items-center gap-1 text-hs-sm text-hs-muted">
                   {t.tempoRate}
+                  {!isPro && <ProBadge />}
                 </span>
                 <input
                   type="range"

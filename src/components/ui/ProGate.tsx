@@ -1,5 +1,6 @@
 import React from 'react';
 import { Crown, Lock } from 'lucide-react';
+import { AppLocale, TRANSLATIONS } from '../../core/i18n';
 import { ProFeatureKey, requestProUpgrade, useLicense } from '../../core/license';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -20,10 +21,22 @@ export const ProBadge: React.FC<{
   </span>
 );
 
+function resolveGateLocale(explicit?: AppLocale): AppLocale {
+  if (explicit) return explicit;
+  try {
+    const saved = localStorage.getItem('harpstudio_locale');
+    if (saved === 'zh' || saved === 'en' || saved === 'ja') return saved;
+  } catch {
+    // ignore
+  }
+  return 'zh';
+}
+
 export interface ProGateProps {
   feature: ProFeatureKey;
   featureLabel: string;
   description?: string;
+  locale?: AppLocale;
   mode?: 'block' | 'inline';
   children: React.ReactNode;
 }
@@ -32,6 +45,7 @@ export const ProGate: React.FC<ProGateProps> = ({
   feature,
   featureLabel,
   description,
+  locale,
   mode = 'block',
   children,
 }) => {
@@ -39,6 +53,7 @@ export const ProGate: React.FC<ProGateProps> = ({
   if (isPro) {
     return <>{children}</>;
   }
+  const lt = TRANSLATIONS[resolveGateLocale(locale)].license;
 
   if (mode === 'inline') {
     return (
@@ -53,7 +68,7 @@ export const ProGate: React.FC<ProGateProps> = ({
           }
         }}
         className="inline-flex cursor-pointer items-center gap-1.5 opacity-80 hover:opacity-100 transition duration-hs-fast"
-        title={`${featureLabel}（Pro 买断版解锁）`}
+        title={`${featureLabel}（${lt.inlineGateSuffix}）`}
       >
         <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
         <span>{featureLabel}</span>
@@ -73,7 +88,7 @@ export const ProGate: React.FC<ProGateProps> = ({
           <ProBadge />
         </div>
         <p className="text-hs-xs text-hs-muted leading-relaxed">
-          {description ?? '该进阶功能属于 HarpStudio Pro 一次性买断版权益，激活后即可离线永久使用。'}
+          {description ?? lt.defaultGateDesc}
         </p>
       </div>
       <Button
@@ -84,7 +99,7 @@ export const ProGate: React.FC<ProGateProps> = ({
         leftIcon={<Crown className="h-3.5 w-3.5" />}
         onClick={() => requestProUpgrade(feature, featureLabel)}
       >
-        解锁 Pro 买断版
+        {lt.unlockBtn}
       </Button>
     </Card>
   );

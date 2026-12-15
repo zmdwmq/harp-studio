@@ -386,7 +386,9 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
             )}
 
           {liveTabTranscriberPluginEnabled &&
-            (studioDockTab === 'transcriber' || studioDockTab === 'all' || isRecording) && (
+            (isPro
+              ? studioDockTab === 'transcriber' || studioDockTab === 'all' || isRecording
+              : studioDockTab === 'transcriber' || studioDockTab === 'all') && (
             <ProGate
               feature="live_tab_transcriber"
               featureLabel="复盘简谱轨"

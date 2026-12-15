@@ -19,6 +19,7 @@ import {
   calculateBackingTransposeSemitones,
 } from '../core/harmonicaMap';
 import { I18nDict } from '../core/i18n';
+import { requestProUpgrade, useLicense } from '../core/license';
 import { Button, Card } from './ui';
 import { WaveformMixDrawer } from './waveform/WaveformMixDrawer';
 
@@ -138,11 +139,27 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
     setCustomMarkerLabel('');
   };
 
+  const { isPro } = useLicense();
+  const guardedPitchChange = (nextSemitones: number) => {
+    if (!isPro && Math.abs(nextSemitones) > 0.01) {
+      requestProUpgrade('backing_ab_loop_pitch_tempo', '伴奏移调与变速不变调');
+      return;
+    }
+    onPitchChange(nextSemitones);
+  };
+  const guardedTempoChange = (nextTempo: number) => {
+    if (!isPro && Math.abs(nextTempo - 1) > 0.002) {
+      requestProUpgrade('backing_ab_loop_pitch_tempo', '伴奏移调与变速不变调');
+      return;
+    }
+    onTempoChange(nextTempo);
+  };
+
   const applyKeyConversion = (nextSongIdx: number, nextPos: number) => {
     setSongKeyIdx(nextSongIdx);
     setHarpPosition(nextPos);
     const { semitones } = calculateBackingTransposeSemitones(nextSongIdx, harpKey, nextPos);
-    onPitchChange(semitones);
+    guardedPitchChange(semitones);
   };
 
   const convPreview = calculateBackingTransposeSemitones(songKeyIdx, harpKey, harpPosition);
@@ -636,8 +653,8 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
         track={track}
         tempoRate={tempoRate}
         pitchSemitones={pitchSemitones}
-        onTempoChange={onTempoChange}
-        onPitchChange={onPitchChange}
+        onTempoChange={guardedTempoChange}
+        onPitchChange={guardedPitchChange}
         vocalCutStrength={vocalCutStrength}
         onVocalCutChange={onVocalCutChange}
         isBackingStereo={isBackingStereo}

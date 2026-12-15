@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { HARMONICA_KEYS, HarmonicaKey } from '../../core/harmonicaMap';
+import { FREE_FOLLOW_SONG_LIMIT, useLicense } from '../../core/license';
 import { PluginTabSong } from '../../core/pluginSystem';
 import { computeSongMasteryStars } from '../../core/practiceStats';
 import type { PracticePbRecord } from './followAlongStorage';
@@ -89,6 +90,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   onTogglePractice,
   onToggleTheaterMode,
 }) => {
+  const { isPro } = useLicense();
   return (
     <div className={`${collapsed ? '' : 'mb-3 '}flex flex-wrap items-center justify-between gap-2`}>
       {embedded && !theaterMode ? (
@@ -115,13 +117,14 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           onChange={(e) => onSelectSongOrCustom(e.target.value)}
           className="rounded-lg border border-[#283042] bg-[#0c0e14] px-2 py-1 text-xs text-slate-200 disabled:opacity-50"
         >
-          {allSongs.map((tb) => {
+          {allSongs.map((tb, idx) => {
             const rec = pbMap[tb.id];
             const stars = rec ? computeSongMasteryStars(rec.bestScore, rec.playCount) : 0;
             const starPrefix = stars > 0 ? `${'★'.repeat(stars)} ` : '';
+            const lockedPrefix = !isPro && idx >= FREE_FOLLOW_SONG_LIMIT ? '[Pro] ' : '';
             return (
               <option key={tb.id} value={tb.id}>
-                {starPrefix}{tb.title}
+                {lockedPrefix}{starPrefix}{tb.title}
               </option>
             );
           })}
