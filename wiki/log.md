@@ -2,6 +2,10 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | HarpStudio v1.1.7（M25 体验打磨：长曲切歌回滚 · 减弱动效适配 · GS 加载指示 · 点击小节设续吹 · 滚动条与焦点美化）
+- **跟吹与 GS 交互打磨（[FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx)）**：切歌自动滚回首音符并重置断点；滚动跟随适配 `data-reduced-motion` / `prefers-reduced-motion`；示范音色旁接入 `GS 加载中...` 状态反馈；点击小节序号同步设为续吹起点。
+- **四主题滚动条与键盘焦点（[index.css](file:///f:/google/harp-studio/src/index.css)）**：滚动条接入 `var(--hs-border)` / `var(--hs-muted)` 自适应四主题，补充清晰 `:focus-visible` 轮廓。
+
 ## [2026-12-15] release | HarpStudio v1.1.6（M24 稳定性加固：GS 防重试风暴 · 录音防锁死 · Rust WASAPI Drop & 错误入库 · 存储配额保护）
 - **GS 音色引擎加固（[soundFontService.ts](file:///f:/google/harp-studio/src/audio/soundFontService.ts)）**：新增 `.sf2` 失败 15s 退避冷却、已关闭 `AudioContext` 拦截、MIDI 调度异常回退及离线渲染边界钳制。
 - **录音编排器防锁死（[recordingOrchestrator.ts](file:///f:/google/harp-studio/src/audio/recordingOrchestrator.ts)）**：`startPunchInSession` / `startLoopTakeSession` 增加 `try / catch / finally` 兜底与诊断入库，确保异常不锁死录音态。

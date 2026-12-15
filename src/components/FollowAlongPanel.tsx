@@ -57,6 +57,7 @@ import {
   GUIDE_INSTRUMENT_PRESETS,
   getEffectiveSoundEngineMode,
   getGuideInstrumentProgram,
+  getSoundFontLoadState,
   prewarmSoundFont,
   setGuideInstrumentProgram,
   subscribeSoundFontState,
@@ -387,9 +388,26 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   }, [activeSong, showCustomEditor]);
 
   React.useEffect(() => {
+    if (isPracticing || isCountingIn) return;
+    setResumeFromNoteIdx(null);
+    measureAnchorRef.current = null;
+    notePillRefs.current[0]?.scrollIntoView?.({
+      behavior: 'auto',
+      inline: 'start',
+      block: 'nearest',
+    });
+  }, [selectedTabId, showCustomEditor]);
+
+  React.useEffect(() => {
     if (activeNoteIdx >= 0) {
-      notePillRefs.current[activeNoteIdx]?.scrollIntoView({
-        behavior: 'smooth',
+      const reduced =
+        (typeof document !== 'undefined' &&
+          document.documentElement.dataset.reducedMotion === 'true') ||
+        (typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      notePillRefs.current[activeNoteIdx]?.scrollIntoView?.({
+        behavior: reduced ? 'auto' : 'smooth',
         inline: 'center',
         block: 'nearest',
       });
@@ -1432,11 +1450,12 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 : null;
             const guideProgram = getGuideInstrumentProgram();
             const gsActive = getEffectiveSoundEngineMode() === 'gs';
+            const sfLoadState = getSoundFontLoadState();
 
             return (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hs-border bg-hs-bg/90 px-2.5 py-1.5 text-[11px]">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-slate-300">
+                  <span className="font-mono text-hs-sub">
                     第 {curMeasureNum} / {totalMeasures} 小节
                   </span>
                   <button
@@ -1460,7 +1479,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                     className={`rounded-md border px-2 py-0.5 transition ${
                       loopEnabled && loopRange
                         ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                        : 'border-hs-border bg-hs-panel text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
+                        : 'border-hs-border bg-hs-panel text-hs-sub hover:border-sky-400/50 hover:text-sky-300'
                     }`}
                     title="从当前小节起循环连续 4 小节"
                   >
@@ -1471,7 +1490,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                       type="button"
                       onClick={() => void handleTogglePractice(resumeFromNoteIdx)}
                       className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-300 hover:bg-emerald-500/25 transition"
-                      title="从上次停下的小节开头继续跟吹"
+                      title="从当前/上次停下的小节开头继续跟吹"
                     >
                       从第 {resumeMeasureNum} 小节续吹
                     </button>
@@ -1479,7 +1498,12 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400">示范音色:</span>
+                  {gsActive && sfLoadState === 'loading' && (
+                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300">
+                      GS 加载中...
+                    </span>
+                  )}
+                  <span className="text-hs-muted">示范音色:</span>
                   <select
                     aria-label="跟吹示范音色"
                     value={guideProgram}
@@ -1490,7 +1514,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                       }
                       setGuideInstrumentProgram(Number(e.target.value));
                     }}
-                    className="rounded-md border border-hs-border bg-hs-panel px-2 py-0.5 text-[11px] text-slate-200"
+                    className="rounded-md border border-hs-border bg-hs-panel px-2 py-0.5 text-[11px] text-hs-text"
                     title={gsActive ? '切换 GS 示范乐器' : 'GS 真实音色（Pro 独享）'}
                   >
                     {GUIDE_INSTRUMENT_PRESETS.map((p) => (
@@ -1530,7 +1554,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 if (range) {
                   setLoopRange(range);
                   setLoopEnabled(true);
-                  onStatusMessage(`已选中第 ${measureIdx + 1} 小节循环（再点另一小节可扩展区间）`);
+                  setResumeFromNoteIdx(range.startIdx);
+                  onStatusMessage(`已选中第 ${measureIdx + 1} 小节循环并设为续吹起点（再点另一小节可扩展区间）`);
                 }
               } else {
                 const s = Math.min(anchor, measureIdx);

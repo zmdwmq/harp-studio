@@ -140,3 +140,8 @@
 - [x] **批 2（录音编排器防状态锁死）**：为 `startPunchInSession` 与 `startLoopTakeSession` 补齐 `try / catch / finally` 与异步错误诊断入库，确保极端异常下仍恢复录音状态与原 AB 循环
 - [x] **批 3（Rust WASAPI `Drop` 回收与流错误入库）**：`WasapiEngine` 实现 `Drop` 自动停止采集与耳返线程；4 处 WASAPI 流错误同步写入 `append_runtime_log` 供诊断包捕获
 - [x] **批 4（存储配额保护、工程容错与发版 `v1.1.6`）**：新增 `safeStorageSetItem` 防御 `QuotaExceededError`、修复 `projectSerializer.ts` 遗漏 `chromatic14` 类型回退、补充 `stabilityHardening.test.ts` 与 Rust `Drop` 单测并发布 `v1.1.6`
+
+## M25：日常练琴与视觉交互体验精细打磨（代码已发布 v1.1.7，待真机实测 📋）
+- [x] **批 1（长曲切歌回滚、减弱动效与 GS 状态反馈）**：`FollowAlongPanel.tsx` 切歌时自动滚回第 1 音符并重置断点；实时跟随适配 `data-reduced-motion` 与系统 `prefers-reduced-motion`；示范音色旁接入 `getSoundFontLoadState()` 加载中提示
+- [x] **批 2（点击小节设为续吹起点与滚动条/焦点美化）**：点击小节序号即同步设定 `resumeFromNoteIdx`，一键从选中段落续吹；`src/index.css` 升级 `var(--hs-border)` / `var(--hs-muted)` 四主题自适应细滚动条与全局 `focus-visible` 轮廓
+- [x] **批 3（回归验证与发版 `v1.1.7`）**：通过全量前后端自动化校验并发布 `v1.1.7` 中文 GitHub Release
