@@ -7,9 +7,12 @@ import {
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
-  detectChromaticNote,
-  matchFrequencyToHarmonica,
 } from '../core/harmonicaMap';
+import {
+  EMPTY_METER_PITCH_FRAME,
+  computeTimeDomainMeter,
+  smoothAndMatchPitchFrame,
+} from './meterPitchProcessor';
 import { detectPitchYin } from '../core/pitchYin';
 import { DetectedKeyResult, detectBackingKey } from '../core/keyDetector';
 import { BackingBeatGrid, analyzeBackingBeatGrid } from '../core/beatGridAnalyzer';
@@ -1934,15 +1937,7 @@ export class AudioEngine {
       return matched;
     }
     if (!this.analyser || !this.ctx) {
-      return {
-        rms: 0,
-        peak: 0,
-        clipping: false,
-        pitchHz: null,
-        confidence: 0,
-        match: null,
-        tuner: null,
-      };
+      return EMPTY_METER_PITCH_FRAME;
     }
     if (!this.meterTimeDomainBuf || this.meterTimeDomainBuf.length !== this.analyser.fftSize) {
       this.meterTimeDomainBuf = new Float32Array(this.analyser.fftSize);
@@ -1950,16 +1945,7 @@ export class AudioEngine {
     const buf = this.meterTimeDomainBuf;
     this.analyser.getFloatTimeDomainData(buf);
 
-    let sumSq = 0;
-    let peak = 0;
-    for (let i = 0; i < buf.length; i++) {
-      const v = Math.abs(buf[i]);
-      sumSq += v * v;
-      if (v > peak) peak = v;
-    }
-    const rms = Math.sqrt(sumSq / buf.length);
-    const clipping = peak >= 0.98;
-
+    const { rms, peak, clipping } = computeTimeDomainMeter(buf);
     const yin = detectPitchYin(buf, this.ctx.sampleRate);
     return this.buildPitchMatchFrame(
       rms,
@@ -1984,60 +1970,38 @@ export class AudioEngine {
       }
     }
 
-    if (rawFreq === null || confidence < 0.78) {
-      this.smoothedPitchHz = null;
-      return {
-        rms,
-        peak,
-        clipping,
-        pitchHz: null,
-        confidence: 0,
-        match: null,
-        tuner: null,
-      };
-    }
+    const { frame, nextSmoothedPitchHz } = smoothAndMatchPitchFrame({
+      rms,
+      peak,
+      clipping,
+      rawFreq,
+      confidence,
+      prevSmoothedPitchHz: this.smoothedPitchHz,
+      harmonicaType: this.harmonicaType,
+      harmonicaKey: this.harmonicaKey,
+      a4Hz: this.a4Hz,
+      diatonicTuning: this.diatonicTuning,
+      chromaticTuning: this.chromaticTuning,
+      customTuningHolesC: this.customTuningHolesC,
+    });
+    this.smoothedPitchHz = nextSmoothedPitchHz;
 
-    const alpha = this.harmonicaType === 'tremolo24' ? 0.35 : 0.65;
-    this.smoothedPitchHz =
-      this.smoothedPitchHz === null
-        ? rawFreq
-        : this.smoothedPitchHz * (1 - alpha) + rawFreq * alpha;
-
-    const match = matchFrequencyToHarmonica(
-      this.smoothedPitchHz,
-      this.harmonicaType,
-      this.harmonicaKey,
-      this.a4Hz,
-      this.diatonicTuning,
-      this.chromaticTuning,
-      this.customTuningHolesC
-    );
-    const tuner = detectChromaticNote(this.smoothedPitchHz, this.a4Hz);
-
-    if (this.isRecording && match) {
+    if (this.isRecording && frame.match) {
       const now = performance.now();
       if (now - this.lastPitchLogPerfMs >= 65) {
         this.lastPitchLogPerfMs = now;
         this.recordedPitchFrames.push({
           tSec: Number(((now - this.recordingStartPerfMs) / 1000).toFixed(2)),
-          holeLabel: match.holeLabel,
-          cents: Math.round(match.centsOffset),
-          isBend: match.action.includes('bend') || match.action.includes('over'),
-          targetMidi: match.targetMidi,
-          action: match.action,
+          holeLabel: frame.match.holeLabel,
+          cents: Math.round(frame.match.centsOffset),
+          isBend: frame.match.action.includes('bend') || frame.match.action.includes('over'),
+          targetMidi: frame.match.targetMidi,
+          action: frame.match.action,
         });
       }
     }
 
-    return {
-      rms,
-      peak,
-      clipping,
-      pitchHz: this.smoothedPitchHz,
-      confidence,
-      match,
-      tuner,
-    };
+    return frame;
   }
 
   /** 3 秒试音定标向导：检测最大吹奏动态是否过载或过小 */
