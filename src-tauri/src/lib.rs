@@ -1,6 +1,8 @@
 mod audio;
 mod dsp;
 mod file_io;
+pub mod license;
+pub mod pro_vault;
 mod projects;
 
 use audio::engine::{
@@ -205,8 +207,59 @@ fn dsp_normalize_lufs(
 }
 
 #[tauri::command]
-fn dsp_encode_flac(channels: Vec<Vec<f32>>, sample_rate: usize) -> Result<Vec<u8>, String> {
-    encode_flac(&channels, sample_rate)
+async fn dsp_encode_flac(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<tauri::ipc::Response, String> {
+    license::require_pro(&app)?;
+    let bytes = match request.body() {
+        tauri::ipc::InvokeBody::Raw(raw) => raw.clone(),
+        tauri::ipc::InvokeBody::Json(_) => {
+            return Err("Expected binary raw payload for dsp_encode_flac".to_string());
+        }
+    };
+    if bytes.len() < 12 || bytes.len() > MAX_STRETCH_IPC_BYTES {
+        return Err(format!("Invalid FLAC payload size: {}", bytes.len()));
+    }
+    let ch_count = u32::from_le_bytes(bytes[0..4].try_into().map_err(|_| "bad header")?) as usize;
+    let frames = u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| "bad header")?) as usize;
+    let sample_rate = u32::from_le_bytes(bytes[8..12].try_into().map_err(|_| "bad header")?) as usize;
+
+    let expected_bytes = 12usize
+        .checked_add(
+            ch_count
+                .checked_mul(frames)
+                .and_then(|n| n.checked_mul(4))
+                .ok_or("FLAC payload size overflow")?,
+        )
+        .ok_or("FLAC payload size overflow")?;
+    if ch_count == 0 || ch_count > 2 || frames == 0 || bytes.len() < expected_bytes {
+        return Err("Malformed FLAC binary payload".to_string());
+    }
+
+    let encoded = tauri::async_runtime::spawn_blocking(move || {
+        let mut channels = Vec::with_capacity(ch_count);
+        let mut offset = 12usize;
+        for _ in 0..ch_count {
+            let mut ch = Vec::with_capacity(frames);
+            for _ in 0..frames {
+                let sample = f32::from_le_bytes([
+                    bytes[offset],
+                    bytes[offset + 1],
+                    bytes[offset + 2],
+                    bytes[offset + 3],
+                ]);
+                ch.push(sample);
+                offset += 4;
+            }
+            channels.push(ch);
+        }
+        encode_flac(&channels, sample_rate)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    Ok(tauri::ipc::Response::new(encoded))
 }
 
 static LATEST_STRETCH_JOB_ID: AtomicU32 = AtomicU32::new(0);
@@ -214,8 +267,10 @@ const MAX_STRETCH_IPC_BYTES: usize = 256 * 1024 * 1024;
 
 #[tauri::command]
 async fn dsp_process_backing_pitch_tempo(
+    app: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<tauri::ipc::Response, String> {
+    license::require_pro(&app)?;
     let bytes = match request.body() {
         tauri::ipc::InvokeBody::Raw(raw) => raw.clone(),
         tauri::ipc::InvokeBody::Json(_) => {
@@ -579,6 +634,10 @@ pub fn run() {
             audio_get_stats,
             ocr_header_meta,
             app_log_event,
+            license::license_get_status,
+            license::license_activate,
+            license::license_deactivate_local,
+            pro_vault::pro_unlock_vault,
             collect_diagnostics,
             save_diagnostics_file,
         ])

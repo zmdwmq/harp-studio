@@ -2,6 +2,17 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | HarpStudio v1.0.2（导出进度弹窗、48% 卡死与伴奏去爆音修复 + 离线 Pro 授权体系）
+- **统一导出/保存进度弹窗 (`ExportProgressModal.tsx`)**：新增 `ExportProgressModal`（采用 `hs-panel` / `hs-border-strong` / `hs-backdrop` 实底遮罩与透明修复），在 `useProjectAndExport.ts` / `AppModalsLayer.tsx` 接入音频导出（WAV/MP3/FLAC/Jam 混缩）、工程保存（`.harpproj` / 曲目中心 / `.harppack`）与视频导出（含取消按钮）全链路进度提示；新增 `encodeMp3Async` 与 `serializeEngineProjectAsync` 分片让出主线程。
+- **48% 卡死与 FLAC IPC 优化**：移除 `exportPipeline.ts` 中将整段 PCM 转为 JSON 数组跨 IPC 调用 `dspNormalizeLufsRust` 的慢路径，改为分帧让出主线程后原位执行 `normalizeAudioChannelsToLufs`；同步将 `tauriDspBridge.ts` / `src-tauri/src/lib.rs` 中的 `dsp_encode_flac` 升级为二进制 `tauri::ipc::Request` + `spawn_blocking` 异步编码，避免大音频导出长时间阻塞。
+- **伴奏播放启停去爆音 (`AudioEngine.ts`)**：为 `backingSource` 增加独立 `backingEnvGain` 包络节点（`startPlayback` 提前 `8ms` 调度并做 `15ms` 线性淡入，`stopPlayback` 做 `12ms` 淡出后延迟断开；`setBackingVolume` 改用 `setTargetAtTime`）；原速原调（`1.0x` / `0` 半音）直通不再额外创建 `PitchShifter` `AudioWorkletNode`，消除台式机播放伴奏瞬态爆音及麦克风串扰漏录问题。
+- **离线 Ed25519 Pro 授权与加密资源库**：新增 `license.rs`、`pro_vault.rs`、`hs_keygen`、`LicenseModal.tsx` 与 `ProGate.tsx`，支持离线机器码申请与 `.hslic` 签名激活；同步升级版本号至 `v1.0.2`。
+
+## [2026-12-14] hotfix | HarpStudio v1.0.1 高配/独显电脑延迟与抖动热修
+- **UI/跟吹渲染节流**：`App.tsx` 将 rAF 电平与播放时间更新节流至 `33ms`（约 30Hz）并增加静音去抖、空闲停跑 rAF；`FollowAlongPanel.tsx` 对 `onTargetCueChange` 去重、`currentBeat`/`activeNoteIdx` 节流，并将 `holdFrames >= 4` 改为跨刷新率一致的经过时间 `holdAccumMs >= 65`。
+- **WASAPI 与 YIN DSP 优化**：`AudioEngine.ts` 增加 `wasapiPollInFlight` 重入锁、帧序号去重与复用 `meterTimeDomainBuf`；`pitchYin.ts` 与 `src-tauri/src/dsp/pitch_yin.rs` 将 YIN 差分/CMNDF 循环收敛至 `maxTau + 2` 并复用缓冲；`src-tauri/src/audio/engine.rs` 扩容 `MONITOR_RING_CAPACITY` 至 `16384`、动态调整采集环形缓冲并启用 `THREAD_PRIORITY_HIGHEST`。
+- **版本发布**：版本号升至 `v1.0.1` 并同步推送标签触发 GitHub Release 构建。
+
 ## [2026-12-11] release | HarpStudio v1.0.0 正式版发布（UI 主题收口 + 官方中文 PDF 说明书）
 - **正式版收口**：版本号正式升至 `v1.0.0`（覆盖前端、`package.json`、`Cargo.toml`、`tauri.conf.json` 与 Wiki 里程碑）。
 - **主题与缩放细节收口**：将 `HelpAndOnboarding.tsx`（含新手引导与 13 节使用帮助）及 `PluginManagerModal.tsx` 迁移至 `hs-*` 语义色与 `--hs-scale` 缩放字号，兼容浅色/暖纸/复古木调四套主题。

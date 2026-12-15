@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioEngine } from '../../audio/AudioEngine';
 import { AppFooterBar } from '../../components/AppFooterBar';
 import { HeaderBar } from '../../components/HeaderBar';
+import { LicenseModal } from '../../components/LicenseModal';
 import { ProjectHubModal } from '../../components/ProjectHubModal';
 import { RecordingExportCard } from '../../components/RecordingExportCard';
 import { StudioExtensionCard, type StudioDockTab } from '../../components/StudioExtensionCard';
 import { TechniqueCoachModal } from '../../components/TechniqueCoachModal';
-import { Button, Card, CardHeader, EmptyState, Modal, Pill, Slider } from '../../components/ui';
+import { Button, Card, CardHeader, EmptyState, Modal, Pill, ProGate, Slider } from '../../components/ui';
+import { __setLicenseStatusForTest, onProUpgradeRequested } from '../license';
 import {
   migrateLegacyElderPreference,
   THEME_STORAGE_KEY,
@@ -75,7 +77,6 @@ describe('UI DOM interaction regression tests', () => {
     const onApplyComfortPreset = vi.fn();
     const baseProps = {
       t: TRANSLATIONS.zh,
-      onChangeUiMode: () => {},
       onApplyComfortPreset,
       workspaceView: 'all' as const,
       onChangeWorkspaceView,
@@ -112,7 +113,7 @@ describe('UI DOM interaction regression tests', () => {
       onOpenHelp: () => {},
     };
 
-    await renderNode(<HeaderBar {...baseProps} uiMode="advanced" />);
+    await renderNode(<HeaderBar {...baseProps} />);
     const group = container.querySelector('[aria-label="工作区视图聚焦"]');
     expect(group).toBeTruthy();
 
@@ -125,11 +126,12 @@ describe('UI DOM interaction regression tests', () => {
       'all',
     ]);
 
-    await renderNode(<HeaderBar {...baseProps} uiMode="simple" />);
-    expect(container.querySelector('[aria-label="工作区视图聚焦"]')).toBeTruthy();
-
-    await clickButton(findButtonByText('简洁模式'));
-    await clickButton(findButtonByText('长辈一键舒适'));
+    const prefsBtn = container.querySelector('button[title="音频设备、脚踏开关、主题与语言设置"]') as HTMLButtonElement | null;
+    await clickButton(prefsBtn ?? undefined);
+    const comfortBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('长辈一键舒适')
+    ) as HTMLButtonElement | undefined;
+    await clickButton(comfortBtn);
     expect(onApplyComfortPreset).toHaveBeenCalledTimes(1);
   });
 
@@ -450,7 +452,6 @@ describe('UI DOM interaction regression tests', () => {
     await renderNode(
       <RecordingExportCard
         t={TRANSLATIONS.zh}
-        uiMode="simple"
         countInEnabled={false}
         onChangeCountInEnabled={() => {}}
         recordWithBacking={true}
@@ -578,8 +579,6 @@ describe('UI DOM interaction regression tests', () => {
     await renderNode(
       <HeaderBar
         t={TRANSLATIONS.zh}
-        uiMode="advanced"
-        onChangeUiMode={() => {}}
         uiScale="standard"
         onChangeUiScale={onChangeUiScale}
         harpType="diatonic10"
@@ -650,12 +649,11 @@ describe('UI DOM interaction regression tests', () => {
   });
 
   it('8. HeaderPrefsPopover software monitor toggle and StudioExtensionCard dock tab switching work', async () => {
+    __setLicenseStatusForTest({ isPro: true });
     const onToggleMonitor = vi.fn();
     await renderNode(
       <HeaderBar
         t={TRANSLATIONS.zh}
-        uiMode="advanced"
-        onChangeUiMode={() => {}}
         uiScale="standard"
         onChangeUiScale={() => {}}
         harpType="diatonic10"
@@ -719,7 +717,6 @@ describe('UI DOM interaction regression tests', () => {
       const [tab, setTab] = React.useState<StudioDockTab>('follow');
       return (
         <StudioExtensionCard
-          uiMode="advanced"
           studioDockTab={tab}
           onSelectStudioDockTab={(next) => {
             setTab(next);
@@ -831,5 +828,64 @@ describe('UI DOM interaction regression tests', () => {
 
     await renderNode(<AppFooterBar {...footerBase} statusMsg="就绪" />);
     expect(container.querySelector('[role="status"]')?.getAttribute('data-toast-tone')).toBe('info');
+  });
+
+  it('10. ProGate blocks locked Pro features in Free mode and unlocks in Pro mode', async () => {
+    __setLicenseStatusForTest({ isPro: false });
+    const upgradeCalls: string[] = [];
+    const unsub = onProUpgradeRequested((req) => {
+      upgradeCalls.push(req.featureLabel ?? '');
+    });
+
+    await renderNode(
+      <ProGate feature="jam_band_accompaniment" featureLabel="即兴伴奏">
+        <div>PRO_CONTENT</div>
+      </ProGate>
+    );
+    expect(container.textContent).not.toContain('PRO_CONTENT');
+    expect(container.textContent).toContain('即兴伴奏');
+    await clickButton(findButtonByText('解锁 Pro 买断版'));
+    expect(upgradeCalls).toEqual(['即兴伴奏']);
+
+    __setLicenseStatusForTest({ isPro: true });
+    await renderNode(
+      <ProGate feature="jam_band_accompaniment" featureLabel="即兴伴奏">
+        <div>PRO_CONTENT</div>
+      </ProGate>
+    );
+    expect(container.textContent).toContain('PRO_CONTENT');
+    unsub();
+  });
+
+  it('11. LicenseModal renders Free and Pro states with request code and comparison table', async () => {
+    await act(async () => {
+      __setLicenseStatusForTest({
+        isPro: false,
+        requestCode: 'HSREQ-ABCD-1234-EF56',
+      });
+    });
+
+    await renderNode(
+      <LicenseModal
+        t={TRANSLATIONS.zh}
+        lockedFeatureLabel="即兴伴奏"
+        onStatusMessage={() => {}}
+        onClose={() => {}}
+      />
+    );
+    expect(document.body.textContent).toContain('HSREQ-ABCD-1234-EF56');
+    expect(document.body.textContent).toContain('当前为免费版');
+    expect(document.body.textContent).toContain('即兴伴奏');
+    expect(document.body.textContent).toContain('免费版 vs Pro 一次性买断版');
+
+    await act(async () => {
+      __setLicenseStatusForTest({
+        isPro: true,
+        requestCode: 'HSREQ-ABCD-1234-EF56',
+        note: 'order-999',
+      });
+    });
+    expect(document.body.textContent).toContain('Pro 买断版已激活');
+    expect(document.body.textContent).toContain('order-999');
   });
 });

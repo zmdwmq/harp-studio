@@ -8,7 +8,7 @@ import {
   UI_SCALE_STORAGE_KEY,
   UiScaleTier,
 } from '../core/uiScale';
-import { ThemePreference, UiMode } from '../components/HeaderBar';
+import { ThemePreference } from '../components/HeaderBar';
 
 export { UI_SCALE_STORAGE_KEY };
 
@@ -68,8 +68,6 @@ export function migrateLegacyElderPreference(storage: Pick<Storage, 'getItem' | 
 }
 
 export function useAppPreferences(pluginThemes: PluginTheme[]): {
-  uiMode: UiMode;
-  setUiMode: React.Dispatch<React.SetStateAction<UiMode>>;
   uiScale: UiScaleTier;
   setUiScale: React.Dispatch<React.SetStateAction<UiScaleTier>>;
   effectiveUiScale: UiScaleTier;
@@ -97,16 +95,6 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
       // ignore
     }
     return true;
-  });
-
-  const [uiMode, setUiMode] = React.useState<UiMode>(() => {
-    try {
-      const saved = localStorage.getItem(UI_MODE_STORAGE_KEY);
-      if (saved === 'advanced') return 'advanced';
-      return 'simple';
-    } catch {
-      return 'simple';
-    }
   });
 
   const [themePref, setThemePref] = React.useState<ThemePreference>(() => loadThemePreference());
@@ -194,15 +182,6 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
 
   React.useEffect(() => {
     try {
-      localStorage.setItem(UI_MODE_STORAGE_KEY, uiMode);
-    } catch {
-      // ignore
-    }
-    document.documentElement.setAttribute('data-ui', uiMode);
-  }, [uiMode]);
-
-  React.useEffect(() => {
-    try {
       localStorage.setItem(UI_SCALE_STORAGE_KEY, uiScale);
     } catch {
       // ignore
@@ -268,14 +247,11 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   }, [themePref, pluginThemes]);
 
   const applyComfortPreset = React.useCallback(() => {
-    setUiMode('simple');
     setThemePref('warm_paper');
     setUiScale(COMFORT_PRESET_SCALE);
   }, []);
 
   return {
-    uiMode,
-    setUiMode,
     uiScale,
     setUiScale,
     effectiveUiScale,

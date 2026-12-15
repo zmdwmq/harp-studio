@@ -1,13 +1,22 @@
 [package]
 name = "harp-studio"
-version = "1.0.1"
+version = "1.0.2"
 description = "HarpStudio 口琴录音工坊 — Windows 原生版"
 authors = ["HarpStudio Official"]
 edition = "2021"
+default-run = "harp-studio"
 
 [lib]
 name = "harp_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "harp-studio"
+path = "src/main.rs"
+
+[[bin]]
+name = "hs_keygen"
+path = "src/bin/hs_keygen.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -21,6 +30,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cpal = "0.15"
 flacenc = "0.4"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+sha2 = "0.10"
+base64 = "0.22"
+aes-gcm = "0.10"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.58", features = [
@@ -29,5 +43,13 @@ windows = { version = "0.58", features = [
   "Graphics_Imaging",
   "Media_Ocr",
   "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Registry",
   "Win32_System_Threading",
 ] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

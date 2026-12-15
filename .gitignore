@@ -38,3 +38,7 @@ ml/jianpu_yolo/.venv/
 ml/jianpu_yolo/dataset/
 ml/jianpu_yolo/runs/
 yolo11n.pt
+
+# Pro licensing private keys & issued license files (NEVER commit)
+.secrets/
+*.hslic

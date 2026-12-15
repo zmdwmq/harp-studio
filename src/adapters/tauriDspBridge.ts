@@ -90,11 +90,27 @@ export async function dspEncodeFlacRust(
   channels: Float32Array[],
   sampleRate: number
 ): Promise<Uint8Array> {
-  const bytes = await invoke<number[]>('dsp_encode_flac', {
-    channels: channels.map((ch) => Array.from(ch)),
-    sampleRate,
-  });
-  return new Uint8Array(bytes);
+  const chCount = Math.min(2, channels.length);
+  const frames = chCount > 0 ? channels[0].length : 0;
+  if (chCount === 0 || frames === 0) {
+    return new Uint8Array(0);
+  }
+  const reqBuf = new ArrayBuffer(12 + chCount * frames * 4);
+  const view = new DataView(reqBuf);
+  view.setUint32(0, chCount, true);
+  view.setUint32(4, frames, true);
+  view.setUint32(8, Math.max(8000, Math.round(sampleRate)), true);
+
+  let byteOffset = 12;
+  for (let c = 0; c < chCount; c++) {
+    const src = channels[c];
+    const dst = new Float32Array(reqBuf, byteOffset, frames);
+    dst.set(src.length === frames ? src : src.subarray(0, frames));
+    byteOffset += frames * 4;
+  }
+
+  const respBuf = await invoke<ArrayBuffer>('dsp_encode_flac', new Uint8Array(reqBuf));
+  return new Uint8Array(respBuf);
 }
 
 export async function dspProcessBackingPitchTempoRust(

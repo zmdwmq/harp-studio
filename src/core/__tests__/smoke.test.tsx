@@ -128,7 +128,6 @@ describe('UI component SSR smoke tests', () => {
     const advHtml = renderToStaticMarkup(
       <RecordingExportCard
         {...commonProps}
-        uiMode="advanced"
         loudnessPresetId="douyin"
         exportFormat="video"
         videoConfigSummary="16:9 舞台 · 1080p · MP4优先"
@@ -143,7 +142,6 @@ describe('UI component SSR smoke tests', () => {
     const simpleHtml = renderToStaticMarkup(
       <RecordingExportCard
         {...commonProps}
-        uiMode="simple"
         loudnessPresetId="douyin"
         onOpenProjectHub={() => {}}
         activeSongTitle="茉莉花"
@@ -720,7 +718,6 @@ describe('UI component SSR smoke tests', () => {
     const jamExportHtml = renderToStaticMarkup(
       <RecordingExportCard
         t={t}
-        uiMode="advanced"
         countInEnabled={false}
         onChangeCountInEnabled={() => {}}
         recordWithBacking={true}

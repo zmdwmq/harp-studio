@@ -12,9 +12,10 @@ import type { TechniqueHistoryEntry } from '../core/techniqueHistory';
 import type { ProjectHubConfig, SongProjectSummary } from '../adapters/projectHubStorage';
 import { APP_VERSION } from '../core/version';
 import type { VideoExportConfig } from '../core/videoExportPresets';
-import type { ThemePreference, UiMode } from './HeaderBar';
+import type { ThemePreference } from './HeaderBar';
 import type { StudioDockTab } from './StudioExtensionCard';
-import { resolveThemeVideoColors } from '../hooks/useProjectAndExport';
+import { resolveThemeVideoColors, type BusyProgressTask } from '../hooks/useProjectAndExport';
+import { ExportProgressModal } from './ExportProgressModal';
 
 const HelpModal = React.lazy(() =>
   import('./HelpAndOnboarding').then((m) => ({ default: m.HelpModal })),
@@ -27,6 +28,9 @@ const CircleOfFifthsModal = React.lazy(() =>
 );
 const PluginManagerModal = React.lazy(() =>
   import('./PluginManagerModal').then((m) => ({ default: m.PluginManagerModal })),
+);
+const LicenseModal = React.lazy(() =>
+  import('./LicenseModal').then((m) => ({ default: m.LicenseModal })),
 );
 const AccuracyTrackerModal = React.lazy(() =>
   import('./AccuracyTrackerModal').then((m) => ({ default: m.AccuracyTrackerModal })),
@@ -53,8 +57,6 @@ export interface AppModalsLayerProps {
   engine: AudioEngine;
   locale: AppLocale;
   t: I18nDict;
-  uiMode: UiMode;
-  setUiMode: (mode: UiMode) => void;
   themePref: ThemePreference;
   pluginThemes: PluginTheme[];
   harpType: HarmonicaType;
@@ -106,6 +108,7 @@ export interface AppModalsLayerProps {
   tracks: HarpTrackMeta[];
   jianpuSubtitle?: VideoJianpuSubtitle;
   videoExportProgress: number | null;
+  busyProgressTask?: BusyProgressTask | null;
   coachTrackId?: string | null;
   coachReport?: TechniqueCoachReport | null;
   techniqueHistory?: TechniqueHistoryEntry[];
@@ -143,6 +146,9 @@ export interface AppModalsLayerProps {
     tags: string[]
   ) => void;
   onImportHarpPack?: () => void;
+  showLicenseModal?: boolean;
+  lockedFeatureLabel?: string | null;
+  onCloseLicenseModal?: () => void;
   setStatusMsg: (msg: string) => void;
 }
 
@@ -150,8 +156,6 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   engine,
   locale,
   t,
-  uiMode,
-  setUiMode,
   themePref,
   pluginThemes,
   harpType,
@@ -203,12 +207,16 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   tracks,
   jianpuSubtitle,
   videoExportProgress,
+  busyProgressTask = null,
   coachTrackId = null,
   coachReport = null,
   techniqueHistory = [],
   coachEntryId = null,
   onSelectCoachTrack,
   onCloseCoach,
+  showLicenseModal = false,
+  lockedFeatureLabel = null,
+  onCloseLicenseModal,
   showProjectHub = false,
   onCloseProjectHub,
   hubConfig = null,
@@ -261,9 +269,6 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
       },
     ]);
     setExternalFollowTabId(plan.id);
-    if (uiMode === 'simple') {
-      setUiMode('advanced');
-    }
     selectStudioDockTab('follow');
     onDone();
     setStatusMsg(plan.summary);
@@ -389,6 +394,15 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
       <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} t={t} />
     )}
 
+    {showLicenseModal && onCloseLicenseModal && (
+      <LicenseModal
+        t={t}
+        lockedFeatureLabel={lockedFeatureLabel}
+        onStatusMessage={setStatusMsg}
+        onClose={onCloseLicenseModal}
+      />
+    )}
+
     {showVideoExportModal && (
       <VideoExportModal
         open={showVideoExportModal}
@@ -479,6 +493,7 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
         onImportHarpPack={() => onImportHarpPack?.()}
       />
     )}
+    <ExportProgressModal task={busyProgressTask} locale={locale} />
   </React.Suspense>
   );
 };

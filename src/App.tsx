@@ -17,6 +17,7 @@ import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
 import type { ImprovOverlayContext } from './core/improvCoach';
 import { TRANSLATIONS } from './core/i18n';
+import { onProUpgradeRequested, refreshLicenseStatus } from './core/license';
 import { useRecordingStudio } from './hooks/useRecordingStudio';
 import { useAudioDevicesAndMonitor } from './hooks/useAudioDevicesAndMonitor';
 import {
@@ -237,8 +238,6 @@ export default function App() {
   } = usePluginSystem(setStatusMsg);
 
   const {
-    uiMode,
-    setUiMode,
     uiScale,
     setUiScale,
     themePref,
@@ -597,6 +596,17 @@ export default function App() {
     onRecordingComplete: (dur, name) => pluginManager.emitRecordingComplete(dur, name),
     setStatusMsg,
   });
+
+  const [showLicenseModal, setShowLicenseModal] = React.useState(false);
+  const [lockedFeatureLabel, setLockedFeatureLabel] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    void refreshLicenseStatus();
+    return onProUpgradeRequested(({ featureLabel }) => {
+      setLockedFeatureLabel(featureLabel ?? null);
+      setShowLicenseModal(true);
+    });
+  }, []);
 
   React.useEffect(() => {
     engine.registerCustomPresets([...pluginPresets, ...customPresets]);
@@ -975,12 +985,9 @@ export default function App() {
         },
       ]);
       setExternalFollowTabId(id);
-      if (uiMode === 'simple') {
-        setUiMode('advanced');
-      }
       selectStudioDockTab('follow');
     },
-    [selectStudioDockTab, setUiMode, uiMode]
+    [selectStudioDockTab]
   );
 
   const handleChangeWorkspaceView = React.useCallback(
@@ -992,7 +999,6 @@ export default function App() {
         // ignore
       }
       if (next === 'practice') {
-        if (uiMode === 'simple') setUiMode('advanced');
         if (studioDockTab === 'none') selectStudioDockTab('follow');
         setStatusMsg('已切换至「练琴模式」：隐藏右栏录制控制台，专注跟吹与练习');
       } else if (next === 'record') {
@@ -1003,11 +1009,12 @@ export default function App() {
         setStatusMsg('已恢复「全能工作台」视图');
       }
     },
-    [setFocusStage, setRightRailCollapsed, setStatusMsg, setUiMode, studioDockTab, uiMode]
+    [setFocusStage, setRightRailCollapsed, setStatusMsg, studioDockTab]
   );
 
   const {
     videoExportProgress,
+    busyProgressTask,
     cancelVideoExportRef: projectCancelVideoExportRef,
     loudnessReport,
     isCheckingLoudness,
@@ -1213,11 +1220,13 @@ export default function App() {
     >
       <HeaderBar
         t={t}
-        uiMode={uiMode}
-        onChangeUiMode={setUiMode}
+        onOpenLicense={() => {
+          setLockedFeatureLabel(null);
+          setShowLicenseModal(true);
+        }}
         onApplyComfortPreset={() => {
           applyComfortPreset();
-          setStatusMsg('✓ 已切换至长辈舒适配置（简洁模式 + 暖纸护眼 + 大字）');
+          setStatusMsg('✓ 已切换至长辈舒适配置（暖纸护眼 + 大字）');
         }}
         uiScale={uiScale}
         onChangeUiScale={setUiScale}
@@ -1320,7 +1329,7 @@ export default function App() {
           <div className="flex min-w-0 flex-col gap-3 [&>*]:shrink-0 xl:h-full xl:overflow-y-auto xl:pr-1">
         <WaveformPanel
           t={t}
-          compact={uiMode !== 'advanced'}
+          compact={false}
           focusStage={focusStage}
           onToggleFocusStage={() => setFocusStage(false)}
           isRecording={isRecording}
@@ -1414,7 +1423,7 @@ export default function App() {
           onApplySectionRange={handleApplySectionRange}
         />
 
-        {uiMode === 'advanced' && metronomePluginEnabled && (
+        {metronomePluginEnabled && (
           <MetronomeBar
             t={t}
             enabled={metroEnabled}
@@ -1606,7 +1615,6 @@ export default function App() {
 
         <HarmonicaVisualizer
           t={t}
-          uiMode={uiMode}
           type={harpType}
           harpKey={harpKey}
           diatonicTuning={diatonicTuning}
@@ -1627,10 +1635,9 @@ export default function App() {
           }}
         />
 
-        {/* 工作台扩展模块一体化卡片（仅高级模式显示，录音聚焦视图隐藏） */}
+        {/* 工作台扩展模块一体化卡片（录音聚焦视图隐藏） */}
         {!hidePracticeExtension && (
         <StudioExtensionCard
-          uiMode={uiMode}
           studioDockTab={studioDockTab}
           onSelectStudioDockTab={selectStudioDockTab}
           pluginTabs={pluginTabs}
@@ -1782,7 +1789,7 @@ export default function App() {
           <aside className="flex min-w-0 flex-col gap-3.5 [&>*]:shrink-0 xl:h-full xl:overflow-y-auto xl:pl-1 xl:pr-1">
           <PresetPanel
             t={t}
-            compact={uiMode !== 'advanced'}
+            compact={false}
             presets={allPresets}
             selectedPresetId={presetId}
             editingParams={editingParams}
@@ -1823,7 +1830,6 @@ export default function App() {
 
           <RecordingExportCard
             t={t}
-            uiMode={uiMode}
             countInEnabled={countInEnabled}
             onChangeCountInEnabled={setCountInEnabled}
             recordWithBacking={recordWithBacking}
@@ -1932,8 +1938,6 @@ export default function App() {
         engine={engine}
         locale={locale}
         t={t}
-        uiMode={uiMode}
-        setUiMode={setUiMode}
         themePref={themePref}
         pluginThemes={pluginThemes}
         harpType={harpType}
@@ -1988,6 +1992,7 @@ export default function App() {
         tracks={tracks}
         jianpuSubtitle={videoJianpuSubtitleRef.current}
         videoExportProgress={videoExportProgress}
+        busyProgressTask={busyProgressTask}
         coachTrackId={coachTrackId}
         coachReport={coachReport}
         techniqueHistory={techniqueHistory}
@@ -2021,6 +2026,12 @@ export default function App() {
           void handleExportHarpPack(mode, title, artist, tags)
         }
         onImportHarpPack={() => void handleImportHarpPack()}
+        showLicenseModal={showLicenseModal}
+        lockedFeatureLabel={lockedFeatureLabel}
+        onCloseLicenseModal={() => {
+          setShowLicenseModal(false);
+          setLockedFeatureLabel(null);
+        }}
         setStatusMsg={setStatusMsg}
       />
     </div>

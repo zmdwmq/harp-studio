@@ -43,6 +43,7 @@ import {
   computeWaveformPeaks,
   deserializeEngineProject,
   serializeEngineProject,
+  serializeEngineProjectAsync,
 } from './audioEngineProjectIO';
 import { audioBufferToWavBase64 } from '../core/projectSerializer';
 import {
@@ -68,7 +69,7 @@ import {
   ExportLoudnessSummary,
   analyzeMixLoudnessReport,
   encodeAudioBufferToFlac,
-  encodeAudioBufferToMp3,
+  encodeAudioBufferToMp3Async,
   encodeAudioBufferToWav,
   renderAndNormalizeMix,
 } from './exportPipeline';
@@ -206,6 +207,7 @@ export class AudioEngine {
   private harpPocketMode: HarpPocketMode = 'off';
   private backingSource: AudioBufferSourceNode | null = null;
   private backingPitchNode: AudioWorkletNode | null = null;
+  private backingEnvGain: GainNode | null = null;
   private backingGain: GainNode | null = null;
   private activeTrackSources: AudioBufferSourceNode[] = [];
   private onPlaybackEndedCallback: (() => void) | null = null;
@@ -878,7 +880,15 @@ export class AudioEngine {
 
   setBackingVolume(vol: number): void {
     this.backingVolume = vol;
-    if (this.backingGain) this.backingGain.gain.value = vol;
+    if (this.backingGain) {
+      if (this.ctx) {
+        const now = this.ctx.currentTime;
+        this.backingGain.gain.cancelScheduledValues(now);
+        this.backingGain.gain.setTargetAtTime(vol, now, 0.012);
+      } else {
+        this.backingGain.gain.value = vol;
+      }
+    }
   }
 
   isBackingStereo(): boolean {
@@ -1016,12 +1026,18 @@ export class AudioEngine {
         const hasActiveTracks = this.activeTrackSources.length > 0;
         this.startPlayback(resumeSec, hasActiveTracks);
       } else if (!this.backingUsingHqBuffer) {
-        this.backingSource.playbackRate.value = tempo;
-        if (this.backingPitchNode) {
-          this.backingSource.detune.value = 0;
-          updatePitchShifterParams(this.backingPitchNode, tempo, semitones);
+        if (!this.backingPitchNode && needsBackingPitchTempo(tempo, semitones) && !this.isRecording) {
+          const resumeSec = this.getCurrentPlayTimeSec();
+          const hasActiveTracks = this.activeTrackSources.length > 0;
+          this.startPlayback(resumeSec, hasActiveTracks);
         } else {
-          this.backingSource.detune.value = semitones * 100;
+          this.backingSource.playbackRate.value = tempo;
+          if (this.backingPitchNode) {
+            this.backingSource.detune.value = 0;
+            updatePitchShifterParams(this.backingPitchNode, tempo, semitones);
+          } else {
+            this.backingSource.detune.value = semitones * 100;
+          }
         }
       }
     }
@@ -1094,8 +1110,9 @@ export class AudioEngine {
     this.stopPlayback(false);
 
     const startOffset = fromSec ?? this.playOffsetSec;
+    const startAt = ctx.currentTime + 0.008;
     this.playOffsetSec = startOffset;
-    this.playStartCtxTime = ctx.currentTime;
+    this.playStartCtxTime = startAt;
     this.isPlaying = true;
 
     let remainingNonLoopSources = 0;
@@ -1145,13 +1162,20 @@ export class AudioEngine {
 
     if (effectiveBacking && this.backingGain) {
       const src = ctx.createBufferSource();
+      const envGain = ctx.createGain();
+      envGain.gain.setValueAtTime(0, ctx.currentTime);
+      envGain.gain.setValueAtTime(0, startAt);
+      envGain.gain.linearRampToValueAtTime(1.0, startAt + 0.015);
+      envGain.connect(this.backingGain);
+      this.backingEnvGain = envGain;
+
       if (cachedHq) {
         this.backingUsingHqBuffer = true;
         const playBuf = applyLiveHarpPocket(cachedHq, 1.0);
         src.buffer = playBuf;
         src.playbackRate.value = 1.0;
         src.detune.value = 0;
-        src.connect(this.backingGain);
+        src.connect(envGain);
         if (this.loopEnabled && this.loopB > this.loopA + 0.2) {
           const scale = Math.max(0.25, this.tempoRate);
           src.loop = true;
@@ -1162,21 +1186,23 @@ export class AudioEngine {
           src.onended = handleSourceEnded;
         }
         const scaledStart = startOffset / Math.max(0.25, this.tempoRate);
-        src.start(0, Math.min(scaledStart, Math.max(0, playBuf.duration - 0.05)));
+        src.start(startAt, Math.min(scaledStart, Math.max(0, playBuf.duration - 0.05)));
       } else {
         this.backingUsingHqBuffer = false;
         const playBuf = applyLiveHarpPocket(effectiveBacking, this.tempoRate);
         src.buffer = playBuf;
         src.playbackRate.value = this.tempoRate;
-        const pitchNode = createPitchShifterNode(ctx, this.tempoRate, this.pitchSemitones);
+        const pitchNode = usePitchTempo
+          ? createPitchShifterNode(ctx, this.tempoRate, this.pitchSemitones)
+          : null;
         if (pitchNode) {
           src.detune.value = 0;
           src.connect(pitchNode);
-          pitchNode.connect(this.backingGain);
+          pitchNode.connect(envGain);
           this.backingPitchNode = pitchNode;
         } else {
           src.detune.value = this.pitchSemitones * 100;
-          src.connect(this.backingGain);
+          src.connect(envGain);
         }
         if (this.loopEnabled && this.loopB > this.loopA + 0.2) {
           src.loop = true;
@@ -1186,7 +1212,7 @@ export class AudioEngine {
           remainingNonLoopSources++;
           src.onended = handleSourceEnded;
         }
-        src.start(0, Math.min(startOffset, Math.max(0, playBuf.duration - 0.05)));
+        src.start(startAt, Math.min(startOffset, Math.max(0, playBuf.duration - 0.05)));
       }
       this.backingSource = src;
     } else {
@@ -1211,11 +1237,11 @@ export class AudioEngine {
         );
         const dsp = createDspChain(ctx, this.getPresetById(track.presetId));
         const tGain = ctx.createGain();
-        const startAt = ctx.currentTime + whenOffset;
+        const trackStartAt = startAt + whenOffset;
         const playDur = track.buffer.duration - bufOffset;
         applyTrackFadeEnvelope(
           tGain.gain,
-          startAt,
+          trackStartAt,
           track.volume,
           playDur,
           track.fadeInMs ?? 0,
@@ -1233,7 +1259,7 @@ export class AudioEngine {
         }
         remainingNonLoopSources++;
         tSrc.onended = handleSourceEnded;
-        tSrc.start(startAt, bufOffset);
+        tSrc.start(trackStartAt, bufOffset);
         this.activeTrackSources.push(tSrc);
       }
     }
@@ -1246,23 +1272,65 @@ export class AudioEngine {
 
   stopPlayback(resetOffset = true): void {
     if (this.isPlaying && this.ctx) {
-      const elapsed = (this.ctx.currentTime - this.playStartCtxTime) * this.tempoRate;
+      const elapsed = Math.max(0, (this.ctx.currentTime - this.playStartCtxTime) * this.tempoRate);
       this.playOffsetSec = resetOffset ? 0 : this.playOffsetSec + elapsed;
     }
     this.isPlaying = false;
-    if (this.backingSource) {
-      this.backingSource.onended = null;
-      try {
-        this.backingSource.stop();
-      } catch {
-        // ignore
-      }
-      this.backingSource.disconnect();
-      this.backingSource = null;
-    }
-    this.backingPitchNode?.disconnect();
+    const oldSrc = this.backingSource;
+    const oldEnv = this.backingEnvGain;
+    const oldPitch = this.backingPitchNode;
+    this.backingSource = null;
+    this.backingEnvGain = null;
     this.backingPitchNode = null;
     this.backingUsingHqBuffer = false;
+
+    if (oldSrc) {
+      oldSrc.onended = null;
+      if (oldEnv && this.ctx) {
+        const now = this.ctx.currentTime;
+        oldEnv.gain.cancelScheduledValues(now);
+        oldEnv.gain.setValueAtTime(oldEnv.gain.value, now);
+        oldEnv.gain.linearRampToValueAtTime(0.0001, now + 0.012);
+        try {
+          oldSrc.stop(now + 0.014);
+        } catch {
+          // ignore
+        }
+        window.setTimeout(() => {
+          try {
+            oldSrc.disconnect();
+          } catch {
+            // ignore
+          }
+          try {
+            oldPitch?.disconnect();
+          } catch {
+            // ignore
+          }
+          try {
+            oldEnv.disconnect();
+          } catch {
+            // ignore
+          }
+        }, 40);
+      } else {
+        try {
+          oldSrc.stop();
+        } catch {
+          // ignore
+        }
+        try {
+          oldSrc.disconnect();
+        } catch {
+          // ignore
+        }
+        oldPitch?.disconnect();
+        oldEnv?.disconnect();
+      }
+    } else {
+      oldPitch?.disconnect();
+      oldEnv?.disconnect();
+    }
 
     for (const s of this.activeTrackSources) {
       s.onended = null;
@@ -1278,7 +1346,7 @@ export class AudioEngine {
 
   getCurrentPlayTimeSec(): number {
     if (!this.isPlaying || !this.ctx) return this.playOffsetSec;
-    const elapsed = (this.ctx.currentTime - this.playStartCtxTime) * this.tempoRate;
+    const elapsed = Math.max(0, (this.ctx.currentTime - this.playStartCtxTime) * this.tempoRate);
     let pos = this.playOffsetSec + elapsed;
     if (this.loopEnabled && this.loopB > this.loopA + 0.2 && pos >= this.loopB) {
       const span = this.loopB - this.loopA;
@@ -2089,7 +2157,13 @@ export class AudioEngine {
     return pitchSnap;
   }
 
-  private async renderMixToAudioBuffer(onlyTracks = false): Promise<AudioBuffer | null> {
+  private async renderMixToAudioBuffer(
+    onlyTracks = false,
+    onProgress?: (progress: number, stage: string) => void
+  ): Promise<AudioBuffer | null> {
+    if (!onlyTracks) {
+      onProgress?.(0.12, '正在准备伴奏音频...');
+    }
     const { backingBuffer, backingPreProcessed } = onlyTracks
       ? { backingBuffer: null, backingPreProcessed: false }
       : await this.resolveOfflineBackingParams();
@@ -2109,7 +2183,14 @@ export class AudioEngine {
         },
         harpPocketMode: onlyTracks ? 'off' : this.harpPocketMode,
       },
-      this.exportLoudnessPresetId
+      this.exportLoudnessPresetId,
+      (stage) => {
+        if (stage === 'render') {
+          onProgress?.(0.24, '正在离线混音多轨音频...');
+        } else if (stage === 'loudness') {
+          onProgress?.(0.48, '正在进行响度测量与标准化...');
+        }
+      }
     );
     if (loudnessResult) {
       this.lastExportLoudnessResult = loudnessResult;
@@ -2117,23 +2198,46 @@ export class AudioEngine {
     return buffer;
   }
 
-  async exportMixWav(): Promise<Uint8Array | null> {
-    const rendered = await this.renderMixToAudioBuffer();
+  async exportMixWav(
+    onProgress?: (progress: number, stage: string) => void
+  ): Promise<Uint8Array | null> {
+    const rendered = await this.renderMixToAudioBuffer(false, onProgress);
     if (!rendered) return null;
-    return encodeAudioBufferToWav(rendered);
+    onProgress?.(0.68, '正在编码 WAV 无损音频...');
+    await new Promise<void>((r) => setTimeout(r, 0));
+    const bytes = encodeAudioBufferToWav(rendered);
+    onProgress?.(0.92, '音频编码完成，准备写入文件...');
+    return bytes;
   }
 
-  async exportMixMp3(kbps = 320): Promise<Uint8Array | null> {
-    const rendered = await this.renderMixToAudioBuffer();
+  async exportMixMp3(
+    kbps = 320,
+    onProgress?: (progress: number, stage: string) => void
+  ): Promise<Uint8Array | null> {
+    const rendered = await this.renderMixToAudioBuffer(false, onProgress);
     if (!rendered) return null;
-    return encodeAudioBufferToMp3(rendered, kbps);
+    onProgress?.(0.56, '正在分块编码 MP3 (320kbps)...');
+    const bytes = await encodeAudioBufferToMp3Async(rendered, kbps, (ratio) => {
+      onProgress?.(
+        0.56 + ratio * 0.36,
+        `正在编码 MP3 (${Math.round(ratio * 100)}%)...`
+      );
+    });
+    onProgress?.(0.92, 'MP3 编码完成，准备写入文件...');
+    return bytes;
   }
 
-  async exportMixFlac(): Promise<Uint8Array | null> {
+  async exportMixFlac(
+    onProgress?: (progress: number, stage: string) => void
+  ): Promise<Uint8Array | null> {
     if (!isTauriRuntime()) return null;
-    const rendered = await this.renderMixToAudioBuffer();
+    const rendered = await this.renderMixToAudioBuffer(false, onProgress);
     if (!rendered) return null;
-    return encodeAudioBufferToFlac(rendered);
+    onProgress?.(0.66, '正在使用原生引擎编码 FLAC 无损音频...');
+    await new Promise<void>((r) => setTimeout(r, 0));
+    const bytes = await encodeAudioBufferToFlac(rendered);
+    onProgress?.(0.92, 'FLAC 编码完成，准备写入文件...');
+    return bytes;
   }
 
   async renderMixAndHarpBuffers(): Promise<{
@@ -2200,6 +2304,44 @@ export class AudioEngine {
       tracks: this.tracks,
       customPresets,
     });
+  }
+
+  async exportProjectDataAsync(
+    customPresets: DspPreset[],
+    extras?: {
+      songMeta?: SongProjectMeta;
+      linkedScore?: SongLinkedScore;
+      sectionMarkers?: BackingSectionMarker[];
+      jamConfig?: SerializedJamConfig;
+    },
+    onProgress?: (progress: number, stage: string) => void
+  ): Promise<HarpProjectFile> {
+    return serializeEngineProjectAsync(
+      {
+        harmonicaType: this.harmonicaType,
+        harmonicaKey: this.harmonicaKey,
+        a4Hz: this.a4Hz,
+        backingBuffer: this.backingProcessor.getRawBuffer(),
+        backingTrackName: this.backingTrackName,
+        backingVolume: this.backingVolume,
+        tempoRate: this.tempoRate,
+        pitchSemitones: this.pitchSemitones,
+        loopEnabled: this.loopEnabled,
+        loopA: this.loopA,
+        loopB: this.loopB,
+        vocalCutStrength: this.backingProcessor.getVocalCut(),
+        harpPocketMode: this.harpPocketMode,
+        hqPitchEnabled: this.backingProcessor.isHqEnabled(),
+        beatGrid: this.backingBeatGrid,
+        sectionMarkers: extras?.sectionMarkers,
+        songMeta: extras?.songMeta,
+        linkedScore: extras?.linkedScore,
+        jamConfig: extras?.jamConfig,
+        tracks: this.tracks,
+        customPresets,
+      },
+      onProgress
+    );
   }
 
   exportHarpPackMedia(): {

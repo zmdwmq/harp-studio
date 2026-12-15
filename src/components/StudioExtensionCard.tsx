@@ -15,10 +15,10 @@ import type { JamConfig } from '../audio/jamBandEngine';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import type { ImprovOverlayContext } from '../core/improvCoach';
+import { useLicense } from '../core/license';
 import type { PluginTabSong } from '../core/pluginSystem';
 import { FollowAlongPanel } from './FollowAlongPanel';
-import { UiMode } from './HeaderBar';
-import { Button, Card } from './ui';
+import { Button, Card, ProBadge, ProGate } from './ui';
 
 const ChromaticMasteryPanel = React.lazy(() =>
   import('./ChromaticMasteryPanel').then((m) => ({ default: m.ChromaticMasteryPanel })),
@@ -36,7 +36,6 @@ const LiveTabTranscriberPanel = React.lazy(() =>
 export type StudioDockTab = 'follow' | 'chromatic' | 'jam' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none';
 
 interface StudioExtensionCardProps {
-  uiMode: UiMode;
   studioDockTab: StudioDockTab;
   onSelectStudioDockTab: (tab: StudioDockTab) => void;
   pluginTabs: PluginTabSong[];
@@ -88,7 +87,6 @@ interface StudioExtensionCardProps {
 }
 
 export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
-  uiMode,
   studioDockTab,
   onSelectStudioDockTab,
   pluginTabs,
@@ -132,30 +130,28 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   onSubtitleStateChange,
   syncedTempo,
 }) => {
+  const { isPro } = useLicense();
   const hasFollowTabs = pluginTabs.length > 0 || injectedChromaticTabs.length > 0;
-  if (uiMode === 'simple') {
-    return null;
-  }
 
   const ensureMic = async () => {
     if (!micActive) await onToggleMic();
   };
 
-  const dockTabs: Array<{ id: Exclude<StudioDockTab, 'tracks' | 'all' | 'none'>; label: string; icon: React.ReactNode }> = [];
+  const dockTabs: Array<{ id: Exclude<StudioDockTab, 'tracks' | 'all' | 'none'>; label: string; icon: React.ReactNode; isProFeature?: boolean }> = [];
   if (pluginTabs.length > 0) {
     dockTabs.push({ id: 'follow', label: '动态简谱跟吹', icon: <BookOpen className="h-3.5 w-3.5" /> });
   }
   if (chromaticMasteryPluginEnabled) {
-    dockTabs.push({ id: 'chromatic', label: '半音阶 12 调', icon: <Music2 className="h-3.5 w-3.5" /> });
+    dockTabs.push({ id: 'chromatic', label: '半音阶 12 调', icon: <Music2 className="h-3.5 w-3.5" />, isProFeature: true });
   }
   if (jamBandPluginEnabled) {
-    dockTabs.push({ id: 'jam', label: '即兴伴奏', icon: <Drum className="h-3.5 w-3.5" /> });
+    dockTabs.push({ id: 'jam', label: '即兴伴奏', icon: <Drum className="h-3.5 w-3.5" />, isProFeature: true });
   }
   if (earTrainingPluginEnabled) {
-    dockTabs.push({ id: 'ear', label: '听音找孔训练', icon: <Ear className="h-3.5 w-3.5" /> });
+    dockTabs.push({ id: 'ear', label: '听音找孔训练', icon: <Ear className="h-3.5 w-3.5" />, isProFeature: true });
   }
   if (liveTabTranscriberPluginEnabled) {
-    dockTabs.push({ id: 'transcriber', label: '复盘简谱轨', icon: <FileMusic className="h-3.5 w-3.5" /> });
+    dockTabs.push({ id: 'transcriber', label: '复盘简谱轨', icon: <FileMusic className="h-3.5 w-3.5" />, isProFeature: true });
   }
   const firstAvailableTab: StudioDockTab = dockTabs[0]?.id ?? 'follow';
   const isCollapsed = studioDockTab === 'none';
@@ -190,6 +186,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 >
                   {tab.icon}
                   <span>{tab.label}</span>
+                  {tab.isProFeature && !isPro && <ProBadge />}
                 </button>
               );
             })}
@@ -304,8 +301,13 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
 
           {chromaticMasteryPluginEnabled &&
             (studioDockTab === 'chromatic' || studioDockTab === 'all') && (
-              <React.Suspense fallback={null}>
-                <ChromaticMasteryPanel
+              <ProGate
+                feature="chromatic_12_keys"
+                featureLabel="半音阶 12 调大师训练"
+                description="解锁 12 个调性指法切换、36 首半音阶分级曲库与跟吹联动。"
+              >
+                <React.Suspense fallback={null}>
+                  <ChromaticMasteryPanel
                 embedded={studioDockTab !== 'all'}
                 syncedTempo={syncedTempo}
                 harmonicaType={harpType}
@@ -330,12 +332,18 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 onTargetCueChange={onTargetCueChange}
                 onStatusMessage={onStatusMessage}
               />
-              </React.Suspense>
+                </React.Suspense>
+              </ProGate>
             )}
 
           {jamBandPluginEnabled && (studioDockTab === 'jam' || studioDockTab === 'all') && (
-            <React.Suspense fallback={null}>
-              <JamBandPanel
+            <ProGate
+              feature="jam_band_accompaniment"
+              featureLabel="即兴伴奏（Jam 乐队教练）"
+              description="解锁多风格自动鼓点/贝斯/和弦伴奏与即兴练习混缩导出。"
+            >
+              <React.Suspense fallback={null}>
+                <JamBandPanel
                 embedded={studioDockTab !== 'all'}
                 engine={engine}
                 harpType={harpType}
@@ -349,13 +357,19 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 onRenderToBackingTrack={onRenderJamToBackingTrack}
                 onStatusMessage={onStatusMessage}
               />
-            </React.Suspense>
+              </React.Suspense>
+            </ProGate>
           )}
 
           {earTrainingPluginEnabled &&
             (studioDockTab === 'ear' || studioDockTab === 'all') && (
-              <React.Suspense fallback={null}>
-                <EarTrainingPanel
+              <ProGate
+                feature="ear_training_drill"
+                featureLabel="听音找孔训练"
+                description="解锁音程/孔位盲听训练与即时吹奏判分。"
+              >
+                <React.Suspense fallback={null}>
+                  <EarTrainingPanel
                 embedded={studioDockTab !== 'all'}
                 harmonicaType={harpType}
                 harpKey={harpKey}
@@ -367,13 +381,19 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 onEnsureMic={ensureMic}
                 onStatusMessage={onStatusMessage}
               />
-              </React.Suspense>
+                </React.Suspense>
+              </ProGate>
             )}
 
           {liveTabTranscriberPluginEnabled &&
             (studioDockTab === 'transcriber' || studioDockTab === 'all' || isRecording) && (
-            <React.Suspense fallback={null}>
-              <LiveTabTranscriberPanel
+            <ProGate
+              feature="live_tab_transcriber"
+              featureLabel="复盘简谱轨"
+              description="解锁录音/伴奏自动扒谱转简谱与一键入库曲目中心。"
+            >
+              <React.Suspense fallback={null}>
+                <LiveTabTranscriberPanel
                 embedded={studioDockTab !== 'all'}
                 visible={studioDockTab === 'transcriber' || studioDockTab === 'all'}
                 harmonicaType={harpType}
@@ -408,7 +428,8 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 onSetVideoSubtitle={onSubtitleStateChange}
                 onStatusMessage={onStatusMessage}
               />
-            </React.Suspense>
+              </React.Suspense>
+            </ProGate>
           )}
         </div>
       )}

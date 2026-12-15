@@ -1,9 +1,8 @@
 import React from 'react';
 import {
-  Check,
   ChevronDown,
   Copy,
-  Eye,
+  Crown,
   HelpCircle,
   Maximize2,
   Mic,
@@ -11,8 +10,6 @@ import {
   Minus,
   Puzzle,
   Settings2,
-  SlidersHorizontal,
-  Sparkles,
   Square,
   X,
 } from 'lucide-react';
@@ -26,6 +23,7 @@ import {
   HarmonicaType,
 } from '../core/harmonicaMap';
 import { AppLocale, I18nDict } from '../core/i18n';
+import { useLicense } from '../core/license';
 import { PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 import { UiScaleTier } from '../core/uiScale';
 import { HeaderHarpPopover } from './header/HeaderHarpPopover';
@@ -34,13 +32,10 @@ import { PracticeGoalPill } from './header/PracticeGoalPill';
 import { Button } from './ui';
 
 export type ThemePreference = 'system' | 'dark' | 'light' | 'warm_paper' | 'vintage' | (string & {});
-export type UiMode = 'simple' | 'advanced';
 export type WorkspaceView = 'all' | 'practice' | 'record';
 
 interface HeaderBarProps {
   t: I18nDict;
-  uiMode: UiMode;
-  onChangeUiMode: (mode: UiMode) => void;
   onApplyComfortPreset?: () => void;
   uiScale?: UiScaleTier;
   onChangeUiScale?: (scale: UiScaleTier) => void;
@@ -90,12 +85,11 @@ interface HeaderBarProps {
   onToggleReducedMotion?: () => void;
   onOpenShortcuts?: () => void;
   onOpenPracticeStats?: () => void;
+  onOpenLicense?: () => void;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
   t,
-  uiMode,
-  onChangeUiMode,
   onApplyComfortPreset,
   uiScale = 'standard',
   onChangeUiScale,
@@ -145,8 +139,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onToggleReducedMotion,
   onOpenShortcuts,
   onOpenPracticeStats,
+  onOpenLicense,
 }) => {
-  const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | 'uiMode' | null>(null);
+  const { isPro } = useLicense();
+  const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | null>(null);
   const [prefsPos, setPrefsPos] = React.useState<PrefsPopoverPos | null>(null);
   const headerRef = React.useRef<HTMLElement | null>(null);
   const prefsBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -198,7 +194,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       window.removeEventListener('resize', syncPos);
       ro?.disconnect();
     };
-  }, [openMenu, uiScale, uiMode, workspaceView, locale, computePrefsPos]);
+  }, [openMenu, uiScale, workspaceView, locale, computePrefsPos]);
 
   const activePluginTuning = selectedPluginTuningId
     ? pluginTunings.find((pt) => pt.id === selectedPluginTuningId)
@@ -249,95 +245,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 {t.appSubtitle}
               </p>
             </div>
-          </div>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setOpenMenu((m) => (m === 'uiMode' ? null : 'uiMode'))}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-hs-pill border border-hs-border bg-hs-bg px-3 py-1 text-hs-xs font-medium text-hs-text hover:border-sky-400/60 transition duration-hs-fast"
-              title="切换界面模式"
-            >
-              {uiMode === 'simple' && <Sparkles className="h-3.5 w-3.5 text-sky-400" />}
-              {uiMode === 'advanced' && <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-400" />}
-              <span>{uiMode === 'simple' ? t.simpleMode : t.advancedMode}</span>
-              <ChevronDown className="h-3 w-3 text-hs-muted" />
-            </button>
-
-            {openMenu === 'uiMode' && (
-              <div className="hs-fade-in absolute left-0 top-full z-50 mt-1.5 w-64 rounded-hs-card border border-hs-border bg-hs-panel p-1.5 shadow-hs-modal">
-                {(
-                  [
-                    {
-                      id: 'simple' as UiMode,
-                      label: t.simpleMode,
-                      desc: '清爽练习界面，专注吹奏与录音',
-                      icon: <Sparkles className="h-4 w-4 text-sky-400" />,
-                      activeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-                    },
-                    {
-                      id: 'advanced' as UiMode,
-                      label: t.advancedMode,
-                      desc: '完整工作台：简谱跟吹、多轨、练耳、插件',
-                      icon: <SlidersHorizontal className="h-4 w-4 text-indigo-400" />,
-                      activeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-                    },
-                  ]
-                ).map((item) => {
-                  const active = uiMode === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        onChangeUiMode(item.id);
-                        setOpenMenu(null);
-                      }}
-                      className={`flex w-full items-start gap-2.5 rounded-hs-control border px-2.5 py-2 text-left transition duration-hs-fast ${
-                        active
-                          ? item.activeClass
-                          : 'border-transparent text-hs-text hover:bg-hs-hover'
-                      }`}
-                    >
-                      <span className="mt-0.5 shrink-0">{item.icon}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2 text-hs-sm font-semibold">
-                          <span>{item.label}</span>
-                          {active && <Check className="h-3.5 w-3.5 shrink-0" />}
-                        </span>
-                        <span className="mt-0.5 block whitespace-normal text-hs-2xs leading-snug text-hs-muted">
-                          {item.desc}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-                {onApplyComfortPreset && (
-                  <div className="mt-1 border-t border-hs-border pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onApplyComfortPreset();
-                        setOpenMenu(null);
-                      }}
-                      className="flex w-full items-start gap-2.5 rounded-hs-control border border-transparent px-2.5 py-2 text-left text-hs-text hover:bg-hs-hover transition duration-hs-fast"
-                    >
-                      <span className="mt-0.5 shrink-0">
-                        <Eye className="h-4 w-4 text-emerald-400" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-hs-sm font-semibold text-emerald-300">
-                          {t.elderMode}
-                        </span>
-                        <span className="mt-0.5 block whitespace-normal text-hs-2xs leading-snug text-hs-muted">
-                          一键设为：简洁模式 + 暖纸护眼 + 大字缩放
-                        </span>
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {onChangeWorkspaceView && (
@@ -454,6 +361,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         {/* 右侧：快捷功能图标与音频/偏好设置弹窗 */}
         <div className="flex flex-wrap items-center gap-1.5">
+          {onOpenLicense && (
+            <button
+              type="button"
+              onClick={onOpenLicense}
+              title={isPro ? t.license.statusPro : t.license.modalTitle}
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-hs-pill border px-2.5 py-1 text-hs-xs font-semibold transition duration-hs-fast ${
+                isPro
+                  ? 'border-amber-400/45 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                  : 'border-hs-border bg-hs-bg text-hs-muted hover:border-amber-400/50 hover:text-amber-300'
+              }`}
+            >
+              <Crown className="h-3.5 w-3.5 shrink-0" />
+              <span>{isPro ? t.license.badgePro : t.license.badgeFree}</span>
+            </button>
+          )}
           {onOpenPracticeStats && <PracticeGoalPill onClick={onOpenPracticeStats} />}
 
           {onToggleFocusStage && (
@@ -520,6 +442,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 isTauri={isTauri}
                 uiScale={uiScale}
                 onChangeUiScale={onChangeUiScale}
+                onApplyComfortPreset={onApplyComfortPreset}
                 devices={devices}
                 selectedDeviceId={selectedDeviceId}
                 onSelectDevice={onSelectDevice}

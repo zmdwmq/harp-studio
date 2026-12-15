@@ -28,13 +28,11 @@ import {
 import { chordSymbol } from '../core/jamStyles';
 import { DetectedKeyResult, detectKeyFromChroma } from '../core/keyDetector';
 import { recordDetectedKeyUsage } from '../core/practiceSummary';
-import type { UiMode } from './HeaderBar';
 import { PitchTrajectoryPanel, StageWaveMode } from './visualizer/PitchTrajectoryPanel';
 import { ReedTunerPanel } from './visualizer/ReedTunerPanel';
 
 interface HarmonicaVisualizerProps {
   t: I18nDict;
-  uiMode?: UiMode;
   type: HarmonicaType;
   harpKey: HarmonicaKey;
   diatonicTuning?: DiatonicTuning;
@@ -224,7 +222,6 @@ const NoteOrJianpu: React.FC<{
 
 export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   t,
-  uiMode: _uiMode = 'simple',
   type,
   harpKey,
   diatonicTuning = 'richter',

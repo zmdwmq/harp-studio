@@ -9,14 +9,13 @@ import {
   LoudnessSelfCheckReport,
   getLoudnessPresetById,
 } from '../core/loudnessNormalizer';
+import { requestProUpgrade, useLicense } from '../core/license';
 import { HARP_POCKET_PRESETS, HarpPocketMode } from '../core/mixPocket';
 
-import { UiMode } from './HeaderBar';
-import { Button, Card } from './ui';
+import { Button, Card, ProBadge } from './ui';
 
 interface RecordingExportCardProps {
   t: I18nDict;
-  uiMode: UiMode;
   countInEnabled: boolean;
   onChangeCountInEnabled: (v: boolean) => void;
   recordWithBacking: boolean;
@@ -88,7 +87,6 @@ interface RecordingExportCardProps {
 
 export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   t,
-  uiMode,
   countInEnabled,
   onChangeCountInEnabled,
   recordWithBacking,
@@ -157,6 +155,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   isLoopTakeRecording = false,
   onToggleLoopTake,
 }) => {
+  const { isPro } = useLicense();
   const exportOptions: { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[] = [
     { id: 'wav', label: 'WAV' },
     ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
@@ -202,7 +201,6 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         </div>
       </div>
 
-      {uiMode === 'advanced' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control bg-white/[0.03] px-3 py-1.5 text-hs-xs">
           <span className="font-mono text-hs-muted">
             校准 {latencyCompensationMs}ms
@@ -239,7 +237,6 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             </Button>
           </div>
         </div>
-      )}
 
       {showRecSettings && (
         <div className="space-y-2">
@@ -453,7 +450,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         </Button>
       </div>
 
-      {uiMode === 'advanced' && (track || tracks.length > 0) && (
+      {(track || tracks.length > 0) && (
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -614,13 +611,14 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               type="button"
               onClick={() => onChangeExportFormat(opt.id)}
               title={opt.id === 'video' ? '成品视频（支持 16:9 舞台与剪映叠加模板）' : undefined}
-              className={`flex-1 rounded-hs-control py-1.5 font-semibold transition duration-hs-fast ${
+              className={`flex-1 inline-flex items-center justify-center gap-1 rounded-hs-control py-1.5 font-semibold transition duration-hs-fast ${
                 exportFormat === opt.id
                   ? 'bg-sky-500/20 text-sky-300 shadow-sm'
                   : 'text-hs-muted hover:text-hs-text'
               }`}
             >
-              {opt.label}
+              <span>{opt.label}</span>
+              {(opt.id === 'flac' || opt.id === 'video') && !isPro && <ProBadge />}
             </button>
           ))}
         </div>
@@ -628,6 +626,13 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         <button
           type="button"
           onClick={() => {
+            if (!isPro && (exportFormat === 'flac' || exportFormat === 'video')) {
+              requestProUpgrade(
+                exportFormat === 'flac' ? 'flac_export' : 'video_export',
+                exportFormat === 'flac' ? 'FLAC 无损音频导出' : '练琴视频导出'
+              );
+              return;
+            }
             if (exportFormat === 'video') {
               if (videoExportProgress === null && onOpenVideoExportModal) {
                 onOpenVideoExportModal();

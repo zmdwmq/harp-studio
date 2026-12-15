@@ -8,9 +8,9 @@ import {
   normalizeAudioChannelsToLufs,
 } from '../core/loudnessNormalizer';
 import { encodeWav } from '../core/wavEncoder';
-import { encodeMp3 } from '../core/mp3Encoder';
+import { encodeMp3, encodeMp3Async } from '../core/mp3Encoder';
 import { isTauriRuntime } from '../adapters/platformAdapter';
-import { dspEncodeFlacRust, dspNormalizeLufsRust } from '../adapters/tauriDspBridge';
+import { dspEncodeFlacRust } from '../adapters/tauriDspBridge';
 import { OfflineMixParams, renderOfflineMix } from './mixRenderer';
 
 export type ExportLoudnessSummary = LoudnessNormalizeResult & {
@@ -33,8 +33,10 @@ export async function analyzeMixLoudnessReport(
 
 export async function renderAndNormalizeMix(
   params: OfflineMixParams,
-  loudnessPresetId: LoudnessPresetId
+  loudnessPresetId: LoudnessPresetId,
+  onStage?: (stage: 'render' | 'loudness') => void
 ): Promise<{ buffer: AudioBuffer | null; loudnessResult: ExportLoudnessSummary | null }> {
+  onStage?.('render');
   const rendered = await renderOfflineMix(params);
   if (!rendered) {
     return { buffer: null, loudnessResult: null };
@@ -43,33 +45,13 @@ export async function renderAndNormalizeMix(
     return { buffer: rendered, loudnessResult: null };
   }
 
+  onStage?.('loudness');
+  await new Promise<void>((r) => setTimeout(r, 0));
   const preset = getLoudnessPresetById(loudnessPresetId);
   const ch0 = rendered.getChannelData(0);
   const ch1 = rendered.getChannelData(1);
 
   if (preset.targetLufs !== null) {
-    if (isTauriRuntime()) {
-      try {
-        const { channels, result } = await dspNormalizeLufsRust(
-          [ch0, ch1],
-          rendered.sampleRate,
-          preset.targetLufs,
-          preset.maxPeakDb
-        );
-        ch0.set(channels[0]);
-        ch1.set(channels[1]);
-        return {
-          buffer: rendered,
-          loudnessResult: {
-            ...result,
-            presetId: preset.id,
-            targetLufs: preset.targetLufs,
-          },
-        };
-      } catch {
-        // 回退到 TS 实现
-      }
-    }
     const result = normalizeAudioChannelsToLufs(
       [ch0, ch1],
       rendered.sampleRate,
@@ -106,6 +88,19 @@ export function encodeAudioBufferToWav(buffer: AudioBuffer): Uint8Array {
 
 export function encodeAudioBufferToMp3(buffer: AudioBuffer, kbps = 320): Uint8Array {
   return encodeMp3([buffer.getChannelData(0), buffer.getChannelData(1)], buffer.sampleRate, kbps);
+}
+
+export async function encodeAudioBufferToMp3Async(
+  buffer: AudioBuffer,
+  kbps = 320,
+  onProgress?: (ratio: number) => void
+): Promise<Uint8Array> {
+  return encodeMp3Async(
+    [buffer.getChannelData(0), buffer.getChannelData(1)],
+    buffer.sampleRate,
+    kbps,
+    onProgress
+  );
 }
 
 export async function encodeAudioBufferToFlac(buffer: AudioBuffer): Promise<Uint8Array | null> {

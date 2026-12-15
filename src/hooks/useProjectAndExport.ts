@@ -189,6 +189,14 @@ interface UseProjectAndExportArgs {
   onRestoreLinkedScore?: (score: SongLinkedScore, restoredType: HarmonicaType) => void;
 }
 
+export interface BusyProgressTask {
+  kind: 'audio' | 'project' | 'video';
+  title: string;
+  stage: string;
+  progress: number;
+  onCancel?: () => void;
+}
+
 export function useProjectAndExport(args: UseProjectAndExportArgs) {
   const {
     engine,
@@ -234,6 +242,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
   const [loudnessReport, setLoudnessReport] = React.useState<LoudnessSelfCheckReport | null>(null);
   const [isCheckingLoudness, setIsCheckingLoudness] = React.useState(false);
   const [isExportingJamMix, setIsExportingJamMix] = React.useState(false);
+  const [busyProgressTask, setBusyProgressTask] = React.useState<BusyProgressTask | null>(null);
   const [lastExportLoudnessSummary, setLastExportLoudnessSummary] = React.useState<string | null>(null);
 
   const [hubConfig, setHubConfig] = React.useState<ProjectHubConfig | null>(null);
@@ -270,50 +279,82 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
 
   const handleExport = React.useCallback(
     async (format: 'wav' | 'mp3' | 'flac') => {
+      if (busyProgressTask) return;
+      const fmtUpper = format.toUpperCase();
+      const title = `正在导出 ${fmtUpper} 音频`;
       setStatusMsg(t.status.exporting);
-      const bytes =
-        format === 'mp3'
-          ? await engine.exportMixMp3(320)
-          : format === 'flac'
-            ? await engine.exportMixFlac()
-            : await engine.exportMixWav();
-      if (!bytes) {
-        setStatusMsg(t.status.exportEmpty);
-        return;
-      }
-      const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Mix';
-      const result = await platformAdapter.saveAudioFile(
-        `${baseName}_HarpStudio.${format}`,
-        bytes,
-        format
-      );
-      if (result.saved) {
-        const lRes = engine.getLastExportLoudnessResult();
-        let summarySuffix = '';
-        if (lRes) {
-          const summary = formatExportLoudnessSummary(lRes);
-          setLastExportLoudnessSummary(summary);
-          summarySuffix = ` (${summary})`;
+      setBusyProgressTask({
+        kind: 'audio',
+        title,
+        stage: '正在准备混音工程...',
+        progress: 0.05,
+      });
+      try {
+        const onProgress = (progress: number, stage: string) => {
+          setBusyProgressTask({ kind: 'audio', title, stage, progress });
+        };
+        const bytes =
+          format === 'mp3'
+            ? await engine.exportMixMp3(320, onProgress)
+            : format === 'flac'
+              ? await engine.exportMixFlac(onProgress)
+              : await engine.exportMixWav(onProgress);
+        if (!bytes) {
+          setStatusMsg(t.status.exportEmpty);
+          return;
         }
-        setStatusMsg(
-          `${t.status.exportDone}${result.filePath ?? `${baseName}.${format}`}${summarySuffix}`
+        setBusyProgressTask({
+          kind: 'audio',
+          title,
+          stage: '请选择保存位置并写入磁盘...',
+          progress: 0.95,
+        });
+        const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Mix';
+        const result = await platformAdapter.saveAudioFile(
+          `${baseName}_HarpStudio.${format}`,
+          bytes,
+          format
         );
-      } else {
-        setStatusMsg(t.status.exportCanceled);
+        if (result.saved) {
+          const lRes = engine.getLastExportLoudnessResult();
+          let summarySuffix = '';
+          if (lRes) {
+            const summary = formatExportLoudnessSummary(lRes);
+            setLastExportLoudnessSummary(summary);
+            summarySuffix = ` (${summary})`;
+          }
+          setStatusMsg(
+            `${t.status.exportDone}${result.filePath ?? `${baseName}.${format}`}${summarySuffix}`
+          );
+        } else {
+          setStatusMsg(t.status.exportCanceled);
+        }
+      } catch (err) {
+        setStatusMsg(`导出 ${fmtUpper} 失败：${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        setBusyProgressTask(null);
       }
     },
-    [engine, track, t, setStatusMsg]
+    [busyProgressTask, engine, track, t, setStatusMsg]
   );
 
   const handleExportWithJam = React.useCallback(
     async (format: 'wav' | 'mp3' | 'flac') => {
-      if (isExportingJamMix) return;
+      if (isExportingJamMix || busyProgressTask) return;
       const cfg = resolveJamConfigForMixExport(engine.getLastJamConfig(), readStoredJamConfig());
       if (!cfg) {
         setStatusMsg('未检测到即兴伴奏配置，请先在「即兴伴奏」面板配置或启动一次即兴伴奏');
         return;
       }
+      const fmtUpper = format.toUpperCase();
+      const title = `正在导出 Jam + 录音 (${fmtUpper})`;
       setIsExportingJamMix(true);
+      setBusyProgressTask({
+        kind: 'audio',
+        title,
+        stage: '正在离线渲染即兴伴奏底轨...',
+        progress: 0.08,
+      });
       try {
         const est = estimateJamRenderDurationSec(cfg);
         if (est.truncated) {
@@ -338,16 +379,30 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
         setCurrentTimeSec(0);
         setIsPlaying(false);
 
+        const onProgress = (progress: number, stage: string) => {
+          setBusyProgressTask({
+            kind: 'audio',
+            title,
+            stage,
+            progress: 0.35 + progress * 0.6,
+          });
+        };
         const bytes =
           format === 'mp3'
-            ? await engine.exportMixMp3(320)
+            ? await engine.exportMixMp3(320, onProgress)
             : format === 'flac'
-              ? await engine.exportMixFlac()
-              : await engine.exportMixWav();
+              ? await engine.exportMixFlac(onProgress)
+              : await engine.exportMixWav(onProgress);
         if (!bytes) {
           setStatusMsg(t.status.exportEmpty);
           return;
         }
+        setBusyProgressTask({
+          kind: 'audio',
+          title,
+          stage: '请选择保存位置并写入磁盘...',
+          progress: 0.95,
+        });
         const baseName = info.name.replace(/\.[^.]+$/, '');
         const result = await platformAdapter.saveAudioFile(
           `${baseName}_HarpStudio.${format}`,
@@ -371,11 +426,13 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       } catch (err) {
         setStatusMsg(`即兴伴奏一键混缩失败：${err instanceof Error ? err.message : String(err)}`);
       } finally {
+        setBusyProgressTask(null);
         setIsExportingJamMix(false);
       }
     },
     [
       isExportingJamMix,
+      busyProgressTask,
       engine,
       t,
       setStatusMsg,
@@ -395,12 +452,21 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
         cancelVideoExportRef.current?.();
         cancelVideoExportRef.current = null;
         setVideoExportProgress(null);
+        setBusyProgressTask(null);
         setStatusMsg(t.status.exportCanceled);
         return;
       }
+      if (busyProgressTask) return;
 
+      const videoTitle = '正在导出演奏视频';
       setStatusMsg('正在渲染混音与口琴孔位动画视频...');
       setVideoExportProgress(0);
+      setBusyProgressTask({
+        kind: 'video',
+        title: videoTitle,
+        stage: '正在渲染混音与口琴音高轨...',
+        progress: 0.04,
+      });
       try {
         const buffers = await engine.renderMixAndHarpBuffers();
         if (!buffers) {
@@ -445,16 +511,48 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
           coverImage,
           onProgress: (p, elapsed, total) => {
             setVideoExportProgress(p);
+            setBusyProgressTask({
+              kind: 'video',
+              title: videoTitle,
+              stage: `正在录制视频帧 (${elapsed.toFixed(1)}s / ${total.toFixed(1)}s)...`,
+              progress: 0.08 + p * 0.86,
+              onCancel: () => {
+                cancelVideoExportRef.current?.();
+                cancelVideoExportRef.current = null;
+                setVideoExportProgress(null);
+                setBusyProgressTask(null);
+                setStatusMsg(t.status.exportCanceled);
+              },
+            });
             setStatusMsg(
               `正在生成视频 ${Math.round(p * 100)}% (${elapsed.toFixed(1)}s / ${total.toFixed(1)}s)...`
             );
           },
         });
         cancelVideoExportRef.current = exporter.cancel;
+        setBusyProgressTask({
+          kind: 'video',
+          title: videoTitle,
+          stage: '正在准备视频录制画布...',
+          progress: 0.08,
+          onCancel: () => {
+            cancelVideoExportRef.current?.();
+            cancelVideoExportRef.current = null;
+            setVideoExportProgress(null);
+            setBusyProgressTask(null);
+            setStatusMsg(t.status.exportCanceled);
+          },
+        });
         const exported = await exporter.promise;
         cancelVideoExportRef.current = null;
         setVideoExportProgress(null);
 
+        setBusyProgressTask({
+          kind: 'video',
+          title: videoTitle,
+          stage: '请选择保存位置并写入视频文件...',
+          progress: 0.96,
+        });
         const videoBytes = new Uint8Array(await exported.blob.arrayBuffer());
         const fileSuffix = getVideoExportFileSuffix(videoConfig);
         const defaultFilename = `${baseName}_HarpStudio${fileSuffix}.${exported.extension}`;
@@ -489,9 +587,11 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
         } else {
           setStatusMsg(`视频导出失败: ${msg}`);
         }
+      } finally {
+        setBusyProgressTask(null);
       }
     },
-    [engine, videoExportProgress, track, tracks, pluginThemes, themePref, locale, t, setStatusMsg]
+    [engine, videoExportProgress, busyProgressTask, track, tracks, pluginThemes, themePref, locale, t, setStatusMsg]
   );
 
   const restoreProjectFromBytes = React.useCallback(
@@ -579,23 +679,56 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
   );
 
   const handleSaveProject = React.useCallback(async () => {
+    if (busyProgressTask) return;
     const t0 = performance.now();
+    const title = '正在保存工程文件 (.harpproj)';
     setStatusMsg(t.status.projSaving);
-    const proj = engine.exportProjectData(customPresets, {
-      sectionMarkers,
-      linkedScore: activeScore ?? undefined,
-      jamConfig: readStoredJamConfig(),
+    setBusyProgressTask({
+      kind: 'project',
+      title,
+      stage: '正在准备工程数据...',
+      progress: 0.05,
     });
-    const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Project';
-    const compressed = await compressProjectJson(JSON.stringify(proj));
-    const result = await platformAdapter.saveProjectFile(`${baseName}.harpproj`, compressed);
-    recordSlowOperation('saveProject', performance.now() - t0, `${compressed.byteLength} bytes`);
-    setStatusMsg(
-      result.saved
-        ? `${t.status.projSaved}${result.filePath ?? `${baseName}.harpproj`}`
-        : t.status.projSaveCanceled
-    );
-  }, [engine, customPresets, sectionMarkers, activeScore, track, t, setStatusMsg]);
+    try {
+      const proj = await engine.exportProjectDataAsync(
+        customPresets,
+        {
+          sectionMarkers,
+          linkedScore: activeScore ?? undefined,
+          jamConfig: readStoredJamConfig(),
+        },
+        (progress, stage) => {
+          setBusyProgressTask({ kind: 'project', title, stage, progress });
+        }
+      );
+      const baseName = track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Project';
+      setBusyProgressTask({
+        kind: 'project',
+        title,
+        stage: '正在压缩工程文件...',
+        progress: 0.78,
+      });
+      await new Promise<void>((r) => setTimeout(r, 0));
+      const compressed = await compressProjectJson(JSON.stringify(proj));
+      setBusyProgressTask({
+        kind: 'project',
+        title,
+        stage: '请选择保存位置并写入文件...',
+        progress: 0.94,
+      });
+      const result = await platformAdapter.saveProjectFile(`${baseName}.harpproj`, compressed);
+      recordSlowOperation('saveProject', performance.now() - t0, `${compressed.byteLength} bytes`);
+      setStatusMsg(
+        result.saved
+          ? `${t.status.projSaved}${result.filePath ?? `${baseName}.harpproj`}`
+          : t.status.projSaveCanceled
+      );
+    } catch (err) {
+      setStatusMsg(`保存工程失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusyProgressTask(null);
+    }
+  }, [busyProgressTask, engine, customPresets, sectionMarkers, activeScore, track, t, setStatusMsg]);
 
   const handleOpenProject = React.useCallback(async () => {
     const file = await platformAdapter.openProjectFile();
@@ -660,9 +793,16 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       mastery: SongMasteryLevel;
       includeScore: boolean;
     }) => {
-      if (hubBusy) return;
+      if (hubBusy || busyProgressTask) return;
       setHubBusy(true);
       const t0 = performance.now();
+      const hubTitle = '正在保存至曲目中心';
+      setBusyProgressTask({
+        kind: 'project',
+        title: hubTitle,
+        stage: '正在准备工程数据...',
+        progress: 0.05,
+      });
       try {
         const cfg = engine.getHarmonicaConfig();
         const existing = opts.id ? hubProjects.find((p) => p.id === opts.id) : null;
@@ -681,13 +821,32 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,
         };
-        const proj = engine.exportProjectData(customPresets, {
-          sectionMarkers,
-          songMeta,
-          linkedScore,
-          jamConfig: readStoredJamConfig(),
+        const proj = await engine.exportProjectDataAsync(
+          customPresets,
+          {
+            sectionMarkers,
+            songMeta,
+            linkedScore,
+            jamConfig: readStoredJamConfig(),
+          },
+          (progress, stage) => {
+            setBusyProgressTask({ kind: 'project', title: hubTitle, stage, progress });
+          }
+        );
+        setBusyProgressTask({
+          kind: 'project',
+          title: hubTitle,
+          stage: '正在压缩工程数据...',
+          progress: 0.78,
         });
+        await new Promise<void>((r) => setTimeout(r, 0));
         const compressed = await compressProjectJson(JSON.stringify(proj));
+        setBusyProgressTask({
+          kind: 'project',
+          title: hubTitle,
+          stage: '正在写入曲目中心目录...',
+          progress: 0.94,
+        });
         const summary: SongProjectSummary = {
           id: songId,
           title: cleanTitle,
@@ -714,11 +873,13 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       } catch (err) {
         setStatusMsg(`保存到曲目中心失败：${err instanceof Error ? err.message : String(err)}`);
       } finally {
+        setBusyProgressTask(null);
         setHubBusy(false);
       }
     },
     [
       hubBusy,
+      busyProgressTask,
       engine,
       hubProjects,
       track,
@@ -793,13 +954,28 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
 
   const handleExportHarpPack = React.useCallback(
     async (mode: 'light' | 'full', title: string, artist: string, tags: string[]) => {
-      if (hubBusy) return;
+      if (hubBusy || busyProgressTask) return;
       setHubBusy(true);
+      const packTitle = `正在导出 ${mode === 'full' ? '完整' : '轻量'}分享包 (.harppack)`;
+      setBusyProgressTask({
+        kind: 'project',
+        title: packTitle,
+        stage: mode === 'full' ? '正在打包伴奏与参考音频...' : '正在整理曲谱与预设...',
+        progress: 0.18,
+      });
       try {
+        await new Promise<void>((r) => setTimeout(r, 0));
         const cfg = engine.getHarmonicaConfig();
         const presetObj = activePresetId ? allPresets.find((p) => p.id === activePresetId) : undefined;
         const media = mode === 'full' ? engine.exportHarpPackMedia() : { backingTrack: null, referenceTrack: null };
         const cleanTitle = title.trim() || (track ? track.name.replace(/\.[^.]+$/, '') : 'HarpStudio_Share');
+        setBusyProgressTask({
+          kind: 'project',
+          title: packTitle,
+          stage: '正在压缩分享包数据...',
+          progress: 0.68,
+        });
+        await new Promise<void>((r) => setTimeout(r, 0));
         const { buildHarpPack, compressHarpPack } = await import('../core/harpPack');
         const pack = buildHarpPack({
           title: cleanTitle,
@@ -817,6 +993,12 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
           referenceTrack: media.referenceTrack,
         });
         const bytes = await compressHarpPack(pack);
+        setBusyProgressTask({
+          kind: 'project',
+          title: packTitle,
+          stage: '请选择保存位置并写入文件...',
+          progress: 0.94,
+        });
         const fileName = `${cleanTitle.replace(/[\\/:*?"<>|]/g, '_')}.harppack`;
         const saveRes = await platformAdapter.saveHarpPackFile(fileName, bytes);
         setStatusMsg(
@@ -827,10 +1009,11 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
       } catch (err) {
         setStatusMsg(`导出 .harppack 失败：${err instanceof Error ? err.message : String(err)}`);
       } finally {
+        setBusyProgressTask(null);
         setHubBusy(false);
       }
     },
-    [hubBusy, engine, activePresetId, allPresets, track, metroBpm, sectionMarkers, activeScore, setStatusMsg]
+    [hubBusy, busyProgressTask, engine, activePresetId, allPresets, track, metroBpm, sectionMarkers, activeScore, setStatusMsg]
   );
 
   const handleImportHarpPack = React.useCallback(async () => {
@@ -898,6 +1081,7 @@ export function useProjectAndExport(args: UseProjectAndExportArgs) {
 
   return {
     videoExportProgress,
+    busyProgressTask,
     cancelVideoExportRef,
     loudnessReport,
     isCheckingLoudness,

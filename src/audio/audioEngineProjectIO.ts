@@ -118,6 +118,83 @@ export function serializeEngineProject(params: {
   };
 }
 
+const yieldToUi = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+export async function serializeEngineProjectAsync(
+  params: Parameters<typeof serializeEngineProject>[0],
+  onProgress?: (progress: number, stage: string) => void
+): Promise<HarpProjectFile> {
+  const totalSteps = (params.backingBuffer ? 1 : 0) + params.tracks.length;
+  let doneSteps = 0;
+
+  let backingTrack: HarpProjectFile['backingTrack'] = null;
+  if (params.backingBuffer) {
+    onProgress?.(0.08, '正在打包伴奏音频...');
+    await yieldToUi();
+    backingTrack = {
+      name: params.backingTrackName || 'backing.wav',
+      wavBase64: audioBufferToWavBase64(params.backingBuffer),
+    };
+    doneSteps++;
+    onProgress?.(0.1 + (doneSteps / Math.max(1, totalSteps)) * 0.55, '伴奏音频打包完成');
+  }
+
+  const encodedTracks: HarpProjectFile['tracks'] = [];
+  for (let i = 0; i < params.tracks.length; i++) {
+    const t = params.tracks[i];
+    onProgress?.(
+      0.1 + (doneSteps / Math.max(1, totalSteps)) * 0.55,
+      `正在打包音轨 (${i + 1}/${params.tracks.length})：${t.name}`
+    );
+    await yieldToUi();
+    encodedTracks.push({
+      id: t.id,
+      name: t.name,
+      presetId: t.presetId,
+      volume: t.volume,
+      muted: t.muted,
+      solo: t.solo,
+      offsetMs: t.offsetMs,
+      fadeInMs: t.fadeInMs,
+      fadeOutMs: t.fadeOutMs,
+      durationSec: t.durationSec,
+      wavBase64: audioBufferToWavBase64(t.buffer),
+      pitchTrack: t.pitchTrack,
+    });
+    doneSteps++;
+  }
+
+  onProgress?.(0.68, '正在整理工程元数据...');
+  await yieldToUi();
+
+  return {
+    version: CURRENT_PROJECT_SCHEMA_VERSION,
+    savedAt: new Date().toISOString(),
+    harmonicaType: params.harmonicaType,
+    harmonicaKey: params.harmonicaKey,
+    a4Hz: params.a4Hz,
+    backingTrack,
+    backingParams: {
+      volume: params.backingVolume,
+      tempoRate: params.tempoRate,
+      pitchSemitones: params.pitchSemitones,
+      loopEnabled: params.loopEnabled,
+      loopA: params.loopA,
+      loopB: params.loopB,
+      vocalCutStrength: params.vocalCutStrength,
+      harpPocketMode: params.harpPocketMode,
+      hqPitchEnabled: params.hqPitchEnabled,
+    },
+    tracks: encodedTracks,
+    customPresets: params.customPresets,
+    sectionMarkers: params.sectionMarkers,
+    songMeta: params.songMeta,
+    linkedScore: params.linkedScore,
+    beatGrid: params.beatGrid,
+    jamConfig: params.jamConfig,
+  };
+}
+
 export async function deserializeEngineProject(
   ctx: AudioContext,
   project: HarpProjectFile

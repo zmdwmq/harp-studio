@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Eye,
   Footprints,
   Globe,
   Headphones,
@@ -31,6 +32,7 @@ export interface HeaderPrefsPopoverProps {
   isTauri: boolean;
   uiScale: UiScaleTier;
   onChangeUiScale?: (scale: UiScaleTier) => void;
+  onApplyComfortPreset?: () => void;
   devices: AudioInputDevice[];
   selectedDeviceId: string;
   onSelectDevice: (id: string) => void;
@@ -66,6 +68,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
   isTauri,
   uiScale,
   onChangeUiScale,
+  onApplyComfortPreset,
   devices,
   selectedDeviceId,
   onSelectDevice,
@@ -300,6 +303,23 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             })}
           </div>
         </div>
+      )}
+
+      {onApplyComfortPreset && (
+        <button
+          type="button"
+          onClick={() => {
+            onApplyComfortPreset();
+            onCloseMenu();
+          }}
+          className="flex w-full items-center justify-between rounded-hs-control border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-left text-hs-xs text-emerald-300 hover:bg-emerald-500/20 transition duration-hs-fast"
+        >
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Eye className="h-3.5 w-3.5 shrink-0" />
+            {t.elderMode}
+          </span>
+          <span className="text-hs-2xs text-hs-muted">暖纸护眼 + 大字</span>
+        </button>
       )}
 
       <button
