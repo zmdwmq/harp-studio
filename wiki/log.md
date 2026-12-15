@@ -2,6 +2,12 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-15] release | HarpStudio v1.1.3（M21 细节体验打磨：GS 分包预热 · 节拍器 GS 采样 · 长曲续吹与快循环 · 多语言清理）
+- **GS 动态分包与预热（[soundFontService.ts](file:///f:/google/harp-studio/src/audio/soundFontService.ts) / [FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) / [JamBandPanel.tsx](file:///f:/google/harp-studio/src/components/JamBandPanel.tsx)）**：将 `spessasynth_lib` / `spessasynth_core` 改为动态按需导入，消除 `audio-engine` 大包告警，并在进入练琴/即兴面板时静默预热 `.sf2`。
+- **就近音色控制与节拍器 GS 敲击（[Metronome.ts](file:///f:/google/harp-studio/src/audio/Metronome.ts) / [FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) / [JamBandPanel.tsx](file:///f:/google/harp-studio/src/components/JamBandPanel.tsx)）**：在跟吹与 Jam 面板提供就近音色/状态切换；Pro+GS 模式下将节拍器木鱼/鼓组/牛铃/沙锤接入 GM Channel 9 真实敲击采样。
+- **长曲跟吹打磨（[tabParser.ts](file:///f:/google/harp-studio/src/core/tabParser.ts) / [FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx)）**：新增实时小节进度、一键「循环本4小节」与停顿后「从第 X 小节续吹」。
+- **多语言与发版（[i18n.ts](file:///f:/google/harp-studio/src/core/i18n.ts) / [RecordingExportCard.tsx](file:///f:/google/harp-studio/src/components/RecordingExportCard.tsx) / [HeaderPrefsPopover.tsx](file:///f:/google/harp-studio/src/components/header/HeaderPrefsPopover.tsx)）**：清理界面残留硬编码中文并升版发布 `v1.1.3`。
+
 ## [2026-12-15] release | HarpStudio v1.1.2（M20 声学延迟校准向导 + GeneralUser GS 音色库 + 完整内置曲谱）
 - **声学延迟校准向导**：新增 `LatencyCalibrationModal`（外放回环引导 + 戴耳机 8 拍节拍器起音对拍校准 + 按 `WebAudio` / `WASAPI` 分开持久化补偿值）。
 - **GeneralUser GS 真实 MIDI 音色库（Pro 独享）**：内置 `GeneralUser_GS.sf2` 与 `spessasynth_lib`，全面升级 `GuideMelodySynth`（默认钢琴，支持电钢/口琴/吉他切换）、`ChordDroneSynth` 与 `JamBandEngine`（含离线混缩导出）。

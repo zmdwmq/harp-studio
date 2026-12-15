@@ -211,14 +211,14 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               title={t.latencyModalTitle}
               className="inline-flex items-center gap-1 rounded-hs-pill border border-hs-border bg-hs-surface px-2 py-0.5 text-hs-xs text-hs-text transition duration-hs-fast hover:border-sky-500/40 hover:text-sky-300"
             >
-              <span>校准 {latencyCompensationMs}ms</span>
+              <span>{t.recStatusCalibratePrefix} {latencyCompensationMs}ms</span>
               {typeof measuredLatencyMs === 'number' && (
-                <span className="text-sky-300">(实测 {measuredLatencyMs}ms)</span>
+                <span className="text-sky-300">({t.recStatusMeasuredPrefix} {measuredLatencyMs}ms)</span>
               )}
             </button>
             <span>
-              · 降噪门{' '}
-              {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : '关'} ·{' '}
+              · {t.recStatusNoiseGate}{' '}
+              {noiseGateEnabled ? `${noiseGateThresholdDb}dB` : t.recStatusOff} ·{' '}
               <span className={activeLoudnessPreset.targetLufs !== null ? 'text-emerald-400' : 'text-hs-muted'}>
                 {activeLoudnessPreset.shortLabel}
               </span>
@@ -234,7 +234,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               disabled={isSamplingNoise || isRecording || punchInPhase !== 'idle'}
               title="采样 1.2 秒纯环境底噪，用于多轨机架「降噪」按钮的频谱降噪"
             >
-              {isSamplingNoise ? '采样中...' : hasNoiseProfile ? '底噪已采样 ✓' : '采样底噪'}
+              {isSamplingNoise ? t.recCapturingNoiseBtn : hasNoiseProfile ? t.recNoiseCapturedBtn : t.recCaptureNoiseBtn}
             </Button>
             <Button
               type="button"
@@ -244,7 +244,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               active={showRecSettings}
               onClick={onToggleRecSettings}
             >
-              {showRecSettings ? '收起参数' : '校准/降噪参数'}
+              {showRecSettings ? t.recHideParamsBtn : t.recParamsBtn}
             </Button>
           </div>
         </div>

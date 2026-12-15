@@ -3,6 +3,14 @@ import { Award, ChevronDown, ChevronUp, Disc3, Drum, History, Play, Sparkles, Sq
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { JamConfig, JamPartVolumes, JamPosition } from '../audio/jamBandEngine';
 import {
+  getEffectiveSoundEngineMode,
+  getSoundFontLoadState,
+  prewarmSoundFont,
+  setSoundEngineMode,
+  subscribeSoundFontState,
+} from '../audio/soundFontService';
+import { requestProUpgrade, useLicense } from '../core/license';
+import {
   HarmonicaKey,
   HarmonicaType,
   PitchMatchResult,
@@ -157,6 +165,14 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
   onStatusMessage,
 }) => {
   const isChromatic = harpType.startsWith('chromatic');
+  const license = useLicense();
+  const [, setSfTick] = React.useState(0);
+  React.useEffect(() => {
+    prewarmSoundFont();
+    return subscribeSoundFontState(() => setSfTick((v) => v + 1));
+  }, [license.isPro]);
+  const effectiveSoundMode = getEffectiveSoundEngineMode();
+  const sfLoadState = getSoundFontLoadState();
   const initialRef = React.useRef<PersistedJamPrefs | null>(null);
   if (!initialRef.current) {
     initialRef.current = loadPrefs(harpKey, isChromatic);
@@ -481,6 +497,31 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
             {renderingTrack ? '正在渲染底轨…' : '渲染为录音底轨'}
           </Button>
         )}
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!license.isPro) {
+              requestProUpgrade('soundfont_gs', 'GS 真实采样');
+              return;
+            }
+            setSoundEngineMode(effectiveSoundMode === 'gs' ? 'synth' : 'gs');
+          }}
+          title="点击切换 GS 真实采样 / 轻量合成音（Pro 独享）"
+          className={`inline-flex items-center gap-1 rounded-hs-pill border px-2 py-1 text-hs-2xs font-medium transition ${
+            effectiveSoundMode === 'gs'
+              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+              : 'border-hs-border bg-hs-surface text-hs-muted hover:text-hs-text'
+          }`}
+        >
+          <span>
+            {effectiveSoundMode === 'gs'
+              ? sfLoadState === 'loading'
+                ? 'GS 加载中…'
+                : 'GS 真实音色 ✓'
+              : '轻量合成音'}
+          </span>
+        </button>
 
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="shrink-0 whitespace-nowrap text-hs-xs text-hs-muted">风格</span>

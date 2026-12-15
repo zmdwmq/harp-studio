@@ -116,3 +116,9 @@
 - [x] **批 3（三语文案、单测回归）**：补齐 `zh/en/ja` 文案、对拍算法单测（`tapLatencyCalibration.test.ts`）与弹窗 DOM 回归测试（`uiInteractions.test.tsx`），全量前端测试与构建通过
 - [x] **批 4（GeneralUser GS 真实 MIDI 音色库接入）**：内置 `GeneralUser_GS.sf2` 与 `spessasynth_lib`，实现 Pro 专享 GS 真实采样引擎与轻量合成音切换（含 `GuideMelodySynth`、`ChordDroneSynth`、`JamBandEngine` 实时/离线混缩导出与默认钢琴等 4 种示范音色切换）
 - [ ] **真机实测收口（延后）**：待后续安排真机实测（WASAPI + WebAudio + 戴耳机叠录 + GS 真实音色试听与导出）验证对齐精度与音质
+
+## M21：细节体验打磨（代码已发布 v1.1.3，待真机实测 📋）
+- [x] **批 1（GS 音色库动态分包与静默预热）**：`soundFontService.ts` 动态导入 `spessasynth_lib` / `spessasynth_core` 消除 `audio-engine` 大包告警；在 `FollowAlongPanel` / `JamBandPanel` 挂载时按需预热 `GeneralUser_GS.sf2`
+- [x] **批 2（就近音色切换 + 节拍器 GS 真实敲击采样）**：在 `FollowAlongPanel` 与 `JamBandPanel` 提供就近示范音色/GS 状态切换入口；`Metronome.ts` 的 `woodblock` / `drumkit` / `cowbell` / `shaker` 在 Pro+GS 模式下自动升级为 GM Channel 9 真实敲击音色
+- [x] **批 3（长曲跟吹小节进度、续吹与 4 小节快循环）**：新增 `computeFourBarLoopRange`、实时「第 X / N 小节」进度、一键「循环本4小节」与暂停后「从第 X 小节续吹」
+- [x] **批 4（多语言硬编码清理与单测回归）**：清理 `RecordingExportCard` 与 `HeaderPrefsPopover` 硬编码中文并同步 `i18n.ts` 三语键，补齐单测并发布 `v1.1.3`（使用手册暂延后更新）

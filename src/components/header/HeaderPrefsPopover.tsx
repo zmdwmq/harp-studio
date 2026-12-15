@@ -337,7 +337,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             <Eye className="h-3.5 w-3.5 shrink-0" />
             {t.elderMode}
           </span>
-          <span className="text-hs-2xs text-hs-muted">暖纸护眼 + 大字</span>
+          <span className="text-hs-2xs text-hs-muted">{t.prefsComfortSub}</span>
         </button>
       )}
 
@@ -351,7 +351,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
       >
         <span className="inline-flex items-center gap-1.5">
           <Footprints className="h-3.5 w-3.5 text-sky-400" />
-          MIDI / 蓝牙脚踏开关映射
+          {t.prefsPedalMap}
         </span>
         <span className="text-hs-2xs text-hs-muted">
           {midiDeviceCount > 0 ? `已连 ${midiDeviceCount} 台` : '配置'}
@@ -367,7 +367,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             {!license.isPro && <ProBadge />}
           </span>
           {sfLoadState === 'loading' && (
-            <span className="text-hs-2xs text-sky-300">GS 加载中...</span>
+            <span className="text-hs-2xs text-sky-300">{t.prefsGsLoading}</span>
           )}
         </div>
         <div className="grid grid-cols-2 gap-1 rounded-hs-control border border-hs-border bg-hs-panel p-0.5">
@@ -432,9 +432,9 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
           >
             <span className="inline-flex items-center gap-1">
               <Sparkles className="h-3 w-3" />
-              减弱动效
+              {t.prefsReducedMotion}
             </span>
-            <span>{reducedMotion ? '开' : '关'}</span>
+            <span>{reducedMotion ? t.recStatusOn : t.recStatusOff}</span>
           </button>
         )}
 
@@ -449,7 +449,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
           >
             <span className="inline-flex items-center gap-1">
               <Keyboard className="h-3 w-3 text-sky-400" />
-              快捷键
+              {t.prefsShortcuts}
             </span>
             <kbd className="rounded bg-slate-800 px-1 font-mono text-hs-2xs text-hs-sub">?</kbd>
           </button>

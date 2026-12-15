@@ -43,6 +43,7 @@ import {
   PracticeReport,
   PracticeScorer,
   chordNameToMidiNotes,
+  computeFourBarLoopRange,
   getNoteRangeForMeasures,
   getTabTotalBeats,
   isPitchMatchForNote,
@@ -51,6 +52,14 @@ import {
 } from '../core/tabParser';
 import { midiBytesToJianpu } from '../core/midiParser';
 import { GuideMelodySynth } from '../audio/guideSynth';
+import {
+  GUIDE_INSTRUMENT_PRESETS,
+  getEffectiveSoundEngineMode,
+  getGuideInstrumentProgram,
+  prewarmSoundFont,
+  setGuideInstrumentProgram,
+  subscribeSoundFontState,
+} from '../audio/soundFontService';
 import { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { PracticeReportModal } from './PracticeReportModal';
 import { FollowAlongCustomEditor } from './FollowAlongCustomEditor';
@@ -204,6 +213,12 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [transposeSemis, setTransposeSemis] = React.useState<number>(0);
   const [loopRange, setLoopRange] = React.useState<{ startIdx: number; endIdx: number } | null>(null);
   const [loopEnabled, setLoopEnabled] = React.useState(false);
+  const [resumeFromNoteIdx, setResumeFromNoteIdx] = React.useState<number | null>(null);
+  const [, setSfTick] = React.useState(0);
+  React.useEffect(() => {
+    prewarmSoundFont();
+    return subscribeSoundFontState(() => setSfTick((v) => v + 1));
+  }, [isPro]);
   const [guideSynthEnabled, setGuideSynthEnabled] = React.useState(false);
   const [chordAccompEnabled, setChordAccompEnabled] = React.useState(true);
   const [auditionOnClick, setAuditionOnClick] = React.useState(true);
@@ -351,6 +366,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   React.useEffect(() => {
     setLoopRange(null);
     setLoopEnabled(false);
+    setResumeFromNoteIdx(null);
     setLastReview(null);
     measureAnchorRef.current = null;
   }, [selectedTabId, notationText]);
@@ -384,6 +400,18 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       }
       setIsCountingIn(false);
       setIsPracticing(false);
+      const stoppedAtIdx = lastActiveIdxRef.current;
+      if (
+        stoppedAtIdx > 0 &&
+        stoppedAtIdx < parsedNotes.length - 1
+      ) {
+        const curMeasure = parsedNotes[stoppedAtIdx]?.measureIndex ?? 0;
+        const measureRange = getNoteRangeForMeasures(parsedNotes, curMeasure, curMeasure);
+        const resumeIdx = measureRange ? measureRange.startIdx : stoppedAtIdx;
+        setResumeFromNoteIdx(resumeIdx > 0 ? resumeIdx : null);
+      } else {
+        setResumeFromNoteIdx(null);
+      }
       lastActiveIdxRef.current = -1;
       lastBeatUiRef.current = -1;
       setActiveNoteIdx(-1);
@@ -635,7 +663,9 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     }
   };
 
-  const handleTogglePractice = async () => {
+  const handleTogglePractice = async (overrideStartIdx?: number | React.MouseEvent) => {
+    const startNoteOverride =
+      typeof overrideStartIdx === 'number' ? overrideStartIdx : undefined;
     if (isPracticing || isCountingIn) {
       stopPractice(isPracticing);
       return;
@@ -649,7 +679,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     }
     setReport(null);
     scorerRef.current.reset(parsedNotes);
-    setCurrentBeat(0);
+    const initialBeat =
+      typeof startNoteOverride === 'number' && parsedNotes[startNoteOverride]
+        ? parsedNotes[startNoteOverride].startBeat
+        : 0;
+    setCurrentBeat(initialBeat);
 
     const effectiveBpm = Math.max(30, Math.round(bpm * speedRate));
     const hasValidLoop =
@@ -662,8 +696,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       ? parsedNotes[loopRange.endIdx].startBeat + parsedNotes[loopRange.endIdx].durationBeats
       : totalBeats;
     const loopSpan = Math.max(0.25, loopEndBeat - loopStartBeat);
+    const resumeStartBeat = !hasValidLoop ? initialBeat : 0;
 
-    const useBackingClock = syncBacking && hasBackingTrack && !hasValidLoop && !waitForNote;
+    const useBackingClock =
+      syncBacking && hasBackingTrack && !hasValidLoop && !waitForNote && resumeStartBeat === 0;
     const beginLoop = () => {
       setIsCountingIn(false);
       setIsPracticing(true);
@@ -678,7 +714,12 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       livePracticeBpmRef.current = activePracticeBpm;
       setLivePracticeBpm(activePracticeBpm);
       setRampStreak(0);
-      let waitIdx = hasValidLoop && loopRange ? loopRange.startIdx : 0;
+      let waitIdx =
+        typeof startNoteOverride === 'number'
+          ? startNoteOverride
+          : hasValidLoop && loopRange
+            ? loopRange.startIdx
+            : 0;
       let holdAccumMs = 0;
       let restStartMs = performance.now();
       let lastTickPerfMs = restStartMs;
@@ -701,6 +742,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
               holdAccumMs = 0;
               restStartMs = nowPerfMs;
             } else {
+              lastActiveIdxRef.current = -1;
               stopPractice(true);
               return;
             }
@@ -805,7 +847,9 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           lastGuidedNoteRef.current = -1;
           scorerRef.current.reset(parsedNotes);
         }
-        const beat = hasValidLoop ? loopStartBeat + (rawBeat % loopSpan) : rawBeat;
+        const beat = hasValidLoop
+          ? loopStartBeat + (rawBeat % loopSpan)
+          : resumeStartBeat + rawBeat;
         if (Math.abs(beat - lastBeatUiRef.current) >= 0.02) {
           lastBeatUiRef.current = beat;
           setCurrentBeat(beat);
@@ -835,6 +879,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         );
 
         if (!hasValidLoop && beat >= totalBeats) {
+          lastActiveIdxRef.current = -1;
           stopPractice(true);
           return;
         }
@@ -1360,6 +1405,89 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             onShowReport={() => lastReview && setReport(lastReview.report)}
             onClearReview={() => setLastReview(null)}
           />
+
+          {parsedNotes.length > 0 && (() => {
+            const totalMeasures = parsedNotes[parsedNotes.length - 1].measureIndex + 1;
+            const anchorIdx =
+              activeNoteIdx >= 0 ? activeNoteIdx : (resumeFromNoteIdx ?? 0);
+            const curMeasureNum = (parsedNotes[anchorIdx]?.measureIndex ?? 0) + 1;
+            const resumeMeasureNum =
+              resumeFromNoteIdx !== null && parsedNotes[resumeFromNoteIdx]
+                ? parsedNotes[resumeFromNoteIdx].measureIndex + 1
+                : null;
+            const guideProgram = getGuideInstrumentProgram();
+            const gsActive = getEffectiveSoundEngineMode() === 'gs';
+
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#283042] bg-[#0c0e14]/90 px-2.5 py-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-slate-300">
+                    第 {curMeasureNum} / {totalMeasures} 小节
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (loopEnabled && loopRange) {
+                        setLoopEnabled(false);
+                        setLoopRange(null);
+                        onStatusMessage('已取消小节循环');
+                        return;
+                      }
+                      const res = computeFourBarLoopRange(parsedNotes, anchorIdx);
+                      if (res) {
+                        setLoopRange({ startIdx: res.startIdx, endIdx: res.endIdx });
+                        setLoopEnabled(true);
+                        onStatusMessage(
+                          `已开启 4 小节循环：第 ${res.startMeasure + 1}–${res.endMeasure + 1} 小节`,
+                        );
+                      }
+                    }}
+                    className={`rounded-md border px-2 py-0.5 transition ${
+                      loopEnabled && loopRange
+                        ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
+                        : 'border-[#283042] bg-[#141821] text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
+                    }`}
+                    title="从当前小节起循环连续 4 小节"
+                  >
+                    {loopEnabled && loopRange ? '取消4小节循环' : '循环本4小节'}
+                  </button>
+                  {!isPracticing && !isCountingIn && resumeMeasureNum !== null && resumeFromNoteIdx !== null && (
+                    <button
+                      type="button"
+                      onClick={() => void handleTogglePractice(resumeFromNoteIdx)}
+                      className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-300 hover:bg-emerald-500/25 transition"
+                      title="从上次停下的小节开头继续跟吹"
+                    >
+                      从第 {resumeMeasureNum} 小节续吹
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="text-slate-400">示范音色:</span>
+                  <select
+                    aria-label="跟吹示范音色"
+                    value={guideProgram}
+                    onChange={(e) => {
+                      if (!isPro) {
+                        requestProUpgrade('soundfont_gs', 'GS 真实采样');
+                        return;
+                      }
+                      setGuideInstrumentProgram(Number(e.target.value));
+                    }}
+                    className="rounded-md border border-[#283042] bg-[#141821] px-2 py-0.5 text-[11px] text-slate-200"
+                    title={gsActive ? '切换 GS 示范乐器' : 'GS 真实音色（Pro 独享）'}
+                  >
+                    {GUIDE_INSTRUMENT_PRESETS.map((p) => (
+                      <option key={p.program} value={p.program}>
+                        {p.labelZh}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 滚动动态简谱（主显示简谱 + 下方自动映射口琴孔位 + 小节线 + 实时命中标记 + 可选歌词） */}
           <FollowAlongNoteStream

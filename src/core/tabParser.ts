@@ -650,3 +650,18 @@ export function getNoteRangeForMeasures(
   }
   return startIdx >= 0 && endIdx >= startIdx ? { startIdx, endIdx } : null;
 }
+
+/** 根据当前音符索引计算“当前小节起的连续 4 小节”循环范围 */
+export function computeFourBarLoopRange(
+  notes: TabNoteEvent[],
+  anchorNoteIdx: number
+): { startIdx: number; endIdx: number; startMeasure: number; endMeasure: number } | null {
+  if (notes.length === 0) return null;
+  const clampedIdx = Math.max(0, Math.min(notes.length - 1, anchorNoteIdx));
+  const startMeasure = notes[clampedIdx].measureIndex;
+  const maxMeasure = notes[notes.length - 1].measureIndex;
+  const endMeasure = Math.min(maxMeasure, startMeasure + 3);
+  const range = getNoteRangeForMeasures(notes, startMeasure, endMeasure);
+  if (!range) return null;
+  return { ...range, startMeasure, endMeasure };
+}

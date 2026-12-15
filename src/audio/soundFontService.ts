@@ -1,5 +1,5 @@
-import { SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core';
-import { WorkletSynthesizer } from 'spessasynth_lib';
+import type { SpessaSynthProcessor } from 'spessasynth_core';
+import type { WorkletSynthesizer } from 'spessasynth_lib';
 import { getLicenseSnapshot } from '../core/license';
 
 export type SoundEngineMode = 'gs' | 'synth';
@@ -158,6 +158,15 @@ export async function loadGeneralUserSf2Buffer(): Promise<ArrayBuffer | null> {
   return sf2LoadPromise;
 }
 
+export function prewarmSoundFont(ctx?: AudioContext): void {
+  if (getEffectiveSoundEngineMode() !== 'gs') return;
+  if (ctx) {
+    void ensureSoundFontForContext(ctx);
+  } else {
+    void loadGeneralUserSf2Buffer();
+  }
+}
+
 export async function ensureSoundFontForContext(
   ctx: AudioContext,
 ): Promise<ContextSynthEntry | null> {
@@ -177,8 +186,9 @@ export async function ensureSoundFontForContext(
       const sf2Buf = await loadGeneralUserSf2Buffer();
       if (!sf2Buf) return null;
 
+      const { WorkletSynthesizer: WorkletSynthCtor } = await import('spessasynth_lib');
       await ctx.audioWorklet.addModule(WORKLET_URL);
-      const synth = new WorkletSynthesizer(ctx);
+      const synth = new WorkletSynthCtor(ctx);
       await synth.soundBankManager.addSoundBank(sf2Buf.slice(0), 'main');
       await synth.isReady;
 
@@ -281,8 +291,11 @@ export async function renderOfflineSoundFontEvents(
   if (!sf2Buf) return null;
 
   try {
+    const { SoundBankLoader, SpessaSynthProcessor: ProcessorCtor } = await import(
+      'spessasynth_core'
+    );
     const bank = SoundBankLoader.fromArrayBuffer(sf2Buf.slice(0));
-    const processor = new SpessaSynthProcessor(sampleRate);
+    const processor = new ProcessorCtor(sampleRate);
     processor.soundBankManager.addSoundBank(bank, 'main');
     await processor.ready;
 

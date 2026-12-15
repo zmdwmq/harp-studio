@@ -3,6 +3,8 @@
  * 支持：自定义每拍重音/静音、Gap Click 静音稳拍训练、自动阶梯提速、小节计数与架子鼓律动
  */
 
+import { tryPlaySoundFontNote } from './soundFontService';
+
 export type MetronomeSound = 'electronic' | 'woodblock' | 'drumkit' | 'cowbell' | 'shaker' | 'voice';
 export type MetronomeSubdivision = 'quarter' | 'eighth' | 'triplet' | 'sixteenth' | 'swing';
 export type BeatAccentLevel = 'accent' | 'secondary' | 'normal' | 'mute';
@@ -13,6 +15,30 @@ export type MetronomeGroovePattern =
   | 'clave_3_2'
   | 'bossa_nova'
   | 'custom';
+
+/**
+ * 将木鱼/鼓组/牛铃/沙锤节拍器映射为 GM/GS Channel 9 敲击音符；electronic 与 voice 返回 null 保持原合成器。
+ */
+export function resolveMetronomeGsMidi(
+  sound: MetronomeSound,
+  strength: BeatAccentLevel | 'sub',
+): number | null {
+  if (sound === 'woodblock') {
+    return strength === 'accent' || strength === 'secondary' ? 76 : 77;
+  }
+  if (sound === 'drumkit') {
+    if (strength === 'accent') return 36;
+    if (strength === 'secondary') return 37;
+    return 42;
+  }
+  if (sound === 'cowbell') {
+    return 56;
+  }
+  if (sound === 'shaker') {
+    return strength === 'accent' ? 69 : 70;
+  }
+  return null;
+}
 export type MetronomePolyrhythm = 'off' | '3:2' | '4:3';
 
 export interface MetronomeTrainerConfig {
@@ -536,6 +562,24 @@ export class Metronome {
             ? 0.42
             : 0.36);
     if (amp <= 0.001) return;
+
+    const gsMidi = resolveMetronomeGsMidi(this.sound, strength);
+    if (gsMidi !== null && typeof AudioContext !== 'undefined' && ctx instanceof AudioContext) {
+      const vel =
+        strength === 'accent' ? 115 : strength === 'secondary' ? 92 : strength === 'normal' ? 80 : 62;
+      if (
+        tryPlaySoundFontNote(ctx, {
+          channel: 9,
+          midi: gsMidi,
+          velocity: vel,
+          startTimeSec: time,
+          durationSec: 0.14,
+          channelVolume: Math.min(1, Math.max(0, this.volume)),
+        })
+      ) {
+        return;
+      }
+    }
 
     if (this.sound === 'shaker') {
       const noise = ctx.createBufferSource();
