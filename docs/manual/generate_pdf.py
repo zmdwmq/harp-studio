@@ -249,7 +249,7 @@ def build_pdf(output_path: Path = OUTPUT_PDF) -> Path:
         rightMargin=18 * mm,
         topMargin=19 * mm,
         bottomMargin=17 * mm,
-        title="HarpStudio 口琴录音工坊 官方使用手册 v1.1.4",
+        title="HarpStudio 口琴录音工坊 官方使用手册 v1.1.8",
         author="HarpStudio Official",
     )
     doc._body_font = body_font
@@ -271,7 +271,8 @@ def build_pdf(output_path: Path = OUTPUT_PDF) -> Path:
         make_styled_table(
             [
                 ["<b>项目信息</b>", "<b>详细说明</b>"],
-                ["适用版本", "HarpStudio v1.1.4（Windows 10 / 11 64 位 · Tauri 2 + Rust + WASAPI）"],
+                ["适用版本", "HarpStudio v1.1.8（Windows 10 / 11 64 位 · Tauri 2 + Rust + WASAPI）"],
+                ["v1.1.5–v1.1.8 新特性", "曲目专属伴奏自动配和声（大/小调、3/4 华尔兹、布鲁斯）、GS 真实音色节拍器、跟吹小节高亮与相位对齐、四主题对比度打磨"],
                 ["运行与隐私", "100% 纯本地离线运行：录音、YIN 音高识别、打卡段位与海报渲染均在本地完成，不上传任何音频或个人数据"],
                 ["工程默认目录", "文档\\HarpStudio\\Projects（若系统开启受控文件夹拦截，将自动安全回退至 AppData 本地目录）"],
                 ["支持口琴类型", "10 孔布鲁斯口琴（Richter）、12 / 14 / 16 孔半音阶口琴、24 孔复音口琴（支持全部 12 个调性）"],
