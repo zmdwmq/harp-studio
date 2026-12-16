@@ -5,11 +5,11 @@
 ## 📋 项目总览 (`overview/`)
 - [project-charter.md](overview/project-charter.md) — 项目定位、目标用户、核心价值主张与非目标边界
 - [ui-spec.md](overview/ui-spec.md) — 暗色一体化工作台 UI 规格与声卡硬件监听默认策略
-- [roadmap.md](overview/roadmap.md) — 分阶段里程碑（M0 规划 → M8 翻奏成品力增强 → M9 音质与音频内核跃迁及架构减负）
+- [roadmap.md](overview/roadmap.md) — 分阶段里程碑（M0 规划 → M37 伴奏引擎重做与 `v1.2.0` 发布）
 
 ## 🏗️ 系统架构 (`architecture/`)
 - [tech-stack.md](architecture/tech-stack.md) — 本机环境评估、技术栈选型与目录结构规划
-- [audio-engine.md](architecture/audio-engine.md) — 音频采集、监听路由、AudioWorklet 实时 DSP 效果链设计
+- [audio-engine.md](architecture/audio-engine.md) — 音频采集、监听路由、AudioWorklet 实时 DSP 效果链与 JamBand 伴奏引擎设计
 - [data-flow.md](architecture/data-flow.md) — 伴奏移调变速、干湿双轨同步录制与成品混音导出数据流
 - [plugin-system.md](architecture/plugin-system.md) — 插件扩展架构、零代码 JSON 插件、社区自动扫描与钩子异常隔离
 - [practice-plugins.md](architecture/practice-plugins.md) — 四大练习与扒谱插件（动态简谱、半音阶 12 调、听音压音、实时扒谱）模块架构

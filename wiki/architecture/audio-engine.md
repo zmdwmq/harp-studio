@@ -73,3 +73,16 @@
   - **AB 循环多遍叠录 (`Loop Take Lanes`)**：`startLoopTakeRecording` 在 AB 区间内自动连续录制 `Take 1 / Take 2 / ...` 并静音旧 Take，配合多轨 Comping 合成最佳片段。
   - **实时录音波形与吹奏孔位轨迹 (`pitchTrack`)**：录音时在 `WaveformPanel` 下方实时渲染滚动波形条与削波告警；同时记录时间轴孔位/压音/音分包络并随 `.harpproj` 持久化，可在 `TrackListPanel` 精修抽屉中复盘。
   - **Cue 监听与防串音提示**：支持独立调节软件耳返 Cue 音量（`0% - 150%`），并在开启耳返录音时提示佩戴耳机防止声学串音。
+
+## 6. 实时伴奏引擎（JamBandEngine）与 GS 混音空间架构（2026-12-16 更新，M35–M37）
+
+- **纯数据风格与织体定义（[jamStyles.ts](../../src/core/jamStyles.ts)）**：
+  - 共提供 **16 种伴奏风格**（含 `classic_folk` 分组 9 种经典/民谣/世界风格：`classical_piano_arp`、`baroque_canon`、`classical_march`、`viennese_waltz`、`acoustic_folk_finger`、`country_folk_strum`、`chinese_folk_guzheng`、`bossa_nova`、`folk_6_8_arpeggio`）。
+  - 支持 `CompPlayMode`（`block` 柱式 / `arp_note` 分解 / `strum_down` 下扫 / `strum_up` 上扫）、`arpeggioSustain` 延音保持、`compB` 与 `sectionBStartBar` 触发的 A/B 段织体切换、`PadEvent`（Ch 3 弦乐/风琴铺底及 `enterAtBar` 晚进场），以及 `voiceLeadChordMidis()` 最小音程声部连接。
+- **人工编曲库与智能生成（[songArrangements.ts](../../src/core/songArrangements.ts)、[songAccompaniment.ts](../../src/core/songAccompaniment.ts)）**：
+  - 优先匹配 `CURATED_SONG_ARRANGEMENTS`（覆盖内置跟吹曲谱、36 首半音阶分级曲、6 首布鲁斯 Cross Harp 与 30 天课程核心曲目），按 `songKey` 自动移调并应用推荐 GM 音色与分轨音量（含无鼓点纯古典/原声编排）。
+  - 未命中人工编曲时，根据旋律音阶特征、拍号（如 3/4 华尔兹、6/8、五声音阶古筝）与调性自动推断伴奏风格与和弦，并支持前端点击小节芯片覆盖单小节和弦（`barChordOverrides`）。
+- **多通道调度与混音空间（[jamBandEngine.ts](../../src/audio/jamBandEngine.ts)、[soundFontService.ts](../../src/audio/soundFontService.ts)）**：
+  - **GeneralUser GS 模式**：按 Ch 0（和弦键盘/吉他）、Ch 1（贝斯）、Ch 2（加花/点缀）、Ch 3（Pad 铺底）、Ch 9（GM 鼓组）独立调度，并在 `soundFontService` 缓存 CC7（通道音量）、CC10（声像 Pan）与 CC91（混响发送量），配合 4 小节尾奏加花与确定性人味微偏移提升自然度。
+  - **Web Audio 合成器兜底**：无 GS 音色时自动切换多音色合成器（贝斯、伴奏弦/键、Woodblock/Shaker/Rimshot 打击乐），并为伴奏层接入 `ConvolverNode` 生成的房间脉冲响应混响（`createSynthRoomImpulse`）。
+  - **跟吹舞台锁定联动**：暴露 `seekBar()` 与 `setLoopRange()`，与 [FollowAlongPanel.tsx](../../src/components/FollowAlongPanel.tsx) 的 A-B 循环、断点续吹及点击小节跳转保持同步。

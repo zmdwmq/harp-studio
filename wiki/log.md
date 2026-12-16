@@ -689,3 +689,26 @@
 - **批 2｜顶部目标环、连续打卡徽标与曲目星级 UI**：新增 [PracticeGoalPill.tsx](file:///f:/google/harp-studio/src/components/header/PracticeGoalPill.tsx) 与 [MasteryStarsBadge.tsx](file:///f:/google/harp-studio/src/components/followAlong/MasteryStarsBadge.tsx)，接入 [HeaderBar.tsx](file:///f:/google/harp-studio/src/components/HeaderBar.tsx)、[FollowAlongToolbar.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongToolbar.tsx)、[FollowAlongReviewBar.tsx](file:///f:/google/harp-studio/src/components/followAlong/FollowAlongReviewBar.tsx) 与 [CurriculumDrawer.tsx](file:///f:/google/harp-studio/src/components/followAlong/CurriculumDrawer.tsx)，并将课程打卡与 `practiceStats` 解耦，消除循环 chunk 警告。
 - **批 3｜成就徽章墙、近 7 日打卡条与 Jam 打磨**：升级 [AccuracyTrackerModal.tsx](file:///f:/google/harp-studio/src/components/AccuracyTrackerModal.tsx) 展示分钟目标、近 7 日打卡日历条、曲目星级分布与 10 项成就徽章墙；在 [jamBandEngine.ts](file:///f:/google/harp-studio/src/audio/jamBandEngine.ts) 为离线渲染伴奏接入 `-14 LUFS / -1 dBFS` 响度归一，并加固 [JamBandPanel.tsx](file:///f:/google/harp-studio/src/components/JamBandPanel.tsx) 大字模式防折行布局。
 - **批 4｜存储迁移、文档同步与 `v0.65.0` 收尾**：更新 [storageMigration.ts](file:///f:/google/harp-studio/src/core/storageMigration.ts)（`SETTINGS_SCHEMA_VERSION = 3`）、[HelpAndOnboarding.tsx](file:///f:/google/harp-studio/src/components/HelpAndOnboarding.tsx)、[ScrollingTipsTicker.tsx](file:///f:/google/harp-studio/src/components/ScrollingTipsTicker.tsx)、[smoke.test.tsx](file:///f:/google/harp-studio/src/core/__tests__/smoke.test.tsx) 与 6 个版本清单至 `0.65.0`，并通过全量前后端验证。
+
+## [2026-12-12] feat | M15–M17 分乐器段位、作品分享海报与 1.0 正式版发布（v0.66.0–v1.0.0）
+- **M15（v0.66.0）**：新增 [rankExam.ts](file:///f:/google/harp-studio/src/core/rankExam.ts) 分乐器三阶考核与 [bluesCrossHarpCourse.ts](file:///f:/google/harp-studio/src/core/bluesCrossHarpCourse.ts) 二把位专项课程，升级 Schema v4。
+- **M16（v0.67.0）**：新增 [shareCard.ts](file:///f:/google/harp-studio/src/core/shareCard.ts) 与 `ShareCardModal` 成绩海报生成，打通 Jam 伴奏与干湿音轨一键混缩导出（WAV/FLAC/MP3）。
+- **M17（v1.0.0）**：新增全局 `ErrorBoundary`、音频设备热插拔自动回落、`i18nParity.test.ts` 三语一致性审计、Schema v5 与官方中文使用手册 [HarpStudio_User_Manual_zh.pdf](file:///f:/google/harp-studio/docs/manual/HarpStudio_User_Manual_zh.pdf)。
+
+## [2026-12-13 ~ 2026-12-15] feat | M18–M25 稳定性加固、Pro 闭环、GS 音色库与孔位谱纸导出（v1.0.2–v1.1.7）
+- **M18（v1.0.2–v1.1.0）**：Rust `file_io.rs` 切换 `atomic_write_bytes`，抽离 `useMeterAndPitchLoop.ts` 与 `meterPitchProcessor.ts`，建立 FLAC IPC 与 YIN 性能回归基线。
+- **M19（v1.1.1）**：完善 Free/Pro 门控引导、离线 `.hslic` 授权交互与三语错误提示，同步官方使用手册与 README。
+- **M20（v1.1.2）**：新增声学延迟校准向导（含戴耳机节拍对拍校准 [tapLatencyCalibration.ts](file:///f:/google/harp-studio/src/core/tapLatencyCalibration.ts)），内置 `GeneralUser_GS.sf2` 与 `spessasynth_lib` 真实 MIDI 音色引擎并补全内置曲谱。
+- **M21（v1.1.3）**：实现 GS 音色库动态分包与静默预热、节拍器 GS 真实敲击音色，以及长曲跟吹小节续吹与 4 小节快循环。
+- **M22（v1.1.4）**：新增 [tabSheetExporter.ts](file:///f:/google/harp-studio/src/core/tabSheetExporter.ts) 孔位谱纸 A4 PNG/PDF/TXT 导出，与 [userDataBackup.ts](file:///f:/google/harp-studio/src/core/userDataBackup.ts) 个人数据全量备份/恢复。
+- **M23–M25（v1.1.5–v1.1.7）**：完成 13 个组件约 260 处 `hs-*` 四主题令牌迁移、统一弹窗 `Esc` 关闭、GS 15s 冷却退避、Rust `WasapiEngine` `Drop` 回收、长曲切歌自动回滚与减弱动效适配。
+
+## [2026-12-16] fix & feat | M26–M34 真机修复、曲目伴奏生成、商业级 UI 打磨与 Low 调修复（v1.1.8–v1.1.9）
+- **M26–M30（v1.1.8）**：修复 Pro + GS 模式下节拍器真实音色无声与 `tabSheetExporter.ts` 简谱时值/低音点重叠；新增 [songAccompaniment.ts](file:///f:/google/harp-studio/src/core/songAccompaniment.ts) 曲目自动和弦/风格匹配；更新使用手册与多面板交互稳定性。
+- **M31–M34（v1.1.9）**：系统性升级商业级 UI 视觉层次与全局字体排版；在 [harmonicaMap.ts](file:///f:/google/harp-studio/src/core/harmonicaMap.ts) 等处为半音阶与复音口琴排除不适用的 Low 调选项。
+
+## [2026-12-16] feat | M35–M37 伴奏引擎全面重做与谱纸预览修复（v1.2.0）
+- **谱纸预览修复**：[TabSheetExportModal.tsx](file:///f:/google/harp-studio/src/components/followAlong/TabSheetExportModal.tsx) 默认完整 A4 `'fit'` 预览并支持 `'fit' | 'detail'` 缩放切换，无歌词/和弦时自动禁用对应开关并动态收缩行高。
+- **M35 人工编曲库与多织体引擎**：[jamStyles.ts](file:///f:/google/harp-studio/src/core/jamStyles.ts) 扩充至 16 种风格（新增 `classic_folk` 分组 9 种风格）并支持分解/扫弦/Pad 铺底；新建 [songArrangements.ts](file:///f:/google/harp-studio/src/core/songArrangements.ts) 为内置/半音阶/布鲁斯/30 天课程曲目提供专属人工编曲。
+- **M36–M37 声部连接、混音空间、A/B 段与小节和弦编辑**：[jamBandEngine.ts](file:///f:/google/harp-studio/src/audio/jamBandEngine.ts) 与 [soundFontService.ts](file:///f:/google/harp-studio/src/audio/soundFontService.ts) 接入 `voiceLeadChordMidis`、CC7/CC10/CC91 音量声像混响缓存、4 小节加花、确定性人味微偏移、`arpeggioSustain`、`compB` / `sectionBStartBar` A/B 段织体、`ConvolverNode` 房间混响及 `seekBar` / `setLoopRange`；[FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) 新增小节芯片点击改写和弦（`barChordOverrides`）。
+- **全量验证与发布**：26 个前端测试文件（206 项）及 Rust `cargo test`（28 项）/ `clippy` 全绿，发布 Windows NSIS 安装包与 Portable ZIP 至 `v1.2.0`。

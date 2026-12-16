@@ -145,3 +145,18 @@
 - [x] **批 1（长曲切歌回滚、减弱动效与 GS 状态反馈）**：`FollowAlongPanel.tsx` 切歌时自动滚回第 1 音符并重置断点；实时跟随适配 `data-reduced-motion` 与系统 `prefers-reduced-motion`；示范音色旁接入 `getSoundFontLoadState()` 加载中提示
 - [x] **批 2（点击小节设为续吹起点与滚动条/焦点美化）**：点击小节序号即同步设定 `resumeFromNoteIdx`，一键从选中段落续吹；`src/index.css` 升级 `var(--hs-border)` / `var(--hs-muted)` 四主题自适应细滚动条与全局 `focus-visible` 轮廓
 - [x] **批 3（回归验证与发版 `v1.1.7`）**：通过全量前后端自动化校验并发布 `v1.1.7` 中文 GitHub Release
+
+## M26–M30：真机修复、曲目伴奏生成与全面巡检（已完成 ✅，v1.1.8）
+- [x] **GS 节拍器与孔位谱纸修复**：修复 Pro + GS 模式下节拍器真实音色无声问题；修复 `tabSheetExporter.ts` 标准简谱时值标记与低音点重叠
+- [x] **曲目针对性伴奏生成 (`songAccompaniment.ts`)**：接入基于当前曲谱调性、拍号与旋律特征的自动和弦/风格匹配，替代单一默认模板；强化 `JamBandEngine`、`chordDroneSynth.ts` 与 `guideSynth.ts` 调度联动
+- [x] **UI 细节与稳定性巡检**：对 `FollowAlongToolbar`、`MetronomeBar`、`EarTrainingPanel`、`JianpuImageImportModal` 等面板做布局与状态稳定性打磨；同步更新中文官方使用手册并发布 `v1.1.8`
+
+## M31–M34：商业级 UI 视觉打磨与调性边界修复（已完成 ✅，v1.1.9）
+- [x] **商业级 UI 统一打磨**：优化 `index.html` 字体与全局视觉层次，系统性润色 `AccuracyTrackerModal`、`ChromaticMasteryPanel`、`EarTrainingPanel`、`HarmonicaVisualizer`、`FollowAlongCustomEditor`、`FollowAlongPanel`、`AppFooterBar`、`ExportProgressModal` 等核心界面细节
+- [x] **半音阶与复音口琴排除 Low 调**：在 `harmonicaMap.ts`、`App.tsx`、`HeaderHarpPopover.tsx`、`FollowAlongToolbar.tsx`、`StudioExtensionCard.tsx` 中，当选择半音阶或复音口琴时自动排除不适用的 Low 调选项并回落标准调，补充 `stabilityHardening.test.ts` 回归测试并发布 `v1.1.9`
+
+## M35–M37：伴奏引擎全面重做与谱纸预览修复（已完成 ✅，v1.2.0）
+- [x] **谱纸导出预览修复**：`TabSheetExportModal` 默认采用完整 A4 `'fit'` 自适应预览（支持 `'fit' | 'detail'` 切换）；当曲谱无歌词/和弦时自动禁用对应开关并提示；`tabSheetExporter.ts` 根据实际可见歌词/和弦动态计算行高 `ROW_H`
+- [x] **M35 人工编曲库与多织体风格扩展**：`jamStyles.ts` 新增 `classic_folk` 分组及 9 种经典/民谣/世界风格（总计 16 种），引入 `CompPlayMode`（柱式/分解/上下扫弦）、`PadEvent`（Ch 3 铺底）与 `JamGmPrograms`；新建 `songArrangements.ts` 覆盖内置曲库、36 首半音阶分级曲、6 首布鲁斯 Cross Harp 及 30 天课程核心曲目人工编曲
+- [x] **M36 声部连接、混音空间、加花与跟吹联动**：新增 `voiceLeadChordMidis` 平滑声部连接、`JamMixProfile` 声像（CC10）与混响（CC91）、4 小节乐句尾奏加花、确定性人味微偏移、`seekBar`/`setLoopRange` A-B 循环联动，以及 Web Audio 合成器音色升级
+- [x] **M37 延音、A/B 段织体、房间混响与小节和弦编辑**：新增 `arpeggioSustain`、`compB` / `sectionBStartBar` A/B 段织体切换、`ConvolverNode` 合成器房间混响、GS 通道音量（CC7）缓存修正与小节芯片点击编辑和弦（`barChordOverrides`）；补充 `songArrangements.test.ts` 与 `jamEngineSync.test.ts`（26 个测试文件 206 项全过），发布 `v1.2.0`
