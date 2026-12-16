@@ -98,16 +98,16 @@ export function isLowHarmonicaKey(key: HarmonicaKey): boolean {
 export function getAvailableKeysForHarmonicaType(
   type: HarmonicaType,
 ): { key: HarmonicaKey; label: string; semitoneOffset: number }[] {
-  return type.startsWith('chromatic')
-    ? HARMONICA_KEYS.filter((k) => !isLowHarmonicaKey(k.key))
-    : HARMONICA_KEYS;
+  return type === 'diatonic10'
+    ? HARMONICA_KEYS
+    : HARMONICA_KEYS.filter((k) => !isLowHarmonicaKey(k.key));
 }
 
 export function normalizeKeyForHarmonicaType(
   type: HarmonicaType,
   key: HarmonicaKey,
 ): HarmonicaKey {
-  if (!type.startsWith('chromatic')) return key;
+  if (type === 'diatonic10') return key;
   if (key === 'Low C') return 'C';
   if (key === 'Low D') return 'D';
   if (key === 'Low Eb') return 'Eb';

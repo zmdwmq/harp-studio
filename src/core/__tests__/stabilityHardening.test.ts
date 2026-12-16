@@ -138,20 +138,21 @@ describe('M24 stability hardening', () => {
     unsub();
   });
 
-  it('6. filters out Low keys for chromatic harmonicas and normalizes Low keys on switch', () => {
+  it('6. filters out Low keys for chromatic and tremolo harmonicas and normalizes Low keys on switch', () => {
     const diatonicKeys = getAvailableKeysForHarmonicaType('diatonic10').map((k) => k.key);
     expect(diatonicKeys).toContain('Low C');
     expect(diatonicKeys).toContain('Low F');
 
-    for (const chr of ['chromatic12', 'chromatic14', 'chromatic16'] as const) {
-      const chrKeys = getAvailableKeysForHarmonicaType(chr).map((k) => k.key);
-      expect(chrKeys.some((k) => k.startsWith('Low'))).toBe(false);
-      expect(chrKeys).toHaveLength(12);
+    for (const nonDiatonic of ['chromatic12', 'chromatic14', 'chromatic16', 'tremolo24'] as const) {
+      const keys = getAvailableKeysForHarmonicaType(nonDiatonic).map((k) => k.key);
+      expect(keys.some((k) => k.startsWith('Low'))).toBe(false);
+      expect(keys).toHaveLength(12);
     }
 
     expect(normalizeKeyForHarmonicaType('chromatic12', 'Low C')).toBe('C');
     expect(normalizeKeyForHarmonicaType('chromatic14', 'Low Eb')).toBe('Eb');
     expect(normalizeKeyForHarmonicaType('chromatic16', 'Low F')).toBe('F');
+    expect(normalizeKeyForHarmonicaType('tremolo24', 'Low D')).toBe('D');
     expect(normalizeKeyForHarmonicaType('diatonic10', 'Low C')).toBe('Low C');
   });
 });
