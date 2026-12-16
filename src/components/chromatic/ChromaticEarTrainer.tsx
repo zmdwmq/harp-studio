@@ -155,7 +155,7 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] text-emerald-300">
+          <span className="font-mono text-[11px] text-hs-good-fg">
             连胜 {streak}
             {lastReactionMs !== null ? ` · ${(lastReactionMs / 1000).toFixed(2)}s` : ''}
           </span>
@@ -180,14 +180,14 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
             {prompt.chordLabel}
           </span>
           {drillMode === 'ii_v' && (
-            <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+            <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] text-hs-accent">
               {iiVStep === 0 ? `第1步: ${iiVPair[0].chordLabel} → ${iiVPair[1].chordLabel}` : '第2步: 半音解决!'}
             </span>
           )}
           <div>
             <div className="text-hs-xs font-semibold text-hs-text">
               请吹出此和弦的{' '}
-              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-amber-300">
+              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-hs-warn-fg">
                 第 {prompt.targetDegree} 音
               </span>
             </div>
@@ -216,7 +216,7 @@ export const ChromaticEarTrainer: React.FC<ChromaticEarTrainerProps> = ({
               setRevealAnswer(true);
               onPreviewNote(prompt.targetMidi);
             }}
-            className="rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1 text-hs-2xs text-amber-300 hover:border-amber-400"
+            className="rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1 text-hs-2xs text-hs-warn-fg hover:border-amber-400"
           >
             听/看提示
           </button>

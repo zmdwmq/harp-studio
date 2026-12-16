@@ -10,7 +10,7 @@ import {
   TabSheetExportOptions,
 } from '../../core/tabSheetExporter';
 import { loadLocalePreference } from '../../hooks/useAppPreferences';
-import { Button, Modal } from '../ui';
+import { Button, Card, Modal, SegmentedControl, Switch, useToast } from '../ui';
 
 export interface TabSheetExportModalProps {
   open: boolean;
@@ -56,6 +56,7 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
   const [pages, setPages] = React.useState<HTMLCanvasElement[]>([]);
   const [actionNotice, setActionNotice] = React.useState<string | null>(null);
   const previewCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const { showToast } = useToast();
 
   const options: TabSheetExportOptions = React.useMemo(
     () => ({
@@ -114,6 +115,7 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
 
   const notifyAction = (msg: string) => {
     setActionNotice(msg);
+    showToast({ message: msg, variant: 'success' });
     onStatusMessage?.(msg);
   };
 
@@ -177,137 +179,117 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
       subtitle={`${options.title} · ${harpKey} · 1=${songKey} · ${bpm} BPM · ${beatsPerMeasure}/4`}
       size="xl"
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_270px]">
-        <div className="flex flex-col items-center rounded-xl border border-hs-border bg-hs-elevated/60 p-3">
-          <div className="mb-2 flex w-full items-center justify-between text-xs text-hs-muted">
-            <span>
-              {labels.previewLabel} ({Math.max(1, pages.length)} {labels.pagesSuffix})
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_296px]">
+        <div className="flex flex-col rounded-hs-card border border-hs-border bg-hs-surface-1 p-3.5">
+          <div className="mb-2.5 flex w-full items-center justify-between text-hs-xs text-hs-muted">
+            <span className="font-medium text-hs-sub">
+              {labels.previewLabel} · {Math.max(1, pages.length)} {labels.pagesSuffix}
             </span>
             {pages.length > 1 && (
-              <div className="inline-flex items-center gap-1">
-                <button
-                  type="button"
+              <div className="inline-flex items-center gap-1.5">
+                <Button
+                  size="icon"
+                  variant="secondary"
                   disabled={pageIdx <= 0}
                   onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
-                  className="rounded border border-hs-border bg-hs-surface px-1.5 py-0.5 disabled:opacity-40"
+                  className="h-6 w-6 p-0"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-                <span className="tabular-nums">
+                </Button>
+                <span className="min-w-[3rem] text-center font-mono text-hs-xs tabular-nums text-hs-text">
                   {pageIdx + 1} / {pages.length}
                 </span>
-                <button
-                  type="button"
+                <Button
+                  size="icon"
+                  variant="secondary"
                   disabled={pageIdx >= pages.length - 1}
                   onClick={() => setPageIdx((p) => Math.min(pages.length - 1, p + 1))}
-                  className="rounded border border-hs-border bg-hs-surface px-1.5 py-0.5 disabled:opacity-40"
+                  className="h-6 w-6 p-0"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               </div>
             )}
           </div>
-          <div className="max-h-[58vh] w-full overflow-auto rounded-lg border border-hs-border bg-white shadow-inner">
-            <canvas ref={previewCanvasRef} className="mx-auto block h-auto w-full max-w-[540px]" />
+          <div className="max-h-[60vh] w-full overflow-auto rounded-hs-control border border-hs-border/70 bg-hs-bg/50 p-3">
+            <canvas
+              ref={previewCanvasRef}
+              className="mx-auto block h-auto w-full max-w-[540px] rounded-md border border-black/10 bg-white shadow-hs-card"
+            />
           </div>
         </div>
 
         <div className="flex flex-col justify-between gap-4">
-          <div className="space-y-3 rounded-xl border border-hs-border bg-hs-elevated/40 p-3 text-xs">
-            <div>
-              <div className="mb-1.5 font-semibold text-hs-text">{labels.measuresPerRowLabel}</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setMeasuresPerRow(4)}
-                  className={`rounded-lg border px-2 py-1.5 font-medium transition ${
-                    measuresPerRow === 4
-                      ? 'border-hs-accent bg-hs-accent/15 text-hs-accent'
-                      : 'border-hs-border bg-hs-surface text-hs-muted hover:text-hs-text'
-                  }`}
-                >
-                  {labels.fourMeasuresStd}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMeasuresPerRow(2)}
-                  className={`rounded-lg border px-2 py-1.5 font-medium transition ${
-                    measuresPerRow === 2
-                      ? 'border-hs-accent bg-hs-accent/15 text-hs-accent'
-                      : 'border-hs-border bg-hs-surface text-hs-muted hover:text-hs-text'
-                  }`}
-                >
-                  {labels.twoMeasuresLarge}
-                </button>
+          <div className="space-y-3">
+            <Card variant="inset" padding="sm" className="space-y-3">
+              <div>
+                <div className="mb-1.5 text-hs-xs font-semibold text-hs-sub">
+                  {labels.measuresPerRowLabel}
+                </div>
+                <SegmentedControl<2 | 4>
+                  size="sm"
+                  fullWidth
+                  ariaLabel={labels.measuresPerRowLabel}
+                  value={measuresPerRow}
+                  onChange={setMeasuresPerRow}
+                  options={[
+                    { value: 4, label: labels.fourMeasuresStd },
+                    { value: 2, label: labels.twoMeasuresLarge },
+                  ]}
+                />
               </div>
-            </div>
 
-            <div>
-              <div className="mb-1.5 font-semibold text-hs-text">{labels.paperThemeLabel}</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPaperTheme('print_light')}
-                  className={`rounded-lg border px-2 py-1.5 font-medium transition ${
-                    paperTheme === 'print_light'
-                      ? 'border-hs-accent bg-hs-accent/15 text-hs-accent'
-                      : 'border-hs-border bg-hs-surface text-hs-muted hover:text-hs-text'
-                  }`}
-                >
-                  {labels.paperLight}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaperTheme('warm_paper')}
-                  className={`rounded-lg border px-2 py-1.5 font-medium transition ${
-                    paperTheme === 'warm_paper'
-                      ? 'border-hs-accent bg-hs-accent/15 text-hs-accent'
-                      : 'border-hs-border bg-hs-surface text-hs-muted hover:text-hs-text'
-                  }`}
-                >
-                  {labels.paperWarm}
-                </button>
+              <div>
+                <div className="mb-1.5 text-hs-xs font-semibold text-hs-sub">
+                  {labels.paperThemeLabel}
+                </div>
+                <SegmentedControl<'print_light' | 'warm_paper'>
+                  size="sm"
+                  fullWidth
+                  ariaLabel={labels.paperThemeLabel}
+                  value={paperTheme}
+                  onChange={setPaperTheme}
+                  options={[
+                    { value: 'print_light', label: labels.paperLight },
+                    { value: 'warm_paper', label: labels.paperWarm },
+                  ]}
+                />
               </div>
-            </div>
+            </Card>
 
-            <div className="space-y-1.5 pt-1">
-              <label className="flex cursor-pointer items-center justify-between text-hs-text">
-                <span>{labels.showLyrics}</span>
-                <input
-                  type="checkbox"
-                  checked={showLyrics}
-                  onChange={(e) => setShowLyrics(e.target.checked)}
-                />
-              </label>
-              <label className="flex cursor-pointer items-center justify-between text-hs-text">
-                <span>{labels.showChords}</span>
-                <input
-                  type="checkbox"
-                  checked={showChords}
-                  onChange={(e) => setShowChords(e.target.checked)}
-                />
-              </label>
-              <label className="flex cursor-pointer items-center justify-between text-hs-text">
-                <span>{labels.showLegend}</span>
-                <input
-                  type="checkbox"
-                  checked={showHoleLegend}
-                  onChange={(e) => setShowHoleLegend(e.target.checked)}
-                />
-              </label>
-            </div>
+            <Card variant="inset" padding="sm" className="space-y-2.5">
+              <Switch
+                size="sm"
+                label={labels.showLyrics}
+                checked={showLyrics}
+                onChange={setShowLyrics}
+              />
+              <Switch
+                size="sm"
+                label={labels.showChords}
+                checked={showChords}
+                onChange={setShowChords}
+              />
+              <Switch
+                size="sm"
+                label={labels.showLegend}
+                checked={showHoleLegend}
+                onChange={setShowHoleLegend}
+              />
+            </Card>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-hs-border pt-3">
             {actionNotice && (
-              <div className="flex items-start gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-300">
+              <div className="hs-fade-in flex items-start gap-2 rounded-hs-control border border-hs-good/35 bg-hs-good-soft px-3 py-2 text-hs-xs text-hs-good-fg">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{actionNotice}</span>
               </div>
             )}
             <Button
               variant="primary"
-              className="w-full justify-center"
+              size="lg"
+              fullWidth
               disabled={notes.length === 0}
               onClick={handleDownloadPng}
             >
@@ -316,7 +298,8 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
             </Button>
             <Button
               variant="secondary"
-              className="w-full justify-center"
+              size="md"
+              fullWidth
               disabled={notes.length === 0}
               onClick={handlePrintA4}
             >
@@ -325,7 +308,8 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
             </Button>
             <Button
               variant="ghost"
-              className="w-full justify-center border border-hs-border"
+              size="md"
+              fullWidth
               disabled={notes.length === 0}
               onClick={handleDownloadTxt}
             >

@@ -410,7 +410,7 @@ export const PitchTrajectoryPanel: React.FC<PitchTrajectoryPanelProps> = ({
             title={frozen ? '恢复实时滚动' : '定格当前波形以便查看细节'}
             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium transition ${
               frozen
-                ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
+                ? 'border-amber-500/50 bg-amber-500/20 text-hs-warn-fg'
                 : 'border-[#283042] bg-[#141821] text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -427,7 +427,7 @@ export const PitchTrajectoryPanel: React.FC<PitchTrajectoryPanelProps> = ({
                   onClick={() => onChangeWaveMode(mode)}
                   className={`rounded px-2 py-0.5 font-medium transition ${
                     active
-                      ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                      ? 'bg-sky-500/20 text-hs-accent shadow-sm'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >

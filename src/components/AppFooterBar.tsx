@@ -93,7 +93,7 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
                   wasapiStats.monitorOverruns +
                   wasapiStats.monitorUnderruns >
                   0 && (
-                  <span className="ml-0.5 rounded bg-amber-500/25 px-1 text-hs-2xs font-mono text-amber-300">
+                  <span className="ml-0.5 rounded bg-amber-500/25 px-1 text-hs-2xs font-mono text-hs-warn-fg">
                     XRun {wasapiStats.captureOverruns + wasapiStats.monitorOverruns + wasapiStats.monitorUnderruns}
                   </span>
                 )}
@@ -174,7 +174,7 @@ export const AppFooterBar: React.FC<AppFooterBarProps> = ({
           className="hs-fade-in fixed inset-0 z-50 flex items-center justify-center bg-hs-backdrop p-6 backdrop-blur-md"
         >
           <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-hs-modal border-2 border-dashed border-sky-400 bg-hs-panel-glass px-8 py-12 text-center shadow-[0_0_40px_rgba(56,189,248,0.25)]">
-            <span className="flex h-12 w-12 items-center justify-center rounded-hs-modal bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/40">
+            <span className="flex h-12 w-12 items-center justify-center rounded-hs-modal bg-sky-500/20 text-hs-accent ring-1 ring-sky-400/40">
               <Download className="h-6 w-6 rotate-180" />
             </span>
             <p className="text-hs-lg font-bold text-hs-text">松开鼠标以加载伴奏音频</p>

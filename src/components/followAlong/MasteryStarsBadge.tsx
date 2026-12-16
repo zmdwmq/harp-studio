@@ -25,9 +25,9 @@ export const MasteryStarsBadge: React.FC<MasteryStarsBadgeProps> = ({
       title={tooltip}
       className={`inline-flex shrink-0 items-center gap-0.5 rounded-hs-pill border px-1.5 py-0.5 text-hs-2xs ${
         stars === 3
-          ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
+          ? 'border-amber-400/50 bg-hs-warn-soft text-hs-warn-fg'
           : stars > 0
-            ? 'border-hs-border bg-hs-card text-amber-300'
+            ? 'border-hs-border bg-hs-card text-hs-warn-fg'
             : 'border-hs-border bg-hs-card text-hs-muted'
       }`}
     >

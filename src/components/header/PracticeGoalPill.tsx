@@ -53,8 +53,8 @@ export const PracticeGoalPill: React.FC<PracticeGoalPillProps> = ({ onClick }) =
       aria-label="今日练习目标与连续打卡"
       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-hs-pill border px-2.5 py-1 text-hs-xs font-medium transition duration-hs-fast ${
         goalReached
-          ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:border-emerald-400'
-          : 'border-hs-border bg-hs-bg text-hs-text hover:border-amber-400/60'
+          ? 'border-hs-good/45 bg-hs-good-soft text-hs-good-fg hover:border-hs-good'
+          : 'border-hs-border bg-hs-surface-1 text-hs-text hover:border-hs-warn/60'
       }`}
     >
       <svg
@@ -83,7 +83,7 @@ export const PracticeGoalPill: React.FC<PracticeGoalPillProps> = ({ onClick }) =
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={strokeDashoffset}
-          className={goalReached ? 'text-emerald-400' : 'text-sky-400'}
+          className={goalReached ? 'text-hs-good' : 'text-hs-accent'}
         />
       </svg>
 
@@ -95,8 +95,8 @@ export const PracticeGoalPill: React.FC<PracticeGoalPillProps> = ({ onClick }) =
         className={`inline-flex items-center gap-0.5 font-mono text-hs-2xs tabular-nums ${
           streak.currentStreak > 0
             ? streak.practicedToday
-              ? 'text-amber-300'
-              : 'text-amber-400/80'
+              ? 'text-hs-warn-fg'
+              : 'text-hs-warn'
             : 'text-hs-muted'
         }`}
       >

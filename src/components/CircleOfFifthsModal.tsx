@@ -134,7 +134,7 @@ export const CircleOfFifthsModal: React.FC<CircleOfFifthsModalProps> = ({
         </svg>
 
         <Card variant="inset" padding="sm" className="mt-2 w-full text-center text-hs-sm text-hs-sub">
-          <span className="font-bold text-sky-300">{posDesc(selectedPos)}</span>
+          <span className="font-bold text-hs-accent">{posDesc(selectedPos)}</span>
           <span className="mx-2 text-hs-muted">|</span>
           <span>
             {locale === 'en'

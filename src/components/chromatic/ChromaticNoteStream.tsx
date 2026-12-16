@@ -145,14 +145,14 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
                         n.usesSlide ? 'hs-slide-shimmer' : ''
                       }`
                     : isInspected
-                      ? 'border-amber-400 bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/50'
+                      ? 'border-amber-400 bg-hs-warn-soft text-amber-200 ring-1 ring-amber-400/50'
                       : isDone
-                        ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 opacity-75'
+                        ? 'border-emerald-500/45 bg-hs-good-soft text-hs-good-fg opacity-75'
                         : n.usesSlide
                           ? 'border-teal-500/50 bg-teal-500/15 text-teal-300 hover:border-teal-400'
                           : isDraw
                             ? 'border-orange-500/45 bg-orange-500/15 text-orange-300 hover:border-orange-400'
-                            : 'border-sky-500/45 bg-sky-500/15 text-sky-300 hover:border-sky-400'
+                            : 'border-sky-500/45 bg-hs-accent-soft text-hs-accent hover:border-sky-400'
                 }`}
               >
                 <div className="relative flex h-3.5 w-full items-center justify-center">
@@ -241,7 +241,7 @@ export const ChromaticNoteStream: React.FC<ChromaticNoteStreamProps> = ({
               <button
                 type="button"
                 onClick={onResetFingerings}
-                className="inline-flex items-center gap-1 rounded border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:text-amber-300"
+                className="inline-flex items-center gap-1 rounded border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:text-hs-warn-fg"
               >
                 <RotateCcw className="h-2.5 w-2.5" />
                 恢复默认指法
@@ -295,7 +295,7 @@ export const ChromaticMarathonReportCard: React.FC<{
   return (
     <div className="hs-fade-in rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+        <div className="flex items-center gap-2 text-xs font-bold text-hs-good-fg">
           <Trophy className="h-4 w-4 text-amber-400" />
           <span>12 调马拉松通关成绩单</span>
           <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px]">
@@ -317,10 +317,10 @@ export const ChromaticMarathonReportCard: React.FC<{
             key={r.keyId}
             className={`flex flex-col items-center rounded-lg border px-1.5 py-1.5 font-mono text-[10px] ${
               r.accuracy >= 90
-                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
+                ? 'border-emerald-500/45 bg-hs-good-soft text-hs-good-fg'
                 : r.accuracy >= 75
-                  ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                  : 'border-amber-500/45 bg-amber-500/15 text-amber-300'
+                  ? 'border-sky-500/40 bg-hs-accent-soft text-hs-accent'
+                  : 'border-amber-500/45 bg-hs-warn-soft text-hs-warn-fg'
             }`}
           >
             <span className="font-bold">{r.keyId}</span>

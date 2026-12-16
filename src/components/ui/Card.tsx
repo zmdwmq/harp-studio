@@ -42,7 +42,7 @@ export const Card: React.FC<CardProps> = ({
         VARIANT_CLASSES[variant],
         PADDING_CLASSES[padding],
         interactive && 'cursor-pointer transition duration-hs-fast hover:border-hs-border-strong',
-        active && 'border-sky-400 bg-sky-500/15 shadow-hs-glow',
+        active && 'border-sky-400 bg-hs-accent-soft shadow-hs-glow',
         className,
       )}
       {...rest}

@@ -209,11 +209,11 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               type="button"
               onClick={() => (onOpenLatencyModal ? onOpenLatencyModal() : onCalibrateLatency())}
               title={t.latencyModalTitle}
-              className="inline-flex items-center gap-1 rounded-hs-pill border border-hs-border bg-hs-surface px-2 py-0.5 text-hs-xs text-hs-text transition duration-hs-fast hover:border-sky-500/40 hover:text-sky-300"
+              className="inline-flex items-center gap-1 rounded-hs-pill border border-hs-border bg-hs-surface-2 px-2 py-0.5 text-hs-xs text-hs-text transition duration-hs-fast hover:border-hs-accent/50 hover:text-hs-accent"
             >
               <span>{t.recStatusCalibratePrefix} {latencyCompensationMs}ms</span>
               {typeof measuredLatencyMs === 'number' && (
-                <span className="text-sky-300">({t.recStatusMeasuredPrefix} {measuredLatencyMs}ms)</span>
+                <span className="text-hs-accent">({t.recStatusMeasuredPrefix} {measuredLatencyMs}ms)</span>
               )}
             </button>
             <span>
@@ -258,7 +258,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLatencyCompensationMs((v) => Math.max(-500, v - 5))}
-                  className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-sky-300"
+                  className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-hs-accent"
                 >
                   -5
                 </button>
@@ -266,14 +266,14 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                   type="button"
                   onClick={() => onChangeLatencyCompensationMs(0)}
                   title="点击归零"
-                  className="min-w-[44px] text-center text-sky-300"
+                  className="min-w-[44px] text-center text-hs-accent"
                 >
                   {latencyCompensationMs}ms
                 </button>
                 <button
                   type="button"
                   onClick={() => onChangeLatencyCompensationMs((v) => Math.min(500, v + 5))}
-                  className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-sky-300"
+                  className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-hs-accent"
                 >
                   +5
                 </button>
@@ -394,7 +394,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                         onClick={() => onChangeMonitorFxMode(opt.id)}
                         className={`rounded-hs-control px-1.5 py-0.5 text-hs-2xs font-medium transition duration-hs-fast ${
                           monitorFxMode === opt.id
-                            ? 'bg-sky-500/20 text-sky-300'
+                            ? 'bg-sky-500/20 text-hs-accent'
                             : 'text-hs-muted hover:text-hs-text'
                         }`}
                       >
@@ -459,7 +459,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                 ? 'border-rose-500 bg-rose-500/20 text-rose-200 animate-pulse'
                 : punchInPhase === 'preroll'
                   ? 'border-amber-500 bg-amber-500/20 text-amber-200 animate-pulse'
-                  : 'border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+                  : 'border-sky-500/35 bg-sky-500/10 text-hs-accent hover:bg-sky-500/20'
             }`}
           >
             {punchInPhase === 'preroll'
@@ -478,7 +478,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               className={`inline-flex items-center justify-center gap-1.5 rounded-hs-control border px-3 py-1.5 text-hs-sm font-semibold transition duration-hs-fast active:scale-[0.99] disabled:opacity-40 ${
                 isLoopTakeRecording
                   ? 'border-rose-500 bg-rose-500/25 text-rose-200 animate-pulse'
-                  : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  : 'border-emerald-500/35 bg-emerald-500/10 text-hs-good-fg hover:bg-emerald-500/20'
               }`}
             >
               {isLoopTakeRecording ? '停止循环叠录' : '循环多遍叠录 (Loop Take)'}
@@ -505,7 +505,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                   onClick={() => handleSelectLoudnessPreset(opt.id)}
                   className={`rounded-hs-control px-2 py-0.5 text-hs-2xs font-medium transition duration-hs-fast ${
                     activeLoudnessPreset.id === opt.id
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      ? 'bg-emerald-500/20 text-hs-good-fg border border-emerald-500/40'
                       : 'text-hs-muted border border-transparent hover:text-hs-text'
                   }`}
                 >
@@ -542,7 +542,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                     onClick={() => onChangeHarpPocketMode(opt.id)}
                     className={`rounded-hs-control px-2 py-0.5 text-hs-2xs font-medium transition duration-hs-fast ${
                       harpPocketMode === opt.id
-                        ? 'border border-sky-500/45 bg-sky-500/20 text-sky-300'
+                        ? 'border border-sky-500/45 bg-sky-500/20 text-hs-accent'
                         : 'border border-transparent text-hs-muted hover:text-hs-text'
                     }`}
                   >
@@ -568,7 +568,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
                     ? 'text-emerald-400'
                     : loudnessReport.status === 'clipping_risk'
                       ? 'text-rose-400'
-                      : 'text-amber-300'
+                      : 'text-hs-warn-fg'
                 }
               >
                 {loudnessReport.hint}
@@ -576,7 +576,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             </div>
           )}
           {lastExportLoudnessSummary && (
-            <div className="border-t border-hs-border pt-1 font-mono text-hs-2xs text-emerald-300">
+            <div className="border-t border-hs-border pt-1 font-mono text-hs-2xs text-hs-good-fg">
               最近导出：{lastExportLoudnessSummary}
             </div>
           )}
@@ -610,7 +610,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
               title={opt.id === 'video' ? '成品视频（支持 16:9 舞台与剪映叠加模板）' : undefined}
               className={`flex-1 inline-flex items-center justify-center gap-1 rounded-hs-control py-1.5 font-semibold transition duration-hs-fast ${
                 exportFormat === opt.id
-                  ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                  ? 'bg-sky-500/20 text-hs-accent shadow-sm'
                   : 'text-hs-muted hover:text-hs-text'
               }`}
             >

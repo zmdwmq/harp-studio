@@ -478,8 +478,8 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               <span
                 className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                   Math.abs(rhythmCoachStats.lastOffsetMs) <= 25
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-amber-500/20 text-amber-300'
+                    ? 'bg-hs-good-soft text-hs-good-fg'
+                    : 'bg-hs-warn-soft text-hs-warn-fg'
                 }`}
               >
                 {rhythmCoachStats.lastOffsetMs > 0
@@ -505,7 +505,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               type="button"
               onClick={() => setManualCompact(false)}
               title="展开完整节拍器面板"
-              className="inline-flex items-center gap-1 rounded-md border border-hs-border bg-hs-bg px-2 py-1 text-[11px] font-medium text-hs-sub hover:border-sky-400/60 hover:text-sky-300 transition"
+              className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-surface-1 px-2 py-1 text-[11px] font-medium text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent transition duration-hs-fast"
             >
               <Maximize2 className="h-3 w-3" />
               <span>展开</span>
@@ -517,7 +517,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
   }
 
   return (
-    <section className="relative shrink-0 overflow-hidden rounded-xl border border-hs-border bg-hs-panel px-4 py-2.5 shadow-lg space-y-2.5">
+    <section className="relative shrink-0 overflow-hidden rounded-hs-card border border-hs-border bg-hs-panel px-4 py-2.5 shadow-hs-panel space-y-2.5">
       {enabled && (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-white/[0.04]">
           <div
@@ -617,7 +617,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               type="button"
               onClick={onResyncBeatOne}
               title="立刻将当前拍点归零对齐第 1 拍 (Re-sync Beat 1)"
-              className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-card px-1.5 py-1 text-hs-2xs font-medium text-hs-sub hover:border-sky-400/60 hover:text-sky-300 active:scale-95 transition"
+              className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-card px-1.5 py-1 text-hs-2xs font-medium text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent active:scale-95 transition duration-hs-fast"
             >
               <RotateCcw className="h-3 w-3" />
               <span>对齐1拍</span>
@@ -625,7 +625,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
           )}
 
           {enabled && (
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-hs-bg px-2 py-0.5 font-mono text-[10px]">
+            <div className="inline-flex items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-surface-1 px-2 py-0.5 font-mono text-[10px] tabular-nums">
               <span className="text-hs-sub">第 {Math.max(1, barCount)} 小节</span>
               {bluesInfo && (
                 <>
@@ -644,8 +644,8 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                   <span
                     className={`rounded px-1.5 py-0 font-bold ${
                       activeSectionInfo.barsRemaining === 0
-                        ? 'bg-amber-500/25 text-amber-300 animate-pulse'
-                        : 'bg-teal-500/20 text-teal-300'
+                        ? 'bg-hs-warn-soft text-hs-warn-fg animate-pulse'
+                        : 'bg-hs-accent-soft text-hs-accent'
                     }`}
                     title={`下一段：${activeSectionInfo.nextSection.label} (${activeSectionInfo.nextSection.bpm} BPM)`}
                   >
@@ -657,13 +657,13 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                   </span>
                 </>
               )}
-              <span className="text-slate-500">·</span>
-              <span className={goalReached ? 'font-bold text-emerald-400' : 'text-sky-300'}>
+              <span className="text-hs-muted">·</span>
+              <span className={goalReached ? 'font-bold text-hs-good-fg' : 'text-hs-accent'}>
                 {formatPracticeSec(elapsedSec)}
                 {goalReached ? ' ✓达标' : ''}
               </span>
               {(isGapMuted || isRandomMuted) && (
-                <span className="rounded bg-amber-500/20 px-1.5 py-0 text-[9px] font-bold text-amber-300">
+                <span className="rounded bg-hs-warn-soft px-1.5 py-0 text-[9px] font-bold text-hs-warn-fg">
                   {isGapMuted ? '静音盲打' : '随机掉拍'}
                 </span>
               )}
@@ -828,10 +828,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                       if (found) onApplyPreset(found);
                     }}
                     title="节奏型预设（内置 + 个人保存）"
-                    className={`rounded border px-2 py-1 text-xs transition ${
+                    className={`rounded-hs-control border px-2 py-1 text-xs transition duration-hs-fast ${
                       matchedPresetId
-                        ? 'border-amber-500/50 bg-amber-500/10 font-semibold text-amber-300'
-                        : 'border-hs-border bg-hs-bg text-amber-300'
+                        ? 'border-hs-warn/50 bg-hs-warn-soft font-semibold text-hs-warn-fg'
+                        : 'border-hs-border bg-hs-surface-1 text-hs-sub'
                     }`}
                   >
                     <option value="" disabled className="bg-hs-panel text-hs-muted">
@@ -857,7 +857,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                           type="button"
                           onClick={() => onDeleteCustomPreset(cur.id)}
                           title="删除当前个人预设"
-                          className="rounded border border-rose-500/40 bg-rose-500/10 p-1 text-rose-300 hover:bg-rose-500/20"
+                          className="rounded-hs-control border border-hs-danger/40 bg-hs-danger-soft p-1 text-hs-danger-fg hover:bg-hs-danger/20"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -871,10 +871,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
             type="button"
             onClick={() => setShowTrainerDrawer((v) => !v)}
             title="展开静音稳拍、阶梯提速、切分律动与节奏教练"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-hs-control border px-2.5 py-1 text-[11px] font-medium transition duration-hs-fast ${
               showTrainerDrawer || hasAdvancedActive
-                ? 'border-teal-400/50 bg-teal-500/15 text-teal-300'
-                : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/60 hover:text-sky-300'
+                ? 'border-hs-accent/45 bg-hs-accent-soft text-hs-accent'
+                : 'border-hs-border bg-hs-surface-1 text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent'
             }`}
           >
             <SlidersHorizontal className="h-3 w-3" />
@@ -890,7 +890,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
             type="button"
             onClick={() => setManualCompact(true)}
             title="收拢为单行极简节拍胶囊"
-            className="rounded-lg border border-hs-border bg-hs-bg p-1 text-hs-muted hover:border-sky-400/60 hover:text-sky-300 transition"
+            className="rounded-hs-control border border-hs-border bg-hs-surface-1 p-1 text-hs-muted hover:border-hs-accent/60 hover:text-hs-accent transition duration-hs-fast"
           >
             <Minimize2 className="h-3.5 w-3.5" />
           </button>
@@ -899,10 +899,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
 
       {/* 麦克风起音抢拍/拖拍实时评测条 */}
       {rhythmCoachEnabled && enabled && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-hs-control border border-emerald-500/30 bg-hs-surface-1 px-3 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-hs-control border border-hs-good/35 bg-hs-surface-1 px-3 py-1.5 text-[11px]">
           <div className="flex items-center gap-2">
-            <Activity className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="font-semibold text-emerald-300">节奏教练</span>
+            <Activity className="h-3.5 w-3.5 text-hs-good-fg" />
+            <span className="font-semibold text-hs-good-fg">节奏教练</span>
             <span className="text-hs-muted">
               {rhythmCoachStats.lastOffsetMs === null
                 ? '等待麦克风起音...'
@@ -952,9 +952,9 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                 })}
               </div>
             )}
-            <span className="font-mono text-hs-sub">
+            <span className="font-mono text-hs-sub tabular-nums">
               稳拍:{' '}
-              <strong className="text-emerald-300">
+              <strong className="text-hs-good-fg">
                 {rhythmCoachStats.hitCount > 0
                   ? `${Math.round((rhythmCoachStats.onTimeCount / rhythmCoachStats.hitCount) * 100)}%`
                   : '--'}

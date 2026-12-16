@@ -12,8 +12,8 @@ export const ProBadge: React.FC<{
   <span
     className={`inline-flex items-center gap-0.5 rounded-hs-pill border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
       unlocked
-        ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
-        : 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+        ? 'border-amber-400/40 bg-hs-warn-soft text-hs-warn-fg'
+        : 'border-amber-500/35 bg-amber-500/10 text-hs-warn-fg'
     } ${className}`}
   >
     <Crown className="h-2.5 w-2.5" />
@@ -79,7 +79,7 @@ export const ProGate: React.FC<ProGateProps> = ({
 
   return (
     <Card variant="inset" padding="md" className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/15 text-amber-300">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/35 bg-hs-warn-soft text-hs-warn-fg">
         <Lock className="h-5 w-5" />
       </div>
       <div className="space-y-1 max-w-md">

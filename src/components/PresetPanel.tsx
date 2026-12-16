@@ -133,7 +133,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
               }}
               className={`group relative flex min-h-[38px] cursor-pointer items-center rounded-hs-control border px-2.5 py-1.5 text-left transition duration-hs-fast ${
                 active
-                  ? 'border-sky-400 bg-sky-500/15 shadow-hs-glow'
+                  ? 'border-sky-400 bg-hs-accent-soft shadow-hs-glow'
                   : 'border-hs-border bg-white/[0.03] hover:border-hs-border-strong'
               }`}
             >

@@ -141,7 +141,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           disabled={locked}
           onClick={onTriggerImport}
           title="导入本地简谱 (.txt / .json / .mid)"
-          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 transition"
+          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-hs-good-soft px-2 py-1 text-[11px] font-medium text-hs-good-fg hover:bg-emerald-500/25 disabled:opacity-50 transition"
         >
           <Upload className="h-3 w-3" />
           <span>导入简谱</span>
@@ -152,7 +152,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           disabled={locked}
           onClick={onOpenImageImport}
           title="从本地图片 / Ctrl+V 截图识别简谱"
-          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-50 transition"
+          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-hs-accent-soft px-2 py-1 text-[11px] font-medium text-hs-accent hover:bg-sky-500/25 disabled:opacity-50 transition"
         >
           <Camera className="h-3 w-3" />
           <span>图片识谱</span>
@@ -165,8 +165,8 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           title="编辑自定义简谱"
           className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition disabled:opacity-50 ${
             showCustomEditor
-              ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-              : 'border-hs-border bg-hs-panel text-hs-sub hover:text-sky-300'
+              ? 'border-sky-500/40 bg-hs-accent-soft text-hs-accent'
+              : 'border-hs-border bg-hs-panel text-hs-sub hover:text-hs-accent'
           }`}
         >
           <Edit3 className="h-3 w-3" />
@@ -204,7 +204,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             onStatusMessage(`已导出简谱插件包：${songTitle}.harp-plugin.json`);
           }}
           title="将当前简谱导出为 .harp-plugin.json 曲谱包分享"
-          className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-panel px-2 py-1 text-[11px] text-hs-sub hover:border-sky-400 hover:text-sky-300 disabled:opacity-40 transition"
+          className="inline-flex items-center gap-1 rounded-lg border border-hs-border bg-hs-panel px-2 py-1 text-[11px] text-hs-sub hover:border-sky-400 hover:text-hs-accent disabled:opacity-40 transition"
         >
           <Download className="h-3 w-3" />
           <span>分享</span>
@@ -216,7 +216,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.max(-24, s - 12))}
             title="整体降八度 (-12 半音)"
-            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-hs-accent disabled:opacity-40"
           >
             -8va
           </button>
@@ -225,7 +225,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.max(-24, s - 1))}
             title="降 1 个半音"
-            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-hs-accent disabled:opacity-40"
           >
             -1
           </button>
@@ -235,7 +235,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             onClick={() => onChangeTransposeSemis(0)}
             title="恢复原调 (0 半音)"
             className={`rounded px-1.5 py-0.5 font-mono ${
-              transposeSemis === 0 ? 'text-hs-sub' : 'font-bold text-amber-300'
+              transposeSemis === 0 ? 'text-hs-sub' : 'font-bold text-hs-warn-fg'
             }`}
           >
             {transposeSemis === 0
@@ -247,7 +247,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.min(24, s + 1))}
             title="升 1 个半音"
-            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-hs-accent disabled:opacity-40"
           >
             +1
           </button>
@@ -256,7 +256,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             onClick={() => onChangeTransposeSemis((s) => Math.min(24, s + 12))}
             title="整体升八度 (+12 半音)"
-            className="rounded px-1 py-0.5 text-hs-muted hover:text-sky-300 disabled:opacity-40"
+            className="rounded px-1 py-0.5 text-hs-muted hover:text-hs-accent disabled:opacity-40"
           >
             +8va
           </button>
@@ -283,8 +283,8 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             title="自动寻找当前口琴缺音最少的最佳调高/八度"
             className={`ml-0.5 rounded px-1.5 py-0.5 font-medium transition disabled:opacity-40 ${
               parsedNotes.some((n) => !n.mapped)
-                ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-                : 'text-emerald-300/90 hover:bg-emerald-500/15'
+                ? 'bg-amber-500/20 text-hs-warn-fg hover:bg-amber-500/30'
+                : 'text-hs-good-fg/90 hover:bg-hs-good-soft'
             }`}
           >
             适配
@@ -302,7 +302,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             disabled={locked}
             value={bpm}
             onChange={(e) => onChangeBpm(Math.max(40, Math.min(180, Number(e.target.value) || 80)))}
-            className="w-10 bg-transparent text-center text-sky-300 outline-none"
+            className="w-10 bg-transparent text-center text-hs-accent outline-none"
           />
         </div>
 
@@ -325,7 +325,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
           title="切换单行滚动或每4小节多行谱面视图"
           className={`rounded border px-2 py-0.5 font-medium transition ${
             layoutView === 'multiline'
-              ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+              ? 'border-sky-500/40 bg-hs-accent-soft text-hs-accent'
               : 'border-hs-border bg-hs-panel text-hs-sub hover:border-sky-400'
           }`}
         >
@@ -348,7 +348,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
                 setBarEnd(endVal);
                 onSelectMeasureRange(s, endVal);
               }}
-              className="bg-transparent font-mono text-amber-300 outline-none disabled:opacity-50"
+              className="bg-transparent font-mono text-hs-warn-fg outline-none disabled:opacity-50"
             >
               {Array.from({ length: measureCount }, (_, i) => (
                 <option key={i} value={i} className="bg-hs-panel">
@@ -367,7 +367,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
                 setBarEnd(endVal);
                 onSelectMeasureRange(s, endVal);
               }}
-              className="bg-transparent font-mono text-amber-300 outline-none disabled:opacity-50"
+              className="bg-transparent font-mono text-hs-warn-fg outline-none disabled:opacity-50"
             >
               {Array.from({ length: measureCount }, (_, i) => (
                 <option key={i} value={i} className="bg-hs-panel">
@@ -387,7 +387,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
               title="切换/清除 A-B 片段循环（点击音符卡片或小节号可框选区间）"
               className={`rounded border px-2 py-0.5 font-semibold transition disabled:opacity-50 ${
                 loopEnabled
-                  ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
+                  ? 'border-amber-500/50 bg-amber-500/20 text-hs-warn-fg'
                   : 'border-hs-border bg-hs-panel text-hs-sub hover:border-amber-400'
               }`}
             >
@@ -397,7 +397,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
             </button>
             {loopEnabled && !waitForNote && (
               <label
-                className="flex items-center gap-1 text-amber-300 cursor-pointer"
+                className="flex items-center gap-1 text-hs-warn-fg cursor-pointer"
                 title="A-B 循环连续 2 遍达到 90 分时自动提速 +5 BPM"
               >
                 <input
@@ -461,7 +461,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
         </label>
 
         {parsedNotes.some((n) => Boolean(n.chord)) && (
-          <label className="flex items-center gap-1 text-emerald-300 cursor-pointer" title="自动为简谱中的 [C] / [Am] 和弦记号合成柔和伴奏">
+          <label className="flex items-center gap-1 text-hs-good-fg cursor-pointer" title="自动为简谱中的 [C] / [Am] 和弦记号合成柔和伴奏">
             <input
               type="checkbox"
               checked={chordAccompEnabled}
@@ -500,7 +500,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
                     )
                   }
                   title="伴奏前奏偏移秒数（例如伴奏前 3.2 秒是前奏，填入 3.2 即可在第 3.2 秒进入简谱第 1 拍）"
-                  className="w-11 bg-transparent text-center text-emerald-300 outline-none"
+                  className="w-11 bg-transparent text-center text-hs-good-fg outline-none"
                 />
                 <span className="text-slate-500">s</span>
                 <button
@@ -508,7 +508,7 @@ export const FollowAlongPracticeSettings: React.FC<FollowAlongPracticeSettingsPr
                   disabled={locked}
                   onClick={() => onChangeBackingOffsetSec(Number(backingTimeSec.toFixed(1)))}
                   title="将当前伴奏播放位置设为简谱第 1 拍起点"
-                  className="rounded bg-emerald-500/15 px-1 py-0.5 text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40"
+                  className="rounded bg-hs-good-soft px-1 py-0.5 text-hs-good-fg hover:bg-emerald-500/25 disabled:opacity-40"
                 >
                   对齐
                 </button>

@@ -51,7 +51,7 @@ export const ChromaticKeyGrid: React.FC<ChromaticKeyGridProps> = ({
             selected
               ? 'border-teal-400 bg-teal-500/20 font-bold text-teal-200 shadow-[0_0_12px_rgba(20,184,166,0.28)]'
               : done
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:border-emerald-400'
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-hs-good-fg hover:border-emerald-400'
                 : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/50'
           }`}
         >
@@ -62,7 +62,7 @@ export const ChromaticKeyGrid: React.FC<ChromaticKeyGridProps> = ({
             />
           )}
           {rec?.bestBpm && (
-            <span className="absolute right-1 top-0.5 text-[8px] font-normal text-sky-300/80">
+            <span className="absolute right-1 top-0.5 text-[8px] font-normal text-hs-accent/80">
               {rec.bestBpm}
             </span>
           )}

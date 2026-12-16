@@ -525,12 +525,12 @@ export const HelpModal: React.FC<{
                     : `当前为网页端（${APP_VERSION}），应用内自动更新仅在 Windows 桌面版可用。`}
               </span>
             ) : updateState.error ? (
-              <span className="text-amber-300" title={updateState.error}>
+              <span className="text-hs-warn-fg" title={updateState.error}>
                 {formatFriendlyUpdateError(updateState.error, locale)}
               </span>
             ) : updateState.available ? (
               <>
-                <span className="font-medium text-emerald-300">
+                <span className="font-medium text-hs-good-fg">
                   {isEn
                     ? `New version available: v${updateState.version}`
                     : isJa

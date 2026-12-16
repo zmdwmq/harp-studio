@@ -49,7 +49,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
             next[idx] = { ...sec, bars: Math.max(1, Math.min(32, Number(e.target.value) || 4)) };
             onChangeSectionMap(next);
           }}
-          className="w-8 bg-transparent text-center font-mono text-amber-300 outline-none"
+          className="w-8 bg-transparent text-center font-mono text-hs-warn-fg outline-none"
         />
         <span className="text-hs-muted">小节 @</span>
         <input
@@ -62,7 +62,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
             next[idx] = { ...sec, bpm: Math.max(40, Math.min(220, Number(e.target.value) || 90)) };
             onChangeSectionMap(next);
           }}
-          className="w-10 bg-transparent text-center font-mono text-sky-300 outline-none"
+          className="w-10 bg-transparent text-center font-mono text-hs-accent outline-none"
         />
         <span className="text-hs-muted">BPM</span>
         <select
@@ -91,7 +91,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
           }}
           className={`rounded px-1 text-[10px] ${
             sec.muted
-              ? 'bg-amber-500/25 text-amber-300'
+              ? 'bg-amber-500/25 text-hs-warn-fg'
               : 'text-hs-muted hover:text-hs-sub'
           }`}
           title="切换本段是否静音盲打"
@@ -102,7 +102,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
           <button
             type="button"
             onClick={() => onChangeSectionMap(sectionMap.filter((_, j) => j !== idx))}
-            className="ml-0.5 text-rose-400 hover:text-rose-300"
+            className="ml-0.5 text-rose-400 hover:text-hs-danger-fg"
             title="删除分段"
           >
             ×

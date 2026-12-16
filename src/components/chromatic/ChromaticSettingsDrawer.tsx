@@ -110,7 +110,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
           onClick={() => onChangeNotationMode(m.id)}
           className={`rounded-full px-2.5 py-0.5 font-medium transition ${
             notationMode === m.id
-              ? 'bg-sky-500/25 text-sky-300 shadow-sm'
+              ? 'bg-sky-500/25 text-hs-accent shadow-sm'
               : 'text-hs-muted hover:text-hs-text'
           }`}
         >
@@ -167,7 +167,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
             disabled={isPracticing}
             value={bpm}
             onChange={(e) => onChangeBpm(Math.max(40, Math.min(160, Number(e.target.value) || 76)))}
-            className="w-10 bg-transparent text-center text-sky-300 outline-none"
+            className="w-10 bg-transparent text-center text-hs-accent outline-none"
           />
         </div>
         <div className="inline-flex rounded-full border border-hs-border bg-hs-card p-0.5 text-[10px]">
@@ -263,7 +263,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
         disabled={isPracticing}
         onClick={onSendToFollow}
         title="将当前半音阶练习发送到「动态简谱跟吹」主舞台（支持 A-B 循环与慢速）"
-        className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 active:scale-95 transition disabled:opacity-50"
+        className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-hs-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-hs-accent hover:bg-sky-500/25 active:scale-95 transition disabled:opacity-50"
       >
         <Send className="h-3 w-3" />
         <span>去跟吹</span>
@@ -275,7 +275,7 @@ export const ChromaticSettingsDrawer: React.FC<ChromaticSettingsDrawerProps> = (
         type="button"
         onClick={onResetMastery}
         title="重置 12 调打卡记录"
-        className="inline-flex items-center gap-1 text-hs-muted hover:text-rose-300 transition"
+        className="inline-flex items-center gap-1 text-hs-muted hover:text-hs-danger-fg transition"
       >
         <RotateCcw className="h-3 w-3" />
         重置打卡

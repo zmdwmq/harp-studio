@@ -6,3 +6,10 @@ export { Modal, type ModalProps, type ModalSize } from './Modal';
 export { Slider, type SliderProps } from './Slider';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ProBadge, ProGate, type ProGateProps } from './ProGate';
+export {
+  SegmentedControl,
+  type SegmentedControlProps,
+  type SegmentedOption,
+} from './SegmentedControl';
+export { Switch, type SwitchProps } from './Switch';
+export { ToastProvider, useToast, type ToastInput, type ToastVariant } from './Toast';

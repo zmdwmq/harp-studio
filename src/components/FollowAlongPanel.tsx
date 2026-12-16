@@ -1294,14 +1294,14 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       )}
 
       {!collapsed && activeRankExam && !showCustomEditor && (
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-hs-xs">
-          <div className="flex flex-wrap items-center gap-2 text-amber-200">
-            <span className="font-semibold text-amber-300">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-hs-warn/40 bg-hs-warn-soft px-3 py-1.5 text-hs-xs">
+          <div className="flex flex-wrap items-center gap-2 text-hs-text">
+            <span className="font-semibold text-hs-warn-fg">
               段位考核中：{getRankDefinitionById(activeRankExam.rankId)?.name ?? activeRankExam.rankId}
             </span>
             <span className="text-hs-muted">·</span>
             <span>《{songTitle}》</span>
-            <span className="font-mono text-hs-2xs text-sky-300">
+            <span className="font-mono text-hs-2xs text-hs-accent tabular-nums">
               达标线 ≥ {getRankDefinitionById(activeRankExam.rankId)?.minScore ?? 60}%
             </span>
           </div>
@@ -1604,10 +1604,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                         );
                       }
                     }}
-                    className={`rounded-md border px-2 py-0.5 transition ${
+                    className={`rounded-hs-control border px-2 py-0.5 transition duration-hs-fast ${
                       loopEnabled && loopRange
-                        ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                        : 'border-hs-border bg-hs-panel text-hs-sub hover:border-sky-400/50 hover:text-sky-300'
+                        ? 'border-hs-accent/50 bg-hs-accent-soft text-hs-accent font-medium'
+                        : 'border-hs-border bg-hs-panel text-hs-sub hover:border-hs-accent/50 hover:text-hs-accent'
                     }`}
                     title="从当前小节起循环连续 4 小节"
                   >
@@ -1617,7 +1617,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleTogglePractice(resumeFromNoteIdx)}
-                      className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-300 hover:bg-emerald-500/25 transition"
+                      className="rounded-hs-control border border-hs-good/40 bg-hs-good-soft px-2 py-0.5 font-medium text-hs-good-fg hover:bg-hs-good/25 transition duration-hs-fast"
                       title="从当前/上次停下的小节开头继续跟吹"
                     >
                       从第 {resumeMeasureNum} 小节续吹
@@ -1627,7 +1627,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
 
                 <div className="flex items-center gap-1.5">
                   {gsActive && sfLoadState === 'loading' && (
-                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300">
+                    <span className="rounded bg-hs-accent-soft px-1.5 py-0.5 text-[10px] text-hs-accent">
                       GS 加载中...
                     </span>
                   )}

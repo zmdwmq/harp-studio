@@ -73,17 +73,17 @@ const MASTERY_META: Record<
 > = {
   learning: {
     label: '学习中',
-    badgeCls: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+    badgeCls: 'border-sky-500/40 bg-hs-accent-soft text-hs-accent',
     next: 'practicing',
   },
   practicing: {
     label: '熟练中',
-    badgeCls: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+    badgeCls: 'border-amber-500/40 bg-hs-warn-soft text-hs-warn-fg',
     next: 'mastered',
   },
   mastered: {
     label: '已掌握',
-    badgeCls: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+    badgeCls: 'border-emerald-500/40 bg-hs-good-soft text-hs-good-fg',
     next: 'learning',
   },
 };
@@ -219,7 +219,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
       size="xl"
       className="max-h-[90vh]"
       icon={
-        <span className="flex h-8 w-8 items-center justify-center rounded-hs-card bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/40">
+        <span className="flex h-8 w-8 items-center justify-center rounded-hs-card bg-sky-500/20 text-hs-accent ring-1 ring-sky-400/40">
           <Library className="h-4 w-4" />
         </span>
       }
@@ -292,7 +292,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
               onClick={handleExportCatalogBackup}
               title="导出全部曲目清单、标签、收藏与技巧练习进度为 .json 备份"
               leftIcon={<FileDown className="h-3 w-3" />}
-              className="py-1 text-hs-xs text-emerald-300 hover:border-emerald-400"
+              className="py-1 text-hs-xs text-hs-good-fg hover:border-emerald-400"
             >
               导出清单备份
             </Button>
@@ -313,7 +313,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
                 variant="secondary"
                 onClick={onResetDefaultDir}
                 leftIcon={<RotateCcw className="h-3 w-3" />}
-                className="py-1 text-hs-xs text-amber-300 hover:border-amber-400"
+                className="py-1 text-hs-xs text-hs-warn-fg hover:border-amber-400"
               >
                 恢复文档默认
               </Button>
@@ -484,7 +484,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
                 : 'border-hs-border bg-hs-bg text-hs-muted hover:text-hs-text'
             }`}
           >
-            <Star className={`h-3 w-3 ${onlyFavorites ? 'fill-amber-300 text-amber-300' : ''}`} />
+            <Star className={`h-3 w-3 ${onlyFavorites ? 'fill-amber-300 text-hs-warn-fg' : ''}`} />
             <span>只看收藏{hubSummary.favoriteCount > 0 ? ` (${hubSummary.favoriteCount})` : ''}</span>
           </button>
 
@@ -582,13 +582,13 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
                         </span>
                       )}
                       {item.discoveredFromDisk && (
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-hs-2xs text-amber-300">
+                        <span className="rounded bg-hs-warn-soft px-1.5 py-0.5 text-hs-2xs text-hs-warn-fg">
                           磁盘发现
                         </span>
                       )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-hs-2xs text-hs-muted">
-                      <span className="rounded bg-hs-panel px-1.5 py-0.5 text-sky-300">
+                      <span className="rounded bg-hs-panel px-1.5 py-0.5 text-hs-accent">
                         {item.harmonicaKey}调 · {item.harmonicaType}
                       </span>
                       <span>{Math.round(item.bpm)} BPM</span>
@@ -599,14 +599,14 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
                         </span>
                       )}
                       {item.hasScore && (
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
+                        <span className="rounded bg-hs-good-soft px-1.5 py-0.5 text-hs-good-fg">
                           含简谱
                         </span>
                       )}
                       {latestCoach && (
                         <span
                           title={`最近技巧教练诊断 (${latestCoach.timestamp.slice(0, 10)})：颤音 ${latestCoach.vibratoScore} · 压音 ${latestCoach.hasBend ? latestCoach.bendScore : '—'} · 吐音 ${latestCoach.articulationScore}`}
-                          className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-300"
+                          className="rounded border border-amber-500/35 bg-hs-warn-soft px-1.5 py-0.5 font-semibold text-hs-warn-fg"
                         >
                           技巧 {latestCoach.grade} · {latestCoach.overallScore}分
                         </span>
@@ -634,8 +634,8 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
                       title={isFav ? '取消收藏置顶' : '收藏并置顶该曲目'}
                       className={`rounded-hs-control border p-1 transition duration-hs-fast ${
                         isFav
-                          ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
-                          : 'border-hs-border bg-hs-panel text-hs-muted hover:text-amber-300'
+                          ? 'border-amber-400/50 bg-hs-warn-soft text-hs-warn-fg'
+                          : 'border-hs-border bg-hs-panel text-hs-muted hover:text-hs-warn-fg'
                       }`}
                     >
                       <Star className={`h-3 w-3 ${isFav ? 'fill-amber-300' : ''}`} />

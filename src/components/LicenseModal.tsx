@@ -153,8 +153,8 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
           <div
             className={`flex h-9 w-9 items-center justify-center rounded-hs-card border ${
               isPro
-                ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
-                : 'border-sky-400/35 bg-sky-500/15 text-sky-300'
+                ? 'border-amber-400/40 bg-hs-warn-soft text-hs-warn-fg'
+                : 'border-sky-400/35 bg-hs-accent-soft text-hs-accent'
             }`}
           >
             <Crown className="h-4.5 w-4.5" />
@@ -248,7 +248,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
           <div className="space-y-1.5">
             <div className="text-hs-xs text-hs-muted">{lt.requestCodeLabel}</div>
             <div className="flex items-center gap-2">
-              <code className="flex-1 rounded-hs-control border border-hs-border bg-hs-bg px-3 py-1.5 font-mono text-hs-sm font-semibold tracking-wider text-sky-300 select-all">
+              <code className="flex-1 rounded-hs-control border border-hs-border bg-hs-bg px-3 py-1.5 font-mono text-hs-sm font-semibold tracking-wider text-hs-accent select-all">
                 {requestCode}
               </code>
               <Button
@@ -264,14 +264,14 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
           </div>
 
           {isPreviewMode && (
-            <p className="text-hs-xs text-amber-300/90">{lt.previewHint}</p>
+            <p className="text-hs-xs text-hs-warn-fg/90">{lt.previewHint}</p>
           )}
         </Card>
 
         {!isPro && (
           <Card variant="inset" padding="md" className="space-y-2 border-amber-500/25">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-hs-xs font-semibold text-amber-300">
+              <div className="flex items-center gap-1.5 text-hs-xs font-semibold text-hs-warn-fg">
                 <Mail className="h-3.5 w-3.5" />
                 <span>{lt.purchaseTitle}</span>
               </div>
@@ -322,7 +322,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
             <p className="text-[11px] text-hs-muted">{lt.dropZoneHint}</p>
 
             {displayError && (
-              <div className="rounded-hs-control border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-hs-xs text-rose-300">
+              <div className="rounded-hs-control border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-hs-xs text-hs-danger-fg">
                 {displayError}
               </div>
             )}
@@ -369,7 +369,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                 <tr>
                   <th className="px-3 py-2 font-semibold">{lt.colFeature}</th>
                   <th className="px-3 py-2 font-semibold">{lt.colFree}</th>
-                  <th className="px-3 py-2 font-semibold text-amber-300">{lt.colPro}</th>
+                  <th className="px-3 py-2 font-semibold text-hs-warn-fg">{lt.colPro}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hs-border">
@@ -377,7 +377,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                   <tr key={row.feature} className="bg-hs-panel/40">
                     <td className="px-3 py-2 font-medium text-hs-text">{row.feature}</td>
                     <td className="px-3 py-2 text-hs-muted">{row.free}</td>
-                    <td className="px-3 py-2 text-emerald-300">{row.pro}</td>
+                    <td className="px-3 py-2 text-hs-good-fg">{row.pro}</td>
                   </tr>
                 ))}
               </tbody>

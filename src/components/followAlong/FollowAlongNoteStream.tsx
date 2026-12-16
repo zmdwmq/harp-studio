@@ -74,12 +74,12 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
           const isSlide = act === 'slide_blow' || act === 'slide_draw';
           const colorClass = note.isRest
             ? isActive
-              ? 'border-dashed border-amber-400 bg-amber-500/15 text-amber-200 scale-105'
+              ? 'border-dashed border-amber-400 bg-hs-warn-soft text-amber-200 scale-105'
               : 'border-dashed border-hs-border-strong bg-hs-surface-2 text-hs-muted'
             : !note.mapped
               ? isActive
                 ? 'bg-rose-500 text-white border-rose-300'
-                : 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+                : 'bg-rose-500/10 text-hs-danger-fg border-rose-500/30'
               : isSlide
                 ? isActive
                   ? 'bg-teal-600 text-white border-teal-300 scale-105 shadow-[0_0_12px_rgba(20,184,166,0.5)]'
@@ -87,7 +87,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                 : act === 'blow' || act === 'blow_bend'
                   ? isActive
                     ? 'bg-sky-600 text-white border-sky-300 scale-105 shadow-[0_0_12px_rgba(56,189,248,0.5)]'
-                    : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    : 'bg-hs-accent-soft text-hs-accent border-sky-500/30'
                   : act === 'draw_bend'
                     ? isActive
                       ? 'bg-purple-600 text-white border-purple-300 scale-105 shadow-[0_0_12px_rgba(168,85,247,0.5)]'
@@ -103,7 +103,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                   onClick={() => onClickMeasure?.(note.measureIndex)}
                   title={`点击框选第 ${note.measureIndex + 1} 小节（再点另一小节可扩展循环区间）`}
                   className={`flex shrink-0 flex-col items-center justify-between border-l-2 border-hs-border-strong pl-1.5 pr-0.5 text-[9px] font-mono text-hs-muted ${
-                    onClickMeasure && !isPracticing ? 'cursor-pointer hover:text-amber-300' : ''
+                    onClickMeasure && !isPracticing ? 'cursor-pointer hover:text-hs-warn-fg' : ''
                   } ${
                     layoutView === 'multiline' &&
                     idx > 0 &&
@@ -158,7 +158,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                 {liveStatus !== 'pending' && (
                   <span
                     className={`absolute right-1 top-0.5 z-10 text-[9px] font-bold ${
-                      liveStatus === 'hit' ? 'text-emerald-300' : 'text-rose-400'
+                      liveStatus === 'hit' ? 'text-hs-good-fg' : 'text-rose-400'
                     }`}
                   >
                     {liveStatus === 'hit' ? '✓' : '✗'}
@@ -173,7 +173,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                     )}
                   </div>
                   {note.chord && (
-                    <span className="mb-0.5 rounded bg-emerald-500/20 px-1 font-mono text-[9px] font-bold text-emerald-300">
+                    <span className="mb-0.5 rounded bg-emerald-500/20 px-1 font-mono text-[9px] font-bold text-hs-good-fg">
                       {note.chord}
                     </span>
                   )}
@@ -202,7 +202,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                   {reviewDetail && (
                     <div className="mt-1 flex flex-col items-center gap-0.5 border-t border-white/10 pt-1 font-mono text-[8px] leading-tight">
                       {reviewDetail.status === 'miss' ? (
-                        <span className="rounded bg-rose-500/25 px-1 py-0.5 font-bold text-rose-300">
+                        <span className="rounded bg-rose-500/25 px-1 py-0.5 font-bold text-hs-danger-fg">
                           漏吹
                         </span>
                       ) : (
@@ -210,10 +210,10 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                           <span
                             className={`rounded px-1 font-bold ${
                               Math.abs(reviewDetail.avgSignedCents) <= 12
-                                ? 'bg-emerald-500/20 text-emerald-300'
+                                ? 'bg-emerald-500/20 text-hs-good-fg'
                                 : reviewDetail.avgSignedCents > 0
-                                  ? 'bg-amber-500/20 text-amber-300'
-                                  : 'bg-sky-500/20 text-sky-300'
+                                  ? 'bg-amber-500/20 text-hs-warn-fg'
+                                  : 'bg-sky-500/20 text-hs-accent'
                             }`}
                           >
                             {Math.abs(reviewDetail.avgSignedCents) <= 12
@@ -227,7 +227,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                                   ? 'bg-amber-500/20 text-amber-200'
                                   : reviewTimingMs > 85
                                     ? 'bg-purple-500/20 text-purple-200'
-                                    : 'text-emerald-300/80'
+                                    : 'text-hs-good-fg/80'
                               }`}
                             >
                               {reviewTimingMs < -45
@@ -253,7 +253,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-hs-border bg-hs-panel px-6 py-4">
         <div>
           <div className="text-xs text-hs-muted">当前目标孔位</div>
-          <div className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-sky-300">
+          <div className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-hs-accent">
             <span>
               {activeNoteIdx >= 0 && parsedNotes[activeNoteIdx]
                 ? formatMappedHoleLabel(parsedNotes[activeNoteIdx].mapped)
@@ -270,7 +270,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
         </div>
         <div className="text-right">
           <div className="text-xs text-hs-muted">实时吹奏检测</div>
-          <div className="mt-1 font-mono text-xl font-bold text-emerald-300">
+          <div className="mt-1 font-mono text-xl font-bold text-hs-good-fg">
             {match
               ? `${match.holeLabel}孔 · ${match.noteName} (${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset}¢)`
               : '等待吹奏...'}

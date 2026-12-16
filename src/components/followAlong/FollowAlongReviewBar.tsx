@@ -37,20 +37,20 @@ export const FollowAlongReviewBar: React.FC<FollowAlongReviewBarProps> = ({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-hs-border bg-hs-bg px-3 py-1.5 text-hs-xs">
       {showRamp ? (
-        <div className="flex items-center gap-2 text-amber-300">
+        <div className="flex items-center gap-2 text-hs-warn-fg">
           <span className="font-semibold">自动提速中</span>
-          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono">
+          <span className="rounded bg-hs-warn-soft px-1.5 py-0.5 font-mono">
             {livePracticeBpm} BPM
           </span>
           <span className="text-hs-sub">
-            达标连胜（≥90分）：<strong className="text-emerald-300">{rampStreak}/2</strong>
+            达标连胜（≥90分）：<strong className="text-hs-good-fg">{rampStreak}/2</strong>
           </span>
         </div>
       ) : lastReviewReport ? (
         <>
           <div className="flex flex-wrap items-center gap-2 text-hs-sub">
-            <span className="font-semibold text-sky-300">上次跟吹复盘</span>
-            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-sky-300">
+            <span className="font-semibold text-hs-accent">上次跟吹复盘</span>
+            <span className="rounded bg-hs-accent-soft px-1.5 py-0.5 font-mono text-hs-accent">
               {lastReviewReport.totalScore} 分 ({lastReviewReport.grade})
             </span>
             {currentSongPb && (
@@ -70,7 +70,7 @@ export const FollowAlongReviewBar: React.FC<FollowAlongReviewBarProps> = ({
               onClick={onToggleReviewOverlay}
               className={`rounded border px-2 py-0.5 text-hs-2xs transition ${
                 showReviewOverlay
-                  ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                  ? 'border-sky-500/40 bg-hs-accent-soft text-hs-accent'
                   : 'border-hs-border bg-hs-card text-hs-muted'
               }`}
             >
@@ -79,14 +79,14 @@ export const FollowAlongReviewBar: React.FC<FollowAlongReviewBarProps> = ({
             <button
               type="button"
               onClick={onShowReport}
-              className="rounded border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-sub hover:border-sky-400 hover:text-sky-300 transition"
+              className="rounded border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-sub hover:border-sky-400 hover:text-hs-accent transition"
             >
               成绩单
             </button>
             <button
               type="button"
               onClick={onClearReview}
-              className="rounded border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-muted hover:border-rose-400 hover:text-rose-300 transition"
+              className="rounded border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-muted hover:border-rose-400 hover:text-hs-danger-fg transition"
             >
               清除
             </button>

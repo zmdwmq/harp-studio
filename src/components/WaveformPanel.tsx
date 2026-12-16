@@ -429,7 +429,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       {/* 伴奏自动测调与口琴调性推荐 */}
       {track?.detectedKey && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-emerald-500/25 bg-emerald-500/5 px-3 py-1.5 text-hs-sm">
-          <span className="text-emerald-300">
+          <span className="text-hs-good-fg">
             智能测调：检测到伴奏约为{' '}
             <strong className="text-emerald-200">
               {track.detectedKey.key}
@@ -540,7 +540,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
       {isRecording && liveRecordingPeaks.length > 0 && (
         <div className="mb-3 rounded-hs-control border border-rose-500/35 bg-rose-950/20 px-2.5 py-1.5">
           <div className="mb-1 flex items-center justify-between text-hs-2xs">
-            <span className="font-semibold text-rose-300">实时录音波形 (Live Take)</span>
+            <span className="font-semibold text-hs-danger-fg">实时录音波形 (Live Take)</span>
             <span className="font-mono text-rose-200/80">
               {liveRecordingPeaks[liveRecordingPeaks.length - 1] >= 0.96 ? '接近削波!' : '采集正常'}
             </span>
@@ -608,7 +608,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
                 disabled={!track}
                 className={`inline-flex items-center gap-1 rounded-hs-control px-2.5 py-1 text-hs-sm font-semibold active:scale-95 transition duration-hs-fast disabled:opacity-40 ${
                   loopEnabled
-                    ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/45 shadow-[0_0_10px_rgba(16,185,129,0.28)]'
+                    ? 'bg-emerald-500/25 text-hs-good-fg border border-emerald-500/45 shadow-[0_0_10px_rgba(16,185,129,0.28)]'
                     : 'bg-hs-card text-hs-muted hover:text-hs-text'
                 }`}
               >

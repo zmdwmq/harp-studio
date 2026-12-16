@@ -190,7 +190,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({
         />
         <div className="mt-1.5 flex items-center justify-between text-hs-xs text-hs-muted">
           <span>静态帧实时预览（实际导出将同步音画、实时音高孔位与卡拉OK简谱进度）</span>
-          <span className="font-mono text-sky-300">
+          <span className="font-mono text-hs-accent">
             {config.resolution === '1080p' ? '1920×1080' : '1280×720'}
           </span>
         </div>
@@ -206,7 +206,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({
               onClick={() => onChangeConfig((prev) => ({ ...prev, layoutMode: opt.id }))}
               className={`rounded-hs-control border p-2.5 text-left transition duration-hs-fast ${
                 config.layoutMode === opt.id
-                  ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                  ? 'border-sky-500/60 bg-hs-accent-soft text-sky-200'
                   : 'border-hs-border bg-hs-panel text-hs-sub hover:border-hs-border-strong'
               }`}
             >
@@ -216,7 +216,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({
           ))}
         </div>
         {(config.layoutMode === 'overlay_green' || config.layoutMode === 'overlay_black') && (
-          <div className="flex items-center gap-1.5 rounded-hs-control border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-hs-xs text-emerald-300">
+          <div className="flex items-center gap-1.5 rounded-hs-control border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-hs-xs text-hs-good-fg">
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span>
               {config.layoutMode === 'overlay_green'
@@ -243,7 +243,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({
                 onClick={() => onChangeConfig((prev) => ({ ...prev, resolution: r.id }))}
                 className={`flex-1 rounded-hs-control border px-2.5 py-1.5 text-hs-sm font-semibold transition duration-hs-fast ${
                   config.resolution === r.id
-                    ? 'border-sky-500/50 bg-sky-500/20 text-sky-300'
+                    ? 'border-sky-500/50 bg-sky-500/20 text-hs-accent'
                     : 'border-hs-border bg-hs-panel text-hs-muted hover:text-hs-text'
                 }`}
               >
@@ -264,7 +264,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({
                 onClick={() => onChangeConfig((prev) => ({ ...prev, containerPref: c.id }))}
                 className={`flex-1 rounded-hs-control border px-2 py-1.5 text-hs-xs font-medium transition duration-hs-fast ${
                   config.containerPref === c.id
-                    ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                    ? 'border-emerald-500/50 bg-hs-good-soft text-hs-good-fg'
                     : 'border-hs-border bg-hs-panel text-hs-muted hover:text-hs-text'
                 }`}
               >
@@ -372,7 +372,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({
                 onClick={() => onChangeConfig((prev) => ({ ...prev, backdrop: b.id }))}
                 className={`rounded-hs-control border px-3 py-1 text-hs-sm font-medium transition duration-hs-fast ${
                   config.backdrop === b.id
-                    ? 'border-sky-500/50 bg-sky-500/20 text-sky-300'
+                    ? 'border-sky-500/50 bg-sky-500/20 text-hs-accent'
                     : 'border-hs-border bg-hs-panel text-hs-muted hover:text-hs-text'
                 }`}
               >
@@ -387,7 +387,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({
                 }
                 className={`rounded-hs-control border px-3 py-1 text-hs-sm font-medium transition duration-hs-fast ${
                   config.backdrop === 'custom_image'
-                    ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                    ? 'border-emerald-500/50 bg-emerald-500/20 text-hs-good-fg'
                     : 'border-hs-border bg-hs-panel text-hs-muted hover:text-hs-text'
                 }`}
               >

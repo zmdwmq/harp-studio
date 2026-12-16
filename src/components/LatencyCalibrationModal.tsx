@@ -137,7 +137,7 @@ export const LatencyCalibrationModal: React.FC<LatencyCalibrationModalProps> = (
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-hs-muted">{t.latencyCurrentCompLabel}</span>
-            <span className="font-mono text-hs-sm font-semibold text-sky-300">
+            <span className="font-mono text-hs-sm font-semibold text-hs-accent">
               {latencyCompensationMs} ms
             </span>
           </div>
@@ -150,14 +150,14 @@ export const LatencyCalibrationModal: React.FC<LatencyCalibrationModalProps> = (
         </Card>
 
         {/* 双路径 Tab 切换 */}
-        <div className="grid grid-cols-2 gap-1.5 rounded-hs-card border border-hs-border bg-hs-surface p-1">
+        <div className="grid grid-cols-2 gap-1.5 rounded-hs-card border border-hs-border bg-hs-surface-1 p-1">
           <button
             type="button"
             disabled={isCalibrating}
             onClick={() => setActiveTab('loopback')}
             className={`flex items-center justify-center gap-1.5 rounded-hs-control px-3 py-2 text-hs-sm font-semibold transition duration-hs-fast disabled:opacity-50 ${
               activeTab === 'loopback'
-                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                ? 'bg-sky-500/20 text-hs-accent shadow-sm'
                 : 'text-hs-muted hover:text-hs-text'
             }`}
           >
@@ -170,7 +170,7 @@ export const LatencyCalibrationModal: React.FC<LatencyCalibrationModalProps> = (
             onClick={() => setActiveTab('tap')}
             className={`flex items-center justify-center gap-1.5 rounded-hs-control px-3 py-2 text-hs-sm font-semibold transition duration-hs-fast disabled:opacity-50 ${
               activeTab === 'tap'
-                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                ? 'bg-sky-500/20 text-hs-accent shadow-sm'
                 : 'text-hs-muted hover:text-hs-text'
             }`}
           >
@@ -204,7 +204,7 @@ export const LatencyCalibrationModal: React.FC<LatencyCalibrationModalProps> = (
             </div>
 
             {loopbackFeedback.status === 'success' && (
-              <div className="flex items-center gap-2 rounded-hs-control border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-hs-sm text-emerald-300">
+              <div className="flex items-center gap-2 rounded-hs-control border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-hs-sm text-hs-good-fg">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   {t.latencySuccessApplied}:{' '}
@@ -259,8 +259,8 @@ export const LatencyCalibrationModal: React.FC<LatencyCalibrationModalProps> = (
                       isLit
                         ? 'border-sky-400 bg-sky-500/30 text-sky-200'
                         : hasOffset
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                          : 'border-hs-border bg-hs-surface text-hs-muted'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-hs-good-fg'
+                          : 'border-hs-border bg-hs-surface-2 text-hs-muted'
                     }`}
                   >
                     <span className="font-semibold">#{idx + 1}</span>
@@ -289,7 +289,7 @@ export const LatencyCalibrationModal: React.FC<LatencyCalibrationModalProps> = (
             </div>
 
             {tapFeedback.status === 'success' && (
-              <div className="flex items-center gap-2 rounded-hs-control border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-hs-sm text-emerald-300">
+              <div className="flex items-center gap-2 rounded-hs-control border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-hs-sm text-hs-good-fg">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   {t.latencySuccessApplied}:{' '}
@@ -320,7 +320,7 @@ export const LatencyCalibrationModal: React.FC<LatencyCalibrationModalProps> = (
               >
                 -5ms
               </Button>
-              <span className="min-w-[56px] text-center font-mono text-hs-sm font-semibold text-sky-300">
+              <span className="min-w-[56px] text-center font-mono text-hs-sm font-semibold text-hs-accent">
                 {latencyCompensationMs}ms
               </span>
               <Button

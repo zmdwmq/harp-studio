@@ -277,14 +277,14 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
           type="button"
           onClick={embedded ? undefined : toggleCollapsed}
           className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-hs-muted transition ${
-            embedded ? 'cursor-default' : 'hover:text-sky-300'
+            embedded ? 'cursor-default' : 'hover:text-hs-accent'
           }`}
         >
           {!embedded && (collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />)}
           <Ear className="h-4 w-4 text-violet-400" />
           <span>{embedded ? '听音找孔 & 压音肌肉记忆训练' : '听音找孔 & 压音肌肉记忆训练（插件）'}</span>
           {streak > 0 && (
-            <span className="ml-1 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.25)]">
+            <span className="ml-1 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-hs-good-fg shadow-[0_0_10px_rgba(16,185,129,0.25)]">
               连胜 {streak}
             </span>
           )}
@@ -373,7 +373,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                       key={idx}
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                         idx < stepIdx
-                          ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.22)]'
+                          ? 'border-emerald-500/45 bg-hs-good-soft text-hs-good-fg shadow-[0_0_10px_rgba(16,185,129,0.22)]'
                           : idx === stepIdx
                             ? 'border-violet-400 bg-violet-500/20 text-violet-200 shadow-[0_0_12px_rgba(139,92,246,0.3)]'
                             : 'border-hs-border bg-hs-panel text-hs-muted'
@@ -387,7 +387,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                 </div>
               )}
               {feedback && (
-                <div className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300">
+                <div className="inline-flex items-center gap-1 text-xs font-medium text-hs-good-fg">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {feedback}
                 </div>
@@ -423,7 +423,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                         style={{ width: `${holdProgressPct}%` }}
                       />
                     </div>
-                    <span className="font-mono text-[10px] text-emerald-300">{holdProgressPct}%</span>
+                    <span className="font-mono text-[10px] text-hs-good-fg">{holdProgressPct}%</span>
                   </div>
                 </div>
               )}
@@ -434,7 +434,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => playQuestionAudio(question)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/25 active:scale-95 transition"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-hs-accent-soft px-3 py-1.5 text-xs font-medium text-hs-accent hover:bg-sky-500/25 active:scale-95 transition"
                 >
                   <Volume2 className="h-3.5 w-3.5" />
                   重播题目
@@ -479,10 +479,10 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                   const pct = st.attempts > 0 ? Math.round((st.hits / st.attempts) * 100) : 0;
                   const cls =
                     pct >= 85
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      ? 'border-emerald-500/40 bg-hs-good-soft text-hs-good-fg'
                       : pct >= 60
-                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                        : 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+                        ? 'border-amber-500/40 bg-hs-warn-soft text-hs-warn-fg'
+                        : 'border-rose-500/40 bg-hs-danger-soft text-hs-danger-fg';
                   return (
                     <div
                       key={st.key}

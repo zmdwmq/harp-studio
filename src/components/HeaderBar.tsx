@@ -285,7 +285,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     title={opt.tip}
                     onClick={() => onChangeWorkspaceView(opt.id)}
                     className={`whitespace-nowrap rounded-hs-pill px-2.5 py-0.5 font-medium transition duration-hs-fast ${
-                      active ? 'bg-sky-500/20 text-sky-300 shadow-sm' : 'text-hs-muted hover:text-hs-text'
+                      active ? 'bg-hs-accent-soft text-hs-accent shadow-hs-card' : 'text-hs-muted hover:text-hs-text'
                     }`}
                   >
                     {opt.label}
@@ -302,11 +302,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <button
               type="button"
               onClick={() => setOpenMenu((m) => (m === 'harp' ? null : 'harp'))}
-              className="inline-flex items-center gap-2 rounded-hs-pill border border-hs-border bg-hs-bg px-3.5 py-1.5 text-hs-sm font-medium text-hs-text hover:border-sky-400/60 transition duration-hs-fast"
+              className="inline-flex items-center gap-2 rounded-hs-pill border border-hs-border bg-hs-surface-1 px-3.5 py-1.5 text-hs-sm font-medium text-hs-text hover:border-hs-accent/60 transition duration-hs-fast"
             >
-              <span className="text-sky-300 font-semibold">{t.harpTypes[harpType]}</span>
+              <span className="text-hs-accent font-semibold">{t.harpTypes[harpType]}</span>
               <span className="text-hs-muted">·</span>
-              <span className="font-mono font-bold text-amber-300">{harpKey}</span>
+              <span className="font-mono font-bold text-hs-warn-fg">{harpKey}</span>
               <span className="text-hs-muted">·</span>
               <span className="text-hs-xs text-hs-muted">{tuningSummary}</span>
               <ChevronDown className="h-3.5 w-3.5 text-hs-muted" />
@@ -347,10 +347,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <div
                   className={`h-full transition-all duration-75 ${
                     meter.clipping
-                      ? 'bg-rose-500'
+                      ? 'bg-hs-danger'
                       : meterPct > 75
-                        ? 'bg-amber-400'
-                        : 'bg-gradient-to-r from-emerald-400 to-sky-400'
+                        ? 'bg-hs-warn'
+                        : 'bg-gradient-to-r from-hs-good to-hs-accent'
                   }`}
                   style={{ width: `${meterPct}%` }}
                 />
@@ -373,8 +373,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               title={isPro ? t.license.statusPro : t.license.modalTitle}
               className={`inline-flex items-center gap-1 whitespace-nowrap rounded-hs-pill border px-2.5 py-1 text-hs-xs font-semibold transition duration-hs-fast ${
                 isPro
-                  ? 'border-amber-400/45 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                  : 'border-hs-border bg-hs-bg text-hs-muted hover:border-amber-400/50 hover:text-amber-300'
+                  ? 'border-hs-warn/45 bg-hs-warn-soft text-hs-warn-fg hover:bg-hs-warn/25'
+                  : 'border-hs-border bg-hs-surface-1 text-hs-muted hover:border-hs-warn/50 hover:text-hs-warn-fg'
               }`}
             >
               <Crown className="h-3.5 w-3.5 shrink-0" />
@@ -435,7 +435,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             >
               <span className="hidden 2xl:inline">全局设置</span>
               {midiDeviceCount > 0 && (
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" title="已连接 MIDI 脚踏" />
+                <span className="h-1.5 w-1.5 rounded-full bg-hs-good" title="已连接 MIDI 脚踏" />
               )}
             </Button>
 

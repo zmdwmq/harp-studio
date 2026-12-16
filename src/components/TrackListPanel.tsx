@@ -116,7 +116,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
         <button
           onClick={toggleCollapsed}
           title={collapsed ? t.expandStage : t.collapseStage}
-          className="inline-flex items-center gap-1.5 text-hs-sm font-semibold uppercase tracking-wider text-hs-muted hover:text-sky-300 transition duration-hs-fast"
+          className="inline-flex items-center gap-1.5 text-hs-sm font-semibold uppercase tracking-wider text-hs-muted hover:text-hs-accent transition duration-hs-fast"
         >
           {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
           <Layers className="h-4 w-4 text-sky-400" />
@@ -308,10 +308,10 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                   <span
                     className={`flex h-7 w-6 shrink-0 items-center justify-center rounded-hs-control font-mono text-hs-2xs font-bold ${
                       t.muted
-                        ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                        ? 'bg-hs-warn-soft text-amber-400 border border-amber-500/30'
                         : t.solo
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                          ? 'bg-emerald-500/20 text-hs-good-fg border border-emerald-500/40'
+                          : 'bg-hs-accent-soft text-hs-accent border border-sky-500/30'
                     }`}
                   >
                     {String(trackIndex + 1).padStart(2, '0')}
@@ -320,7 +320,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                     <input
                       value={t.name}
                       onChange={(e) => onUpdateTrack(t.id, { name: e.target.value })}
-                      className="w-28 truncate bg-transparent text-hs-sm font-semibold text-hs-text outline-none focus:text-sky-300"
+                      className="w-28 truncate bg-transparent text-hs-sm font-semibold text-hs-text outline-none focus:text-hs-accent"
                     />
                     <span className="font-mono text-hs-2xs text-hs-muted">
                       {t.durationSec.toFixed(1)}s
@@ -438,7 +438,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                     variant="ghost"
                     onClick={() => onDeleteTrack(t.id)}
                     title="删除此轨"
-                    className="p-1 hover:bg-rose-500/15 hover:text-rose-400"
+                    className="p-1 hover:bg-hs-danger-soft hover:text-rose-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -450,7 +450,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                 <Card variant="inset" padding="none" className="hs-fade-in w-full mt-1 p-2.5 space-y-2">
                   {t.pitchTrack && t.pitchTrack.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 border-b border-hs-border pb-1.5 text-hs-2xs">
-                      <span className="font-semibold text-sky-300">吹奏孔位轨迹:</span>
+                      <span className="font-semibold text-hs-accent">吹奏孔位轨迹:</span>
                       <div className="flex flex-wrap items-center gap-1">
                         {t.pitchTrack
                           .filter((pt, i, arr) => i === 0 || pt.holeLabel !== arr[i - 1].holeLabel)
@@ -476,7 +476,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => onUpdateTrack(t.id, { pan: 0 })}
-                          className="w-7 text-left font-mono text-hs-muted hover:text-sky-300"
+                          className="w-7 text-left font-mono text-hs-muted hover:text-hs-accent"
                         >
                           {(t.pan ?? 0) === 0
                             ? 'C'
@@ -500,7 +500,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                           type="button"
                           onClick={() => onUpdateTrack(t.id, { offsetMs: (t.offsetMs ?? 0) - 5 })}
                           title="提前 5ms (-5ms)"
-                          className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-sky-300"
+                          className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-hs-accent"
                         >
                           -5
                         </button>
@@ -509,7 +509,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                           onClick={() => onUpdateTrack(t.id, { offsetMs: 0 })}
                           title="时间偏移（点击归零）"
                           className={`min-w-[44px] text-center font-mono ${
-                            (t.offsetMs ?? 0) === 0 ? 'text-hs-muted' : 'text-sky-300 font-semibold'
+                            (t.offsetMs ?? 0) === 0 ? 'text-hs-muted' : 'text-hs-accent font-semibold'
                           }`}
                         >
                           {(t.offsetMs ?? 0) > 0 ? `+${t.offsetMs ?? 0}` : (t.offsetMs ?? 0)}ms
@@ -518,7 +518,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                           type="button"
                           onClick={() => onUpdateTrack(t.id, { offsetMs: (t.offsetMs ?? 0) + 5 })}
                           title="延后 5ms (+5ms)"
-                          className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-sky-300"
+                          className="rounded px-1 text-hs-muted hover:bg-hs-hover hover:text-hs-accent"
                         >
                           +5
                         </button>

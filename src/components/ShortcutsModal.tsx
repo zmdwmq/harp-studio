@@ -56,7 +56,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ open, onClose, t
               {item.keys.map((k) => (
                 <kbd
                   key={k}
-                  className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 font-mono text-hs-xs font-semibold text-sky-300"
+                  className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 font-mono text-hs-xs font-semibold text-hs-accent"
                 >
                   {k}
                 </kbd>

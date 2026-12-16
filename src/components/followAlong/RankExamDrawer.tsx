@@ -63,7 +63,7 @@ export const RankExamDrawer: React.FC<RankExamDrawerProps> = ({
     <div className="mb-3 rounded-hs-card border border-hs-border bg-hs-surface-elevated p-3 text-hs-xs">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-hs-warn-fg">
             <Award className="h-4 w-4 text-amber-400" />
             <span>段位考核</span>
           </span>
@@ -74,7 +74,7 @@ export const RankExamDrawer: React.FC<RankExamDrawerProps> = ({
               onClick={() => setViewTrack('diatonic')}
               className={`rounded px-2 py-0.5 transition ${
                 viewTrack === 'diatonic'
-                  ? 'bg-sky-500/20 text-sky-300 font-semibold'
+                  ? 'bg-sky-500/20 text-hs-accent font-semibold'
                   : 'text-hs-muted hover:text-hs-text'
               }`}
             >
@@ -98,7 +98,7 @@ export const RankExamDrawer: React.FC<RankExamDrawerProps> = ({
           </span>
 
           {summary.highestPassedRank && (
-            <span className="inline-flex items-center gap-1 rounded-hs-pill border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-hs-2xs font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded-hs-pill border border-amber-400/40 bg-hs-warn-soft px-2 py-0.5 text-hs-2xs font-semibold text-hs-warn-fg">
               <ShieldCheck className="h-3 w-3" />
               当前称号：{summary.highestPassedRank.titleBadge}
             </span>
@@ -117,7 +117,7 @@ export const RankExamDrawer: React.FC<RankExamDrawerProps> = ({
       </div>
 
       {!isViewingCurrentTrack && (
-        <div className="mb-2.5 rounded-hs-control border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-hs-2xs text-amber-300">
+        <div className="mb-2.5 rounded-hs-control border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-hs-2xs text-hs-warn-fg">
           当前口琴类型为「{currentTrack === 'diatonic' ? '十孔口琴' : '半音阶口琴'}」，切换顶部乐器类型后即可直接挑战此赛道曲目。
         </div>
       )}
@@ -138,14 +138,14 @@ export const RankExamDrawer: React.FC<RankExamDrawerProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="font-semibold text-hs-text">{definition.name}</div>
-                    <div className="mt-0.5 inline-flex items-center gap-1 text-hs-2xs text-amber-300">
+                    <div className="mt-0.5 inline-flex items-center gap-1 text-hs-2xs text-hs-warn-fg">
                       <span>称号：{definition.titleBadge}</span>
                       <span className="text-hs-muted">·</span>
-                      <span className="font-mono text-sky-300">达标 ≥ {definition.minScore}%</span>
+                      <span className="font-mono text-hs-accent">达标 ≥ {definition.minScore}%</span>
                     </div>
                   </div>
                   {st.passed ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-hs-pill border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-hs-2xs font-semibold text-emerald-300">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-hs-pill border border-emerald-500/40 bg-hs-good-soft px-1.5 py-0.5 text-hs-2xs font-semibold text-hs-good-fg">
                       <CheckCircle2 className="h-3 w-3" />
                       已通过
                     </span>
@@ -170,7 +170,7 @@ export const RankExamDrawer: React.FC<RankExamDrawerProps> = ({
                         key={sp.songId}
                         className={`flex items-center justify-between gap-2 rounded-hs-control border px-2 py-1 text-hs-2xs ${
                           isActive
-                            ? 'border-sky-400/60 bg-sky-500/15'
+                            ? 'border-sky-400/60 bg-hs-accent-soft'
                             : 'border-hs-border bg-hs-bg/70'
                         }`}
                       >
@@ -200,7 +200,7 @@ export const RankExamDrawer: React.FC<RankExamDrawerProps> = ({
                           className={`inline-flex shrink-0 items-center gap-1 rounded-hs-control px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-40 ${
                             isActive
                               ? 'bg-sky-500 text-slate-950 font-semibold'
-                              : 'border border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+                              : 'border border-sky-500/35 bg-sky-500/10 text-hs-accent hover:bg-sky-500/20'
                           }`}
                         >
                           {isActive ? (

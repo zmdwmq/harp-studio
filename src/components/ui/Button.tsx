@@ -32,20 +32,24 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'border border-transparent bg-sky-500 text-slate-950 font-bold hover:bg-sky-400',
+  primary:
+    'border border-transparent bg-hs-accent text-hs-accent-fg font-bold shadow-hs-card hover:bg-hs-accent-hover',
   secondary:
     'border border-hs-border bg-hs-card text-hs-sub hover:border-hs-border-strong hover:text-hs-text',
   subtle:
-    'border border-hs-border bg-hs-bg text-hs-muted hover:border-sky-400 hover:text-sky-300',
+    'border border-hs-border bg-hs-surface-1 text-hs-muted hover:border-hs-accent/60 hover:text-hs-accent',
   ghost: 'border border-transparent text-hs-muted hover:bg-hs-hover hover:text-hs-text',
-  'accent-soft': 'border border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25',
+  'accent-soft':
+    'border border-hs-accent/35 bg-hs-accent-soft text-hs-accent hover:bg-hs-accent/20',
   success:
-    'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25',
-  warning: 'border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25',
-  danger: 'border border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20',
+    'border border-hs-good/35 bg-hs-good-soft text-hs-good-fg hover:bg-hs-good/20',
+  warning:
+    'border border-hs-warn/35 bg-hs-warn-soft text-hs-warn-fg hover:bg-hs-warn/20',
+  danger:
+    'border border-hs-danger/35 bg-hs-danger-soft text-hs-danger-fg hover:bg-hs-danger/20',
 };
 
-const ACTIVE_CLASS = 'border-sky-400 bg-sky-500/20 text-sky-300';
+const ACTIVE_CLASS = 'border-hs-accent/70 bg-hs-accent-soft text-hs-accent';
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (

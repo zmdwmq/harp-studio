@@ -102,7 +102,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hs-border pb-2">
         <div className="flex flex-wrap items-center gap-2">
           <GraduationCap className="h-4 w-4 text-emerald-400" />
-          <span className="font-semibold text-emerald-300">
+          <span className="font-semibold text-hs-good-fg">
             {view === 'chromatic_songs'
               ? '半音阶分级曲库'
               : view === 'blues_cross_harp'
@@ -110,11 +110,11 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                 : '30 天分级练琴路径'}
           </span>
           {view === 'blues_cross_harp' ? (
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-hs-2xs text-amber-300">
+            <span className="rounded-full bg-hs-warn-soft px-2 py-0.5 font-mono text-hs-2xs text-hs-warn-fg">
               已完成 {completedBluesSteps.length}/{BLUES_CROSS_HARP_SONGS.length} 课
             </span>
           ) : view !== 'chromatic_songs' ? (
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-hs-2xs text-emerald-300">
+            <span className="rounded-full bg-hs-good-soft px-2 py-0.5 font-mono text-hs-2xs text-hs-good-fg">
               已完成 {viewCompletedDays.length}/30
             </span>
           ) : (
@@ -145,7 +145,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                 onClick={() => setView(tab.id)}
                 className={`rounded px-2 py-0.5 text-hs-2xs font-medium transition ${
                   view === tab.id
-                    ? 'bg-sky-500/20 text-sky-300'
+                    ? 'bg-sky-500/20 text-hs-accent'
                     : 'text-hs-muted hover:text-hs-text'
                 }`}
               >
@@ -157,7 +157,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {view === 'blues_cross_harp' ? (
-            <span className="rounded-hs-control border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-hs-2xs text-amber-300">
+            <span className="rounded-hs-control border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-hs-2xs text-hs-warn-fg">
               C 调十孔 · 1=G 二把位 · 配套 12 小节布鲁斯 Jam
             </span>
           ) : view !== 'chromatic_songs'
@@ -168,7 +168,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                   onClick={() => setTier(tKey)}
                   className={`rounded-hs-control px-2 py-1 text-hs-2xs font-medium transition ${
                     tier === tKey
-                      ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                      ? 'border border-emerald-400/50 bg-emerald-500/20 text-hs-good-fg'
                       : 'border border-hs-border bg-hs-card text-hs-muted hover:text-hs-text'
                   }`}
                 >
@@ -209,7 +209,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                 key={lesson.id}
                 className={`flex items-center justify-between gap-2 rounded-hs-control border px-2.5 py-2 transition ${
                   isActive
-                    ? 'border-amber-400 bg-amber-500/15'
+                    ? 'border-amber-400 bg-hs-warn-soft'
                     : 'border-hs-border bg-hs-card hover:border-amber-500/45'
                 }`}
               >
@@ -220,7 +220,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                   className="min-w-0 flex-1 text-left"
                 >
                   <div className="flex items-center gap-1.5 font-semibold text-hs-text truncate">
-                    <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 text-[10px] text-amber-300">
+                    <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 text-[10px] text-hs-warn-fg">
                       {lesson.techniqueTag}
                     </span>
                     <span className="truncate">{lesson.title}</span>
@@ -239,7 +239,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                   type="button"
                   onClick={() => onSelectBluesLesson?.(lesson, true)}
                   title="载入课程并开启 12 小节布鲁斯伴奏"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-hs-control border border-amber-500/35 bg-amber-500/15 px-1.5 py-1 text-hs-2xs font-medium text-amber-300 hover:bg-amber-500/25 transition"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-hs-control border border-amber-500/35 bg-hs-warn-soft px-1.5 py-1 text-hs-2xs font-medium text-hs-warn-fg hover:bg-amber-500/25 transition"
                 >
                   <Drum className="h-3 w-3" />
                   <span>带伴奏</span>
@@ -251,7 +251,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                   title={done ? '取消打卡' : '标记本课已完成'}
                   className={`shrink-0 rounded-hs-control p-1 transition ${
                     done
-                      ? 'text-emerald-400 hover:text-emerald-300'
+                      ? 'text-emerald-400 hover:text-hs-good-fg'
                       : 'text-hs-muted hover:text-hs-text'
                   }`}
                 >
@@ -271,7 +271,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                 key={`${activeTrack}-${lesson.day}`}
                 className={`flex items-center justify-between gap-2 rounded-hs-control border px-2.5 py-2 transition ${
                   isActive
-                    ? 'border-sky-400 bg-sky-500/15'
+                    ? 'border-sky-400 bg-hs-accent-soft'
                     : 'border-hs-border bg-hs-card hover:border-emerald-500/45'
                 }`}
               >
@@ -293,7 +293,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                   type="button"
                   onClick={() => onSelectLesson(lesson, true)}
                   title="载入课程并一键开启合成伴奏开练"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-hs-control border border-sky-500/35 bg-sky-500/15 px-1.5 py-1 text-hs-2xs font-medium text-sky-300 hover:bg-sky-500/25 transition"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-hs-control border border-sky-500/35 bg-hs-accent-soft px-1.5 py-1 text-hs-2xs font-medium text-hs-accent hover:bg-sky-500/25 transition"
                 >
                   <Drum className="h-3 w-3" />
                   <span>带伴奏</span>
@@ -305,7 +305,7 @@ export const CurriculumDrawer: React.FC<CurriculumDrawerProps> = ({
                   title={done ? '取消打卡' : '标记本日已完成'}
                   className={`shrink-0 rounded-hs-control p-1 transition ${
                     done
-                      ? 'text-emerald-400 hover:text-emerald-300'
+                      ? 'text-emerald-400 hover:text-hs-good-fg'
                       : 'text-hs-muted hover:text-hs-text'
                   }`}
                 >

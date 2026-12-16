@@ -128,7 +128,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ open, data, onCl
               onClick={() => setThemeId(item.id)}
               className={`rounded-hs-control border px-2.5 py-1 text-hs-xs transition ${
                 themeId === item.id
-                  ? 'border-sky-400 bg-sky-500/20 font-semibold text-sky-300'
+                  ? 'border-sky-400 bg-sky-500/20 font-semibold text-hs-accent'
                   : 'border-hs-border bg-hs-panel text-hs-muted hover:text-hs-text'
               }`}
             >
@@ -139,7 +139,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ open, data, onCl
       </div>
 
       {copyState === 'unsupported' && (
-        <div className="rounded-hs-control border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-hs-xs text-amber-300">
+        <div className="rounded-hs-control border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-hs-xs text-hs-warn-fg">
           {t.copyUnsupported}
         </div>
       )}

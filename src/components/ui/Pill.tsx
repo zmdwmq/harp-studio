@@ -33,10 +33,10 @@ const SIZE_CLASSES: Record<PillSize, string> = {
 
 const VARIANT_CLASSES: Record<PillVariant, string> = {
   neutral: 'border-hs-border bg-hs-bg text-hs-muted',
-  accent: 'border-sky-500/35 bg-sky-500/15 text-sky-300',
-  success: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
-  warning: 'border-amber-500/35 bg-amber-500/15 text-amber-300',
-  danger: 'border-rose-500/35 bg-rose-500/15 text-rose-300',
+  accent: 'border-sky-500/35 bg-hs-accent-soft text-hs-accent',
+  success: 'border-emerald-500/35 bg-hs-good-soft text-hs-good-fg',
+  warning: 'border-amber-500/35 bg-hs-warn-soft text-hs-warn-fg',
+  danger: 'border-rose-500/35 bg-hs-danger-soft text-hs-danger-fg',
   draw: 'border-orange-500/35 bg-orange-500/15 text-orange-300',
   slide: 'border-teal-500/35 bg-teal-500/15 text-teal-300',
   indigo: 'border-indigo-400/35 bg-indigo-500/20 text-indigo-300',

@@ -325,7 +325,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 支持直接 <kbd className="rounded border border-hs-border bg-hs-surface-3 px-1 text-[10px] text-hs-text">Ctrl+V</kbd> 粘贴截图或拖拽图片到下方区域
               </span>
               {autoHeaderInfo && (
-                <span className="rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                <span className="rounded-md border border-emerald-500/30 bg-hs-good-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-hs-good-fg">
                   {autoHeaderInfo}
                 </span>
               )}
@@ -342,7 +342,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                     setEngineMode(m);
                     if (imgRef.current) void runRecognition(thresholdBias, beatsPerMeasure, cropRect, m);
                   }}
-                  className="rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[11px] text-emerald-300"
+                  className="rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[11px] text-hs-good-fg"
                 >
                   <option value="yolo">AI 符号检测 (YOLO ONNX · 内置)</option>
                   <option value="pixel">轻量像素规则</option>
@@ -358,7 +358,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                     setBeatsPerMeasure(b);
                     if (imgRef.current) runRecognition(thresholdBias, b, cropRect);
                   }}
-                  className="rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[11px] text-sky-300"
+                  className="rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[11px] text-hs-accent"
                 >
                   <option value={4}>4/4 (4拍)</option>
                   <option value={3}>3/4 (3拍)</option>
@@ -372,7 +372,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 <select
                   value={selectedSongKey}
                   onChange={(e) => setSelectedSongKey(e.target.value as HarmonicaKey)}
-                  className="rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[11px] text-amber-300"
+                  className="rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 text-[11px] text-hs-warn-fg"
                 >
                   {HARMONICA_KEYS.map((k) => (
                     <option key={k.key} value={k.key}>
@@ -403,7 +403,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-rose-200">
+            <div className="rounded-lg border border-rose-500/40 bg-hs-danger-soft px-3 py-2 text-rose-200">
               {errorMsg}
             </div>
           )}
@@ -608,7 +608,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 });
                 onClose();
               }}
-              className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition"
+              className="rounded-lg border border-emerald-500/40 bg-hs-good-soft px-3.5 py-1.5 text-xs font-semibold text-hs-good-fg hover:bg-emerald-500/25 disabled:opacity-40 transition"
             >
               导入并微调 (1={selectedSongKey})
             </button>

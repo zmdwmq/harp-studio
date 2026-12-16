@@ -84,7 +84,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           }
         >
           吹吸反转{' '}
-          <strong className={breathReversalCount > 0 ? 'text-amber-300' : 'text-hs-text'}>
+          <strong className={breathReversalCount > 0 ? 'text-hs-warn-fg' : 'text-hs-text'}>
             {breathReversals}
           </strong>{' '}
           次
@@ -93,7 +93,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           <button
             type="button"
             onClick={onSmoothBreath}
-            className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300 hover:bg-amber-500/25 transition"
+            className="rounded border border-amber-500/40 bg-hs-warn-soft px-1.5 py-0.5 text-[10px] font-medium text-hs-warn-fg hover:bg-amber-500/25 transition"
           >
             一键顺滑指法
           </button>
@@ -103,7 +103,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
             type="button"
             disabled={isPracticing}
             onClick={onClearCustomLick}
-            className="rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
+            className="rounded border border-sky-500/40 bg-hs-accent-soft px-2 py-0.5 text-[10px] font-medium text-hs-accent hover:bg-sky-500/25 disabled:opacity-50"
           >
             乐句练习中 · 点此退回音阶
           </button>
@@ -114,7 +114,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           </span>
         )}
         {isPracticing && countInLeft === 0 && hasCurrentNote && (
-          <span className="font-mono text-sky-300">
+          <span className="font-mono text-hs-accent">
             当前第 {stepIdx + 1}/{totalNotes} 音 ({progressPct}%)
           </span>
         )}
@@ -124,7 +124,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           </span>
         )}
         {isPracticing && slideDiagnostic && (
-          <span className="animate-pulse rounded-full border border-rose-500/50 bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+          <span className="animate-pulse rounded-full border border-rose-500/50 bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-hs-danger-fg">
             {slideDiagnostic === 'missing_slide' ? '⚠ 漏按推杆！请按下推键' : '⚠ 推杆未松！请松开推键'}
           </span>
         )}
@@ -132,15 +132,15 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           <span
             className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
               lastRhythmFeedback.onBeat
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                ? 'border-emerald-500/40 bg-hs-good-soft text-hs-good-fg'
+                : 'border-amber-500/40 bg-hs-warn-soft text-hs-warn-fg'
             }`}
           >
             {lastRhythmFeedback.label}
           </span>
         )}
         {!isPracticing && rhythmSummary && (
-          <span className="rounded-full border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-300">
+          <span className="rounded-full border border-sky-500/35 bg-hs-accent-soft px-2 py-0.5 font-mono text-[10px] text-hs-accent">
             节奏准点率 {rhythmSummary.onBeatRate}% · 均值 +{rhythmSummary.avgDelayMs}ms
           </span>
         )}
@@ -163,7 +163,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
           type="button"
           onClick={onToggleStreamLayout}
           title="切换音符卡片流布局：单行滚动 / 多行平铺"
-          className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:border-sky-400/50 hover:text-sky-300 transition"
+          className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:border-sky-400/50 hover:text-hs-accent transition"
         >
           {streamLayout === 'wrap' ? '多行平铺' : '单行滚动'}
         </button>
@@ -171,7 +171,7 @@ export const ChromaticInfoRibbon: React.FC<ChromaticInfoRibbonProps> = ({
         <button
           type="button"
           onClick={onToggleSettings}
-          className="inline-flex items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:border-sky-400/50 hover:text-sky-300 transition"
+          className="inline-flex items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-[10px] text-hs-sub hover:border-sky-400/50 hover:text-hs-accent transition"
           title="点击展开/收起练习设置"
         >
           <span>

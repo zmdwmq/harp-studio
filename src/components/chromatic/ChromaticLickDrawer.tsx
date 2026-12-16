@@ -123,7 +123,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
           <button
             type="button"
             onClick={handleNextKey}
-            className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25 transition"
+            className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-hs-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-hs-accent hover:bg-sky-500/25 transition"
           >
             <span>下一调</span>
             <ArrowRight className="h-3 w-3" />
@@ -155,7 +155,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
               onClick={() => setCategory(cat.id)}
               className={`rounded px-2 py-0.5 font-medium transition ${
                 category === cat.id
-                  ? 'bg-sky-500/20 text-sky-300'
+                  ? 'bg-sky-500/20 text-hs-accent'
                   : 'text-hs-muted hover:text-hs-text'
               }`}
             >
@@ -216,7 +216,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
         <button
           type="button"
           onClick={handleSaveCustomLick}
-          className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-sky-300 hover:border-sky-400"
+          className="inline-flex items-center gap-1 rounded-hs-control border border-hs-border bg-hs-card px-2 py-0.5 text-hs-2xs text-hs-accent hover:border-sky-400"
         >
           <BookmarkPlus className="h-3 w-3" />
           收藏乐句
@@ -236,7 +236,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
                   ? 'border-teal-500/50 bg-teal-500/15 text-teal-300'
                   : isDraw
                     ? 'border-orange-500/45 bg-orange-500/15 text-orange-300'
-                    : 'border-sky-500/45 bg-sky-500/15 text-sky-300'
+                    : 'border-sky-500/45 bg-hs-accent-soft text-hs-accent'
               }`}
               title="点击试听音高"
             >
@@ -256,11 +256,11 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 text-hs-2xs text-hs-muted">
         <div className="flex flex-wrap items-center gap-3">
           <span>
-            当前 <strong className="text-sky-300">{selectedKeyId}</strong> 调 · 共 {lickExercise.totalNotes} 音
+            当前 <strong className="text-hs-accent">{selectedKeyId}</strong> 调 · 共 {lickExercise.totalNotes} 音
           </span>
           <span>推杆率 {lickExercise.slideRatio}%</span>
           <span>
-            吹吸反转 <strong className="text-amber-300">{lickExercise.breathReversals}</strong> 次
+            吹吸反转 <strong className="text-hs-warn-fg">{lickExercise.breathReversals}</strong> 次
           </span>
         </div>
 
@@ -282,7 +282,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onPracticeLick(lickInput, false, rollOrder)}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25"
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-hs-good-soft px-2 py-0.5 text-[11px] font-medium text-hs-good-fg hover:bg-emerald-500/25"
               >
                 <Play className="h-3 w-3" />
                 用此乐句开练
@@ -290,7 +290,7 @@ export const ChromaticLickDrawer: React.FC<ChromaticLickDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onPracticeLick(lickInput, true, rollOrder)}
-                className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/25"
+                className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-hs-warn-soft px-2 py-0.5 text-[11px] font-medium text-hs-warn-fg hover:bg-amber-500/25"
               >
                 <Trophy className="h-3 w-3" />
                 12调滚练

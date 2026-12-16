@@ -783,7 +783,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-hs-xs font-semibold uppercase tracking-wider text-hs-muted hover:text-sky-300 transition"
+            className="inline-flex items-center gap-1.5 text-hs-xs font-semibold uppercase tracking-wider text-hs-muted hover:text-hs-accent transition"
           >
             {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
             <Layers className="h-4 w-4 text-teal-400" />
@@ -833,8 +833,8 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               title="自定义乐句 12 调移调机"
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition ${
                 showLickDrawer
-                  ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/60 hover:text-sky-300'
+                  ? 'border-sky-400/50 bg-sky-500/20 text-hs-accent'
+                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/60 hover:text-hs-accent'
               }`}
             >
               <Sparkles className="h-3 w-3" />
@@ -847,8 +847,8 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               title="和弦导音盲吹反应训练 (Guide Tones)"
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition ${
                 showEarTrainer
-                  ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
-                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-amber-400/60 hover:text-amber-300'
+                  ? 'border-amber-400/50 bg-amber-500/20 text-hs-warn-fg'
+                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-amber-400/60 hover:text-hs-warn-fg'
               }`}
             >
               <Ear className="h-3 w-3" />
@@ -875,8 +875,8 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               title="展开或收起音域、记谱、指法与训练辅助设置"
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition ${
                 showSettings
-                  ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
-                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/60 hover:text-sky-300'
+                  ? 'border-sky-400/50 bg-sky-500/20 text-hs-accent'
+                  : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400/60 hover:text-hs-accent'
               }`}
             >
               <SlidersHorizontal className="h-3 w-3" />
@@ -902,7 +902,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
       {!collapsed && (
         <div className="hs-fade-in space-y-3">
           {!isChromaticHarp && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs text-hs-warn-fg">
               <span>当前选择的是十孔/复音口琴，半音阶练习默认按 12 孔半音阶音位显示。</span>
               {onSwitchToChromatic && (
                 <button
@@ -1090,7 +1090,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               点击任意音符卡片可单独试听音高；带「Slide」徽标的音符需按下半音阶推键
             </span>
             {masteryMap[`${selectedKeyId}:${patternId}`] && (
-              <span className="font-mono text-emerald-300">
+              <span className="font-mono text-hs-good-fg">
                 本调历史最佳：{masteryMap[`${selectedKeyId}:${patternId}`].bestAccuracy}% · 已练{' '}
                 {masteryMap[`${selectedKeyId}:${patternId}`].completions} 次
               </span>

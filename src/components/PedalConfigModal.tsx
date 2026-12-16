@@ -100,7 +100,7 @@ export const PedalConfigModal: React.FC<PedalConfigModalProps> = ({
                     variant="ghost"
                     title="清除绑定"
                     onClick={() => onChangeBindings({ ...bindings, [item.id]: null })}
-                    className="hover:bg-rose-500/15 hover:text-rose-400"
+                    className="hover:bg-hs-danger-soft hover:text-rose-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>

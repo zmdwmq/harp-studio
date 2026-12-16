@@ -30,16 +30,16 @@ interface TechniqueCoachModalProps {
 }
 
 const GRADE_STYLE: Record<TechniqueCoachReport['grade'], string> = {
-  S: 'border-amber-400/60 bg-amber-500/20 text-amber-300',
-  A: 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300',
-  B: 'border-sky-400/60 bg-sky-500/20 text-sky-300',
+  S: 'border-amber-400/60 bg-amber-500/20 text-hs-warn-fg',
+  A: 'border-emerald-400/60 bg-emerald-500/20 text-hs-good-fg',
+  B: 'border-sky-400/60 bg-sky-500/20 text-hs-accent',
   C: 'border-hs-border-strong bg-hs-surface-3 text-hs-sub',
 };
 
 const SPOT_BADGE: Record<TechniqueSpot['severity'], string> = {
-  good: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-  warn: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-  issue: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
+  good: 'border-emerald-500/40 bg-hs-good-soft text-hs-good-fg',
+  warn: 'border-amber-500/40 bg-hs-warn-soft text-hs-warn-fg',
+  issue: 'border-rose-500/40 bg-hs-danger-soft text-hs-danger-fg',
 };
 
 function buildCurvePoints(values: number[], width: number, height: number, minVal: number, maxVal: number): string {
@@ -144,9 +144,9 @@ function formatDeltaBadge(label: string, delta: number | null): React.ReactNode 
   const sign = delta > 0 ? `+${delta}` : `${delta}`;
   const cls =
     delta > 0
-      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+      ? 'border-emerald-500/40 bg-hs-good-soft text-hs-good-fg'
       : delta < 0
-        ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+        ? 'border-rose-500/40 bg-hs-danger-soft text-hs-danger-fg'
         : 'border-hs-border-strong bg-hs-surface-3 text-hs-sub';
   return (
     <span className={`rounded-hs-control border px-2 py-0.5 font-mono text-hs-xs font-semibold ${cls}`}>
@@ -185,7 +185,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
       size="xl"
       className="max-h-[88vh]"
       icon={
-        <span className="flex h-8 w-8 items-center justify-center rounded-hs-card bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40">
+        <span className="flex h-8 w-8 items-center justify-center rounded-hs-card bg-amber-500/20 text-hs-warn-fg ring-1 ring-amber-400/40">
           <Award className="h-4 w-4" />
         </span>
       }
@@ -267,7 +267,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
                   <span
                     className={`rounded px-1.5 py-0.5 ${
                       currentEntry?.id === item.id
-                        ? 'bg-sky-500/20 font-bold text-sky-300'
+                        ? 'bg-sky-500/20 font-bold text-hs-accent'
                         : 'bg-hs-panel text-hs-sub'
                     }`}
                   >
@@ -293,7 +293,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
 
         <Card variant="inset" padding="sm" className="p-3.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-sky-300">
+            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-hs-accent">
               <Waves className="h-3.5 w-3.5" />
               颤音控制 (Vibrato)
             </span>
@@ -325,7 +325,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
 
         <Card variant="inset" padding="sm" className="p-3.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-hs-warn-fg">
               <TrendingUp className="h-3.5 w-3.5" />
               压音落点 (Bend)
             </span>
@@ -359,7 +359,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
 
         <Card variant="inset" padding="sm" className="p-3.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-hs-good-fg">
               <Wind className="h-3.5 w-3.5" />
               吐音清晰度 (Articulation)
             </span>
@@ -407,7 +407,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
             </Card>
             <Card variant="inset" padding="sm" className="p-3 space-y-1">
               <div className="flex items-center justify-between text-hs-xs">
-                <span className="font-semibold text-sky-300">3·7 孔换气平顺</span>
+                <span className="font-semibold text-hs-accent">3·7 孔换气平顺</span>
                 <span className="font-mono font-bold text-hs-text">
                   {report.chromatic.repeatHoleBreathScore} 分
                 </span>
@@ -421,7 +421,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
             </Card>
             <Card variant="inset" padding="sm" className="p-3 space-y-1">
               <div className="flex items-center justify-between text-hs-xs">
-                <span className="font-semibold text-emerald-300">八度跨度准度</span>
+                <span className="font-semibold text-hs-good-fg">八度跨度准度</span>
                 <span className="font-mono font-bold text-hs-text">
                   {report.chromatic.octaveAccuracyScore} 分
                 </span>
@@ -435,7 +435,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
             </Card>
             <Card variant="inset" padding="sm" className="p-3 space-y-1">
               <div className="flex items-center justify-between text-hs-xs">
-                <span className="font-semibold text-amber-300">半音阶颤音</span>
+                <span className="font-semibold text-hs-warn-fg">半音阶颤音</span>
                 <span className="font-mono font-bold text-hs-text">
                   {report.chromatic.vibratoScore} 分
                 </span>
@@ -454,7 +454,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
       {hasBend && (
         <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-hs-warn-fg">
               <Activity className="h-3.5 w-3.5" />
               压音滑入与保持轨迹（虚线 = 0c 目标音高 · 绿带 = ±15c 精准区）
             </span>
@@ -536,7 +536,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
       {/* 颤音波动曲线 */}
       {hasVib && (
         <Card variant="inset" padding="sm" className="p-3.5 space-y-2.5">
-          <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-sky-300">
+          <span className="inline-flex items-center gap-1.5 text-hs-sm font-semibold text-hs-accent">
             <Waves className="h-3.5 w-3.5" />
             颤音周期波形预览
           </span>
@@ -611,7 +611,7 @@ export const TechniqueCoachModal: React.FC<TechniqueCoachModalProps> = ({
           片段诊断与练习建议
         </div>
         {report.highlights.length === 0 ? (
-          <div className="flex items-center gap-2 rounded-hs-control border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-hs-sm text-emerald-300">
+          <div className="flex items-center gap-2 rounded-hs-control border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-hs-sm text-hs-good-fg">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>本轨气息稳定、起音干脆且暂无明显技术瑕疵，继续保持！</span>
           </div>

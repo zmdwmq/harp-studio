@@ -28,7 +28,7 @@ import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../../core/i18n';
 import type { PluginTheme } from '../../core/pluginSystem';
 import { UI_SCALE_OPTIONS, UiScaleTier } from '../../core/uiScale';
 import type { ThemePreference } from '../HeaderBar';
-import { Button, ProBadge } from '../ui';
+import { Button, ProBadge, SegmentedControl } from '../ui';
 
 export interface PrefsPopoverPos {
   top: number;
@@ -195,19 +195,34 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
 
       <button
         type="button"
+        role="switch"
+        aria-checked={monitorEnabled}
         onClick={onToggleMonitor}
         title={t.monitorTip}
-        className={`flex w-full items-center justify-between rounded-hs-control border px-3 py-1.5 text-hs-xs transition duration-hs-fast ${
+        className={`flex w-full items-center justify-between rounded-hs-control border px-3 py-2 text-hs-xs transition duration-hs-fast ${
           monitorEnabled
-            ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-            : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400'
+            ? 'border-hs-warn/40 bg-hs-warn-soft text-hs-warn-fg'
+            : 'border-hs-border bg-hs-surface-1 text-hs-sub hover:border-hs-accent/60'
         }`}
       >
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5 font-medium">
           <Headphones className="h-3.5 w-3.5" />
           <span>软件耳返（实时监听）</span>
         </span>
-        <span className="font-semibold">{monitorEnabled ? '已开启' : '已关闭'}</span>
+        <span
+          aria-hidden="true"
+          className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-hs-pill border transition-colors duration-hs-fast ${
+            monitorEnabled
+              ? 'border-transparent bg-hs-accent'
+              : 'border-hs-border-strong bg-hs-panel'
+          }`}
+        >
+          <span
+            className={`inline-block h-3 w-3 rounded-full bg-white shadow-sm transition-transform duration-hs-fast ${
+              monitorEnabled ? 'translate-x-3.5' : 'translate-x-0.5'
+            }`}
+          />
+        </span>
       </button>
 
       {isTauri && onChangeAudioBackend && (
@@ -298,32 +313,21 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
       </div>
 
       {onChangeUiScale && (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-hs-xs text-hs-muted">界面缩放</span>
           </div>
-          <div
-            className="grid grid-cols-3 gap-1 rounded-hs-control border border-hs-border bg-hs-bg p-0.5"
-            role="group"
-            aria-label="界面缩放档位"
-          >
-            {UI_SCALE_OPTIONS.map((opt) => {
-              const active = uiScale === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onChangeUiScale(opt.id)}
-                  title={`${opt.label} (${opt.percentLabel})`}
-                  className={`rounded-hs-control px-2 py-1 text-hs-xs font-medium transition duration-hs-fast ${
-                    active ? 'bg-sky-500/20 text-sky-300 shadow-sm' : 'text-hs-muted hover:text-hs-text'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl<UiScaleTier>
+            size="sm"
+            fullWidth
+            ariaLabel="界面缩放档位"
+            value={uiScale}
+            onChange={onChangeUiScale}
+            options={UI_SCALE_OPTIONS.map((opt) => ({
+              value: opt.id,
+              label: opt.label,
+            }))}
+          />
         </div>
       )}
 
@@ -334,7 +338,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             onApplyComfortPreset();
             onCloseMenu();
           }}
-          className="flex w-full items-center justify-between rounded-hs-control border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-left text-hs-xs text-emerald-300 hover:bg-emerald-500/20 transition duration-hs-fast"
+          className="flex w-full items-center justify-between rounded-hs-control border border-hs-good/30 bg-hs-good-soft px-2.5 py-1.5 text-left text-hs-xs text-hs-good-fg hover:bg-hs-good/20 transition duration-hs-fast"
         >
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <Eye className="h-3.5 w-3.5 shrink-0" />
@@ -350,10 +354,10 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
           onCloseMenu();
           onOpenPedal();
         }}
-        className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-bg px-3 py-2 text-hs-sm text-hs-sub hover:border-sky-400 hover:text-sky-300 transition duration-hs-fast"
+        className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-surface-1 px-3 py-2 text-hs-sm text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent transition duration-hs-fast"
       >
         <span className="inline-flex items-center gap-1.5">
-          <Footprints className="h-3.5 w-3.5 text-sky-400" />
+          <Footprints className="h-3.5 w-3.5 text-hs-accent" />
           {t.prefsPedalMap}
         </span>
         <span className="text-hs-2xs text-hs-muted">
@@ -362,15 +366,15 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
       </button>
 
       {/* MIDI 音色引擎（GeneralUser GS Pro 独享 / 轻量合成切换 + 示范乐器） */}
-      <div className="space-y-2 rounded-hs-control border border-hs-border bg-hs-bg/80 p-2.5">
+      <div className="space-y-2 rounded-hs-control border border-hs-border bg-hs-surface-1 p-2.5">
         <div className="flex items-center justify-between gap-2 text-hs-xs">
           <span className="inline-flex items-center gap-1.5 font-medium text-hs-sub">
-            <Music className="h-3.5 w-3.5 text-sky-400" />
+            <Music className="h-3.5 w-3.5 text-hs-accent" />
             <span>{t.soundEngineLabel}</span>
             {!license.isPro && <ProBadge />}
           </span>
           {sfLoadState === 'loading' && (
-            <span className="text-hs-2xs text-sky-300">{t.prefsGsLoading}</span>
+            <span className="text-hs-2xs text-hs-accent">{t.prefsGsLoading}</span>
           )}
         </div>
         <div className="grid grid-cols-2 gap-1 rounded-hs-control border border-hs-border bg-hs-panel p-0.5">
@@ -386,7 +390,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             }}
             className={`rounded-hs-control px-2 py-1 text-hs-xs font-medium transition duration-hs-fast ${
               effectiveSoundMode === 'gs'
-                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                ? 'bg-hs-accent-soft text-hs-accent shadow-hs-card font-semibold'
                 : 'text-hs-muted hover:text-hs-text'
             }`}
           >
@@ -397,7 +401,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             onClick={() => setSoundEngineMode('synth')}
             className={`rounded-hs-control px-2 py-1 text-hs-xs font-medium transition duration-hs-fast ${
               effectiveSoundMode === 'synth'
-                ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                ? 'bg-hs-accent-soft text-hs-accent shadow-hs-card font-semibold'
                 : 'text-hs-muted hover:text-hs-text'
             }`}
           >
@@ -429,8 +433,8 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             onClick={onToggleReducedMotion}
             className={`flex items-center justify-between rounded-hs-control border px-2.5 py-1.5 text-hs-xs transition duration-hs-fast ${
               reducedMotion
-                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400'
+                ? 'border-hs-accent/40 bg-hs-accent-soft text-hs-accent'
+                : 'border-hs-border bg-hs-surface-1 text-hs-sub hover:border-hs-accent/60'
             }`}
           >
             <span className="inline-flex items-center gap-1">
@@ -448,10 +452,10 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
               onCloseMenu();
               onOpenShortcuts();
             }}
-            className="flex items-center justify-between rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-xs text-hs-sub hover:border-sky-400 hover:text-sky-300 transition duration-hs-fast"
+            className="flex items-center justify-between rounded-hs-control border border-hs-border bg-hs-surface-1 px-2.5 py-1.5 text-hs-xs text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent transition duration-hs-fast"
           >
             <span className="inline-flex items-center gap-1">
-              <Keyboard className="h-3 w-3 text-sky-400" />
+              <Keyboard className="h-3 w-3 text-hs-accent" />
               {t.prefsShortcuts}
             </span>
             <kbd className="rounded bg-hs-surface-3 border border-hs-border px-1 font-mono text-hs-2xs text-hs-sub">?</kbd>
@@ -466,13 +470,13 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             onCloseMenu();
             onOpenBackup();
           }}
-          className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-bg px-3 py-2 text-hs-sm text-hs-sub hover:border-emerald-400 hover:text-emerald-300 transition duration-hs-fast"
+          className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-surface-1 px-3 py-2 text-hs-sm text-hs-sub hover:border-hs-good/60 hover:text-hs-good-fg transition duration-hs-fast"
         >
           <span className="inline-flex items-center gap-1.5">
-            <Database className="h-3.5 w-3.5 text-emerald-400" />
+            <Database className="h-3.5 w-3.5 text-hs-good-fg" />
             <span>{t.prefsDataBackup}</span>
           </span>
-          <span className="text-hs-2xs text-emerald-400/90">{t.freeBadge}</span>
+          <span className="text-hs-2xs text-hs-good-fg">{t.freeBadge}</span>
         </button>
       )}
     </div>,

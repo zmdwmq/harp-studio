@@ -53,7 +53,7 @@ export const Slider: React.FC<SliderProps> = ({
       {valueText !== undefined && (
         <span
           className={cn(
-            'shrink-0 text-right font-mono text-hs-xs text-sky-300',
+            'shrink-0 text-right font-mono text-hs-xs text-hs-accent',
             valueWidthClass,
           )}
         >

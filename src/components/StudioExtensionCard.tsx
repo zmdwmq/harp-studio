@@ -188,7 +188,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                   onClick={() => onSelectStudioDockTab(studioDockTab === tab.id ? 'none' : tab.id)}
                   className={`inline-flex items-center gap-1.5 rounded-hs-control px-2.5 py-1 font-medium active:scale-95 transition duration-hs-fast ${
                     active
-                      ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                      ? 'bg-sky-500/20 text-hs-accent shadow-sm'
                       : 'text-hs-muted hover:bg-hs-hover hover:text-hs-text'
                   }`}
                 >

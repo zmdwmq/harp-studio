@@ -37,8 +37,8 @@ export const ChromaticChallengeMenu: React.FC<ChromaticChallengeMenuProps> = ({
         title="智能挑调挑战与 12 调马拉松"
         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium active:scale-95 transition disabled:opacity-50 ${
           challengeQueueLength > 0
-            ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
-            : 'border-hs-border bg-hs-bg text-hs-sub hover:border-amber-400 hover:text-amber-300'
+            ? 'border-amber-400/50 bg-amber-500/20 text-hs-warn-fg'
+            : 'border-hs-border bg-hs-bg text-hs-sub hover:border-amber-400 hover:text-hs-warn-fg'
         }`}
       >
         <Trophy className="h-3 w-3" />
@@ -71,7 +71,7 @@ export const ChromaticChallengeMenu: React.FC<ChromaticChallengeMenuProps> = ({
               onCloseMenu();
               onStartWeakest3();
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-rose-300 hover:bg-white/[0.06]"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-hs-danger-fg hover:bg-white/[0.06]"
           >
             <span>🎯 专攻最弱 3 调</span>
           </button>
@@ -81,7 +81,7 @@ export const ChromaticChallengeMenu: React.FC<ChromaticChallengeMenuProps> = ({
               onCloseMenu();
               onStartStale3();
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-amber-300 hover:bg-white/[0.06]"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-hs-warn-fg hover:bg-white/[0.06]"
           >
             <span>🕒 复习生疏 3 调</span>
           </button>
@@ -92,7 +92,7 @@ export const ChromaticChallengeMenu: React.FC<ChromaticChallengeMenuProps> = ({
               onCloseMenu();
               onStartMarathon('fifths');
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-emerald-300 hover:bg-white/[0.06]"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-hs-good-fg hover:bg-white/[0.06]"
           >
             <Trophy className="h-3 w-3" />
             <span>五度圈 12 调马拉松</span>
@@ -103,7 +103,7 @@ export const ChromaticChallengeMenu: React.FC<ChromaticChallengeMenuProps> = ({
               onCloseMenu();
               onStartMarathon('chromatic_up');
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sky-300 hover:bg-white/[0.06]"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-hs-accent hover:bg-white/[0.06]"
           >
             <Trophy className="h-3 w-3" />
             <span>半音上行 12 调马拉松</span>

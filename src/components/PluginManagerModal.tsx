@@ -386,7 +386,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
               />
               <button
                 onClick={() => jsonFileRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-hs-good-soft px-3 py-1.5 text-xs font-semibold text-hs-good-fg hover:bg-emerald-500/25 transition"
               >
                 <Upload className="h-3.5 w-3.5" />
                 导入 JSON 插件
@@ -400,7 +400,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
               </button>
               <button
                 onClick={() => setShowEditor((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-hs-accent-soft px-3 py-1.5 text-xs font-semibold text-hs-accent hover:bg-sky-500/25 transition"
               >
                 <Code2 className="h-3.5 w-3.5" />
                 {showEditor ? '收起脚本编辑器' : '加载自定义 JS 插件'}
@@ -447,7 +447,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                   type="button"
                   disabled={repoLoading}
                   onClick={() => void handleFetchCatalog()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-hs-accent-soft px-3 py-1.5 text-xs font-semibold text-hs-accent hover:bg-sky-500/25 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${repoLoading ? 'animate-spin' : ''}`} />
                   拉取仓库列表
@@ -479,7 +479,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                           onClick={() => void handleInstallCatalogItem(item)}
                           className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                             isInstalled
-                              ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                              ? 'border border-emerald-500/30 bg-hs-good-soft text-hs-good-fg hover:bg-emerald-500/25'
                               : 'bg-sky-500 text-slate-950 hover:bg-sky-400'
                           }`}
                         >
@@ -612,7 +612,7 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
                     <button
                       onClick={() => onUninstallPlugin(plugin.id)}
                       title="卸载插件"
-                      className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400"
+                      className="rounded-lg p-1.5 text-slate-500 hover:bg-hs-danger-soft hover:text-rose-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

@@ -56,7 +56,7 @@ function improvToneButtonClass(tier: ImprovToneTier, fallbackClass: string): str
     return 'rounded bg-emerald-500/25 px-1 py-0.5 font-bold ring-1 ring-emerald-400 text-emerald-200';
   }
   if (tier === 'scale') {
-    return 'rounded bg-sky-500/15 px-1 py-0.5 ring-1 ring-sky-400/50 text-sky-300';
+    return 'rounded bg-hs-accent-soft px-1 py-0.5 ring-1 ring-sky-400/50 text-hs-accent';
   }
   if (tier === 'avoid') {
     return `${fallbackClass} opacity-35`;
@@ -390,7 +390,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={toggleCollapsed}
-              className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-sky-300 transition"
+              className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-hs-accent transition"
               title={collapsed ? t.expandStage : t.collapseStage}
             >
               {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
@@ -402,7 +402,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   onClick={() => setStageMode('practice')}
                   className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                     stageMode === 'practice'
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-emerald-500/20 text-hs-good-fg'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -412,7 +412,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   onClick={() => setStageMode('tuner')}
                   className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                     stageMode === 'tuner'
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-emerald-500/20 text-hs-good-fg'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -427,7 +427,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       onClick={() => setNotationMode('jianpu')}
                       className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                         notationMode === 'jianpu'
-                          ? 'bg-sky-500/25 text-sky-300'
+                          ? 'bg-sky-500/25 text-hs-accent'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -437,7 +437,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                       onClick={() => setNotationMode('note')}
                       className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                         notationMode === 'note'
-                          ? 'bg-sky-500/25 text-sky-300'
+                          ? 'bg-sky-500/25 text-hs-accent'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -570,7 +570,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   </option>
                 ))}
               </select>
-              <span className="rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+              <span className="rounded-md border border-amber-500/30 bg-hs-warn-soft px-2 py-0.5 text-[11px] font-semibold text-hs-warn-fg">
                 {positionLabel}
               </span>
               {liveDetectedKey && liveDetectedKey.songKeyIndex !== songKeyIndex && (
@@ -578,7 +578,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                   type="button"
                   onClick={() => setSongKeyIndex(liveDetectedKey.songKeyIndex)}
                   title="根据最近吹奏音符实时推断的调性，点击切换曲目调性"
-                  className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25 transition"
+                  className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-hs-good-soft px-2 py-0.5 text-[11px] font-medium text-hs-good-fg hover:bg-emerald-500/25 transition"
                 >
                   <span>
                     猜调: {liveDetectedKey.key} {liveDetectedKey.mode === 'major' ? '大调' : '小调'}
@@ -605,7 +605,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                 onClick={() => setShowPitchCurve((v) => !v)}
                 className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
                   showPitchCurve
-                    ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                    ? 'border-sky-500/40 bg-hs-accent-soft text-hs-accent'
                     : 'border-[#283042] bg-[#181d28] text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -617,17 +617,17 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
           {improvOverlay && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-hs-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-emerald-300">即兴教练指引</span>
-                <span className="rounded bg-hs-bg px-1.5 py-0.5 font-mono font-bold text-sky-300">
+                <span className="font-semibold text-hs-good-fg">即兴教练指引</span>
+                <span className="rounded bg-hs-bg px-1.5 py-0.5 font-mono font-bold text-hs-accent">
                   和弦 {chordSymbol(improvOverlay.chord)}
                 </span>
                 <span className="text-hs-sub">{improvOverlay.scaleLabel}</span>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-hs-2xs text-hs-muted">
-                <span className="inline-flex items-center gap-1 text-emerald-300">
+                <span className="inline-flex items-center gap-1 text-hs-good-fg">
                   <i className="h-2 w-2 rounded-full bg-emerald-400" /> 和弦内音
                 </span>
-                <span className="inline-flex items-center gap-1 text-sky-300">
+                <span className="inline-flex items-center gap-1 text-hs-accent">
                   <i className="h-2 w-2 rounded-full bg-sky-400" /> 音阶音
                 </span>
                 <span className="inline-flex items-center gap-1 opacity-60">
@@ -732,10 +732,10 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                         activeAction === 'blow' || activeAction === 'blow_bend' || activeAction === 'overblow'
                           ? 'rounded bg-sky-500 px-1.5 py-0.5 font-extrabold text-white shadow-sm'
                           : improvInfo
-                            ? improvToneButtonClass(improvInfo.blow, 'px-1 py-0.5 text-sky-300/90')
+                            ? improvToneButtonClass(improvInfo.blow, 'px-1 py-0.5 text-hs-accent/90')
                             : scaleInfo?.blowInScale
-                              ? 'rounded bg-sky-500/15 px-1 py-0.5 ring-1 ring-sky-400/50 text-sky-300/90'
-                              : 'px-1 py-0.5 text-sky-300/90'
+                              ? 'rounded bg-hs-accent-soft px-1 py-0.5 ring-1 ring-sky-400/50 text-hs-accent/90'
+                              : 'px-1 py-0.5 text-hs-accent/90'
                       }`}
                     >
                       {(scaleInfo?.blowIsRoot ||

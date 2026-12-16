@@ -117,7 +117,7 @@ export const ScrollingTipsTicker: React.FC<{ locale: AppLocale }> = ({ locale })
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       title="点击切换下一条小提示"
-      className="flex min-w-0 max-w-full items-center gap-1.5 truncate text-left text-hs-xs text-sky-300/90 hover:text-sky-200 transition duration-hs-fast"
+      className="flex min-w-0 max-w-full items-center gap-1.5 truncate text-left text-hs-xs text-hs-accent/90 hover:text-sky-200 transition duration-hs-fast"
     >
       <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-400" />
       <span className="truncate">{tips[index % tips.length]}</span>

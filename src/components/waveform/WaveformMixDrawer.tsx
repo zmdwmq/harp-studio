@@ -118,7 +118,7 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
                   onClick={() => onPitchChange(0)}
                   title="点击复位为 0 半音"
                   className={`w-14 text-left font-mono text-hs-sm transition duration-hs-fast ${
-                    pitchSemitones === 0 ? 'text-hs-muted' : 'font-bold text-sky-300 hover:text-sky-200'
+                    pitchSemitones === 0 ? 'text-hs-muted' : 'font-bold text-hs-accent hover:text-sky-200'
                   }`}
                 >
                   {pitchSemitones > 0 ? `+${pitchSemitones}` : pitchSemitones} {t.semitoneUnit}
@@ -146,7 +146,7 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
                   onClick={() => onTempoChange(1)}
                   title="点击复位为 1.00x 原速"
                   className={`w-12 text-left font-mono text-hs-sm transition duration-hs-fast ${
-                    tempoRate === 1 ? 'text-hs-muted' : 'font-bold text-sky-300 hover:text-sky-200'
+                    tempoRate === 1 ? 'text-hs-muted' : 'font-bold text-hs-accent hover:text-sky-200'
                   }`}
                 >
                   {tempoRate.toFixed(2)}x
@@ -171,7 +171,7 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
           {track?.beatGrid && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hs-border pt-2.5 text-hs-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-sky-300">节拍网格 (Beat Grid):</span>
+                <span className="font-medium text-hs-accent">节拍网格 (Beat Grid):</span>
                 <span className="font-mono text-hs-sub">
                   ~{track.beatGrid.bpm.toFixed(1)} BPM · 首拍 {track.beatGrid.firstBeatSec.toFixed(2)}s
                 </span>
@@ -294,7 +294,7 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
                   );
                 })}
                 {track && !isBackingStereo && (
-                  <span className="text-hs-2xs text-amber-300">单声道音频不支持中置消原唱</span>
+                  <span className="text-hs-2xs text-hs-warn-fg">单声道音频不支持中置消原唱</span>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -319,7 +319,7 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
           {track && onAddSectionMarker && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hs-border pt-2.5 text-hs-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
+                <span className="inline-flex items-center gap-1 text-hs-warn-fg font-medium">
                   <BookmarkPlus className="h-3.5 w-3.5" />
                   段落标签:
                 </span>
@@ -345,7 +345,7 @@ export const WaveformMixDrawer: React.FC<WaveformMixDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteSectionMarker(mk.id)}
-                          className="rounded p-0.5 text-hs-muted hover:bg-rose-500/20 hover:text-rose-300"
+                          className="rounded p-0.5 text-hs-muted hover:bg-rose-500/20 hover:text-hs-danger-fg"
                         >
                           <X className="h-2.5 w-2.5" />
                         </button>

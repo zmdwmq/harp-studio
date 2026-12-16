@@ -61,7 +61,7 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
             命中率 {report.hitRatePct}% · 平均偏差 ±{report.avgAbsCents}¢
           </div>
           {pb && (
-            <div className="mt-1 text-hs-xs text-emerald-300/90">
+            <div className="mt-1 text-hs-xs text-hs-good-fg/90">
               历史最佳：{pb.bestScore} ({pb.bestGrade}) · 累计练习 {pb.playCount} 次
               {pb.lastScores.length > 1 && ` · 近${pb.lastScores.length}次: ${pb.lastScores.join(' → ')}`}
             </div>
@@ -70,10 +70,10 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
         <div
           className={`flex h-16 w-16 items-center justify-center rounded-full border-4 font-mono text-3xl font-black ${
             report.grade === 'S'
-              ? 'border-amber-400 text-amber-300 bg-amber-500/15'
+              ? 'border-amber-400 text-hs-warn-fg bg-hs-warn-soft'
               : report.grade === 'A'
-                ? 'border-emerald-400 text-emerald-300 bg-emerald-500/15'
-                : 'border-sky-400 text-sky-300 bg-sky-500/15'
+                ? 'border-emerald-400 text-hs-good-fg bg-hs-good-soft'
+                : 'border-sky-400 text-hs-accent bg-hs-accent-soft'
           }`}
         >
           {report.grade}
@@ -149,7 +149,7 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
         return (
           <Card variant="inset" padding="sm" className="space-y-1.5">
             <div className="flex items-center justify-between text-hs-xs">
-              <span className="font-semibold text-sky-300">
+              <span className="font-semibold text-hs-accent">
                 {hasBends ? '压音 / 音高复盘曲线' : '音高轨迹复盘对比'}
               </span>
               <div className="flex items-center gap-3 text-hs-2xs text-hs-muted">
@@ -200,7 +200,7 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
 
       {report.weakSpots.length > 0 && (
         <Card variant="inset" padding="sm" className="text-hs-sm space-y-1">
-          <div className="font-semibold text-amber-300">重点练习建议</div>
+          <div className="font-semibold text-hs-warn-fg">重点练习建议</div>
           {report.weakSpots.map((w, idx) => (
             <div key={idx} className="text-hs-xs text-hs-sub">
               • {w}

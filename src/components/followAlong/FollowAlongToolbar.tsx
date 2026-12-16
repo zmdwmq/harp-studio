@@ -116,7 +116,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
         <button
           type="button"
           onClick={onToggleCollapsed}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-hs-muted hover:text-sky-300 transition"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-hs-muted hover:text-hs-accent transition duration-hs-fast"
         >
           {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
           <BookOpen className="h-4 w-4 text-emerald-400" />
@@ -328,7 +328,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
           title="展开/收起跟吹辅助设置（BPM、移调、导入/编谱/分享、卡点等）"
           className={`inline-flex h-7 items-center gap-1 rounded-hs-control border px-2.5 text-[11px] transition active:scale-95 ${
             showPracticeSettings
-              ? 'border-sky-500/40 bg-sky-500/15 text-hs-accent'
+              ? 'border-sky-500/40 bg-hs-accent-soft text-hs-accent'
               : 'border-hs-border bg-hs-bg text-hs-sub hover:border-sky-400'
           }`}
         >

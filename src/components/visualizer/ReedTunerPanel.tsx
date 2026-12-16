@@ -43,7 +43,7 @@ export const ReedTunerPanel: React.FC<ReedTunerPanelProps> = ({
               onClick={() => onChangeA4Hz(hz)}
               className={`rounded px-2 py-1 font-mono text-xs transition ${
                 a4Hz === hz
-                  ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold'
+                  ? 'bg-emerald-500/25 text-hs-good-fg border border-emerald-500/40 font-bold'
                   : 'bg-hs-surface-3 text-hs-muted hover:text-hs-text'
               }`}
             >
@@ -111,9 +111,9 @@ export const ReedTunerPanel: React.FC<ReedTunerPanelProps> = ({
               !tuner
                 ? 'text-slate-500'
                 : isPerfect
-                  ? 'text-emerald-300'
+                  ? 'text-hs-good-fg'
                   : isFlat
-                    ? 'text-sky-300'
+                    ? 'text-hs-accent'
                     : 'text-orange-300'
             }`}
           >

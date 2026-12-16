@@ -34,7 +34,7 @@ export const ExportProgressModal: React.FC<ExportProgressModalProps> = ({ task, 
     >
       <div className="hs-modal-in w-full max-w-md rounded-hs-modal border border-hs-border-strong bg-hs-panel p-5 shadow-hs-modal">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-hs-card bg-sky-500/15 text-sky-400">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-hs-card bg-hs-accent-soft text-sky-400">
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -64,7 +64,7 @@ export const ExportProgressModal: React.FC<ExportProgressModalProps> = ({ task, 
             <button
               type="button"
               onClick={task.onCancel}
-              className="shrink-0 rounded-hs-control border border-hs-border bg-hs-bg px-3 py-1 text-hs-xs font-semibold text-hs-text hover:bg-hs-elevated transition duration-hs-fast"
+              className="shrink-0 rounded-hs-control border border-hs-border bg-hs-surface-1 px-3 py-1 text-hs-xs font-semibold text-hs-text hover:bg-hs-hover transition duration-hs-fast"
             >
               {CANCEL_LABEL[locale]}
             </button>

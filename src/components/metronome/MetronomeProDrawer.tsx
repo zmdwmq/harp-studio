@@ -169,7 +169,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
               onClick={() => setDrawerTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                 drawerTab === tab.id
-                  ? 'border border-sky-400/50 bg-sky-500/15 text-sky-200'
+                  ? 'border border-sky-400/50 bg-hs-accent-soft text-sky-200'
                   : 'border border-transparent bg-hs-panel text-hs-muted hover:text-hs-text'
               }`}
             >
@@ -213,7 +213,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                     }
                     setSavingPreset(false);
                   }}
-                  className="font-semibold text-amber-300 hover:text-amber-200"
+                  className="font-semibold text-hs-warn-fg hover:text-amber-200"
                 >
                   保存
                 </button>
@@ -222,7 +222,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => setSavingPreset(true)}
-                className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-amber-300 hover:bg-amber-500/20"
+                className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-hs-warn-fg hover:bg-amber-500/20"
               >
                 <Plus className="h-3 w-3" />
                 <span>存为个人预设</span>
@@ -232,7 +232,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
             type="button"
             onClick={onResetPrefs}
             title="恢复节拍器默认设置"
-            className="rounded-md border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-hs-muted hover:border-rose-400/50 hover:text-rose-300"
+            className="rounded-md border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-hs-muted hover:border-rose-400/50 hover:text-hs-danger-fg"
           >
             重置
           </button>
@@ -258,7 +258,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
               <select
                 value={groovePattern}
                 onChange={(e) => onChangeGroovePattern(e.target.value as MetronomeGroovePattern)}
-                className="bg-transparent text-amber-300 outline-none"
+                className="bg-transparent text-hs-warn-fg outline-none"
               >
                 <option value="none" className="bg-hs-panel">标准等分</option>
                 <option value="train_beat" className="bg-hs-panel">火车节奏 (Train)</option>
@@ -294,7 +294,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                   onChange={(e) => onChangeSwingRatio(Number(e.target.value))}
                   className="w-16"
                 />
-                <span className="w-9 font-mono text-amber-300">{Math.round(swingRatio * 100)}%</span>
+                <span className="w-9 font-mono text-hs-warn-fg">{Math.round(swingRatio * 100)}%</span>
               </div>
             )}
 
@@ -373,7 +373,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                   const [p, m] = e.target.value.split(':').map(Number);
                   onChangeGapConfig(p || 0, m || 0);
                 }}
-                className="bg-transparent text-amber-300 outline-none"
+                className="bg-transparent text-hs-warn-fg outline-none"
               >
                 <option value="0:0" className="bg-hs-panel">关闭</option>
                 <option value="3:1" className="bg-hs-panel">响3停1小节</option>
@@ -388,7 +388,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
               <select
                 value={randomDropRate}
                 onChange={(e) => onChangeRandomDropRate(Number(e.target.value))}
-                className="bg-transparent text-amber-300 outline-none"
+                className="bg-transparent text-hs-warn-fg outline-none"
               >
                 <option value={0} className="bg-hs-panel">关闭</option>
                 <option value={0.15} className="bg-hs-panel">轻度 (15%)</option>
@@ -410,7 +410,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
               <select
                 value={trainer.mode ?? 'up'}
                 onChange={(e) => onChangeTrainer({ mode: e.target.value as 'up' | 'pyramid' })}
-                className="bg-transparent text-amber-300 outline-none"
+                className="bg-transparent text-hs-warn-fg outline-none"
               >
                 <option value="up" className="bg-hs-panel">单向升</option>
                 <option value="pyramid" className="bg-hs-panel">金字塔往返</option>
@@ -424,7 +424,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 onChange={(e) =>
                   onChangeTrainer({ everyBars: Math.max(1, Math.min(16, Number(e.target.value) || 4)) })
                 }
-                className="w-8 bg-transparent text-center font-mono text-sky-300 outline-none"
+                className="w-8 bg-transparent text-center font-mono text-hs-accent outline-none"
               />
               <span className="text-hs-muted">小节 ±</span>
               <input
@@ -435,7 +435,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 onChange={(e) =>
                   onChangeTrainer({ stepBpm: Math.max(1, Math.min(20, Number(e.target.value) || 5)) })
                 }
-                className="w-8 bg-transparent text-center font-mono text-sky-300 outline-none"
+                className="w-8 bg-transparent text-center font-mono text-hs-accent outline-none"
               />
               <span className="text-hs-muted">至</span>
               <input
@@ -448,7 +448,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                     targetBpm: Math.max(40, Math.min(220, Number(e.target.value) || 140)),
                   })
                 }
-                className="w-10 bg-transparent text-center font-mono text-emerald-300 outline-none"
+                className="w-10 bg-transparent text-center font-mono text-hs-good-fg outline-none"
               />
               <span className="text-hs-muted">BPM</span>
             </div>
@@ -462,7 +462,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                     const found = PRACTICE_ROUTINES.find((r) => r.id === e.target.value);
                     if (found) onApplyRoutine(found);
                   }}
-                  className="bg-transparent text-emerald-300 outline-none"
+                  className="bg-transparent text-hs-good-fg outline-none"
                 >
                   <option value="" disabled className="bg-hs-panel">一键套用...</option>
                   {PRACTICE_ROUTINES.map((r) => (
@@ -477,7 +477,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
               <select
                 value={goalMinutes}
                 onChange={(e) => onChangeGoalMinutes(Number(e.target.value))}
-                className="bg-transparent text-emerald-300 outline-none"
+                className="bg-transparent text-hs-good-fg outline-none"
               >
                 <option value={0} className="bg-hs-panel">不限</option>
                 <option value={3} className="bg-hs-panel">3 分钟</option>
@@ -511,7 +511,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
 
       {drawerTab === 'sync' && (
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-1 text-emerald-300 cursor-pointer">
+          <label className="inline-flex items-center gap-1 text-hs-good-fg cursor-pointer">
             <input
               type="checkbox"
               checked={rhythmCoachEnabled}
@@ -522,7 +522,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
             <span>抢拍/拖拍教练</span>
           </label>
 
-          <label className="inline-flex items-center gap-1 text-sky-300 cursor-pointer">
+          <label className="inline-flex items-center gap-1 text-hs-accent cursor-pointer">
             <input
               type="checkbox"
               checked={visualPendulum}
@@ -557,7 +557,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 <Sparkles className="h-3 w-3" />
                 <span>伴奏测速</span>
               </button>
-              <label className="inline-flex items-center gap-1 text-sky-300 cursor-pointer">
+              <label className="inline-flex items-center gap-1 text-hs-accent cursor-pointer">
                 <input
                   type="checkbox"
                   checked={followBackingPlay}
@@ -567,7 +567,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 <span>跟随伴奏起停</span>
               </label>
               <label
-                className="inline-flex items-center gap-1 text-amber-300 cursor-pointer"
+                className="inline-flex items-center gap-1 text-hs-warn-fg cursor-pointer"
                 title="拖拽伴奏波形或 AB 循环回到 A 点时自动重对齐第 1 拍"
               >
                 <input
@@ -591,7 +591,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                       Math.max(-300, Math.min(300, Number(e.target.value) || 0)),
                     )
                   }
-                  className="w-12 bg-transparent text-center font-mono text-amber-300 outline-none"
+                  className="w-12 bg-transparent text-center font-mono text-hs-warn-fg outline-none"
                 />
                 <span className="text-hs-muted">ms</span>
               </div>
@@ -604,14 +604,14 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onNudgeMs(-10)}
-                className="rounded px-1 text-sky-300 hover:bg-sky-500/20"
+                className="rounded px-1 text-hs-accent hover:bg-sky-500/20"
               >
                 -10ms
               </button>
               <button
                 type="button"
                 onClick={() => onNudgeMs(10)}
-                className="rounded px-1 text-sky-300 hover:bg-sky-500/20"
+                className="rounded px-1 text-hs-accent hover:bg-sky-500/20"
               >
                 +10ms
               </button>
@@ -622,7 +622,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
             type="button"
             onClick={onSyncTempoRate}
             title={`按伴奏当前倍速 (${tempoRate.toFixed(2)}x) 缩放当前节拍器 BPM`}
-            className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-sky-300 hover:bg-sky-500/20"
+            className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-hs-accent hover:bg-sky-500/20"
           >
             <Link2 className="h-3 w-3" />
             <span>同步伴奏倍速 ({tempoRate.toFixed(2)}x)</span>
@@ -643,7 +643,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
             <select
               value={pan}
               onChange={(e) => onChangePan(Number(e.target.value))}
-              className="bg-transparent text-sky-300 outline-none"
+              className="bg-transparent text-hs-accent outline-none"
               title="监听声道分离：把节拍器放在左耳或右耳，减少掩蔽口琴音色"
             >
               <option value={-0.75} className="bg-hs-panel">偏左 (L)</option>

@@ -8,7 +8,7 @@ import {
   restoreUserDataBackup,
 } from '../core/userDataBackup';
 import { loadLocalePreference } from '../hooks/useAppPreferences';
-import { Button, Card, Modal } from './ui';
+import { Button, Card, Modal, useToast } from './ui';
 
 export interface UserBackupModalProps {
   open: boolean;
@@ -29,6 +29,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
   const [exportNotice, setExportNotice] = React.useState<string | null>(null);
   const [restoredCount, setRestoredCount] = React.useState<number | null>(null);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
+  const { showToast } = useToast();
 
   React.useEffect(() => {
     if (!open) return;
@@ -53,6 +54,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
     URL.revokeObjectURL(url);
     const msg = `${labels.exportedDone} (${payload.summary.totalKeys})`;
     setExportNotice(msg);
+    showToast({ message: msg, variant: 'success' });
     onStatusMessage?.(msg);
   };
 
@@ -69,12 +71,14 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
       if (!res.ok) {
         setPendingImport(null);
         setErrorMsg(res.error);
+        showToast({ message: res.error, variant: 'danger' });
         return;
       }
       setPendingImport(res.backup);
     } catch {
       setPendingImport(null);
       setErrorMsg(labels.readErr);
+      showToast({ message: labels.readErr, variant: 'danger' });
     }
   };
 
@@ -83,7 +87,9 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
     const report = restoreUserDataBackup(pendingImport, restoreMode);
     setRestoredCount(report.restoredKeys);
     setCurrentBackup(createUserDataBackup());
-    onStatusMessage?.(`${labels.restoredDonePrefix} ${report.restoredKeys} ${labels.restoredDoneSuffix}`);
+    const doneMsg = `${labels.restoredDonePrefix} ${report.restoredKeys} ${labels.restoredDoneSuffix}`;
+    showToast({ message: doneMsg, variant: 'success' });
+    onStatusMessage?.(doneMsg);
   };
 
   const summary = currentBackup?.summary;
@@ -106,25 +112,25 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
+            <div className="rounded-lg border border-hs-border bg-hs-surface-2 px-2.5 py-2">
               <div className="text-[11px] text-hs-muted">{labels.practiceDays}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
                 {summary?.practiceDays ?? 0} {labels.daysUnit}
               </div>
             </div>
-            <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
+            <div className="rounded-lg border border-hs-border bg-hs-surface-2 px-2.5 py-2">
               <div className="text-[11px] text-hs-muted">{labels.customSongs}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
                 {summary?.customSongsCount ?? 0} {labels.songsUnit}
               </div>
             </div>
-            <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
+            <div className="rounded-lg border border-hs-border bg-hs-surface-2 px-2.5 py-2">
               <div className="text-[11px] text-hs-muted">{labels.customPresets}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
                 {summary?.customPresetsCount ?? 0} {labels.presetsUnit}
               </div>
             </div>
-            <div className="rounded-lg border border-hs-border bg-hs-surface px-2.5 py-2">
+            <div className="rounded-lg border border-hs-border bg-hs-surface-2 px-2.5 py-2">
               <div className="text-[11px] text-hs-muted">{labels.rankPassed}</div>
               <div className="mt-0.5 font-mono text-base font-bold text-hs-text">
                 {summary?.rankExamsPassed ?? 0} {labels.tiersUnit}
@@ -156,14 +162,14 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
         </div>
 
         {exportNotice && (
-          <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-emerald-300">
+          <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-hs-good-fg">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{exportNotice}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-rose-300">
+          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-hs-danger-fg">
             {errorMsg}
           </div>
         )}
@@ -171,7 +177,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
         {pendingImport && (
           <Card variant="inset" padding="sm" className="space-y-3 border-sky-500/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-semibold text-sky-300">
+              <div className="font-semibold text-hs-accent">
                 {labels.verifiedLabel}: v{pendingImport.appVersion} ·{' '}
                 {pendingImport.exportedAt.slice(0, 10)}
               </div>
@@ -187,8 +193,8 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
                 onClick={() => setRestoreMode('merge')}
                 className={`rounded-lg border px-2.5 py-2 text-left transition ${
                   restoreMode === 'merge'
-                    ? 'border-sky-400 bg-sky-500/15 text-sky-200'
-                    : 'border-hs-border bg-hs-surface text-hs-muted'
+                    ? 'border-hs-accent bg-hs-accent-soft text-hs-text'
+                    : 'border-hs-border bg-hs-surface-2 text-hs-muted'
                 }`}
               >
                 <div className="font-semibold">{labels.mergeTitle}</div>
@@ -199,8 +205,8 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
                 onClick={() => setRestoreMode('overwrite')}
                 className={`rounded-lg border px-2.5 py-2 text-left transition ${
                   restoreMode === 'overwrite'
-                    ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                    : 'border-hs-border bg-hs-surface text-hs-muted'
+                    ? 'border-hs-warn bg-hs-warn-soft text-hs-text'
+                    : 'border-hs-border bg-hs-surface-2 text-hs-muted'
                 }`}
               >
                 <div className="font-semibold">{labels.overwriteTitle}</div>
@@ -217,7 +223,7 @@ export const UserBackupModal: React.FC<UserBackupModalProps> = ({
         )}
 
         {restoredCount !== null && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-emerald-300">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-hs-good-fg">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               {labels.restoredDonePrefix} {restoredCount} {labels.restoredDoneSuffix}

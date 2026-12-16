@@ -151,7 +151,7 @@ export const ChromaticMasteryMatrix: React.FC<ChromaticMasteryMatrixProps> = ({
                 disabled={isPracticing}
                 onClick={() => onApplyTemplate(tpl)}
                 title={`${tpl.keyId}调 · ${tpl.bpm} BPM · ${tpl.rhythmFeel === 'swing' ? 'Swing' : '直拍'}`}
-                className="px-2.5 py-1 text-hs-text hover:bg-sky-500/15 hover:text-sky-300 disabled:opacity-50"
+                className="px-2.5 py-1 text-hs-text hover:bg-hs-accent-soft hover:text-hs-accent disabled:opacity-50"
               >
                 {tpl.name}
               </button>
@@ -159,7 +159,7 @@ export const ChromaticMasteryMatrix: React.FC<ChromaticMasteryMatrixProps> = ({
                 <button
                   type="button"
                   onClick={() => onDeleteTemplate(tpl.id)}
-                  className="border-l border-hs-border px-1.5 py-1 text-hs-muted hover:bg-rose-500/20 hover:text-rose-300"
+                  className="border-l border-hs-border px-1.5 py-1 text-hs-muted hover:bg-rose-500/20 hover:text-hs-danger-fg"
                   title="删除模板"
                 >
                   <Trash2 className="h-2.5 w-2.5" />

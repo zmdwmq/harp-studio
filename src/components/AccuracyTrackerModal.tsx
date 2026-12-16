@@ -150,7 +150,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
               variant="secondary"
               onClick={onResetToday}
               leftIcon={<RotateCcw className="h-3 w-3" />}
-              className="py-1 text-hs-xs hover:border-amber-400 hover:text-amber-300"
+              className="py-1 text-hs-xs hover:border-amber-400 hover:text-hs-warn-fg"
             >
               重置今日统计
             </Button>
@@ -201,7 +201,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
         </Card>
         <Card variant="inset" padding="sm">
           <div className="text-hs-xs text-hs-muted">今日练习 / 采样</div>
-          <div className="mt-1 font-mono text-2xl font-extrabold text-sky-300">
+          <div className="mt-1 font-mono text-2xl font-extrabold text-hs-accent">
             {motivation.todayMinutes}
             <span className="ml-1 text-hs-sm font-normal text-hs-muted">
               分 ({stats.totalFrames}帧)
@@ -222,7 +222,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
         </Card>
         <Card variant="inset" padding="sm">
           <div className="text-hs-xs text-hs-muted">曲目星级 / 徽章</div>
-          <div className="mt-1 font-mono text-2xl font-extrabold text-amber-300">
+          <div className="mt-1 font-mono text-2xl font-extrabold text-hs-warn-fg">
             {motivation.masterySummary.totalStarsEarned}★
             <span className="ml-1 text-hs-sm font-normal text-hs-muted">
               · {motivation.unlockedBadgeCount}/{motivation.badges.length} 徽章
@@ -238,7 +238,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
             <Target className="h-3.5 w-3.5 text-sky-400" />
             <span>
               每日练琴目标 ({motivation.todayMinutes} / {dailyGoalMinutes} 分钟 ·{' '}
-              <span className={motivation.todayGoalPct >= 100 ? 'text-emerald-400' : 'text-sky-300'}>
+              <span className={motivation.todayGoalPct >= 100 ? 'text-emerald-400' : 'text-hs-accent'}>
                 {motivation.todayGoalPct >= 100 ? '今日已达标 ✓' : `${motivation.todayGoalPct}%`}
               </span>
               )
@@ -255,7 +255,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                 }}
                 className={`rounded-hs-control px-2 py-0.5 font-mono text-hs-2xs transition duration-hs-fast ${
                   dailyGoalMinutes === preset
-                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold'
+                    ? 'bg-sky-500/20 text-hs-accent border border-sky-500/40 font-semibold'
                     : 'bg-hs-panel text-hs-muted hover:text-hs-text'
                 }`}
               >
@@ -280,7 +280,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
               key={day.date}
               className={`flex flex-col items-center rounded-hs-control border px-1 py-1.5 text-hs-2xs ${
                 day.checkedIn
-                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-hs-good-fg'
                   : 'border-hs-border bg-hs-panel text-hs-muted'
               }`}
               title={`${day.date}：练习 ${day.minutes} 分钟`}
@@ -308,7 +308,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                 }}
                 className={`rounded-hs-control px-1.5 py-0.5 font-mono text-hs-2xs transition duration-hs-fast ${
                   dailyGoalFrames === preset
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold'
+                    ? 'bg-emerald-500/20 text-hs-good-fg border border-emerald-500/40 font-semibold'
                     : 'bg-hs-panel text-hs-muted hover:text-hs-text'
                 }`}
               >
@@ -327,7 +327,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
             <span>成就徽章墙 ({motivation.unlockedBadgeCount}/{motivation.badges.length})</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-hs-2xs">
-            <span className="inline-flex items-center gap-1 rounded-hs-pill border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded-hs-pill border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-hs-warn-fg">
               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
               3★ {motivation.masterySummary.star3Count} · 2★ {motivation.masterySummary.star2Count} · 1★{' '}
               {motivation.masterySummary.star1Count}
@@ -352,7 +352,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
               <div className="mt-1 text-hs-2xs text-hs-muted line-clamp-2">{badge.description}</div>
               <div className="mt-1.5">
                 <div className="mb-0.5 flex justify-between font-mono text-hs-2xs">
-                  <span className={badge.unlocked ? 'text-amber-300' : 'text-hs-muted'}>
+                  <span className={badge.unlocked ? 'text-hs-warn-fg' : 'text-hs-muted'}>
                     {badge.progressText}
                   </span>
                 </div>
@@ -389,7 +389,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                 <span className="font-semibold text-hs-xs text-hs-text">
                   {summary.trackLabel}
                 </span>
-                <span className="font-mono text-hs-2xs text-amber-300">
+                <span className="font-mono text-hs-2xs text-hs-warn-fg">
                   {summary.highestPassedRank
                     ? `称号：${summary.highestPassedRank.titleBadge}`
                     : `${summary.passedCount}/${summary.totalCount} 阶`}
@@ -428,26 +428,26 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
             <Award className="h-3.5 w-3.5 text-amber-400" />
             <span>每周练习报告（近 7 天综合复盘）</span>
           </div>
-          <span className="font-mono text-hs-xs text-emerald-300">
+          <span className="font-mono text-hs-xs text-hs-good-fg">
             周活跃 {weeklyReport.activeDays}/7 天
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-hs-xs">
           <div className="rounded-hs-control bg-hs-panel px-2.5 py-2">
             <div className="text-hs-muted">本周准音率</div>
-            <div className="mt-0.5 font-mono text-hs-md font-bold text-emerald-300">
+            <div className="mt-0.5 font-mono text-hs-md font-bold text-hs-good-fg">
               {weeklyReport.weeklyAccuracyPct}%
             </div>
           </div>
           <div className="rounded-hs-control bg-hs-panel px-2.5 py-2">
             <div className="text-hs-muted">本周总采样</div>
-            <div className="mt-0.5 font-mono text-hs-md font-bold text-sky-300">
+            <div className="mt-0.5 font-mono text-hs-md font-bold text-hs-accent">
               {weeklyReport.weeklyFrames} 帧
             </div>
           </div>
           <div className="rounded-hs-control bg-hs-panel px-2.5 py-2">
             <div className="text-hs-muted">跟吹曲库/均分</div>
-            <div className="mt-0.5 font-mono text-hs-md font-bold text-amber-300">
+            <div className="mt-0.5 font-mono text-hs-md font-bold text-hs-warn-fg">
               {weeklyReport.followAlongSongs} 首 / {weeklyReport.followAlongBestAvg} 分
             </div>
           </div>
@@ -471,7 +471,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
         {(stabilitySummary || weeklyReport.songTrends.length > 0) && (
           <div className="flex flex-wrap items-center gap-2 border-t border-hs-border pt-2 text-hs-xs">
             {stabilitySummary && (
-              <span className="rounded-hs-control border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-sky-300">
+              <span className="rounded-hs-control border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-hs-accent">
                 单音稳定度：{stabilitySummary.label} (均偏 ±{stabilitySummary.meanAbs}¢)
               </span>
             )}
@@ -481,7 +481,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                 className="rounded-hs-control border border-hs-border bg-hs-panel px-2 py-0.5 text-hs-2xs text-hs-sub"
                 title={`练习 ${s.playCount} 遍 · 最高 ${s.bestScore} 分 (${s.bestGrade})`}
               >
-                <span className="font-mono text-amber-300">{s.bestScore}分({s.bestGrade})</span>
+                <span className="font-mono text-hs-warn-fg">{s.bestScore}分({s.bestGrade})</span>
                 {s.deltaScore !== 0 && (
                   <span className={`ml-1 font-mono ${s.deltaScore > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {s.deltaScore > 0 ? `+${s.deltaScore}↑` : `${s.deltaScore}↓`}
@@ -505,7 +505,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
           <div className="grid grid-cols-7 gap-2 items-end h-24 pt-2">
             {recentHistory.map((day) => (
               <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
-                <span className="font-mono text-hs-2xs text-emerald-300">{day.accuracyPct}%</span>
+                <span className="font-mono text-hs-2xs text-hs-good-fg">{day.accuracyPct}%</span>
                 <div className="w-full max-w-[32px] flex-1 flex items-end rounded-hs-control bg-hs-panel overflow-hidden">
                   <div
                     className={`w-full rounded-t transition-all ${
@@ -587,10 +587,10 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
                     <span
                       className={
                         isSharp
-                          ? 'text-amber-300'
+                          ? 'text-hs-warn-fg'
                           : isFlat
-                            ? 'text-sky-300'
-                            : 'text-emerald-300'
+                            ? 'text-hs-accent'
+                            : 'text-hs-good-fg'
                       }
                     >
                       {h.avgCents >= 0 ? `+${h.avgCents}` : h.avgCents}¢

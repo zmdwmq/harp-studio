@@ -456,7 +456,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
             type="button"
             onClick={toggleCollapsed}
             aria-expanded={!collapsed}
-            className="inline-flex items-center gap-1.5 text-hs-xs font-semibold uppercase tracking-wider text-hs-muted transition hover:text-sky-300"
+            className="inline-flex items-center gap-1.5 text-hs-xs font-semibold uppercase tracking-wider text-hs-muted transition hover:text-hs-accent"
           >
             {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
             <Drum className="h-4 w-4 text-emerald-400" />
@@ -465,7 +465,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
               {getJamStyle(styleId).label} · {bpm} BPM
             </span>
             {running && (
-              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-hs-good-fg">
                 伴奏运行中
               </span>
             )}
@@ -517,8 +517,8 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
           title="点击切换 GS 真实采样 / 轻量合成音（Pro 独享）"
           className={`inline-flex items-center gap-1 rounded-hs-pill border px-2 py-1 text-hs-2xs font-medium transition ${
             effectiveSoundMode === 'gs'
-              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-              : 'border-hs-border bg-hs-surface text-hs-muted hover:text-hs-text'
+              ? 'border-hs-good/35 bg-hs-good-soft text-hs-good-fg'
+              : 'border-hs-border bg-hs-surface-2 text-hs-muted hover:text-hs-text'
           }`}
         >
           <span>
@@ -740,7 +740,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
                   key={idx}
                   className={`flex items-center justify-between rounded-hs-control border px-2 py-1.5 text-hs-xs transition duration-hs-fast ${
                     isCurrentBar
-                      ? 'border-sky-400 bg-sky-500/15 text-hs-text shadow-sm'
+                      ? 'border-sky-400 bg-hs-accent-soft text-hs-text shadow-sm'
                       : 'border-hs-border bg-hs-bg text-hs-sub'
                   }`}
                 >
@@ -810,7 +810,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
       {/* 即兴教练控制条 */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-hs-border bg-hs-bg px-3 py-2 text-hs-xs">
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-emerald-300">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-hs-good-fg">
             <input
               type="checkbox"
               checked={coachEnabled}
@@ -839,7 +839,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
                     }}
                     className={`rounded px-2 py-0.5 text-hs-2xs font-medium transition ${
                       diatonicPosition === item.pos
-                        ? 'bg-emerald-500/20 text-emerald-300'
+                        ? 'bg-emerald-500/20 text-hs-good-fg'
                         : 'text-hs-muted hover:text-hs-text'
                     }`}
                   >
@@ -849,7 +849,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
               </div>
               <span className="text-hs-2xs text-hs-muted">
                 推荐用{' '}
-                <strong className="font-mono text-sky-300">
+                <strong className="font-mono text-hs-accent">
                   {PITCH_CLASS_NAMES[recommendHarpKeyForPosition(keyPc, diatonicPosition)]} 调
                 </strong>{' '}
                 十孔琴
@@ -930,7 +930,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
             </div>
             <div className="rounded-hs-control border border-hs-border bg-hs-card px-2 py-1.5">
               <div className="text-hs-2xs text-hs-muted">节奏贴合度</div>
-              <div className="text-hs-md font-bold text-amber-300">
+              <div className="text-hs-md font-bold text-hs-warn-fg">
                 {lastReport.rhythmFitRate}%
               </div>
             </div>
