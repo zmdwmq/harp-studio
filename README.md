@@ -4,8 +4,8 @@
 
 > 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Windows 原生 **Tauri 2 + Rust + WASAPI** / Web 版）。
 
-- **直接下载（Windows 安装版 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（标准安装版，约 2.4 MiB）或 `HarpStudio_*_x64-portable.zip`（单文件解压即用绿色版，基于 Tauri 2 + WebView2 + Rust 后端）。
-- **官方中文使用说明书（PDF）**：[docs/manual/HarpStudio_User_Manual_zh.pdf](docs/manual/HarpStudio_User_Manual_zh.pdf)（亦随 v1.0.0 Release 附件提供）。
+- **直接下载（Windows 安装版 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（标准安装版，支持应用内签名自动更新）或 `HarpStudio_*_x64-portable.zip`（单文件解压即用绿色版，基于 Tauri 2 + WebView2 + Rust 后端）。
+- **官方中文使用说明书（PDF）**：[docs/manual/HarpStudio_User_Manual_zh.pdf](docs/manual/HarpStudio_User_Manual_zh.pdf)（同步至 `v1.2.1`）。
 
 > **Windows SmartScreen 首次运行提示**：当前个人开发版暂未购买商业代码签名证书。若 Windows 弹出「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。你也可以用 PowerShell 核对 `SHA256SUMS.txt`：
 > ```powershell
@@ -23,8 +23,8 @@
   - 支持波形拖拽框选、**选区试听**、**多轨精选拼合（Comping · 15ms Crossfade）**、**De-Clicker 消咔哒**、**智能压呼吸声（De-Breath）** 与 **动态防喷麦（De-Pop）**。
   - 支持无损 **WAV**、**FLAC**、320kbps **MP3** 与 **720p 动态简谱视频**导出，以及 `.harpproj` 工程保存/恢复。
 - **口琴实时舞台与内置插件生态**：
-  - 支持十孔布鲁斯、12/16 孔半音阶与 24 孔复音口琴映射、12 把位伴奏移调换算与调琴频率监测。
-  - 内置「动态简谱跟吹」「半音阶 12 调基本功」「听音找孔」「**边录边记 · 复盘简谱轨**」等可开关插件。
+  - 支持十孔布鲁斯（含 Low 调）、12/14/16 孔半音阶与 24 孔复音口琴映射、12 把位伴奏移调换算与调琴频率监测。
+  - 内置 **16 种伴奏风格**（含内置/半音阶/布鲁斯曲库专属人工编曲、同小节 A/B 风格对比与小节和弦微调）、`GeneralUser GS` 真实采样音色、「动态简谱跟吹」（含 A4 孔位谱纸导出）、「半音阶 12 调基本功」「听音找孔」「**边录边记 · 复盘简谱轨**」等模块。
 
 ## 快速开始
 
@@ -83,6 +83,7 @@ npm run tauri:portable
 - 协同与维护规范：[AGENTS.md](AGENTS.md)
 - 原始资料归档：[raw/](raw/)
 
-## License
+## License & Third-Party Acknowledgments
 
-[MIT](LICENSE)
+- 代码许可：[MIT](LICENSE)
+- 内置音色库：`GeneralUser GS v2.0.3`（S. Christian Collins，许可见 [public/soundfonts/LICENSE_GeneralUser_GS.txt](public/soundfonts/LICENSE_GeneralUser_GS.txt)）

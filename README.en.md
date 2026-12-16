@@ -4,12 +4,13 @@
 
 > A modern harmonica practice, backing-track transposing, and multi-track recording workstation (Windows **Tauri 2 + Rust + WASAPI** / Web).
 
-- **Download (Windows Installer / Portable ZIP)**: Get `HarpStudio_*_x64-setup.exe` (standard NSIS installer) or `HarpStudio_*_x64-portable.zip` (extract-and-run) from [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest).
+- **Download (Windows Installer / Portable ZIP)**: Get `HarpStudio_*_x64-setup.exe` (standard NSIS installer with signed in-app auto-update) or `HarpStudio_*_x64-portable.zip` (extract-and-run) from [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest).
+- **Official Chinese User Manual (PDF)**: [docs/manual/HarpStudio_User_Manual_zh.pdf](docs/manual/HarpStudio_User_Manual_zh.pdf) (synced to `v1.2.1`).
 
 ## Features
 
 - **Anti-Clipping & Harmonica DSP Presets**: Built-in compressor/limiter, reverb, and one-click presets including Bright Folk, Warm Chromatic, and Chicago Blues tube overdrive.
-- **Collapsible Pitch & Hole Visualizer**: Real-time pitch detection with hole mapping for 10-hole diatonic (all 12 keys), 12/14/16-hole chromatic (including C6 tuning & slide indicators), and 24-hole tremolo harmonicas. Supports Jianpu (numbered notation) / note-name toggle and Standard / Harmonica (-8va) octave display.
+- **Collapsible Pitch & Hole Visualizer**: Real-time pitch detection with hole mapping for 10-hole diatonic (all 12 keys + Low keys), 12/14/16-hole chromatic (including C6 tuning & slide indicators), and 24-hole tremolo harmonicas. Supports Jianpu / note-name toggle, 16-style Jam accompaniment (with curated song arrangements, same-bar A/B style audition, and per-bar chord editing), `GeneralUser GS` SoundFont playback, and A4 tab sheet export.
 - **Backing Track Practice Tools**: Import backing tracks, transpose pitch (semitone shift), adjust playback tempo independently, and practice with A-B looping.
 - **Collapsible Multi-Track Recorder**: Multi-track overdubbing with per-track volume/pan controls and WAV/MP3 export.
 - **Plugin Architecture**: Extensible via `HarpStudioPlugin` ([src/core/pluginSystem.ts](src/core/pluginSystem.ts)) for custom DSP presets, tunings, UI themes (`PluginTheme`), quick actions, and pitch/recording hooks.
@@ -17,24 +18,23 @@
 
 ## Quick Start
 
-```bash
+```powershell
 # Install dependencies
 npm install
 
 # Start Web dev server
 npm run dev
 
-# Start Electron desktop dev environment
-npm run electron:dev
+# Start Windows Tauri 2 + Rust dev window
+npm run tauri:dev
 
-# Run unit tests
+# Run frontend & Rust checks
+npm run typecheck
 npm test
+cd src-tauri; cargo test; cargo clippy --all-targets -- -D warnings
 
-# Build for production
-npm run build
-
-# Package Windows portable (.exe)
-npm run dist:win
+# Build signed Windows installer, portable ZIP & updater latest.json
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1
 ```
 
 ## Contributing & Plugin Development
@@ -55,6 +55,7 @@ See **[Plugin Development Guide](docs/PLUGIN_GUIDE.md)** for conventions, templa
 - Maintenance Guidelines: [AGENTS.md](AGENTS.md)
 - Raw Archive: [raw/](raw/)
 
-## License
+## License & Third-Party Acknowledgments
 
-[MIT](LICENSE)
+- Code License: [MIT](LICENSE)
+- Bundled SoundFont: `GeneralUser GS v2.0.3` by S. Christian Collins ([public/soundfonts/LICENSE_GeneralUser_GS.txt](public/soundfonts/LICENSE_GeneralUser_GS.txt))

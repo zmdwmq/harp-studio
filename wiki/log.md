@@ -717,3 +717,7 @@
 - **仓库公开与 CI 恢复**：`zmdwmq/harp-studio` 设为公开仓库，GitHub Actions `verify-rust` 与 `verify-web` 恢复绿色通过。
 - **P1 谱纸密集小节不重叠修复**：在 [tabSheetExporter.ts](file:///f:/google/harp-studio/src/core/tabSheetExporter.ts) 抽出 `computeMeasureNoteLayout`（按 `unitW` 自适应缩放字号与胶囊宽度），并在 [tabSheetAndBackup.test.ts](file:///f:/google/harp-studio/src/core/__tests__/tabSheetAndBackup.test.ts) 新增密集小节间距与边界回归测试。
 - **P2 伴奏风格差异审计与同小节 A/B 对比**：新建 [jamStyleAudit.ts](file:///f:/google/harp-studio/src/core/jamStyleAudit.ts) 与 [jamStyleAudit.test.ts](file:///f:/google/harp-studio/src/core/__tests__/jamStyleAudit.test.ts) 审计 16 种风格（120 对差异度全过）；优化 `chinese_folk_guzheng` 滚奏织体；在 [FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx) 新增伴奏「A/B对比」同小节切换试听（27 个测试文件 / 209 项全过）。
+
+## [2026-12-16] release & docs | M39 签名自动更新链路修复与全套文档同步（v1.2.1）
+- **发布与自动更新链路**：新增 [release.ps1](file:///f:/google/harp-studio/scripts/release.ps1)，自动读取本机签名私钥打包生成 `.sig`、`SHA256SUMS.txt` 与 `latest.json`，打通 Tauri 应用内检查更新闭环。
+- **全套文档同步**：更新 [manual.html](file:///f:/google/harp-studio/docs/manual/manual.html)、重生成 [HarpStudio_User_Manual_zh.pdf](file:///f:/google/harp-studio/docs/manual/HarpStudio_User_Manual_zh.pdf)，同步三语 `README`（`zh/en/ja`）并补充 `GeneralUser GS v2.0.3` 许可致谢，版本号升至 `v1.2.1`。

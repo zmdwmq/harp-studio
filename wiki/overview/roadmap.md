@@ -165,3 +165,7 @@
 - [x] **CI 质量门槛恢复**：仓库公开后重跑 GitHub Actions，`verify-rust` 与 `verify-web` 全量恢复绿色通过
 - [x] **P1 谱纸密集小节重叠修复**：在 `tabSheetExporter.ts` 抽出 `computeMeasureNoteLayout()` 纯函数，按 `unitW` 动态缩放简谱/孔位字号并钳制胶囊最大宽度 `unitW - 3`，彻底消除密集小节相邻音符与胶囊碰撞；在 `tabSheetAndBackup.test.ts` 补充《欢乐颂》M4/M10 及 8 音符密集小节布局回归测试
 - [x] **P2 伴奏风格差异审计与同小节 A/B 对比试听**：新增 `jamStyleAudit.ts` 与 `jamStyleAudit.test.ts`，对 16 种风格两两组合（120 对）做鼓组/贝斯/织体/拍号配器差异度自动审计，并优化 `chinese_folk_guzheng` 花指滚奏织体拉开与指弹民谣差异；在 `FollowAlongPanel.tsx` 新增伴奏栏「A/B对比」一键同小节风格切换试听
+
+## M39：自动更新链路闭环与全套文档对齐（已完成 ✅，v1.2.1）
+- [x] **应用内签名自动更新链路**：新增 `scripts/release.ps1` 一键发布脚本，自动加载本机 `~/.tauri/harpstudio.key` 签名私钥执行 `createUpdaterArtifacts: true` 打包、生成 `.sig`、`SHA256SUMS.txt` 与指向 `harp-studio-releases` 的 `latest.json` 并支持同步上传双仓库 Release
+- [x] **全套文档对齐至 `v1.2.1`**：同步更新 `docs/manual/manual.html` 与重生成 `HarpStudio_User_Manual_zh.pdf`，对齐三语 `README`（`zh/en/ja`）的 Tauri 2 命令、M31–M38 新特性及 `GeneralUser GS` 许可致谢

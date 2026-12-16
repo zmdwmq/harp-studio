@@ -4,12 +4,13 @@
 
 > ハーモニカ奏者のために設計された、練習・伴奏トランスポーズ・マルチトラック録音ワークステーション（Windows ネイティブ **Tauri 2 + Rust + WASAPI** / Web 版）。
 
-- **Windows 版ダウンロード（インストーラー / 解凍即実行 ZIP）**: [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest) から `HarpStudio_*_x64-setup.exe`（標準インストーラー）または `HarpStudio_*_x64-portable.zip`（ポータブル版）を入手できます。
+- **Windows 版ダウンロード（インストーラー / 解凍即実行 ZIP）**: [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest) から `HarpStudio_*_x64-setup.exe`（署名付き自動更新対応インストーラー）または `HarpStudio_*_x64-portable.zip`（ポータブル版）を入手できます。
+- **公式ユーザーマニュアル（中国語 PDF）**: [docs/manual/HarpStudio_User_Manual_zh.pdf](docs/manual/HarpStudio_User_Manual_zh.pdf)（`v1.2.1` 対応）。
 
 ## 主な機能
 
 - **音割れ防止 & ハーモニカ専用 DSP プリセット**: コンプレッサー/リミッター、リバーブに加え、フォーク、クロマチック、ブルース（真空管オーバードライブ）などのワンクリック音色プリセットを搭載。
-- **折りたたみ可能なリアルタイム音程・ホール表示**: 10 ホールズ・ブルースハープ（全 12 キー）、12/14/16 穴クロマチック（C6 配列・スライド表示対応）、24 穴複音ハーモニカに対応。数字譜（簡譜）/ 音名切替および標準オクターブ / ハーモニカ表記 (-8va) 切替をサポート。
+- **折りたたみ可能なリアルタイム音程・ホール表示**: 10 ホールズ・ブルースハープ（全 12 キー + Low 調）、12/14/16 穴クロマチック（C6 配列・スライド表示対応）、24 穴複音ハーモニカに対応。16 種類のジャム伴奏スタイル（専用アレンジ、同小節 A/B スタイル比較、小節コード編集）、`GeneralUser GS` リアル音源、A4 孔位譜面エクスポートをサポート。
 - **伴奏練習ツール**: 伴奏ファイルの読み込み、キー変更（トランスポーズ）、テンポ変更（音程維持）、A-B リピート練習に対応。
 - **折りたたみ可能なマルチトラック録音**: マルチトラックのオーバーダビング、トラックごとの音量・パン調整、WAV / MP3 書き出しに対応。
 - **プラグイン拡張アーキテクチャ**: [src/core/pluginSystem.ts](src/core/pluginSystem.ts) の `HarpStudioPlugin` により、DSP 音色プリセット、カスタム配列（チューニング）、UI テーマ（`PluginTheme`）、クイックアクション、音程検出/録音完了フックを拡張可能。
@@ -17,24 +18,23 @@
 
 ## クイックスタート
 
-```bash
+```powershell
 # 依存パッケージのインストール
 npm install
 
 # Web 開発サーバー起動
 npm run dev
 
-# Electron デスクトップ開発環境起動
-npm run electron:dev
+# Windows Tauri 2 + Rust デスクトップ開発起動
+npm run tauri:dev
 
-# ユニットテスト実行
+# フロントエンド & Rust 検証
+npm run typecheck
 npm test
+cd src-tauri; cargo test; cargo clippy --all-targets -- -D warnings
 
-# プロダクションビルド
-npm run build
-
-# Windows ポータブル版 (.exe) パッケージング
-npm run dist:win
+# 署名付き Windows インストーラー・ポータブル版・latest.json 生成
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1
 ```
 
 ## プラグイン開発への参加
@@ -55,6 +55,7 @@ npm run dist:win
 - 開発・運用ガイドライン: [AGENTS.md](AGENTS.md)
 - 生データアーカイブ: [raw/](raw/)
 
-## ライセンス
+## ライセンス & サードパーティ謝辞
 
-[MIT](LICENSE)
+- コードライセンス: [MIT](LICENSE)
+- 同梱 SoundFont: `GeneralUser GS v2.0.3` by S. Christian Collins ([public/soundfonts/LICENSE_GeneralUser_GS.txt](public/soundfonts/LICENSE_GeneralUser_GS.txt))
