@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseJianpuTab } from '../tabParser';
 import {
   buildPrintableTabSheetHtml,
+  computeMeasureNoteLayout,
   formatHoleNotation,
   formatTabNoteToken,
   formatTabSheetText,
@@ -101,6 +102,39 @@ describe('tabSheetExporter', () => {
     expect(html).toContain('@page { size: A4 portrait;');
     expect(html).toContain('#fdf8ee');
     expect(html).toContain('M4');
+  });
+
+  it('prevents note & hole pill overlap in dense measures (Ode to Joy M4/M10/M11 & 8-note bars)', () => {
+    // 4-measures-per-row A4 cell inner width: ((1240 - 128 - 54) / 4) - 24 = 240.5 px
+    const innerW = 240.5;
+    const odeM4 = parseJianpuTab('3(1.5) 2(0.5) 2(2)', 'diatonic10', 'C').map((n) =>
+      formatTabNoteToken(n, 'movable'),
+    );
+    const odeM10 = parseJianpuTab('2 3(0.5) 4(0.5) 3 1', 'diatonic10', 'C').map((n) =>
+      formatTabNoteToken(n, 'movable'),
+    );
+    const dense8 = parseJianpuTab('1(0.5) 2(0.5) 3(0.5) 4(0.5) 5(0.5) 6(0.5) 7(0.5) 1\'(0.5)', 'chromatic12', 'C').map((n) =>
+      formatTabNoteToken(n, 'fixed'),
+    );
+
+    for (const tokens of [odeM4, odeM10, dense8]) {
+      const layout = computeMeasureNoteLayout(tokens, innerW, 12);
+      expect(layout.slots.length).toBe(tokens.length);
+      for (let i = 0; i < layout.slots.length; i += 1) {
+        const cur = layout.slots[i];
+        // Pill stays inside measure bounds
+        expect(cur.cx - cur.pillW / 2).toBeGreaterThanOrEqual(12);
+        expect(cur.cx + cur.pillW / 2).toBeLessThanOrEqual(12 + innerW + 0.5);
+        if (i > 0) {
+          const prev = layout.slots[i - 1];
+          // No horizontal overlap between adjacent hole pills
+          const gap = (cur.cx - cur.pillW / 2) - (prev.cx + prev.pillW / 2);
+          expect(gap).toBeGreaterThanOrEqual(2);
+          // Minimum spacing between note centers relative to font size
+          expect(cur.cx - prev.cx).toBeGreaterThanOrEqual(layout.jianpuFontSize * 0.9);
+        }
+      }
+    }
   });
 });
 

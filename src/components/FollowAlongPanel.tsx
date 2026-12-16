@@ -378,12 +378,16 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const totalBeats = React.useMemo(() => getTabTotalBeats(parsedNotes), [parsedNotes]);
 
   const [jamStyleOverride, setJamStyleOverride] = React.useState<JamStyleId | 'auto'>('auto');
+  const [abCompareStyleB, setAbCompareStyleB] = React.useState<JamStyleId | null>(null);
+  const [abActiveSlot, setAbActiveSlot] = React.useState<'A' | 'B'>('A');
   const [barChordOverrides, setBarChordOverrides] = React.useState<Record<number, string>>({});
   const [editingBarIdx, setEditingBarIdx] = React.useState<number | null>(null);
   const [editingBarDraft, setEditingBarDraft] = React.useState<string>('');
 
   React.useEffect(() => {
     setJamStyleOverride('auto');
+    setAbCompareStyleB(null);
+    setAbActiveSlot('A');
     setBarChordOverrides({});
     setEditingBarIdx(null);
   }, [activeSong?.id]);
@@ -1316,7 +1320,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
             <select
               aria-label="伴奏风格切换"
               value={jamStyleOverride}
-              onChange={(e) => setJamStyleOverride(e.target.value as JamStyleId | 'auto')}
+              onChange={(e) => {
+                setJamStyleOverride(e.target.value as JamStyleId | 'auto');
+                setAbActiveSlot('A');
+              }}
               className="shrink-0 rounded border border-hs-border bg-hs-surface-2 px-1.5 py-0.5 text-hs-2xs text-hs-text outline-none focus:border-hs-accent"
             >
               <option value="auto">
@@ -1332,6 +1339,79 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 </optgroup>
               ))}
             </select>
+            {(() => {
+              const curStyle = getJamStyle(songAccompanimentPlan.styleId);
+              const sameMeterStyles = JAM_STYLES.filter(
+                (s) => s.beatsPerBar === curStyle.beatsPerBar && s.id !== curStyle.id,
+              );
+              const defaultStyleB = sameMeterStyles[0]?.id ?? curStyle.id;
+              const styleB = abCompareStyleB ?? defaultStyleB;
+              return (
+                <div className="flex shrink-0 items-center gap-1 rounded border border-hs-border bg-hs-surface-2 px-1.5 py-0.5 text-hs-2xs">
+                  <button
+                    type="button"
+                    title="在同一小节内一键切换 A(推荐) / B(对比) 伴奏风格"
+                    onClick={() => {
+                      const targetBar = jamBarIndex ?? 0;
+                      if (!abCompareStyleB) {
+                        setAbCompareStyleB(styleB);
+                        setAbActiveSlot('B');
+                        setJamStyleOverride(styleB);
+                      } else if (abActiveSlot === 'A') {
+                        setAbActiveSlot('B');
+                        setJamStyleOverride(styleB);
+                      } else {
+                        setAbActiveSlot('A');
+                        setJamStyleOverride('auto');
+                      }
+                      onSeekJamBar?.(targetBar, 0);
+                    }}
+                    className={`cursor-pointer rounded px-1.5 py-0.5 font-semibold transition ${
+                      abCompareStyleB
+                        ? 'bg-hs-accent text-white'
+                        : 'text-hs-sub hover:text-hs-text'
+                    }`}
+                  >
+                    {abCompareStyleB ? `A↔B · 当前${abActiveSlot}` : 'A/B对比'}
+                  </button>
+                  {abCompareStyleB && (
+                    <>
+                      <select
+                        aria-label="对比风格B"
+                        value={styleB}
+                        onChange={(e) => {
+                          const nextB = e.target.value as JamStyleId;
+                          setAbCompareStyleB(nextB);
+                          if (abActiveSlot === 'B') {
+                            setJamStyleOverride(nextB);
+                            onSeekJamBar?.(jamBarIndex ?? 0, 0);
+                          }
+                        }}
+                        className="rounded border border-hs-border bg-hs-panel px-1 py-0.5 text-hs-2xs text-hs-text outline-none"
+                      >
+                        {sameMeterStyles.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            B: {s.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        aria-label="退出风格对比"
+                        onClick={() => {
+                          setAbCompareStyleB(null);
+                          setAbActiveSlot('A');
+                          setJamStyleOverride('auto');
+                        }}
+                        className="cursor-pointer px-1 text-hs-muted hover:text-hs-text"
+                      >
+                        ×
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
             <span className="shrink-0 font-mono text-hs-2xs text-hs-muted">
               {songAccompanimentPlan.beatsPerBar}/4 · {Math.max(40, Math.min(220, Math.round(bpm * speedRate)))} BPM · 1={songKey}
             </span>

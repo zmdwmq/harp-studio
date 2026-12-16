@@ -415,6 +415,57 @@ function tokenOctave(tk: FormattedSheetToken): number {
   return tk.octaveDiff;
 }
 
+export interface MeasureNoteSlotLayout {
+  cx: number;
+  slotW: number;
+  pillW: number;
+}
+
+export interface MeasureNoteLayout {
+  unitW: number;
+  isDense: boolean;
+  jianpuFontSize: number;
+  holeFontSize: number;
+  slots: MeasureNoteSlotLayout[];
+}
+
+export function computeMeasureNoteLayout(
+  tokens: FormattedSheetToken[],
+  innerW: number,
+  startX = 0,
+): MeasureNoteLayout {
+  const weights = tokens.map((tk) => 1 + tk.dashCount * 0.65 + (tk.hasDot ? 0.2 : 0));
+  const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
+  const unitW = Math.min(54, innerW / totalWeight);
+  const isDense = tokens.length >= 6 || unitW < 34;
+  const jianpuFontSize =
+    unitW < 26
+      ? Math.max(13, Math.floor(unitW * 0.68))
+      : isDense
+        ? 19
+        : 24;
+  const holeFontSize =
+    unitW < 26
+      ? Math.max(9, Math.floor(unitW * 0.4))
+      : isDense
+        ? 11
+        : 13;
+
+  let cursorX = startX;
+  const slots: MeasureNoteSlotLayout[] = tokens.map((tk, tIdx) => {
+    const slotW = unitW * weights[tIdx];
+    const cx = cursorX + unitW * 0.5;
+    cursorX += slotW;
+    const maxPillW = Math.max(14, unitW - 3);
+    const idealPillW = tk.holeText.length * (holeFontSize * 0.68) + 10;
+    const minPillW = Math.min(isDense ? 22 : 30, maxPillW);
+    const pillW = Math.min(maxPillW, Math.max(minPillW, idealPillW));
+    return { cx, slotW, pillW };
+  });
+
+  return { unitW, isDense, jianpuFontSize, holeFontSize, slots };
+}
+
 /**
  * Render formatted harmonica tab sheet into one or more A4-proportioned Canvas pages (1240 x 1754 px).
  * Safe to invoke only in browser/DOM contexts where `document.createElement('canvas')` is available.
@@ -506,19 +557,11 @@ export function renderTabSheetPages(
         ctx.fillText(`M${m.measureIndex + 1}`, x + 12, y + 22);
 
         const tokens = m.notes.map((n) => formatTabNoteToken(n, options.notationMode));
-        const weights = tokens.map((tk) => 1 + tk.dashCount * 0.65 + (tk.hasDot ? 0.2 : 0));
-        const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
-        const innerW = cellW - 24;
-        const unitW = Math.min(54, innerW / totalWeight);
-        const isDense = tokens.length >= 6 || unitW < 34;
-        const jianpuFontSize = isDense ? 19 : 24;
-        const holeFontSize = isDense ? 11 : 13;
+        const layout = computeMeasureNoteLayout(tokens, cellW - 24, x + 12);
+        const { unitW, jianpuFontSize, holeFontSize, slots } = layout;
 
-        let cursorX = x + 12;
         tokens.forEach((tk, tIdx) => {
-          const slotW = unitW * weights[tIdx];
-          const cx = cursorX + unitW * 0.5;
-          cursorX += slotW;
+          const { cx, pillW } = slots[tIdx];
 
           if (options.showChords !== false && tk.chord) {
             ctx.fillStyle = '#b45309';
@@ -579,7 +622,6 @@ export function renderTabSheetPages(
           }
 
           // Hole pill (positioned cleanly below low-octave dots)
-          const pillW = Math.max(isDense ? 24 : 30, Math.min(unitW - 3, tk.holeText.length * 9 + 12));
           const pillY = y + 112;
           if (!tk.isRest) {
             ctx.fillStyle = tk.hasSlide

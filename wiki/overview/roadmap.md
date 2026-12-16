@@ -160,3 +160,8 @@
 - [x] **M35 人工编曲库与多织体风格扩展**：`jamStyles.ts` 新增 `classic_folk` 分组及 9 种经典/民谣/世界风格（总计 16 种），引入 `CompPlayMode`（柱式/分解/上下扫弦）、`PadEvent`（Ch 3 铺底）与 `JamGmPrograms`；新建 `songArrangements.ts` 覆盖内置曲库、36 首半音阶分级曲、6 首布鲁斯 Cross Harp 及 30 天课程核心曲目人工编曲
 - [x] **M36 声部连接、混音空间、加花与跟吹联动**：新增 `voiceLeadChordMidis` 平滑声部连接、`JamMixProfile` 声像（CC10）与混响（CC91）、4 小节乐句尾奏加花、确定性人味微偏移、`seekBar`/`setLoopRange` A-B 循环联动，以及 Web Audio 合成器音色升级
 - [x] **M37 延音、A/B 段织体、房间混响与小节和弦编辑**：新增 `arpeggioSustain`、`compB` / `sectionBStartBar` A/B 段织体切换、`ConvolverNode` 合成器房间混响、GS 通道音量（CC7）缓存修正与小节芯片点击编辑和弦（`barChordOverrides`）；补充 `songArrangements.test.ts` 与 `jamEngineSync.test.ts`（26 个测试文件 206 项全过），发布 `v1.2.0`
+
+## M38：质量收敛与可验证性加固（已完成 ✅）
+- [x] **CI 质量门槛恢复**：仓库公开后重跑 GitHub Actions，`verify-rust` 与 `verify-web` 全量恢复绿色通过
+- [x] **P1 谱纸密集小节重叠修复**：在 `tabSheetExporter.ts` 抽出 `computeMeasureNoteLayout()` 纯函数，按 `unitW` 动态缩放简谱/孔位字号并钳制胶囊最大宽度 `unitW - 3`，彻底消除密集小节相邻音符与胶囊碰撞；在 `tabSheetAndBackup.test.ts` 补充《欢乐颂》M4/M10 及 8 音符密集小节布局回归测试
+- [x] **P2 伴奏风格差异审计与同小节 A/B 对比试听**：新增 `jamStyleAudit.ts` 与 `jamStyleAudit.test.ts`，对 16 种风格两两组合（120 对）做鼓组/贝斯/织体/拍号配器差异度自动审计，并优化 `chinese_folk_guzheng` 花指滚奏织体拉开与指弹民谣差异；在 `FollowAlongPanel.tsx` 新增伴奏栏「A/B对比」一键同小节风格切换试听
