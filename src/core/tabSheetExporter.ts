@@ -428,7 +428,11 @@ export function renderTabSheetPages(
   const MARGIN_X = 64;
   const TOP_Y = 160;
   const BOTTOM_Y = PAGE_H - 96;
-  const ROW_H = options.showLyrics !== false || options.showChords !== false ? 196 : 166;
+  const hasVisibleChords =
+    options.showChords !== false && notes.some((n) => Boolean(n.chord?.trim()));
+  const hasVisibleLyrics =
+    options.showLyrics !== false && notes.some((n) => Boolean(n.lyric?.trim()));
+  const ROW_H = hasVisibleLyrics || hasVisibleChords ? 196 : 166;
   const perRow = options.measuresPerRow ?? 4;
   const rowsPerPage = Math.max(1, Math.floor((BOTTOM_Y - TOP_Y) / ROW_H));
 

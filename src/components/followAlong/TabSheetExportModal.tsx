@@ -52,11 +52,21 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
   const [showLyrics, setShowLyrics] = React.useState<boolean>(true);
   const [showChords, setShowChords] = React.useState<boolean>(true);
   const [showHoleLegend, setShowHoleLegend] = React.useState<boolean>(true);
+  const [previewZoom, setPreviewZoom] = React.useState<'fit' | 'detail'>('fit');
   const [pageIdx, setPageIdx] = React.useState<number>(0);
   const [pages, setPages] = React.useState<HTMLCanvasElement[]>([]);
   const [actionNotice, setActionNotice] = React.useState<string | null>(null);
   const previewCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const { showToast } = useToast();
+
+  const hasLyrics = React.useMemo(
+    () => notes.some((n) => Boolean(n.lyric?.trim())),
+    [notes],
+  );
+  const hasChords = React.useMemo(
+    () => notes.some((n) => Boolean(n.chord?.trim())),
+    [notes],
+  );
 
   const options: TabSheetExportOptions = React.useMemo(
     () => ({
@@ -181,40 +191,56 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
     >
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_296px]">
         <div className="flex flex-col rounded-hs-card border border-hs-border bg-hs-surface-1 p-3.5">
-          <div className="mb-2.5 flex w-full items-center justify-between text-hs-xs text-hs-muted">
+          <div className="mb-2.5 flex w-full items-center justify-between gap-2 text-hs-xs text-hs-muted">
             <span className="font-medium text-hs-sub">
               {labels.previewLabel} · {Math.max(1, pages.length)} {labels.pagesSuffix}
             </span>
-            {pages.length > 1 && (
-              <div className="inline-flex items-center gap-1.5">
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  disabled={pageIdx <= 0}
-                  onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
-                  className="h-6 w-6 p-0"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <span className="min-w-[3rem] text-center font-mono text-hs-xs tabular-nums text-hs-text">
-                  {pageIdx + 1} / {pages.length}
-                </span>
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  disabled={pageIdx >= pages.length - 1}
-                  onClick={() => setPageIdx((p) => Math.min(pages.length - 1, p + 1))}
-                  className="h-6 w-6 p-0"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <SegmentedControl<'fit' | 'detail'>
+                size="sm"
+                ariaLabel={labels.previewLabel}
+                value={previewZoom}
+                onChange={setPreviewZoom}
+                options={[
+                  { value: 'fit', label: labels.previewFit },
+                  { value: 'detail', label: labels.previewDetail },
+                ]}
+              />
+              {pages.length > 1 && (
+                <div className="inline-flex items-center gap-1.5">
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    disabled={pageIdx <= 0}
+                    onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="min-w-[3rem] text-center font-mono text-hs-xs tabular-nums text-hs-text">
+                    {pageIdx + 1} / {pages.length}
+                  </span>
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    disabled={pageIdx >= pages.length - 1}
+                    onClick={() => setPageIdx((p) => Math.min(pages.length - 1, p + 1))}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="max-h-[60vh] w-full overflow-auto rounded-hs-control border border-hs-border/70 bg-hs-bg/50 p-3">
+          <div className="flex max-h-[60vh] w-full items-start justify-center overflow-auto rounded-hs-control border border-hs-border/70 bg-hs-bg/50 p-3">
             <canvas
               ref={previewCanvasRef}
-              className="mx-auto block h-auto w-full max-w-[540px] rounded-md border border-black/10 bg-white shadow-hs-card"
+              className={
+                previewZoom === 'fit'
+                  ? 'mx-auto block max-h-[55vh] w-auto max-w-full rounded-md border border-black/10 bg-white shadow-hs-card'
+                  : 'mx-auto block h-auto w-full max-w-[560px] rounded-md border border-black/10 bg-white shadow-hs-card'
+              }
             />
           </div>
         </div>
@@ -261,13 +287,17 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
               <Switch
                 size="sm"
                 label={labels.showLyrics}
-                checked={showLyrics}
+                description={!hasLyrics ? labels.noLyricsHint : undefined}
+                disabled={!hasLyrics}
+                checked={hasLyrics && showLyrics}
                 onChange={setShowLyrics}
               />
               <Switch
                 size="sm"
                 label={labels.showChords}
-                checked={showChords}
+                description={!hasChords ? labels.noChordsHint : undefined}
+                disabled={!hasChords}
+                checked={hasChords && showChords}
                 onChange={setShowChords}
               />
               <Switch

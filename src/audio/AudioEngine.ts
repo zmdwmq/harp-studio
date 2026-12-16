@@ -113,6 +113,7 @@ import {
 import {
   JamBandEngine,
   JamConfig,
+  JamLoopRange,
   JamPosition,
   renderJamToAudioBuffer,
 } from './jamBandEngine';
@@ -808,6 +809,14 @@ export class AudioEngine {
 
   stopJam(): void {
     this.jamBand.stop(true);
+  }
+
+  setJamLoopRange(range: JamLoopRange | null): void {
+    this.jamBand.setLoopRange(range);
+  }
+
+  seekJamBar(barIndex: number, stepInBar = 0): void {
+    this.jamBand.seekBar(barIndex, stepInBar);
   }
 
   isJamRunning(): boolean {

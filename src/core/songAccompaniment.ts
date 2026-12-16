@@ -2,11 +2,14 @@ import { getKeyPitchClass, HarmonicaKey, HarmonicaType } from './harmonicaMap';
 import { TabNoteEvent } from './tabParser';
 import {
   chordSymbol,
+  getJamStyle,
   JamChord,
+  JamGmPrograms,
   JamStyleId,
   normalizePc,
   parseChordSymbol,
 } from './jamStyles';
+import { alignChordsToBarCount, findCuratedArrangement } from './songArrangements';
 import { inferBeatsPerMeasure } from './tabSheetExporter';
 
 export interface SongAccompanimentPlan {
@@ -17,7 +20,14 @@ export interface SongAccompanimentPlan {
   totalBars: number;
   customText: string;
   barChords: string[];
-  source: 'explicit_chords' | 'melody_harmonized';
+  source: 'explicit_chords' | 'curated_arrangement' | 'melody_harmonized';
+  arrangementLabel?: string;
+  gmOverride?: Partial<JamGmPrograms>;
+  recommendedVolumes?: {
+    drums?: number;
+    bass?: number;
+    comp?: number;
+  };
 }
 
 export interface SongAccompanimentOptions {
@@ -26,8 +36,42 @@ export interface SongAccompanimentOptions {
   songId?: string;
   title?: string;
   preferredStyleId?: JamStyleId;
+  /** 用户在跟吹界面手动切换的伴奏风格（最高优先级） */
+  styleOverride?: JamStyleId;
   explicitCustomChords?: string;
   beatsPerBar?: number;
+  /** 用户在伴奏条上逐小节微调的和弦映射（0-based 小节索引 -> 和弦文本，如 "F G"） */
+  barChordOverrides?: Record<number, string>;
+}
+
+/** 返回当前调性常用顺阶和弦，供伴奏条快捷点选 */
+export function getDiatonicChordChoices(keyPc: number): string[] {
+  const specs: Array<[number, JamChord['quality']]> = [
+    [0, 'maj'],
+    [2, 'min'],
+    [4, 'min'],
+    [5, 'maj'],
+    [7, 'maj'],
+    [7, '7'],
+    [9, 'min'],
+  ];
+  return specs.map(([deg, quality]) => chordSymbol({ rootPc: normalizePc(keyPc + deg), quality }));
+}
+
+function applyBarChordOverrides(
+  bars: string[],
+  overrides?: Record<number, string>,
+): string[] {
+  if (!overrides) return bars;
+  return bars.map((bar, idx) => {
+    const raw = overrides[idx]?.trim();
+    if (!raw) return bar;
+    const tokens = raw
+      .split(/\s+/)
+      .slice(0, 4)
+      .filter((tok) => parseChordSymbol(tok) !== null);
+    return tokens.length > 0 ? tokens.join(' ') : bar;
+  });
 }
 
 interface ChordCandidate {
@@ -201,8 +245,39 @@ function accumulateWeights(
   return weights;
 }
 
+function detectPentatonicRatio(notes: TabNoteEvent[]): number {
+  const pitched = notes.filter((n) => !n.isRest && n.degree >= 1 && n.degree <= 7);
+  if (pitched.length < 8) return 0;
+  let pent = 0;
+  for (const n of pitched) {
+    if (
+      n.accidental === '' &&
+      (n.degree === 1 || n.degree === 2 || n.degree === 3 || n.degree === 5 || n.degree === 6)
+    ) {
+      pent += 1;
+    }
+  }
+  return pent / pitched.length;
+}
+
+function inferCustomStyleId(
+  notes: TabNoteEvent[],
+  beatsPerBar: 3 | 4,
+  bpm: number,
+  isBlues: boolean,
+  isMinor: boolean,
+): JamStyleId {
+  if (beatsPerBar === 3) return 'viennese_waltz';
+  if (isBlues) return bpm < 74 ? 'slow_blues' : 'blues_shuffle';
+  if (!isMinor && detectPentatonicRatio(notes) >= 0.88) return 'chinese_folk_guzheng';
+  if (isMinor) return 'acoustic_folk_finger';
+  if (bpm >= 102) return 'country_folk_strum';
+  if (bpm <= 84) return 'acoustic_folk_finger';
+  return 'classical_piano_arp';
+}
+
 /**
- * 根据曲目实际音符、小节、拍号、和弦标注与调性，生成针对当前曲子的伴奏方案。
+ * 根据曲目实际音符、小节、拍号、和弦标注、曲库大众编配与调性，生成针对当前曲子的伴奏方案。
  */
 export function generateSongAccompaniment(
   notes: TabNoteEvent[],
@@ -210,9 +285,11 @@ export function generateSongAccompaniment(
   options?: SongAccompanimentOptions,
 ): SongAccompanimentPlan {
   const keyPc = getKeyPitchClass(songKey);
+  const curated = findCuratedArrangement(options?.songId, options?.title);
   const inferredBeats = inferBeatsPerMeasure(notes);
   const beatsPerBar: 3 | 4 =
-    options?.beatsPerBar === 3 || (options?.beatsPerBar === undefined && inferredBeats === 3)
+    options?.beatsPerBar === 3 ||
+    (options?.beatsPerBar === undefined && (curated?.beatsPerBar === 3 || inferredBeats === 3))
       ? 3
       : 4;
 
@@ -221,17 +298,27 @@ export function generateSongAccompaniment(
   );
   const titleHint = `${options?.songId ?? ''} ${options?.title ?? ''}`.toLowerCase();
   const isBlues = hasBluesAlterations || titleHint.includes('blues') || titleHint.includes('布鲁斯');
+  const isMinor = !isBlues && detectMinorContext(notes);
+  const bpm = options?.bpm ?? 88;
 
   let styleId: JamStyleId;
-  if (beatsPerBar === 3) {
-    styleId = 'pop_waltz';
+  if (options?.styleOverride) {
+    styleId = options.styleOverride;
+  } else if (curated) {
+    styleId = curated.styleId;
+  } else if (beatsPerBar === 3) {
+    styleId = options?.preferredStyleId === 'pop_waltz' ? 'pop_waltz' : 'viennese_waltz';
   } else if (options?.preferredStyleId && options.preferredStyleId !== 'pop_waltz') {
     styleId = options.preferredStyleId;
-  } else if (isBlues) {
-    styleId = (options?.bpm ?? 90) < 74 ? 'slow_blues' : 'blues_shuffle';
   } else {
-    styleId = 'pop_ballad';
+    styleId = inferCustomStyleId(notes, beatsPerBar, bpm, isBlues, isMinor);
   }
+
+  const gmOverride = options?.styleOverride ? undefined : curated?.gmOverride;
+  const recommendedVolumes = options?.styleOverride ? undefined : curated?.recommendedVolumes;
+  const arrangementLabel = options?.styleOverride
+    ? `跨界编配 · ${getJamStyle(options.styleOverride).label}`
+    : curated?.arrangementLabel ?? `智能编配 · ${getJamStyle(styleId).label}`;
 
   if (options?.explicitCustomChords?.trim()) {
     const rawBars = options.explicitCustomChords
@@ -247,15 +334,19 @@ export function generateSongAccompaniment(
       )
       .filter(Boolean);
     if (transposedBars.length > 0) {
+      const finalBars = applyBarChordOverrides(transposedBars, options.barChordOverrides);
       return {
         styleId,
         progressionId: 'custom',
         keyPc,
         beatsPerBar,
-        totalBars: transposedBars.length,
-        customText: transposedBars.join(' | '),
-        barChords: transposedBars,
+        totalBars: finalBars.length,
+        customText: finalBars.join(' | '),
+        barChords: finalBars,
         source: 'explicit_chords',
+        arrangementLabel,
+        gmOverride,
+        recommendedVolumes,
       };
     }
   }
@@ -273,6 +364,9 @@ export function generateSongAccompaniment(
       customText: barChords.join(' | '),
       barChords,
       source: 'melody_harmonized',
+      arrangementLabel,
+      gmOverride,
+      recommendedVolumes,
     };
   }
 
@@ -286,8 +380,33 @@ export function generateSongAccompaniment(
     else measureMap.set(m, [n]);
   }
 
-  const isMinor = !isBlues && detectMinorContext(notes);
   const totalBars = maxMeasure + 1;
+  const hasInlineExplicitChords = notes.some((n) => Boolean(n.chord));
+
+  if (curated && !hasInlineExplicitChords) {
+    const alignedBars = alignChordsToBarCount(curated.chordsC, totalBars);
+    const transposedBars = alignedBars.map((bar) =>
+      bar
+        .split(/\s+/)
+        .map((tok) => transposeChordSymbol(tok, keyPc) ?? tok)
+        .join(' '),
+    );
+    const finalBars = applyBarChordOverrides(transposedBars, options?.barChordOverrides);
+    return {
+      styleId,
+      progressionId: 'custom',
+      keyPc,
+      beatsPerBar,
+      totalBars: finalBars.length,
+      customText: finalBars.join(' | '),
+      barChords: finalBars,
+      source: 'curated_arrangement',
+      arrangementLabel,
+      gmOverride,
+      recommendedVolumes,
+    };
+  }
+
   const palette = isBlues ? BLUES_PALETTE : isMinor ? MINOR_PALETTE : POP_PALETTE;
   const tonicRootPc = isMinor ? 9 : 0;
   const dominantRootPc = isMinor ? 4 : 7;
@@ -382,14 +501,18 @@ export function generateSongAccompaniment(
     prevRootPc = wholePick.best.rootPc;
   }
 
+  const finalBars = applyBarChordOverrides(barChords, options?.barChordOverrides);
   return {
     styleId,
     progressionId: 'custom',
     keyPc,
     beatsPerBar,
     totalBars,
-    customText: barChords.join(' | '),
-    barChords,
+    customText: finalBars.join(' | '),
+    barChords: finalBars,
     source: anyExplicit ? 'explicit_chords' : 'melody_harmonized',
+    arrangementLabel,
+    gmOverride,
+    recommendedVolumes,
   };
 }

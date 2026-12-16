@@ -438,7 +438,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
   const displayBarNumber = position ? position.barIndex + 1 : 1;
   const totalBars = position?.totalBars ?? bars.length;
 
-  const styleGroups: JamStyleGroup[] = ['blues', 'jazz_pop'];
+  const styleGroups: JamStyleGroup[] = ['blues', 'jazz_pop', 'classic_folk'];
 
   const selectClass =
     'rounded-hs-control border border-hs-border bg-hs-bg px-2 py-1 text-hs-xs text-hs-text focus:border-sky-400 focus:outline-none';

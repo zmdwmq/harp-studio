@@ -14,17 +14,17 @@ describe('songAccompaniment & pop_waltz', () => {
     expect(waltz.drums.hat.length).toBe(6);
   });
 
-  it('harmonizes Ode to Joy (4/4, no explicit chords) into a 16-bar parseable C-major progression', () => {
+  it('harmonizes Ode to Joy (4/4, no explicit chords) into a 16-bar parseable C-major classical march', () => {
     const notes = parseJianpuTab(
       '3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 3(1.5) 2(0.5) 2(2) | 3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 2(1.5) 1(0.5) 1(2) | 2 2 3 1 | 2 3(0.5) 4(0.5) 3 1 | 2 3(0.5) 4(0.5) 3 2 | 1 2 5,(2) | 3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 2(1.5) 1(0.5) 1(2)',
       'diatonic10',
       'C',
     );
     const plan = generateSongAccompaniment(notes, 'C', { bpm: 92, title: '欢乐颂' });
-    expect(plan.styleId).toBe('pop_ballad');
+    expect(plan.styleId).toBe('classical_march');
     expect(plan.beatsPerBar).toBe(4);
     expect(plan.totalBars).toBe(16);
-    expect(plan.source).toBe('melody_harmonized');
+    expect(plan.source).toBe('curated_arrangement');
     expect(plan.barChords[0]).toContain('C');
     expect(plan.barChords[15]).toContain('C');
     const parsed = parseChordText(plan.customText);
@@ -32,10 +32,10 @@ describe('songAccompaniment & pop_waltz', () => {
     expect(parsed.bars).toHaveLength(16);
   });
 
-  it('selects pop_waltz for 3/4 melodies', () => {
+  it('selects viennese_waltz for 3/4 melodies', () => {
     const notes = parseJianpuTab('1 1 1 | 5 3 1 | 2 2 2 | 1(3)', 'diatonic10', 'C');
     const plan = generateSongAccompaniment(notes, 'C', { bpm: 96, title: '三拍练习' });
-    expect(plan.styleId).toBe('pop_waltz');
+    expect(plan.styleId).toBe('viennese_waltz');
     expect(plan.beatsPerBar).toBe(3);
     expect(plan.totalBars).toBe(4);
   });
@@ -61,18 +61,25 @@ describe('songAccompaniment & pop_waltz', () => {
       'C',
     );
     const plan = generateSongAccompaniment(notes, 'C', { bpm: 78, title: '小调练习' });
-    expect(plan.styleId).toBe('pop_ballad');
+    expect(plan.styleId).toBe('acoustic_folk_finger');
     expect(plan.barChords[0]).toContain('Am');
     expect(plan.barChords[3]).toContain('Am');
     expect(plan.barChords[2]).toContain('E7');
   });
 
-  it('carries over previous bar harmony on middle rest-only measures', () => {
-    const notes = parseJianpuTab('5 7 2 5 | 0(4) | 1(4)', 'diatonic10', 'C');
-    const plan = generateSongAccompaniment(notes, 'C', { bpm: 84 });
-    expect(plan.totalBars).toBe(3);
-    expect(plan.barChords[0]).toBe('G');
-    expect(plan.barChords[1]).toBe('G');
-    expect(plan.barChords[2]).toBe('C');
+  it('routes custom pentatonic melodies to chinese_folk_guzheng and supports styleOverride', () => {
+    const notes = parseJianpuTab('1 2 3 5 | 6 5 3 2 | 1 3 5 6 | 5(4)', 'diatonic10', 'C');
+    const plan = generateSongAccompaniment(notes, 'C', { bpm: 84, title: '自定义五声小曲' });
+    expect(plan.styleId).toBe('chinese_folk_guzheng');
+
+    const overridden = generateSongAccompaniment(notes, 'G', {
+      bpm: 84,
+      title: '自定义五声小曲',
+      styleOverride: 'bossa_nova',
+      barChordOverrides: { 1: 'C D' },
+    });
+    expect(overridden.styleId).toBe('bossa_nova');
+    expect(overridden.barChords[0]).toContain('G');
+    expect(overridden.barChords[1]).toBe('C D');
   });
 });

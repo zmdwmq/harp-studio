@@ -298,13 +298,33 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                     bpm: opts.bpm,
                     progressionId: opts.progressionId,
                     customText: opts.customText,
-                    volumes: { drums: 0.85, bass: 0.85, comp: 0.75 },
+                    gmOverride: opts.gmOverride,
+                    volumes: {
+                      drums: 0.85,
+                      bass: 0.85,
+                      comp: 0.85,
+                      ...(opts.volumes ?? {}),
+                    },
                     master: 0.75,
                     loops: 0,
                   })
                 }
-                onUpdateJamPractice={(opts) => engine.updateJam?.(opts)}
+                onUpdateJamPractice={(opts) =>
+                  engine.updateJam?.({
+                    ...opts,
+                    volumes: opts.volumes
+                      ? {
+                          drums: 0.85,
+                          bass: 0.85,
+                          comp: 0.85,
+                          ...opts.volumes,
+                        }
+                      : undefined,
+                  })
+                }
                 onStopJamPractice={() => engine.stopJam?.()}
+                onSetJamLoopRange={(range) => engine.setJamLoopRange?.(range)}
+                onSeekJamBar={(barIndex, stepInBar) => engine.seekJamBar?.(barIndex, stepInBar)}
                 subscribeJamState={(cb) => engine.subscribeJamState?.(cb) ?? (() => {})}
                 subscribeJamPosition={(cb) => engine.subscribeJamPosition?.(cb) ?? (() => {})}
                 getSharedAudioContext={() => engine.getSharedAudioContext?.() ?? null}

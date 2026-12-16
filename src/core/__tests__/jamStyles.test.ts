@@ -9,10 +9,13 @@ import {
   parseChordSymbol,
   parseChordText,
   recommendJamKeyPc,
+  resolveArpeggioMidi,
   resolveBassMidi,
+  resolveStyleMixProfile,
   stepDurationSec,
   stepsPerBarOf,
   transposeBars,
+  voiceLeadChordMidis,
 } from '../jamStyles';
 
 describe('jamStyles', () => {
@@ -120,15 +123,64 @@ describe('jamStyles', () => {
     expect(recommendJamKeyPc(9, false, 'blues')).toBe(4);
   });
 
-  it('ensures every JAM_STYLE has valid drum pattern lengths matching stepsPerBar', () => {
+  it('ensures every JAM_STYLE has valid drum pattern lengths (0 for drumless or stepsPerBar)', () => {
+    expect(JAM_STYLES.length).toBe(16);
     for (const style of JAM_STYLES) {
       const steps = stepsPerBarOf(style);
-      expect(style.drums.kick.length).toBe(steps);
-      expect(style.drums.snare.length).toBe(steps);
-      expect(style.drums.hat.length).toBe(steps);
+      expect(style.drums.kick.length === 0 || style.drums.kick.length === steps).toBe(true);
+      expect(style.drums.snare.length === 0 || style.drums.snare.length === steps).toBe(true);
+      expect(style.drums.hat.length === 0 || style.drums.hat.length === steps).toBe(true);
       if (style.drums.ride) {
         expect(style.drums.ride.length).toBe(steps);
       }
+    }
+  });
+
+  it('resolves arpeggio chord tones within playable accompaniment register', () => {
+    const cmaj = { rootPc: 0, quality: 'maj' as const };
+    const r = resolveArpeggioMidi(cmaj, 0);
+    const t = resolveArpeggioMidi(cmaj, 1);
+    const f = resolveArpeggioMidi(cmaj, 2);
+    const o = resolveArpeggioMidi(cmaj, 3);
+    expect(r).toBe(48); // C3
+    expect(t).toBe(52); // E3
+    expect(f).toBe(55); // G3
+    expect(o).toBe(60); // C4
+    expect(resolveArpeggioMidi(cmaj, 0, 12)).toBe(60);
+  });
+
+  it('smoothly voice-leads chord progressions to minimize register jumps', () => {
+    const cMaj = { rootPc: 0, quality: 'maj' as const };
+    const gMaj = { rootPc: 7, quality: 'maj' as const };
+    const aMin = { rootPc: 9, quality: 'min' as const };
+    const fMaj = { rootPc: 5, quality: 'maj' as const };
+
+    const first = voiceLeadChordMidis(cMaj, null, 'full');
+    const second = voiceLeadChordMidis(gMaj, first, 'full');
+    const third = voiceLeadChordMidis(aMin, second, 'full');
+    const fourth = voiceLeadChordMidis(fMaj, third, 'full');
+
+    const dist = (a: number[], b: number[]) =>
+      a.reduce((sum, n, idx) => sum + Math.abs(n - (b[idx] ?? n)), 0);
+
+    // Voice-led transitions should be smoother than root-position jumps
+    expect(dist(first, second)).toBeLessThanOrEqual(dist(first, chordVoicingMidis(gMaj, 'full')));
+    expect(dist(second, third)).toBeLessThanOrEqual(8);
+    expect(dist(third, fourth)).toBeLessThanOrEqual(8);
+    for (const chordNotes of [first, second, third, fourth]) {
+      expect(chordNotes[0]).toBeGreaterThanOrEqual(45);
+      expect(chordNotes[chordNotes.length - 1]).toBeLessThanOrEqual(72);
+    }
+  });
+
+  it('resolves style mix profiles with valid MIDI CC ranges', () => {
+    for (const style of JAM_STYLES) {
+      const mix = resolveStyleMixProfile(style);
+      expect(mix.reverbComp).toBeGreaterThanOrEqual(0);
+      expect(mix.reverbComp).toBeLessThanOrEqual(127);
+      expect(mix.panComp).toBeGreaterThanOrEqual(0);
+      expect(mix.panComp).toBeLessThanOrEqual(127);
+      expect(mix.humanizeMs).toBeGreaterThanOrEqual(0);
     }
   });
 });

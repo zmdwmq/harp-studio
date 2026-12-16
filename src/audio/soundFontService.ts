@@ -41,6 +41,9 @@ interface ContextSynthEntry {
   gain: GainNode;
   ready: boolean;
   lastPrograms: Map<number, number>;
+  lastVolume: Map<number, number>;
+  lastReverb: Map<number, number>;
+  lastPan: Map<number, number>;
 }
 
 let cachedSf2Buffer: ArrayBuffer | null = null;
@@ -234,6 +237,9 @@ export async function ensureSoundFontForContext(
         gain,
         ready: true,
         lastPrograms: new Map(),
+        lastVolume: new Map(),
+        lastReverb: new Map(),
+        lastPan: new Map(),
       };
       contextEntries.set(ctx, entry);
       notifyListeners();
@@ -265,6 +271,8 @@ export function tryPlaySoundFontNote(
     startTimeSec: number;
     durationSec: number;
     channelVolume?: number;
+    reverbSend?: number;
+    pan?: number;
   },
 ): boolean {
   if (getEffectiveSoundEngineMode() !== 'gs') return false;
@@ -294,7 +302,24 @@ export function tryPlaySoundFontNote(
 
     if (typeof opts.channelVolume === 'number') {
       const volByte = Math.max(0, Math.min(127, Math.round(opts.channelVolume * 127)));
-      entry.synth.controllerChange(ch, 7, volByte, { time: noteOnTime });
+      if (entry.lastVolume.get(ch) !== volByte) {
+        entry.synth.controllerChange(ch, 7, volByte, { time: noteOnTime });
+        entry.lastVolume.set(ch, volByte);
+      }
+    }
+    if (typeof opts.reverbSend === 'number') {
+      const revByte = Math.max(0, Math.min(127, Math.round(opts.reverbSend)));
+      if (entry.lastReverb.get(ch) !== revByte) {
+        entry.synth.controllerChange(ch, 91, revByte, { time: noteOnTime });
+        entry.lastReverb.set(ch, revByte);
+      }
+    }
+    if (typeof opts.pan === 'number') {
+      const panByte = Math.max(0, Math.min(127, Math.round(opts.pan)));
+      if (entry.lastPan.get(ch) !== panByte) {
+        entry.synth.controllerChange(ch, 10, panByte, { time: noteOnTime });
+        entry.lastPan.set(ch, panByte);
+      }
     }
 
     entry.synth.noteOn(ch, midi, vel, { time: noteOnTime });

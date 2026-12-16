@@ -11,9 +11,18 @@ export type JamStyleId =
   | 'funk'
   | 'jazz_swing'
   | 'pop_ballad'
-  | 'pop_waltz';
+  | 'pop_waltz'
+  | 'classical_piano_arp'
+  | 'baroque_canon'
+  | 'classical_march'
+  | 'viennese_waltz'
+  | 'acoustic_folk_finger'
+  | 'country_folk_strum'
+  | 'chinese_folk_guzheng'
+  | 'bossa_nova'
+  | 'folk_6_8_arpeggio';
 
-export type JamStyleGroup = 'blues' | 'jazz_pop';
+export type JamStyleGroup = 'blues' | 'jazz_pop' | 'classic_folk';
 
 export type ChordQuality = 'maj' | 'min' | '7' | 'maj7' | 'm7' | 'dim' | 'm7b5';
 
@@ -48,12 +57,52 @@ export interface BassEvent {
 
 export type CompVoicing = 'full' | 'power' | 'shell';
 
+export type CompPlayMode = 'block' | 'arp_note' | 'strum_down' | 'strum_up';
+
 export interface CompEvent {
   step: number;
   durSteps: number;
   voicing: CompVoicing;
   /** 0~1 相对力度 */
   velocity?: number;
+  /** 织体演奏模式，默认 'block' */
+  mode?: CompPlayMode;
+  /** mode='arp_note' 时指定触发和弦中的第几个音（0=根音, 1=三音, 2=五音, 3=八度/七音） */
+  arpIndex?: number;
+  /** 扫弦微延迟（毫秒），如 22ms */
+  strumMs?: number;
+  /** 相对默认音区的半音偏移（如 +12 高八度点缀） */
+  octaveShift?: number;
+}
+
+export interface PadEvent {
+  step: number;
+  durSteps: number;
+  voicing: CompVoicing;
+  velocity?: number;
+  /** 从第几小节后才切入铺底（实现主歌轻柔→副歌渐强的段落层次，默认 0） */
+  enterAtBar?: number;
+}
+
+export interface JamGmPrograms {
+  bass?: number;
+  comp?: number;
+  pad?: number;
+  kickMidi?: number;
+  snareMidi?: number;
+  hatMidi?: number;
+  rideMidi?: number;
+}
+
+export interface JamMixProfile {
+  /** MIDI CC 91 混响发送量 (0~127) */
+  reverbComp?: number;
+  reverbPad?: number;
+  /** MIDI CC 10 声像 (0=极左, 64=居中, 127=极右) */
+  panComp?: number;
+  panPad?: number;
+  /** 人性化微时差抖动上限（毫秒），如 6ms */
+  humanizeMs?: number;
 }
 
 export interface JamDrumPattern {
@@ -82,8 +131,20 @@ export interface JamStyle {
   drums: JamDrumPattern;
   bass: BassEvent[];
   comp: CompEvent[];
-  /** 和弦音色：短促钢琴 / 风琴长音 / 电钢 */
-  compTone: 'stab' | 'organ' | 'epiano';
+  /** 可选第 4 声部：弦乐/风琴铺底 */
+  pad?: PadEvent[];
+  /** 分解和弦开启延音踏板/空弦共鸣（自动延展至当前和弦段末尾） */
+  arpeggioSustain?: boolean;
+  /** B 段（副歌/发展段）更丰满织体 */
+  compB?: CompEvent[];
+  /** 从第几小节切换为 B 段织体（默认 8） */
+  sectionBStartBar?: number;
+  /** GM 真实乐器与打击乐键位映射 */
+  gm?: JamGmPrograms;
+  /** 空间混响、声像与人性化微时差配置 */
+  mix?: JamMixProfile;
+  /** 和弦音色：短促钢琴 / 风琴长音 / 电钢 / 原声钢琴 / 拨弦 / 弦乐 */
+  compTone: 'stab' | 'organ' | 'epiano' | 'piano' | 'harp_pluck' | 'strings';
 }
 
 export const PITCH_CLASS_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
@@ -317,6 +378,134 @@ export function chordVoicingMidis(chord: JamChord, voicing: CompVoicing = 'full'
       return m;
     })
     .sort((a, b) => a - b);
+}
+
+/**
+ * 声部平稳连接（Voice Leading）：根据上一个和弦的音高位置，自动选择距离最近的转位，
+ * 避免和弦切换时整块上下大跳，使钢琴/弦乐铺底更接近真人乐手演奏。
+ */
+export function voiceLeadChordMidis(
+  chord: JamChord,
+  prevMidis: number[] | null,
+  voicing: CompVoicing = 'full',
+): number[] {
+  const base = chordVoicingMidis(chord, voicing);
+  if (!prevMidis || prevMidis.length === 0 || voicing === 'power' || base.length === 0) {
+    return base;
+  }
+
+  const pcs = Array.from(
+    new Set(
+      (voicing === 'shell'
+        ? [chordThird(chord.quality), chordSeventh(chord.quality)]
+        : chordIntervals(chord.quality)
+      ).map((iv) => normalizePc(chord.rootPc + iv)),
+    ),
+  );
+  if (pcs.length === 0) return base;
+
+  const candidates: number[][] = [];
+  const lowBound = 48; // C3
+  const highBound = 69; // A4
+
+  // Build inversions by rotating pcs and stacking ascending from octave roots 48 / 55
+  for (let rot = 0; rot < pcs.length; rot += 1) {
+    const rotated = [...pcs.slice(rot), ...pcs.slice(0, rot)];
+    for (const startOct of [48, 60]) {
+      const notes: number[] = [];
+      let prevN = startOct + rotated[0] - 12;
+      for (const pc of rotated) {
+        let m = startOct + pc;
+        while (m <= prevN) m += 12;
+        notes.push(m);
+        prevN = m;
+      }
+      if (notes[0] >= lowBound - 3 && notes[notes.length - 1] <= highBound + 3) {
+        candidates.push(notes);
+      }
+      const shiftedDown = notes.map((n) => n - 12);
+      if (shiftedDown[0] >= lowBound - 3 && shiftedDown[shiftedDown.length - 1] <= highBound + 3) {
+        candidates.push(shiftedDown);
+      }
+    }
+  }
+
+  if (candidates.length === 0) return base;
+
+  const prevMean = prevMidis.reduce((s, n) => s + n, 0) / prevMidis.length;
+  let best = base;
+  let bestCost = Infinity;
+
+  for (const cand of candidates) {
+    const len = Math.min(cand.length, prevMidis.length);
+    let moveCost = 0;
+    for (let i = 0; i < len; i += 1) {
+      moveCost += Math.abs(cand[i] - prevMidis[i]);
+    }
+    const candMean = cand.reduce((s, n) => s + n, 0) / cand.length;
+    const centerPenalty = Math.abs(candMean - prevMean) * 0.6;
+    const totalCost = moveCost + centerPenalty;
+    if (totalCost < bestCost) {
+      bestCost = totalCost;
+      best = cand;
+    }
+  }
+
+  return best;
+}
+
+export function resolveStyleMixProfile(style: JamStyle): Required<JamMixProfile> {
+  const custom = style.mix ?? {};
+  const defaultsByGroup: Record<JamStyleGroup, Required<JamMixProfile>> = {
+    blues: { reverbComp: 22, reverbPad: 36, panComp: 56, panPad: 72, humanizeMs: 5 },
+    jazz_pop: { reverbComp: 34, reverbPad: 50, panComp: 54, panPad: 74, humanizeMs: 5 },
+    classic_folk: { reverbComp: 48, reverbPad: 64, panComp: 52, panPad: 76, humanizeMs: 6 },
+  };
+  const base = defaultsByGroup[style.group] ?? defaultsByGroup.jazz_pop;
+  if (style.id === 'baroque_canon') {
+    return { reverbComp: 56, reverbPad: 72, panComp: 50, panPad: 78, humanizeMs: 5, ...custom };
+  }
+  if (style.id === 'chinese_folk_guzheng') {
+    return { reverbComp: 54, reverbPad: 68, panComp: 50, panPad: 76, humanizeMs: 6, ...custom };
+  }
+  if (style.id === 'funk' || style.id === 'blues_rock') {
+    return { reverbComp: 18, reverbPad: 28, panComp: 58, panPad: 70, humanizeMs: 4, ...custom };
+  }
+  return {
+    reverbComp: custom.reverbComp ?? base.reverbComp,
+    reverbPad: custom.reverbPad ?? base.reverbPad,
+    panComp: custom.panComp ?? base.panComp,
+    panPad: custom.panPad ?? base.panPad,
+    humanizeMs: custom.humanizeMs ?? base.humanizeMs,
+  };
+}
+
+/** 分解和弦单音解析：按 0=根音, 1=三音, 2=五音, 3=八度/七音 收拢到自然伴奏音区 (C3~G4) */
+export function resolveArpeggioMidi(
+  chord: JamChord,
+  arpIndex: number,
+  octaveShift = 0,
+): number {
+  const pc = normalizePc(chord.rootPc);
+  let root = 48 + pc; // C3(48)~B3(59)
+  if (root > 57) root -= 12; // 收拢到 A2(45)~G#3(56)，让上方分解音落在 C3~G4
+  const iv = chordIntervals(chord.quality);
+  const degreeOffset =
+    arpIndex === 0
+      ? 0
+      : arpIndex === 1
+        ? (iv[1] ?? 4)
+        : arpIndex === 2
+          ? (iv[2] ?? 7)
+          : arpIndex === 3
+            ? (iv[3] ?? 12)
+            : arpIndex === 4
+              ? 12 + (iv[1] ?? 4)
+              : 12;
+  let midi = root + degreeOffset + octaveShift;
+  while (midi < 45) midi += 12;
+  while (midi > 72) midi -= 12;
+  return midi;
 }
 
 /** 贝斯根音放在 E2(40)~D#3(51) */
@@ -572,11 +761,332 @@ export const JAM_STYLES: JamStyle[] = [
     ],
     compTone: 'epiano',
   },
+  {
+    id: 'classical_piano_arp',
+    label: '古典钢琴分解',
+    labelEn: 'Classical Piano Arp',
+    group: 'classic_folk',
+    description: '阿尔贝蒂低音与流动八分分解和弦 + 大提琴低音，无鼓纯净古典质感',
+    defaultBpm: 84,
+    minBpm: 52,
+    maxBpm: 132,
+    beatsPerBar: 4,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'canon',
+    drums: { kick: '', snare: '', hat: '' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 4 },
+      { step: 4, tone: 'fifth', durSteps: 4 },
+    ],
+    comp: [
+      { step: 0, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, velocity: 0.78 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.62 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.68 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.6 },
+      { step: 4, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, velocity: 0.74 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.62 },
+      { step: 6, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.66 },
+      { step: 7, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.58 },
+    ],
+    pad: [{ step: 0, durSteps: 8, voicing: 'full', velocity: 0.42, enterAtBar: 4 }],
+    arpeggioSustain: true,
+    sectionBStartBar: 4,
+    compB: [
+      { step: 0, durSteps: 2, voicing: 'full', mode: 'block', velocity: 0.72 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.6 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, octaveShift: 12, velocity: 0.66 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.58 },
+      { step: 4, durSteps: 2, voicing: 'full', mode: 'block', velocity: 0.7 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.6 },
+      { step: 6, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, octaveShift: 12, velocity: 0.66 },
+      { step: 7, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.58 },
+    ],
+    gm: { comp: 0, bass: 42, pad: 48 },
+    compTone: 'piano',
+  },
+  {
+    id: 'baroque_canon',
+    label: '巴洛克卡农弦乐',
+    labelEn: 'Baroque Canon',
+    group: 'classic_folk',
+    description: '羽管键琴八分分解 + 拨弦低音 + 弦乐铺底，还原经典卡农织体',
+    defaultBpm: 76,
+    minBpm: 54,
+    maxBpm: 120,
+    beatsPerBar: 4,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'canon',
+    drums: { kick: '', snare: '', hat: '' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 2 },
+      { step: 2, tone: 'fifth', durSteps: 2 },
+      { step: 4, tone: 0, durSteps: 2 },
+      { step: 6, tone: 'third', durSteps: 2 },
+    ],
+    comp: [
+      { step: 0, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, octaveShift: 12, velocity: 0.72 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, octaveShift: 12, velocity: 0.64 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.68 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, velocity: 0.62 },
+      { step: 4, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, octaveShift: 12, velocity: 0.7 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, octaveShift: 12, velocity: 0.62 },
+      { step: 6, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.66 },
+      { step: 7, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, octaveShift: 12, velocity: 0.6 },
+    ],
+    pad: [{ step: 0, durSteps: 8, voicing: 'full', velocity: 0.48, enterAtBar: 4 }],
+    arpeggioSustain: true,
+    sectionBStartBar: 4,
+    compB: [
+      { step: 0, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, octaveShift: 12, velocity: 0.76 },
+      { step: 0, durSteps: 2, voicing: 'shell', mode: 'block', velocity: 0.52 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, octaveShift: 12, velocity: 0.66 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.7 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 4, velocity: 0.68 },
+      { step: 4, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, octaveShift: 12, velocity: 0.74 },
+      { step: 4, durSteps: 2, voicing: 'shell', mode: 'block', velocity: 0.5 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, octaveShift: 12, velocity: 0.64 },
+      { step: 6, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.68 },
+      { step: 7, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, octaveShift: 12, velocity: 0.64 },
+    ],
+    gm: { comp: 6, bass: 45, pad: 48 },
+    compTone: 'harp_pluck',
+  },
+  {
+    id: 'classical_march',
+    label: '古典管弦进行',
+    labelEn: 'Classical March',
+    group: 'classic_folk',
+    description: '明亮钢琴柱式推进 + 低音提琴 + 弦乐铺底 + 轻军鼓点缀',
+    defaultBpm: 92,
+    minBpm: 68,
+    maxBpm: 144,
+    beatsPerBar: 4,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'pop_1564',
+    drums: { kick: 'x...o...', snare: '..o...o.', hat: '' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 2 },
+      { step: 2, tone: 'fifth', durSteps: 2 },
+      { step: 4, tone: 0, durSteps: 2 },
+      { step: 6, tone: 'fifth', durSteps: 2 },
+    ],
+    comp: [
+      { step: 0, durSteps: 2, voicing: 'full', mode: 'block', velocity: 0.8 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.62 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.58 },
+      { step: 4, durSteps: 2, voicing: 'full', mode: 'block', velocity: 0.74 },
+      { step: 6, durSteps: 2, voicing: 'shell', mode: 'block', velocity: 0.65 },
+    ],
+    pad: [{ step: 0, durSteps: 8, voicing: 'full', velocity: 0.46, enterAtBar: 8 }],
+    gm: { comp: 1, bass: 43, pad: 48 },
+    compTone: 'piano',
+  },
+  {
+    id: 'viennese_waltz',
+    label: '维也纳圆舞曲',
+    labelEn: 'Viennese Waltz (3/4)',
+    group: 'classic_folk',
+    description: '3/4 拍经典「嘣-恰-恰」三拍弦乐钢琴，优雅轻盈',
+    defaultBpm: 96,
+    minBpm: 60,
+    maxBpm: 150,
+    beatsPerBar: 3,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'pop_1564',
+    drums: { kick: '', snare: '', hat: '' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 2 },
+      { step: 2, tone: 'fifth', durSteps: 2 },
+      { step: 4, tone: 'third', durSteps: 2 },
+    ],
+    comp: [
+      { step: 0, durSteps: 2, voicing: 'full', mode: 'arp_note', arpIndex: 0, velocity: 0.72 },
+      { step: 2, durSteps: 2, voicing: 'full', mode: 'block', velocity: 0.62 },
+      { step: 4, durSteps: 2, voicing: 'full', mode: 'block', velocity: 0.54 },
+    ],
+    pad: [{ step: 0, durSteps: 6, voicing: 'full', velocity: 0.44, enterAtBar: 4 }],
+    gm: { comp: 0, bass: 45, pad: 49 },
+    compTone: 'piano',
+  },
+  {
+    id: 'acoustic_folk_finger',
+    label: '民谣木吉他指弹',
+    labelEn: 'Acoustic Fingerstyle',
+    group: 'classic_folk',
+    description: '钢弦木吉他 5-3-2-3-1-3-2-3 分解指弹 + 原声贝斯，温暖民谣风',
+    defaultBpm: 78,
+    minBpm: 54,
+    maxBpm: 120,
+    beatsPerBar: 4,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'pop_1564',
+    drums: { kick: '', snare: '', hat: 'o.o.o.o.' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 4 },
+      { step: 4, tone: 'fifth', durSteps: 4 },
+    ],
+    comp: [
+      { step: 0, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, velocity: 0.8 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.64 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.7 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.6 },
+      { step: 4, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, velocity: 0.74 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.6 },
+      { step: 6, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.68 },
+      { step: 7, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.58 },
+    ],
+    pad: [{ step: 0, durSteps: 8, voicing: 'shell', velocity: 0.36, enterAtBar: 8 }],
+    arpeggioSustain: true,
+    sectionBStartBar: 8,
+    compB: [
+      { step: 0, durSteps: 2, voicing: 'full', mode: 'strum_down', strumMs: 22, velocity: 0.76 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.6 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.68 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.58 },
+      { step: 4, durSteps: 2, voicing: 'full', mode: 'strum_down', strumMs: 18, velocity: 0.72 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.6 },
+      { step: 6, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.66 },
+      { step: 7, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, velocity: 0.62 },
+    ],
+    gm: { comp: 25, bass: 32, pad: 49, hatMidi: 82 },
+    compTone: 'harp_pluck',
+  },
+  {
+    id: 'country_folk_strum',
+    label: '乡村民谣扫弦',
+    labelEn: 'Country Folk Strum',
+    group: 'classic_folk',
+    description: '钢弦木吉他微延迟上下扫弦 + 根五交替贝斯 + 轻刷鼓点',
+    defaultBpm: 104,
+    minBpm: 72,
+    maxBpm: 156,
+    beatsPerBar: 4,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'pop_1564',
+    drums: { kick: 'x...o...', snare: '..o...o.', hat: 'o.o.o.o.' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 2 },
+      { step: 4, tone: 'fifth', durSteps: 2 },
+    ],
+    comp: [
+      { step: 0, durSteps: 2, voicing: 'full', mode: 'strum_down', strumMs: 22, velocity: 0.82 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'strum_down', strumMs: 18, velocity: 0.65 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'strum_up', strumMs: 16, velocity: 0.56 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'strum_up', strumMs: 16, velocity: 0.6 },
+      { step: 6, durSteps: 2, voicing: 'full', mode: 'strum_down', strumMs: 20, velocity: 0.72 },
+    ],
+    gm: { comp: 25, bass: 32, snareMidi: 37, hatMidi: 82 },
+    compTone: 'harp_pluck',
+  },
+  {
+    id: 'chinese_folk_guzheng',
+    label: '国风古筝竹韵',
+    labelEn: 'Chinese Guzheng Folk',
+    group: 'classic_folk',
+    description: '古筝五声拨弦分解 + 大提琴低音 + 轻木鱼点缀，专配中国民歌',
+    defaultBpm: 84,
+    minBpm: 56,
+    maxBpm: 120,
+    beatsPerBar: 4,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'pop_1564',
+    drums: { kick: '', snare: '', hat: 'o...o...' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 4 },
+      { step: 4, tone: 'fifth', durSteps: 4 },
+    ],
+    comp: [
+      { step: 0, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, octaveShift: 12, velocity: 0.82 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.66 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, velocity: 0.74 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.6 },
+      { step: 4, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, octaveShift: 12, velocity: 0.76 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, octaveShift: 12, velocity: 0.62 },
+      { step: 6, durSteps: 2, voicing: 'full', mode: 'arp_note', arpIndex: 3, velocity: 0.7 },
+    ],
+    pad: [{ step: 0, durSteps: 8, voicing: 'shell', velocity: 0.42, enterAtBar: 4 }],
+    arpeggioSustain: true,
+    gm: { comp: 107, bass: 42, pad: 49, hatMidi: 76 },
+    compTone: 'harp_pluck',
+  },
+  {
+    id: 'bossa_nova',
+    label: '波萨诺瓦拉丁',
+    labelEn: 'Bossa Nova',
+    group: 'classic_folk',
+    description: '尼龙吉他 3-2 Clave 切分和弦 + 附点拉丁贝斯 + 边击沙锤',
+    defaultBpm: 112,
+    minBpm: 80,
+    maxBpm: 148,
+    beatsPerBar: 4,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'ii_v_i',
+    drums: { kick: 'x..ox..o', snare: 'x..o..x.', hat: 'oooooooo' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 3 },
+      { step: 3, tone: 'fifth', durSteps: 1 },
+      { step: 4, tone: 0, durSteps: 3 },
+      { step: 7, tone: 'approach', durSteps: 1 },
+    ],
+    comp: [
+      { step: 0, durSteps: 2, voicing: 'full', mode: 'strum_down', strumMs: 18, velocity: 0.78 },
+      { step: 3, durSteps: 2, voicing: 'shell', mode: 'block', velocity: 0.68 },
+      { step: 6, durSteps: 2, voicing: 'full', mode: 'strum_up', strumMs: 14, velocity: 0.66 },
+    ],
+    gm: { comp: 24, bass: 32, snareMidi: 37, hatMidi: 82 },
+    compTone: 'harp_pluck',
+  },
+  {
+    id: 'folk_6_8_arpeggio',
+    label: '6/8 民谣分解',
+    labelEn: '6/8 Folk Arpeggio',
+    group: 'classic_folk',
+    description: '12/8 三连音上下行六连爬音分解（日升之屋/绿袖子经典织体）',
+    defaultBpm: 76,
+    minBpm: 50,
+    maxBpm: 112,
+    beatsPerBar: 4,
+    stepsPerBeat: 3,
+    swingRatio: 0.5,
+    defaultProgression: 'pop_1564',
+    drums: { kick: 'x.....o.....', snare: '...o.....o..', hat: 'o..o..o..o..' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 6 },
+      { step: 6, tone: 'fifth', durSteps: 6 },
+    ],
+    comp: [
+      { step: 0, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, velocity: 0.82 },
+      { step: 1, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.66 },
+      { step: 2, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.72 },
+      { step: 3, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, velocity: 0.78 },
+      { step: 4, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.64 },
+      { step: 5, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.6 },
+      { step: 6, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 0, velocity: 0.78 },
+      { step: 7, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.64 },
+      { step: 8, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.7 },
+      { step: 9, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 3, velocity: 0.76 },
+      { step: 10, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 2, velocity: 0.62 },
+      { step: 11, durSteps: 1, voicing: 'full', mode: 'arp_note', arpIndex: 1, velocity: 0.58 },
+    ],
+    pad: [{ step: 0, durSteps: 12, voicing: 'shell', velocity: 0.42, enterAtBar: 4 }],
+    arpeggioSustain: true,
+    gm: { comp: 25, bass: 33, pad: 19 },
+    compTone: 'harp_pluck',
+  },
 ];
 
 export const JAM_STYLE_GROUP_LABELS: Record<JamStyleGroup, string> = {
   blues: '布鲁斯',
   jazz_pop: '爵士 / 流行',
+  classic_folk: '古典 / 民谣 / 世界',
 };
 
 export function getJamStyle(id: JamStyleId): JamStyle {

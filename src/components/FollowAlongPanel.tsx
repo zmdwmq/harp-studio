@@ -16,7 +16,15 @@ import {
   resolveCurriculumTrack,
   toggleCurriculumDayCompleted,
 } from '../core/gradedCurriculum';
-import { getJamStyle, JamProgressionId, JamStyleId } from '../core/jamStyles';
+import {
+  getJamStyle,
+  JAM_STYLE_GROUP_LABELS,
+  JAM_STYLES,
+  JamGmPrograms,
+  JamProgressionId,
+  JamStyleGroup,
+  JamStyleId,
+} from '../core/jamStyles';
 import type { JamPosition } from '../audio/jamBandEngine';
 import {
   BreathAction,
@@ -52,7 +60,7 @@ import {
   parseJianpuTextMeta,
 } from '../core/tabParser';
 import { inferBeatsPerMeasure } from '../core/tabSheetExporter';
-import { generateSongAccompaniment } from '../core/songAccompaniment';
+import { generateSongAccompaniment, getDiatonicChordChoices } from '../core/songAccompaniment';
 import { safeStorageSetItem } from '../core/storageMigration';
 import { midiBytesToJianpu } from '../core/midiParser';
 import { GuideMelodySynth } from '../audio/guideSynth';
@@ -116,6 +124,8 @@ interface FollowAlongPanelProps {
     bpm: number;
     progressionId: JamProgressionId;
     customText?: string;
+    gmOverride?: Partial<JamGmPrograms>;
+    volumes?: { drums?: number; bass?: number; comp?: number };
   }) => boolean;
   onUpdateJamPractice?: (opts: {
     styleId?: JamStyleId;
@@ -123,8 +133,12 @@ interface FollowAlongPanelProps {
     bpm?: number;
     progressionId?: JamProgressionId;
     customText?: string;
+    gmOverride?: Partial<JamGmPrograms>;
+    volumes?: { drums?: number; bass?: number; comp?: number };
   }) => void;
   onStopJamPractice?: () => void;
+  onSetJamLoopRange?: (range: { startBar: number; endBar: number } | null) => void;
+  onSeekJamBar?: (barIndex: number, stepInBar?: number) => void;
   subscribeJamState?: (cb: (running: boolean) => void) => () => void;
   subscribeJamPosition?: (cb: (pos: JamPosition | null) => void) => () => void;
   getSharedAudioContext?: () => AudioContext | null;
@@ -155,6 +169,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   onStartJamPractice,
   onUpdateJamPractice,
   onStopJamPractice,
+  onSetJamLoopRange,
+  onSeekJamBar,
   subscribeJamState,
   subscribeJamPosition,
   getSharedAudioContext,
@@ -212,7 +228,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   } | null>(null);
   const [jamPracticeRunning, setJamPracticeRunning] = React.useState(false);
   const [jamBarIndex, setJamBarIndex] = React.useState<number | null>(null);
-  const jamBarChipRefs = React.useRef<Record<number, HTMLSpanElement | null>>({});
+  const jamBarChipRefs = React.useRef<Record<number, HTMLElement | null>>({});
 
   React.useEffect(() => {
     setCompletedDays(loadCompletedCurriculumDays(curriculumTrack));
@@ -361,6 +377,17 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   );
   const totalBeats = React.useMemo(() => getTabTotalBeats(parsedNotes), [parsedNotes]);
 
+  const [jamStyleOverride, setJamStyleOverride] = React.useState<JamStyleId | 'auto'>('auto');
+  const [barChordOverrides, setBarChordOverrides] = React.useState<Record<number, string>>({});
+  const [editingBarIdx, setEditingBarIdx] = React.useState<number | null>(null);
+  const [editingBarDraft, setEditingBarDraft] = React.useState<string>('');
+
+  React.useEffect(() => {
+    setJamStyleOverride('auto');
+    setBarChordOverrides({});
+    setEditingBarIdx(null);
+  }, [activeSong?.id]);
+
   const songAccompanimentPlan = React.useMemo(
     () =>
       generateSongAccompaniment(parsedNotes, songKey, {
@@ -369,7 +396,9 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         songId: activeSong?.id,
         title: songTitle,
         preferredStyleId: activeJamPreset?.styleId ?? activeSong?.jamStyleId,
+        styleOverride: jamStyleOverride === 'auto' ? undefined : jamStyleOverride,
         explicitCustomChords: activeJamPreset?.customText ?? activeSong?.jamCustomChords,
+        barChordOverrides,
       }),
     [
       activeJamPreset?.customText,
@@ -377,8 +406,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       activeSong?.id,
       activeSong?.jamCustomChords,
       activeSong?.jamStyleId,
+      barChordOverrides,
       bpm,
       harmonicaType,
+      jamStyleOverride,
       parsedNotes,
       songKey,
       songTitle,
@@ -424,6 +455,13 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       bpm: Math.max(40, Math.min(220, Math.round(bpm * speedRate))),
       progressionId: songAccompanimentPlan.progressionId,
       customText: songAccompanimentPlan.customText,
+      gmOverride: songAccompanimentPlan.gmOverride,
+      volumes: {
+        drums: 0.85,
+        bass: 0.85,
+        comp: 0.85,
+        ...(songAccompanimentPlan.recommendedVolumes ?? {}),
+      },
     });
   }, [
     bpm,
@@ -432,6 +470,23 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     songAccompanimentPlan,
     speedRate,
   ]);
+
+  React.useEffect(() => {
+    if (!onSetJamLoopRange) return;
+    if (
+      loopRange &&
+      loopRange.startIdx >= 0 &&
+      loopRange.endIdx >= loopRange.startIdx &&
+      parsedNotes[loopRange.startIdx] &&
+      parsedNotes[loopRange.endIdx]
+    ) {
+      const startBar = parsedNotes[loopRange.startIdx].measureIndex || 0;
+      const endBar = parsedNotes[loopRange.endIdx].measureIndex || 0;
+      onSetJamLoopRange({ startBar, endBar });
+    } else {
+      onSetJamLoopRange(null);
+    }
+  }, [loopRange, onSetJamLoopRange, parsedNotes]);
 
   React.useEffect(() => {
     if (isPracticing || externalTabId) {
@@ -630,6 +685,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       styleId?: JamStyleId;
       progressionId?: JamProgressionId;
       customText?: string;
+      gmOverride?: Partial<JamGmPrograms>;
+      volumes?: { drums?: number; bass?: number; comp?: number };
       bpmVal: number;
       keyVal: HarmonicaKey;
     }) => {
@@ -645,6 +702,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         bpm: Math.max(40, Math.min(220, Math.round(opts.bpmVal))),
         progressionId,
         customText: opts.customText,
+        gmOverride: opts.gmOverride,
+        volumes: opts.volumes,
       });
       if (ok) {
         setJamPracticeRunning(true);
@@ -664,12 +723,14 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       styleId: songAccompanimentPlan.styleId,
       progressionId: songAccompanimentPlan.progressionId,
       customText: songAccompanimentPlan.customText,
+      gmOverride: songAccompanimentPlan.gmOverride,
+      volumes: songAccompanimentPlan.recommendedVolumes,
       bpmVal: effectiveBpm,
       keyVal: songKey,
     });
     const preview = songAccompanimentPlan.barChords.slice(0, 4).join(' | ');
     onStatusMessage(
-      `已为《${songTitle}》生成专属伴奏（${songAccompanimentPlan.totalBars} 小节 · ${songAccompanimentPlan.beatsPerBar}/4 拍 · ${preview}${songAccompanimentPlan.totalBars > 4 ? ' ...' : ''}）`,
+      `已为《${songTitle}》开启${songAccompanimentPlan.arrangementLabel ?? '专属伴奏'}（${songAccompanimentPlan.totalBars} 小节 · ${songAccompanimentPlan.beatsPerBar}/4 拍 · ${preview}${songAccompanimentPlan.totalBars > 4 ? ' ...' : ''}）`,
     );
   }, [
     bpm,
@@ -814,14 +875,24 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       lastGuidedNoteRef.current = -1;
       if (useBackingClock) {
         onStartBacking?.();
-      } else if (jamRunningRef.current && !waitForNote && resumeStartBeat === 0 && !hasValidLoop) {
-        startJamForContext({
-          styleId: songAccompanimentPlan.styleId,
-          progressionId: songAccompanimentPlan.progressionId,
-          customText: songAccompanimentPlan.customText,
-          bpmVal: effectiveBpm,
-          keyVal: songKey,
-        });
+      } else if (jamRunningRef.current && !waitForNote) {
+        if (hasValidLoop && loopRange && parsedNotes[loopRange.startIdx]) {
+          const startBar = parsedNotes[loopRange.startIdx].measureIndex || 0;
+          onSeekJamBar?.(startBar, 0);
+        } else if (resumeStartBeat > 0) {
+          const resumeNote = parsedNotes.find((n) => n.startBeat >= resumeStartBeat);
+          onSeekJamBar?.(resumeNote?.measureIndex || 0, 0);
+        } else {
+          startJamForContext({
+            styleId: songAccompanimentPlan.styleId,
+            progressionId: songAccompanimentPlan.progressionId,
+            customText: songAccompanimentPlan.customText,
+            gmOverride: songAccompanimentPlan.gmOverride,
+            volumes: songAccompanimentPlan.recommendedVolumes,
+            bpmVal: effectiveBpm,
+            keyVal: songKey,
+          });
+        }
       }
       let loopStartPerfMs = performance.now();
       let activePracticeBpm = effectiveBpm;
@@ -962,6 +1033,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           loopStartPerfMs = performance.now();
           lastGuidedNoteRef.current = -1;
           scorerRef.current.reset(parsedNotes);
+          if (jamRunningRef.current && !useBackingClock) {
+            const loopStartBar = parsedNotes[loopRange.startIdx]?.measureIndex || 0;
+            onSeekJamBar?.(loopStartBar, 0);
+          }
         }
         const beat = hasValidLoop
           ? loopStartBeat + (rawBeat % loopSpan)
@@ -1233,39 +1308,147 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       />
 
       {!collapsed && jamPracticeRunning && (
-        <div className="mb-2.5 flex items-center gap-2 overflow-x-auto rounded-hs-control border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-hs-xs">
-          <span className="shrink-0 font-semibold text-hs-warn">
-            本曲专属伴奏
-          </span>
-          <span className="shrink-0 rounded bg-hs-surface-2 px-1.5 py-0.5 font-mono text-hs-2xs text-hs-text border border-hs-border">
-            {getJamStyle(songAccompanimentPlan.styleId).label}
-          </span>
-          <span className="shrink-0 font-mono text-hs-2xs text-hs-muted">
-            {songAccompanimentPlan.beatsPerBar}/4 · {Math.max(40, Math.min(220, Math.round(bpm * speedRate)))} BPM · 1={songKey}
-          </span>
-          <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-            {songAccompanimentPlan.barChords.map((chordText, idx) => {
-              const isCurrentBar = jamBarIndex === idx;
-              return (
-                <span
-                  key={`${idx}-${chordText}`}
-                  ref={(el) => {
-                    jamBarChipRefs.current[idx] = el;
-                  }}
-                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-hs-2xs transition ${
-                    isCurrentBar
-                      ? 'border-amber-500 bg-amber-500/25 font-semibold text-hs-text shadow-sm'
-                      : 'border-hs-border bg-hs-panel text-hs-sub'
-                  }`}
-                >
-                  <span className={`mr-1 ${isCurrentBar ? 'text-hs-warn' : 'text-hs-muted'}`}>
-                    M{idx + 1}
-                  </span>
-                  {chordText}
-                </span>
-              );
-            })}
+        <div className="mb-2.5 space-y-1.5">
+          <div className="flex items-center gap-2 overflow-x-auto rounded-hs-control border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-hs-xs">
+            <span className="shrink-0 font-semibold text-hs-warn">
+              {songAccompanimentPlan.arrangementLabel ?? '本曲专属伴奏'}
+            </span>
+            <select
+              aria-label="伴奏风格切换"
+              value={jamStyleOverride}
+              onChange={(e) => setJamStyleOverride(e.target.value as JamStyleId | 'auto')}
+              className="shrink-0 rounded border border-hs-border bg-hs-surface-2 px-1.5 py-0.5 text-hs-2xs text-hs-text outline-none focus:border-hs-accent"
+            >
+              <option value="auto">
+                原曲推荐 ({getJamStyle(songAccompanimentPlan.styleId).label})
+              </option>
+              {(['classic_folk', 'jazz_pop', 'blues'] as JamStyleGroup[]).map((grp) => (
+                <optgroup key={grp} label={JAM_STYLE_GROUP_LABELS[grp]}>
+                  {JAM_STYLES.filter((s) => s.group === grp).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <span className="shrink-0 font-mono text-hs-2xs text-hs-muted">
+              {songAccompanimentPlan.beatsPerBar}/4 · {Math.max(40, Math.min(220, Math.round(bpm * speedRate)))} BPM · 1={songKey}
+            </span>
+            <div className="flex items-center gap-1 overflow-x-auto py-0.5">
+              {songAccompanimentPlan.barChords.map((chordText, idx) => {
+                const isCurrentBar = jamBarIndex === idx;
+                const isEditing = editingBarIdx === idx;
+                const hasOverride = Boolean(barChordOverrides[idx]);
+                return (
+                  <button
+                    key={`${idx}-${chordText}`}
+                    type="button"
+                    title="点击微调该小节和弦"
+                    ref={(el) => {
+                      jamBarChipRefs.current[idx] = el;
+                    }}
+                    onClick={() => {
+                      if (isEditing) {
+                        setEditingBarIdx(null);
+                      } else {
+                        setEditingBarIdx(idx);
+                        setEditingBarDraft(chordText);
+                      }
+                    }}
+                    className={`shrink-0 cursor-pointer rounded border px-1.5 py-0.5 font-mono text-hs-2xs transition ${
+                      isEditing
+                        ? 'border-hs-accent bg-hs-accent-soft font-semibold text-hs-text'
+                        : isCurrentBar
+                          ? 'border-amber-500 bg-amber-500/25 font-semibold text-hs-text shadow-sm'
+                          : hasOverride
+                            ? 'border-hs-accent/60 bg-hs-panel text-hs-accent-fg'
+                            : 'border-hs-border bg-hs-panel text-hs-sub hover:border-hs-border-strong'
+                    }`}
+                  >
+                    <span className={`mr-1 ${isCurrentBar ? 'text-hs-warn' : 'text-hs-muted'}`}>
+                      M{idx + 1}
+                    </span>
+                    {chordText}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+          {editingBarIdx !== null && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-surface-2 px-2.5 py-1.5 text-hs-xs">
+              <span className="font-mono font-semibold text-hs-text">
+                M{editingBarIdx + 1} 和弦:
+              </span>
+              {getDiatonicChordChoices(songAccompanimentPlan.keyPc).map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => {
+                    setBarChordOverrides((prev) => ({ ...prev, [editingBarIdx]: ch }));
+                    setEditingBarDraft(ch);
+                  }}
+                  className="rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 font-mono text-hs-2xs text-hs-text hover:border-hs-accent hover:bg-hs-accent-soft"
+                >
+                  {ch}
+                </button>
+              ))}
+              <input
+                type="text"
+                value={editingBarDraft}
+                onChange={(e) => setEditingBarDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && editingBarDraft.trim()) {
+                    setBarChordOverrides((prev) => ({
+                      ...prev,
+                      [editingBarIdx]: editingBarDraft.trim(),
+                    }));
+                    setEditingBarIdx(null);
+                  }
+                }}
+                placeholder="如 F G"
+                className="w-24 rounded border border-hs-border bg-hs-panel px-1.5 py-0.5 font-mono text-hs-2xs text-hs-text outline-none focus:border-hs-accent"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (editingBarDraft.trim()) {
+                    setBarChordOverrides((prev) => ({
+                      ...prev,
+                      [editingBarIdx]: editingBarDraft.trim(),
+                    }));
+                  }
+                  setEditingBarIdx(null);
+                }}
+                className="rounded bg-hs-accent px-2 py-0.5 text-hs-2xs font-medium text-white"
+              >
+                应用
+              </button>
+              {barChordOverrides[editingBarIdx] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBarChordOverrides((prev) => {
+                      const next = { ...prev };
+                      delete next[editingBarIdx];
+                      return next;
+                    });
+                    setEditingBarIdx(null);
+                  }}
+                  className="rounded border border-hs-border px-1.5 py-0.5 text-hs-2xs text-hs-muted hover:text-hs-text"
+                >
+                  还原默认
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setEditingBarIdx(null)}
+                className="ml-auto text-hs-2xs text-hs-muted hover:text-hs-text"
+              >
+                收起
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1336,14 +1519,34 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 progressionId: lesson.jamProgressionId,
               });
               if (withJam) {
+                const notes = parseJianpuTab(
+                  lesson.notation,
+                  'diatonic10',
+                  harpKey,
+                  diatonicTuning,
+                  chromaticTuning,
+                  customHolesC,
+                  transposeSemis,
+                  lesson.key,
+                );
+                const plan = generateSongAccompaniment(notes, lesson.key, {
+                  bpm: lesson.bpm,
+                  harmonicaType: 'diatonic10',
+                  songId: lesson.id,
+                  title: lesson.title,
+                  preferredStyleId: lesson.jamStyleId,
+                });
                 startJamForContext({
-                  styleId: lesson.jamStyleId,
-                  progressionId: lesson.jamProgressionId,
+                  styleId: plan.styleId,
+                  progressionId: plan.progressionId,
+                  customText: plan.customText,
+                  gmOverride: plan.gmOverride,
+                  volumes: plan.recommendedVolumes,
                   bpmVal: lesson.bpm,
                   keyVal: lesson.key,
                 });
                 onStatusMessage(
-                  `已加载布鲁斯课程「${lesson.title}」并开启 12 小节伴奏 (${lesson.bpm} BPM · 1=${lesson.key})`,
+                  `已加载布鲁斯课程「${lesson.title}」并开启${plan.arrangementLabel ?? '专属伴奏'} (${lesson.bpm} BPM · 1=${lesson.key})`,
                 );
               } else {
                 onStatusMessage(
@@ -1374,14 +1577,33 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                   : null;
               setActiveJamPreset(preset);
               if (withJam) {
+                const notes = parseJianpuTab(
+                  lesson.notation,
+                  harmonicaType,
+                  harpKey,
+                  diatonicTuning,
+                  chromaticTuning,
+                  customHolesC,
+                  transposeSemis,
+                  lesson.songKey,
+                );
+                const plan = generateSongAccompaniment(notes, lesson.songKey, {
+                  bpm: lesson.bpm,
+                  harmonicaType,
+                  title: lesson.title,
+                  preferredStyleId: lesson.jamStyleId,
+                });
                 startJamForContext({
-                  styleId: lesson.jamStyleId,
-                  progressionId: lesson.jamProgressionId,
+                  styleId: plan.styleId,
+                  progressionId: plan.progressionId,
+                  customText: plan.customText,
+                  gmOverride: plan.gmOverride,
+                  volumes: plan.recommendedVolumes,
                   bpmVal: lesson.bpm,
                   keyVal: lesson.songKey,
                 });
                 onStatusMessage(
-                  `已加载课程「${lesson.title}」并开启伴奏 (${lesson.bpm} BPM · ${lesson.focus})`,
+                  `已加载课程「${lesson.title}」并开启${plan.arrangementLabel ?? '专属伴奏'} (${lesson.bpm} BPM · ${lesson.focus})`,
                 );
               } else {
                 onStatusMessage(`已加载课程「${lesson.title}」(${lesson.bpm} BPM · ${lesson.focus})`);
@@ -1400,14 +1622,36 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 customText: song.jamCustomChords,
               });
               if (withJam) {
+                const notes = parseJianpuTab(
+                  song.notation,
+                  'chromatic12',
+                  harpKey,
+                  diatonicTuning,
+                  chromaticTuning,
+                  customHolesC,
+                  transposeSemis,
+                  song.key,
+                );
+                const plan = generateSongAccompaniment(notes, song.key, {
+                  bpm: song.bpm,
+                  harmonicaType: 'chromatic12',
+                  songId: song.id,
+                  title: song.title,
+                  preferredStyleId: song.jamStyleId,
+                  explicitCustomChords: song.jamCustomChords,
+                });
                 startJamForContext({
-                  styleId: song.jamStyleId,
-                  progressionId: song.jamProgressionId,
-                  customText: song.jamCustomChords,
+                  styleId: plan.styleId,
+                  progressionId: plan.progressionId,
+                  customText: plan.customText,
+                  gmOverride: plan.gmOverride,
+                  volumes: plan.recommendedVolumes,
                   bpmVal: song.bpm,
                   keyVal: song.key,
                 });
-                onStatusMessage(`已加载曲目「${song.title}」并开启伴奏 (${song.bpm} BPM · 1=${song.key})`);
+                onStatusMessage(
+                  `已加载曲目「${song.title}」并开启${plan.arrangementLabel ?? '专属伴奏'} (${song.bpm} BPM · 1=${song.key})`,
+                );
               } else {
                 onStatusMessage(`已加载半音阶曲目「${song.title}」(${song.bpm} BPM · 1=${song.key})`);
               }
