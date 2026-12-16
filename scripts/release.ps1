@@ -49,7 +49,9 @@ if (-not $SkipBuild) {
   }
 
   Write-Host "[2/5] Building signed NSIS installer (createUpdaterArtifacts=true)..." -ForegroundColor Yellow
-  npx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+  $updaterCfg = Join-Path $env:TEMP "harpstudio-updater-config.json"
+  [System.IO.File]::WriteAllText($updaterCfg, '{"bundle":{"createUpdaterArtifacts":true}}', [System.Text.UTF8Encoding]::new($false))
+  npx tauri build --config $updaterCfg
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   Write-Host "[3/5] Building Portable ZIP..." -ForegroundColor Yellow
