@@ -106,8 +106,11 @@ if ($Upload) {
   $assets = @($stagedExe, $stagedSig, $stagedZip, $sumsPath, $latestPath)
   foreach ($repo in @("zmdwmq/harp-studio")) {
     $exists = $false
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     gh release view $tag -R $repo *> $null
     if ($LASTEXITCODE -eq 0) { $exists = $true }
+    $ErrorActionPreference = $prevPref
     if ($exists) {
       gh release upload $tag @assets -R $repo --clobber
       if ($LASTEXITCODE -ne 0) { throw "Failed to upload assets to $repo" }
