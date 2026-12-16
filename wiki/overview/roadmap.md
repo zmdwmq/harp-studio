@@ -169,3 +169,8 @@
 ## M39：自动更新链路闭环与全套文档对齐（已完成 ✅，v1.2.1）
 - [x] **应用内签名自动更新链路**：新增 `scripts/release.ps1` 一键发布脚本，自动加载本机 `~/.tauri/harpstudio.key` 签名私钥执行 `createUpdaterArtifacts: true` 打包、生成 `.sig`、`SHA256SUMS.txt` 与指向 `harp-studio-releases` 的 `latest.json` 并支持同步上传双仓库 Release
 - [x] **全套文档对齐至 `v1.2.1`**：同步更新 `docs/manual/manual.html` 与重生成 `HarpStudio_User_Manual_zh.pdf`，对齐三语 `README`（`zh/en/ja`）的 Tauri 2 命令、M31–M38 新特性及 `GeneralUser GS` 许可致谢
+
+
+## M41：引擎调度集成测试与 FollowAlongPanel 拆分（已完成 ✅）
+- [x] **FakeAudioContext 测试底座与调度集成测试**：新增 `src/test/fakeAudioContext.ts`、`jamBandEngine.integration.test.ts`（7 项）与 `metronome.integration.test.ts`（5 项），覆盖实时调度网格、动态改速、A-B 循环、`seekBar`、GS 未加载回退与定时器清理，并修复 `JamBandEngine.seekBar` 未清理过期 `uiTimeouts` 的潜在闪回问题
+- [x] **FollowAlongPanel.tsx 行为不变拆分**：从 2146 行拆分为 1483 行，抽离 `useAccompanimentBar`、`useFollowImport`、`useFollowPedalShortcuts`、`useFollowSession` 4 个内聚 Hook，全量 29 个测试文件 221 项测试与 Rust 校验全绿

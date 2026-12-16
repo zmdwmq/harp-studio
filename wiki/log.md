@@ -721,3 +721,9 @@
 ## [2026-12-16] release & docs | M39 签名自动更新链路修复与全套文档同步（v1.2.1）
 - **发布与自动更新链路**：新增 [release.ps1](file:///f:/google/harp-studio/scripts/release.ps1)，自动读取本机签名私钥打包生成 `.sig`、`SHA256SUMS.txt` 与 `latest.json`，打通 Tauri 应用内检查更新闭环。
 - **全套文档同步**：更新 [manual.html](file:///f:/google/harp-studio/docs/manual/manual.html)、重生成 [HarpStudio_User_Manual_zh.pdf](file:///f:/google/harp-studio/docs/manual/HarpStudio_User_Manual_zh.pdf)，同步三语 `README`（`zh/en/ja`）并补充 `GeneralUser GS v2.0.3` 许可致谢，版本号升至 `v1.2.1`。
+
+
+## [2026-12-16] test & refactor | M41 引擎调度集成测试与 FollowAlongPanel 拆分
+- **P1–P2 Web Audio 调度器集成测试**：新建 [fakeAudioContext.ts](file:///f:/google/harp-studio/src/test/fakeAudioContext.ts) 确定性假时钟测试底座，补充 [jamBandEngine.integration.test.ts](file:///f:/google/harp-studio/src/core/__tests__/jamBandEngine.integration.test.ts)（7 项：16 分音符网格调度、运行中 BPM 热更新、A-B 循环包裹、`seekBar` 跳转、`stop()` 清理、A/B 风格切换与 300s 导出时长上限）与 [metronome.integration.test.ts](file:///f:/google/harp-studio/src/core/__tests__/metronome.integration.test.ts)（5 项：4/4 节拍重音、八分/三连音/摇摆细分、静音拍与速度训练器、GS 未就绪回退合成音、重复启停无定时器残留）；同步修复 `JamBandEngine.seekBar` 未清理过期 `uiTimeouts` 的潜在 UI 闪回问题。
+- **P3 FollowAlongPanel Hook 拆分**：将 [FollowAlongPanel.tsx](file:///f:/google/harp-studio/src/components/FollowAlongPanel.tsx)（2146 → 1483 行）无行为变更拆分出 4 个独立 Hook：[useAccompanimentBar.ts](file:///f:/google/harp-studio/src/hooks/followAlong/useAccompanimentBar.ts)、[useFollowImport.ts](file:///f:/google/harp-studio/src/hooks/followAlong/useFollowImport.ts)、[useFollowPedalShortcuts.ts](file:///f:/google/harp-studio/src/hooks/followAlong/useFollowPedalShortcuts.ts)、[useFollowSession.ts](file:///f:/google/harp-studio/src/hooks/followAlong/useFollowSession.ts)。
+- **验证**：`npm run typecheck` 0 错误、`npm test` 29 个测试文件 221 项全过、`npm run build:web` 5.45s 构建成功、Rust `cargo test` 28 项全过、`cargo clippy --all-targets -- -D warnings` 0 警告。
