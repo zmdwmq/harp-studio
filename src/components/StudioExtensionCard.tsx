@@ -13,7 +13,15 @@ import {
 import { AudioEngine, BackingTrackInfo, HarpTrackMeta, MeterAndPitchFrame, MetronomeSound } from '../audio/AudioEngine';
 import type { JamConfig } from '../audio/jamBandEngine';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
-import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
+import {
+  BreathAction,
+  ChromaticTuning,
+  DiatonicTuning,
+  HarmonicaHole,
+  HarmonicaKey,
+  HarmonicaType,
+  normalizeKeyForHarmonicaType,
+} from '../core/harmonicaMap';
 import type { ImprovOverlayContext } from '../core/improvCoach';
 import { useLicense } from '../core/license';
 import type { PluginTabSong } from '../core/pluginSystem';
@@ -322,10 +330,12 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 micActive={micActive}
                 onEnsureMic={ensureMic}
                 onSwitchToChromatic={() => {
+                  const nextKey = normalizeKeyForHarmonicaType('chromatic12', harpKey);
                   onChangeHarpType('chromatic12');
+                  if (nextKey !== harpKey) onChangeHarpKey(nextKey);
                   engine.setHarmonicaConfig(
                     'chromatic12',
-                    harpKey,
+                    nextKey,
                     diatonicTuning,
                     chromaticTuning,
                     activePluginHolesC

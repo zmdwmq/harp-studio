@@ -13,7 +13,12 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import { HARMONICA_KEYS, HarmonicaKey } from '../../core/harmonicaMap';
+import {
+  HARMONICA_KEYS,
+  HarmonicaKey,
+  HarmonicaType,
+  getAvailableKeysForHarmonicaType,
+} from '../../core/harmonicaMap';
 import { FREE_FOLLOW_SONG_LIMIT, useLicense } from '../../core/license';
 import { TRANSLATIONS } from '../../core/i18n';
 import { loadLocalePreference } from '../../hooks/useAppPreferences';
@@ -34,6 +39,7 @@ export interface FollowAlongToolbarProps {
   pbMap?: Record<string, PracticePbRecord>;
   isPracticing: boolean;
   isCountingIn: boolean;
+  harmonicaType?: HarmonicaType;
   harpKey: HarmonicaKey;
   songKey: HarmonicaKey;
   notationMode: 'fixed' | 'movable';
@@ -71,6 +77,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   pbMap = {},
   isPracticing,
   isCountingIn,
+  harmonicaType = 'diatonic10',
   harpKey,
   songKey,
   notationMode,
@@ -174,7 +181,7 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
               title="选择当前吹奏的口琴调性"
               className="h-6 rounded border border-transparent bg-transparent px-1.5 text-[11px] font-medium text-hs-accent hover:bg-hs-surface-3 disabled:opacity-50"
             >
-              {HARMONICA_KEYS.map((k) => (
+              {getAvailableKeysForHarmonicaType(harmonicaType).map((k) => (
                 <option key={k.key} value={k.key}>
                   {k.key}调口琴
                 </option>

@@ -91,6 +91,30 @@ export const HARMONICA_KEYS: { key: HarmonicaKey; label: string; semitoneOffset:
   { key: 'F#', label: '升F 调 (F#)', semitoneOffset: 6 },
 ];
 
+export function isLowHarmonicaKey(key: HarmonicaKey): boolean {
+  return key === 'Low C' || key === 'Low D' || key === 'Low Eb' || key === 'Low F';
+}
+
+export function getAvailableKeysForHarmonicaType(
+  type: HarmonicaType,
+): { key: HarmonicaKey; label: string; semitoneOffset: number }[] {
+  return type.startsWith('chromatic')
+    ? HARMONICA_KEYS.filter((k) => !isLowHarmonicaKey(k.key))
+    : HARMONICA_KEYS;
+}
+
+export function normalizeKeyForHarmonicaType(
+  type: HarmonicaType,
+  key: HarmonicaKey,
+): HarmonicaKey {
+  if (!type.startsWith('chromatic')) return key;
+  if (key === 'Low C') return 'C';
+  if (key === 'Low D') return 'D';
+  if (key === 'Low Eb') return 'Eb';
+  if (key === 'Low F') return 'F';
+  return key;
+}
+
 export const SONG_KEYS: { index: number; name: string }[] = [
   { index: 0, name: 'C 调' },
   { index: 1, name: 'C#/Db 调' },

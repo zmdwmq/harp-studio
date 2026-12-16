@@ -2,9 +2,9 @@ import React from 'react';
 import {
   ChromaticTuning,
   DiatonicTuning,
-  HARMONICA_KEYS,
   HarmonicaKey,
   HarmonicaType,
+  getAvailableKeysForHarmonicaType,
 } from '../../core/harmonicaMap';
 import { I18nDict } from '../../core/i18n';
 import { PluginTuningExtension } from '../../core/pluginSystem';
@@ -74,7 +74,7 @@ export const HeaderHarpPopover: React.FC<HeaderHarpPopoverProps> = ({
             onChange={(e) => onChangeHarpKey(e.target.value as HarmonicaKey)}
             className="w-full rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1.5 text-hs-sm text-hs-text"
           >
-            {HARMONICA_KEYS.map((k) => (
+            {getAvailableKeysForHarmonicaType(harpType).map((k) => (
               <option key={k.key} value={k.key}>
                 {k.key} 调
               </option>

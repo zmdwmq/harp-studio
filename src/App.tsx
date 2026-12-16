@@ -14,7 +14,14 @@ import {
 import type { VideoJianpuSubtitle } from './audio/VideoExporter';
 import type { JamConfig } from './audio/jamBandEngine';
 import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
-import { BreathAction, ChromaticTuning, DiatonicTuning, HarmonicaKey, HarmonicaType } from './core/harmonicaMap';
+import {
+  BreathAction,
+  ChromaticTuning,
+  DiatonicTuning,
+  HarmonicaKey,
+  HarmonicaType,
+  normalizeKeyForHarmonicaType,
+} from './core/harmonicaMap';
 import type { ImprovOverlayContext } from './core/improvCoach';
 import { TRANSLATIONS } from './core/i18n';
 import { setDiagnosticsContextSnapshot } from './core/diagnostics';
@@ -1214,8 +1221,10 @@ export default function App() {
         diatonicTuning={diatonicTuning}
         chromaticTuning={chromaticTuning}
         onChangeHarpType={(ht) => {
+          const nextKey = normalizeKeyForHarmonicaType(ht, harpKey);
           setHarpType(ht);
-          engine.setHarmonicaConfig(ht, harpKey, diatonicTuning, chromaticTuning);
+          if (nextKey !== harpKey) setHarpKey(nextKey);
+          engine.setHarmonicaConfig(ht, nextKey, diatonicTuning, chromaticTuning);
         }}
         onChangeHarpKey={(k) => {
           setHarpKey(k);

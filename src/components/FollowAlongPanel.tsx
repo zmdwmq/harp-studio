@@ -1131,6 +1131,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         pbMap={pbMap}
         isPracticing={isPracticing}
         isCountingIn={isCountingIn}
+        harmonicaType={harmonicaType}
         harpKey={harpKey}
         songKey={songKey}
         notationMode={notationMode}

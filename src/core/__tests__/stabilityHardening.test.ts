@@ -11,6 +11,7 @@ import { __setLicenseStatusForTest } from '../license';
 import { migrateProjectData } from '../projectSerializer';
 import { GuideMelodySynth } from '../../audio/guideSynth';
 import { JamBandEngine } from '../../audio/jamBandEngine';
+import { getAvailableKeysForHarmonicaType, normalizeKeyForHarmonicaType } from '../harmonicaMap';
 import { safeStorageSetItem } from '../storageMigration';
 
 describe('M24 stability hardening', () => {
@@ -135,5 +136,22 @@ describe('M24 stability hardening', () => {
     engine.stop(false);
     expect(states).toEqual([]);
     unsub();
+  });
+
+  it('6. filters out Low keys for chromatic harmonicas and normalizes Low keys on switch', () => {
+    const diatonicKeys = getAvailableKeysForHarmonicaType('diatonic10').map((k) => k.key);
+    expect(diatonicKeys).toContain('Low C');
+    expect(diatonicKeys).toContain('Low F');
+
+    for (const chr of ['chromatic12', 'chromatic14', 'chromatic16'] as const) {
+      const chrKeys = getAvailableKeysForHarmonicaType(chr).map((k) => k.key);
+      expect(chrKeys.some((k) => k.startsWith('Low'))).toBe(false);
+      expect(chrKeys).toHaveLength(12);
+    }
+
+    expect(normalizeKeyForHarmonicaType('chromatic12', 'Low C')).toBe('C');
+    expect(normalizeKeyForHarmonicaType('chromatic14', 'Low Eb')).toBe('Eb');
+    expect(normalizeKeyForHarmonicaType('chromatic16', 'Low F')).toBe('F');
+    expect(normalizeKeyForHarmonicaType('diatonic10', 'Low C')).toBe('Low C');
   });
 });
