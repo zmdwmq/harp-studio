@@ -11,7 +11,7 @@ import { FakeAudioContext } from '../../test/fakeAudioContext';
 
 function makeConfig(overrides: Partial<JamConfig> = {}): JamConfig {
   return {
-    styleId: 'pop_ballad_piano',
+    styleId: 'pop_ballad',
     keyPc: 0,
     bpm: 120,
     progressionId: 'pop_1564',
@@ -170,7 +170,7 @@ describe('JamBandEngine integration (FakeAudioContext)', () => {
   });
 
   it('supports live style switching (A/B audition path) without stopping', () => {
-    engine.start(makeConfig({ styleId: 'pop_ballad_piano', bpm: 120 }));
+    engine.start(makeConfig({ styleId: 'pop_ballad', bpm: 120 }));
     ctx.advance(0.5, 20, (ms) => vi.advanceTimersByTime(ms));
     const beforeCount = ctx.scheduled.length;
 
