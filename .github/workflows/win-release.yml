@@ -61,7 +61,7 @@ jobs:
           if ($exe -and $sig -and $env:GITHUB_REF_NAME) {
             $ver = (Get-Content package.json -Raw -Encoding UTF8 | ConvertFrom-Json).version
             $sigText = (Get-Content $sig.FullName -Raw -Encoding UTF8).Trim()
-            $publicReleaseRepo = "zmdwmq/harp-studio-releases"
+            $publicReleaseRepo = "zmdwmq/harp-studio"
             $tag = $env:GITHUB_REF_NAME
             $manifest = @{
               version = $ver

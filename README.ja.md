@@ -4,7 +4,7 @@
 
 > ハーモニカ奏者のために設計された、練習・伴奏トランスポーズ・マルチトラック録音ワークステーション（Windows ネイティブ **Tauri 2 + Rust + WASAPI** / Web 版）。
 
-- **Windows 版ダウンロード（インストーラー / 解凍即実行 ZIP）**: [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest) から `HarpStudio_*_x64-setup.exe`（署名付き自動更新対応インストーラー）または `HarpStudio_*_x64-portable.zip`（ポータブル版）を入手できます。
+- **Windows 版ダウンロード（インストーラー / 解凍即実行 ZIP）**: [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) から `HarpStudio_*_x64-setup.exe`（署名付き自動更新対応インストーラー）または `HarpStudio_*_x64-portable.zip`（ポータブル版）を入手できます。
 - **公式ユーザーマニュアル（中国語 PDF）**: [docs/manual/HarpStudio_User_Manual_zh.pdf](docs/manual/HarpStudio_User_Manual_zh.pdf)（`v1.2.1` 対応）。
 
 ## 主な機能

@@ -92,7 +92,7 @@ $manifest = [ordered]@{
   platforms = @{
     "windows-x86_64" = @{
       signature = $sigText
-      url       = "https://github.com/zmdwmq/harp-studio-releases/releases/download/$tag/$($exe.Name)"
+      url       = "https://github.com/zmdwmq/harp-studio/releases/download/$tag/$($exe.Name)"
     }
   }
 } | ConvertTo-Json -Depth 5
@@ -102,9 +102,9 @@ $latestPath = Join-Path $outDir "latest.json"
 Get-ChildItem $outDir | Select-Object Name, Length
 
 if ($Upload) {
-  Write-Host "[5/5] Publishing $tag to zmdwmq/harp-studio and zmdwmq/harp-studio-releases..." -ForegroundColor Yellow
+  Write-Host "[5/5] Publishing $tag to zmdwmq/harp-studio..." -ForegroundColor Yellow
   $assets = @($stagedExe, $stagedSig, $stagedZip, $sumsPath, $latestPath)
-  foreach ($repo in @("zmdwmq/harp-studio", "zmdwmq/harp-studio-releases")) {
+  foreach ($repo in @("zmdwmq/harp-studio")) {
     $exists = $false
     gh release view $tag -R $repo *> $null
     if ($LASTEXITCODE -eq 0) { $exists = $true }

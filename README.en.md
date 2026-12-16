@@ -4,7 +4,7 @@
 
 > A modern harmonica practice, backing-track transposing, and multi-track recording workstation (Windows **Tauri 2 + Rust + WASAPI** / Web).
 
-- **Download (Windows Installer / Portable ZIP)**: Get `HarpStudio_*_x64-setup.exe` (standard NSIS installer with signed in-app auto-update) or `HarpStudio_*_x64-portable.zip` (extract-and-run) from [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest).
+- **Download (Windows Installer / Portable ZIP)**: Get `HarpStudio_*_x64-setup.exe` (standard NSIS installer with signed in-app auto-update) or `HarpStudio_*_x64-portable.zip` (extract-and-run) from [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest).
 - **Official Chinese User Manual (PDF)**: [docs/manual/HarpStudio_User_Manual_zh.pdf](docs/manual/HarpStudio_User_Manual_zh.pdf) (synced to `v1.2.1`).
 
 ## Features

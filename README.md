@@ -4,7 +4,7 @@
 
 > 专为口琴玩家打造的现代练琴、伴奏移调与多轨录音工作站（Windows 原生 **Tauri 2 + Rust + WASAPI** / Web 版）。
 
-- **直接下载（Windows 安装版 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio-releases/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（标准安装版，支持应用内签名自动更新）或 `HarpStudio_*_x64-portable.zip`（单文件解压即用绿色版，基于 Tauri 2 + WebView2 + Rust 后端）。
+- **直接下载（Windows 安装版 / 绿色解压版）**：不懂开发的用户可直接前往 [GitHub Releases](https://github.com/zmdwmq/harp-studio/releases/latest) 下载 `HarpStudio_*_x64-setup.exe`（标准安装版，支持应用内签名自动更新）或 `HarpStudio_*_x64-portable.zip`（单文件解压即用绿色版，基于 Tauri 2 + WebView2 + Rust 后端）。
 - **官方中文使用说明书（PDF）**：[docs/manual/HarpStudio_User_Manual_zh.pdf](docs/manual/HarpStudio_User_Manual_zh.pdf)（同步至 `v1.2.1`）。
 
 > **Windows SmartScreen 首次运行提示**：当前个人开发版暂未购买商业代码签名证书。若 Windows 弹出「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。你也可以用 PowerShell 核对 `SHA256SUMS.txt`：
