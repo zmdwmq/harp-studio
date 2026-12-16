@@ -9,7 +9,6 @@ import {
   loadCompletedBluesCourseSteps,
   toggleBluesCourseStepCompleted,
 } from '../core/bluesCrossHarpCourse';
-import { abcToJianpu, musicXmlToJianpu } from '../core/scoreImporter';
 import { FREE_FOLLOW_SONG_LIMIT, requestProUpgrade, useLicense } from '../core/license';
 import {
   loadCompletedCurriculumDays,
@@ -30,7 +29,6 @@ import {
   BreathAction,
   ChromaticTuning,
   DiatonicTuning,
-  HARMONICA_KEYS,
   HarmonicaHole,
   HarmonicaKey,
   HarmonicaType,
@@ -56,13 +54,13 @@ import {
   getTabTotalBeats,
   isPitchMatchForNote,
   parseJianpuTab,
-  parseJianpuTextMeta,
 } from '../core/tabParser';
 import { inferBeatsPerMeasure } from '../core/tabSheetExporter';
 import { generateSongAccompaniment, getDiatonicChordChoices } from '../core/songAccompaniment';
 import { useAccompanimentBar } from '../hooks/followAlong/useAccompanimentBar';
+import { useFollowImport } from '../hooks/followAlong/useFollowImport';
+import { useFollowPedalShortcuts } from '../hooks/followAlong/useFollowPedalShortcuts';
 import { safeStorageSetItem } from '../core/storageMigration';
-import { midiBytesToJianpu } from '../core/midiParser';
 import { GuideMelodySynth } from '../audio/guideSynth';
 import {
   GUIDE_INSTRUMENT_PRESETS,
@@ -183,14 +181,18 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     }
   });
   const collapsed = embedded ? false : collapsedState;
-  const [importedSongs, setImportedSongs] = React.useState<PluginTabSong[]>(() => {
-    try {
-      const raw = localStorage.getItem('harpstudio_imported_jianpu_v1');
-      return raw ? (JSON.parse(raw) as PluginTabSong[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const { importedSongs, setImportedSongs, handleImportJianpuFile: importJianpuFile } =
+    useFollowImport({
+      harmonicaType,
+      harpKey,
+      diatonicTuning,
+      chromaticTuning,
+      customHolesC,
+      setShowCustomEditor: (v) => setShowCustomEditor(v),
+      setSelectedTabId: (id) => setSelectedTabId(id),
+      setBpm: (b) => setBpm(b),
+      onStatusMessage,
+    });
   const { isPro } = useLicense();
   const allSongs = React.useMemo(
     () => [...tabs, ...importedSongs, ...BLUES_CROSS_HARP_SONGS, ...CHROMATIC_GRADED_SONGS],
@@ -598,92 +600,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     };
   }, [onTargetCueChange]);
 
-  const handleImportJianpuFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const lowerName = file.name.toLowerCase();
-      let importedTitle = file.name.replace(/\.[^.]+$/, '') || '导入简谱';
-      let importedBpm = bpm;
-      let importedKey: HarmonicaKey = songKey;
-      let importedNotation = '';
-
-      if (lowerName.endsWith('.mid') || lowerName.endsWith('.midi')) {
-        const buf = await file.arrayBuffer();
-        const midRes = midiBytesToJianpu(new Uint8Array(buf), songKey);
-        importedTitle = midRes.title || importedTitle;
-        importedBpm = midRes.bpm;
-        importedKey = midRes.key;
-        importedNotation = midRes.notation;
-      } else if (lowerName.endsWith('.abc')) {
-        const text = await file.text();
-        const abcRes = abcToJianpu(text);
-        importedTitle = abcRes.title || importedTitle;
-        importedBpm = abcRes.bpm;
-        importedKey = abcRes.songKey;
-        importedNotation = abcRes.notation;
-      } else if (lowerName.endsWith('.xml') || lowerName.endsWith('.musicxml')) {
-        const text = await file.text();
-        const xmlRes = musicXmlToJianpu(text);
-        importedTitle = xmlRes.title || importedTitle;
-        importedBpm = xmlRes.bpm;
-        importedKey = xmlRes.songKey;
-        importedNotation = xmlRes.notation;
-      } else {
-        const text = await file.text();
-        importedNotation = text;
-        if (lowerName.endsWith('.json')) {
-          const obj = JSON.parse(text) as Partial<PluginTabSong>;
-          if (!obj.notation || typeof obj.notation !== 'string') {
-            throw new Error('JSON 中缺少 notation 简谱字段');
-          }
-          importedTitle = obj.title || importedTitle;
-          importedBpm = typeof obj.bpm === 'number' ? obj.bpm : bpm;
-          if (obj.key && HARMONICA_KEYS.some((k) => k.key === obj.key)) {
-            importedKey = obj.key;
-          }
-          importedNotation = obj.notation;
-        } else {
-          const meta = parseJianpuTextMeta(text);
-          if (meta.key) importedKey = meta.key;
-          if (meta.bpm) importedBpm = meta.bpm;
-          importedNotation = meta.notation;
-        }
-      }
-
-      const testParsed = parseJianpuTab(
-        importedNotation,
-        harmonicaType,
-        harpKey,
-        diatonicTuning,
-        chromaticTuning,
-        customHolesC,
-        0,
-        importedKey
-      );
-      if (testParsed.length === 0) {
-        throw new Error('未识别到有效简谱音符（如 1 2 3 4 5）');
-      }
-
-      const newSong: PluginTabSong = {
-        id: `imported-${Date.now()}`,
-        title: `[导入] ${importedTitle}`,
-        bpm: importedBpm,
-        harmonicaType,
-        key: importedKey,
-        notation: importedNotation,
-      };
-      const nextList = [...importedSongs, newSong];
-      setImportedSongs(nextList);
-      safeStorageSetItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextList));
-      setShowCustomEditor(false);
-      setSelectedTabId(newSong.id);
-      setBpm(importedBpm);
-      onStatusMessage(`已导入简谱：${newSong.title}（共 ${testParsed.length} 个音符）`);
-    } catch (err) {
-      onStatusMessage(`导入简谱失败：${err instanceof Error ? err.message : String(err)}`);
-    }
+  const handleImportJianpuFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    void importJianpuFile(e, { bpm, songKey });
   };
 
   const handleTogglePractice = async (overrideStartIdx?: number | React.MouseEvent) => {
@@ -942,80 +860,21 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     }
   };
 
-  const togglePracticeRef = React.useRef<() => void>(() => {});
-  const stopPracticeRef = React.useRef<(buildScore: boolean) => void>(() => {});
-  togglePracticeRef.current = () => {
-    void handleTogglePractice();
-  };
-  stopPracticeRef.current = (buildScore: boolean) => {
-    stopPractice(buildScore);
-  };
-
-  React.useEffect(() => {
-    if (!pedalShortcutsEnabled || collapsed) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      if (document.querySelector('.fixed.inset-0.z-50:not([data-follow-theater])')) {
-        return;
-      }
-
-      if (e.code === 'Space') {
-        e.preventDefault();
-        togglePracticeRef.current();
-        return;
-      }
-
-      if (e.code === 'KeyR' || e.code === 'PageDown') {
-        e.preventDefault();
-        if (isPracticing || isCountingIn) {
-          stopPracticeRef.current(false);
-          setTimeout(() => togglePracticeRef.current(), 60);
-        } else {
-          togglePracticeRef.current();
-        }
-        return;
-      }
-
-      if (e.code === 'PageUp') {
-        e.preventDefault();
-        if (isPracticing || isCountingIn) {
-          stopPracticeRef.current(true);
-        } else if (allSongs.length > 1) {
-          const pool = isPro ? allSongs : allSongs.slice(0, FREE_FOLLOW_SONG_LIMIT);
-          const idx = Math.max(0, pool.findIndex((s) => s.id === selectedTabId));
-          const prevIdx = (idx - 1 + pool.length) % pool.length;
-          setShowCustomEditor(false);
-          setSelectedTabId(pool[prevIdx].id);
-        }
-        return;
-      }
-
-      if ((e.code === 'ArrowRight' || e.code === 'ArrowLeft') && !isPracticing && !isCountingIn) {
-        if (allSongs.length > 1) {
-          e.preventDefault();
-          const pool = isPro ? allSongs : allSongs.slice(0, FREE_FOLLOW_SONG_LIMIT);
-          const idx = Math.max(0, pool.findIndex((s) => s.id === selectedTabId));
-          const delta = e.code === 'ArrowRight' ? 1 : -1;
-          const nextIdx = (idx + delta + pool.length) % pool.length;
-          setShowCustomEditor(false);
-          setSelectedTabId(pool[nextIdx].id);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pedalShortcutsEnabled, collapsed, isPracticing, isCountingIn, allSongs, selectedTabId, isPro]);
+  useFollowPedalShortcuts({
+    pedalShortcutsEnabled,
+    collapsed,
+    theaterMode,
+    setTheaterMode,
+    isPracticing,
+    isCountingIn,
+    allSongs,
+    selectedTabId,
+    isPro,
+    setShowCustomEditor,
+    setSelectedTabId,
+    onTogglePractice: handleTogglePractice,
+    onStopPractice: stopPractice,
+  });
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -1028,15 +887,6 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       return next;
     });
   };
-
-  React.useEffect(() => {
-    if (!theaterMode) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setTheaterMode(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [theaterMode]);
 
   return (
     <section
