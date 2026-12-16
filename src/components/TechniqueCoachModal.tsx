@@ -33,7 +33,7 @@ const GRADE_STYLE: Record<TechniqueCoachReport['grade'], string> = {
   S: 'border-amber-400/60 bg-amber-500/20 text-amber-300',
   A: 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300',
   B: 'border-sky-400/60 bg-sky-500/20 text-sky-300',
-  C: 'border-slate-500/60 bg-slate-700/30 text-slate-300',
+  C: 'border-hs-border-strong bg-hs-surface-3 text-hs-sub',
 };
 
 const SPOT_BADGE: Record<TechniqueSpot['severity'], string> = {
@@ -147,7 +147,7 @@ function formatDeltaBadge(label: string, delta: number | null): React.ReactNode 
       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
       : delta < 0
         ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-        : 'border-slate-600/50 bg-slate-700/20 text-slate-300';
+        : 'border-hs-border-strong bg-hs-surface-3 text-hs-sub';
   return (
     <span className={`rounded-hs-control border px-2 py-0.5 font-mono text-hs-xs font-semibold ${cls}`}>
       {label} {sign}

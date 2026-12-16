@@ -9,6 +9,8 @@ import {
 } from '../../audio/soundFontService';
 import { __setLicenseStatusForTest } from '../license';
 import { migrateProjectData } from '../projectSerializer';
+import { GuideMelodySynth } from '../../audio/guideSynth';
+import { JamBandEngine } from '../../audio/jamBandEngine';
 import { safeStorageSetItem } from '../storageMigration';
 
 describe('M24 stability hardening', () => {
@@ -118,5 +120,20 @@ describe('M24 stability hardening', () => {
     expect(project.backingParams.volume).toBe(0);
     expect(project.tracks.length).toBe(1);
     expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('5. GuideMelodySynth disposes safely with external context and JamBandEngine notifies subscribers', () => {
+    const closeMock = vi.fn().mockResolvedValue(undefined);
+    const fakeSharedCtx = { state: 'running', close: closeMock, currentTime: 0 } as unknown as AudioContext;
+    const synth = new GuideMelodySynth(() => fakeSharedCtx);
+    synth.dispose();
+    expect(closeMock).not.toHaveBeenCalled();
+
+    const engine = new JamBandEngine(() => fakeSharedCtx);
+    const states: boolean[] = [];
+    const unsub = engine.subscribeRunning((running) => states.push(running));
+    engine.stop(false);
+    expect(states).toEqual([]);
+    unsub();
   });
 });

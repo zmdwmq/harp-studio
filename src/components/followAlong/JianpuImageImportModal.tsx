@@ -265,9 +265,19 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
       .flatMap((l, idx) => l.measureWarnings.map((w) => `第${idx + 1}行 ${w}`));
   }, [ocrResult, selectedLineIds]);
 
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-hs-backdrop p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -275,14 +285,15 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-hs-border px-5 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+          <div className="flex items-center gap-2 text-sm font-bold text-hs-text">
             <Camera className="h-4 w-4 text-sky-400" />
             <span>本地简谱图片识别（截图 / 电子简谱导入）</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/5 hover:text-slate-200 transition"
+            aria-label="关闭"
+            className="rounded-hs-control p-1 text-hs-muted hover:bg-hs-surface-hover hover:text-hs-text transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -310,8 +321,8 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 <Upload className="h-3.5 w-3.5" />
                 选择简谱图片
               </button>
-              <span className="text-[11px] text-slate-400">
-                支持直接 <kbd className="rounded border border-slate-700 bg-slate-800 px-1 text-[10px]">Ctrl+V</kbd> 粘贴截图或拖拽图片到下方区域
+              <span className="text-[11px] text-hs-muted">
+                支持直接 <kbd className="rounded border border-hs-border bg-hs-surface-3 px-1 text-[10px] text-hs-text">Ctrl+V</kbd> 粘贴截图或拖拽图片到下方区域
               </span>
               {autoHeaderInfo && (
                 <span className="rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
@@ -321,7 +332,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-1 text-[11px] text-slate-300">
+              <label className="flex items-center gap-1 text-[11px] text-hs-sub">
                 <Cpu className="h-3 w-3 text-emerald-400" />
                 <span>识别引擎</span>
                 <select
@@ -338,7 +349,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 </select>
               </label>
 
-              <label className="flex items-center gap-1 text-[11px] text-slate-300">
+              <label className="flex items-center gap-1 text-[11px] text-hs-sub">
                 <span>拍号校验</span>
                 <select
                   value={beatsPerMeasure}
@@ -356,7 +367,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 </select>
               </label>
 
-              <label className="flex items-center gap-1 text-[11px] text-slate-300">
+              <label className="flex items-center gap-1 text-[11px] text-hs-sub">
                 <span>曲谱调性</span>
                 <select
                   value={selectedSongKey}
@@ -371,7 +382,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 </select>
               </label>
 
-              <label className="flex items-center gap-1.5 text-[11px] text-slate-300">
+              <label className="flex items-center gap-1.5 text-[11px] text-hs-sub">
                 <span>二值化灵敏度</span>
                 <input
                   type="range"
@@ -386,7 +397,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                   }}
                   className="w-20"
                 />
-                <span className="w-7 font-mono text-[10px] text-slate-400">{thresholdBias}</span>
+                <span className="w-7 font-mono text-[10px] text-hs-muted">{thresholdBias}</span>
               </label>
             </div>
           </div>
@@ -406,11 +417,11 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 if (f && f.type.startsWith('image/')) loadImageBlob(f);
               }}
               onClick={() => fileInputRef.current?.click()}
-              className="flex h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-hs-border bg-hs-bg/70 text-slate-400 hover:border-sky-500/50 hover:text-slate-200 transition"
+              className="flex h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-hs-border bg-hs-bg/70 text-hs-muted hover:border-sky-500/50 hover:text-hs-text transition"
             >
               <Camera className="h-8 w-8 text-sky-400/80" />
               <div className="font-medium">点击选择简谱图片、拖拽图片到此，或直接 Ctrl+V 粘贴截图</div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-hs-muted">
                 提示：白底黑字的清晰电子版/网页简谱截图识别效果最佳；导入后可拖框裁剪只保留旋律区
               </div>
             </div>
@@ -419,7 +430,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
               {/* 左侧：图片与拖框裁剪 */}
               <div className="space-y-2 rounded-xl border border-hs-border bg-hs-bg p-3">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="inline-flex items-center gap-1 font-medium text-slate-300">
+                  <span className="inline-flex items-center gap-1 font-medium text-hs-sub">
                     <Crop className="h-3.5 w-3.5 text-sky-400" />
                     在图片上拖动鼠标可框选识别区域（避开标题/歌词）
                   </span>
@@ -430,7 +441,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                         setCropRect(null);
                         runRecognition(thresholdBias, beatsPerMeasure, null);
                       }}
-                      className="inline-flex items-center gap-1 rounded border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-slate-300 hover:text-sky-300"
+                      className="inline-flex items-center gap-1 rounded border border-hs-border bg-hs-panel px-2 py-0.5 text-[10px] text-hs-sub hover:text-hs-accent"
                     >
                       <RotateCcw className="h-3 w-3" />
                       重置全图
@@ -475,12 +486,12 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
               {/* 右侧：分行勾选与结果编辑 */}
               <div className="space-y-2 rounded-xl border border-hs-border bg-hs-bg p-3">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="inline-flex items-center gap-1 font-medium text-slate-200">
+                  <span className="inline-flex items-center gap-1 font-medium text-hs-text">
                     <CheckSquare className="h-3.5 w-3.5 text-emerald-400" />
                     识别行列表（可取消勾选非旋律行）
                   </span>
                   {ocrResult && (
-                    <span className="font-mono text-[10px] text-slate-400">
+                    <span className="font-mono text-[10px] text-hs-muted">
                       {isRecognizing
                         ? '正在 AI 识别...'
                         : `置信度 ${Math.round(ocrResult.avgConfidence * 100)}%`}
@@ -497,8 +508,8 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                           key={line.lineIndex}
                           className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2 py-1 text-[11px] ${
                             checked
-                              ? 'border-sky-500/40 bg-sky-500/10 text-slate-200'
-                              : 'border-white/5 bg-hs-panel text-slate-500'
+                              ? 'border-sky-500/40 bg-sky-500/10 text-hs-text'
+                              : 'border-hs-border bg-hs-panel text-hs-muted'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -510,14 +521,14 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                             />
                             <span className="font-mono truncate">{line.notation}</span>
                           </div>
-                          <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                          <span className="shrink-0 font-mono text-[10px] text-hs-muted">
                             {line.noteCount}音
                           </span>
                         </label>
                       );
                     })
                   ) : (
-                    <div className="py-4 text-center text-slate-500">
+                    <div className="py-4 text-center text-hs-muted">
                       暂未识别到有效简谱行，可尝试拖框裁剪旋律区或调节二值化灵敏度。
                     </div>
                   )}
@@ -534,38 +545,38 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
                 )}
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_110px]">
-                  <label className="flex items-center gap-1.5 rounded-lg border border-hs-border bg-hs-panel px-2.5 py-1 text-[11px] text-slate-300">
-                    <span className="shrink-0 text-slate-400">曲名</span>
+                  <label className="flex items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-1 text-[11px] text-hs-sub">
+                    <span className="shrink-0 text-hs-muted">曲名</span>
                     <input
                       type="text"
                       value={customTitle}
                       onChange={(e) => setCustomTitle(e.target.value)}
                       placeholder="图片识别简谱"
-                      className="w-full bg-transparent text-slate-100 outline-none"
+                      className="w-full bg-transparent text-hs-text outline-none"
                     />
                   </label>
-                  <label className="flex items-center gap-1.5 rounded-lg border border-hs-border bg-hs-panel px-2.5 py-1 text-[11px] text-slate-300">
-                    <span className="shrink-0 text-slate-400">BPM</span>
+                  <label className="flex items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-1 text-[11px] text-hs-sub">
+                    <span className="shrink-0 text-hs-muted">BPM</span>
                     <input
                       type="number"
                       min={40}
                       max={200}
                       value={targetBpm}
                       onChange={(e) => setTargetBpm(Math.max(40, Math.min(200, Number(e.target.value) || 72)))}
-                      className="w-full bg-transparent font-mono text-sky-300 outline-none"
+                      className="w-full bg-transparent font-mono text-hs-accent outline-none"
                     />
                   </label>
                 </div>
 
                 <div>
-                  <div className="mb-1 text-[11px] text-slate-400">
+                  <div className="mb-1 text-[11px] text-hs-muted">
                     简谱结果预览与微调（支持 `1'`, `6,`, `1(0.5)`, `#4`, `|`）：
                   </div>
                   <textarea
                     value={editedNotation}
                     onChange={(e) => setEditedNotation(e.target.value)}
                     rows={4}
-                    className="w-full rounded-lg border border-hs-border bg-hs-panel p-2 font-mono text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                    className="w-full rounded-hs-control border border-hs-border bg-hs-panel p-2 font-mono text-xs text-hs-text focus:border-sky-500 focus:outline-none"
                     placeholder="识别出的简谱将显示在此处..."
                   />
                 </div>
@@ -582,7 +593,7 @@ export const JianpuImageImportModal: React.FC<JianpuImageImportModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-hs-border bg-hs-panel px-3 py-1.5 text-xs text-slate-300 hover:text-slate-100 transition"
+              className="rounded-hs-control border border-hs-border bg-hs-panel px-3 py-1.5 text-xs text-hs-sub hover:text-hs-text transition"
             >
               取消
             </button>

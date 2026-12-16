@@ -135,7 +135,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
   const [presetNameDraft, setPresetNameDraft] = React.useState('');
 
   return (
-    <div className="hs-fade-in space-y-2 rounded-lg border border-hs-border bg-[#0b0e15]/95 px-3 py-2 text-[11px]">
+    <div className="hs-fade-in space-y-2 rounded-hs-control border border-hs-border bg-hs-surface-1 px-3 py-2 text-[11px]">
       {/* 分区导航标签 */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-1.5">
         <div className="flex items-center gap-1.5">
@@ -350,7 +350,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                         ? 'bg-orange-500/80 text-white'
                         : lvl === 1
                           ? 'bg-sky-500/60 text-sky-100'
-                          : 'border border-hs-border bg-[#0b0e15] text-slate-600'
+                          : 'border border-hs-border bg-hs-surface-2 text-hs-muted'
                     }`}
                   >
                     {stepIdx % 4 === 0 ? Math.floor(stepIdx / 4) + 1 : '·'}
@@ -415,7 +415,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 <option value="up" className="bg-hs-panel">单向升</option>
                 <option value="pyramid" className="bg-hs-panel">金字塔往返</option>
               </select>
-              <span className="text-slate-500">每</span>
+              <span className="text-hs-muted">每</span>
               <input
                 type="number"
                 min={1}
@@ -426,7 +426,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 }
                 className="w-8 bg-transparent text-center font-mono text-sky-300 outline-none"
               />
-              <span className="text-slate-500">小节 ±</span>
+              <span className="text-hs-muted">小节 ±</span>
               <input
                 type="number"
                 min={1}
@@ -437,7 +437,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 }
                 className="w-8 bg-transparent text-center font-mono text-sky-300 outline-none"
               />
-              <span className="text-slate-500">至</span>
+              <span className="text-hs-muted">至</span>
               <input
                 type="number"
                 min={40}
@@ -450,7 +450,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                 }
                 className="w-10 bg-transparent text-center font-mono text-emerald-300 outline-none"
               />
-              <span className="text-slate-500">BPM</span>
+              <span className="text-hs-muted">BPM</span>
             </div>
 
             {onApplyRoutine && (
@@ -593,7 +593,7 @@ export const MetronomeProDrawer: React.FC<MetronomeProDrawerProps> = ({
                   }
                   className="w-12 bg-transparent text-center font-mono text-amber-300 outline-none"
                 />
-                <span className="text-slate-500">ms</span>
+                <span className="text-hs-muted">ms</span>
               </div>
             </>
           )}

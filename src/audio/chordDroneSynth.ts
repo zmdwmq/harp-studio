@@ -13,14 +13,23 @@ export class ChordDroneSynth {
   private jazzMidis: number[] = [];
   private jazzBeat = 0;
 
+  constructor(private readonly getExternalContext?: () => AudioContext | null) {}
+
   private ensureContext(): AudioContext | null {
+    const external = this.getExternalContext?.() ?? null;
+    if (external && external.state !== 'closed') {
+      if (external.state === 'suspended') {
+        void external.resume();
+      }
+      return external;
+    }
     if (typeof window === 'undefined') return null;
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx || this.ctx.state === 'closed') {
-      this.ctx = new AudioCtx();
+      this.ctx = new AudioCtx({ latencyHint: 'interactive' });
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -210,8 +219,9 @@ export class ChordDroneSynth {
       this.jazzTimer = null;
     }
     this.currentKey = '';
-    stopSoundFontAll(this.ctx);
-    const ctx = this.ctx;
+    const activeCtx = this.getExternalContext?.() ?? this.ctx;
+    stopSoundFontAll(activeCtx);
+    const ctx = activeCtx;
     const master = this.masterGain;
     const oscs = this.activeOscs;
     this.activeOscs = [];
@@ -231,5 +241,13 @@ export class ChordDroneSynth {
     } catch {
       // ignore already stopped
     }
+  }
+
+  dispose(): void {
+    this.stop();
+    if (this.ctx && !this.getExternalContext) {
+      void this.ctx.close().catch(() => {});
+    }
+    this.ctx = null;
   }
 }

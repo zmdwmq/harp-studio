@@ -343,7 +343,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             </Button>
 
             <div className="flex items-center gap-1.5">
-              <div className="h-2 w-20 overflow-hidden rounded-hs-pill bg-slate-800">
+              <div className="h-2 w-20 overflow-hidden rounded-hs-pill bg-hs-surface-1 border border-hs-border">
                 <div
                   className={`h-full transition-all duration-75 ${
                     meter.clipping

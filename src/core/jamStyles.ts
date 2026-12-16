@@ -10,7 +10,8 @@ export type JamStyleId =
   | 'blues_rock'
   | 'funk'
   | 'jazz_swing'
-  | 'pop_ballad';
+  | 'pop_ballad'
+  | 'pop_waltz';
 
 export type JamStyleGroup = 'blues' | 'jazz_pop';
 
@@ -539,8 +540,37 @@ export const JAM_STYLES: JamStyle[] = [
       { step: 4, tone: 'fifth', durSteps: 2 },
       { step: 6, tone: 0, durSteps: 2 },
     ],
-    comp: [{ step: 0, durSteps: 8, voicing: 'full', velocity: 0.75 }],
+    comp: [
+      { step: 0, durSteps: 4, voicing: 'full', velocity: 0.75 },
+      { step: 4, durSteps: 4, voicing: 'full', velocity: 0.62 },
+    ],
     compTone: 'organ',
+  },
+  {
+    id: 'pop_waltz',
+    label: '三拍华尔兹',
+    labelEn: 'Pop Waltz (3/4)',
+    group: 'jazz_pop',
+    description: '3/4 拍轻柔三拍律动（低音-和弦-和弦），适合圆舞曲与三拍民谣',
+    defaultBpm: 96,
+    minBpm: 60,
+    maxBpm: 140,
+    beatsPerBar: 3,
+    stepsPerBeat: 2,
+    swingRatio: 0.5,
+    defaultProgression: 'pop_1564',
+    drums: { kick: 'x.....', snare: '..o.o.', hat: 'o.o.o.' },
+    bass: [
+      { step: 0, tone: 0, durSteps: 2 },
+      { step: 2, tone: 'fifth', durSteps: 2 },
+      { step: 4, tone: 0, durSteps: 2 },
+    ],
+    comp: [
+      { step: 0, durSteps: 2, voicing: 'shell', velocity: 0.62 },
+      { step: 2, durSteps: 2, voicing: 'full', velocity: 0.55 },
+      { step: 4, durSteps: 2, voicing: 'full', velocity: 0.48 },
+    ],
+    compTone: 'epiano',
   },
 ];
 

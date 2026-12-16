@@ -454,7 +454,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
               <Keyboard className="h-3 w-3 text-sky-400" />
               {t.prefsShortcuts}
             </span>
-            <kbd className="rounded bg-slate-800 px-1 font-mono text-hs-2xs text-hs-sub">?</kbd>
+            <kbd className="rounded bg-hs-surface-3 border border-hs-border px-1 font-mono text-hs-2xs text-hs-sub">?</kbd>
           </button>
         )}
       </div>

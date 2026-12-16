@@ -594,7 +594,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
                       <span>{Math.round(item.bpm)} BPM</span>
                       <span>{item.trackCount} 轨</span>
                       {item.hasBacking && (
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-hs-sub">
+                        <span className="rounded bg-hs-surface-3 border border-hs-border px-1.5 py-0.5 text-hs-sub">
                           含伴奏
                         </span>
                       )}

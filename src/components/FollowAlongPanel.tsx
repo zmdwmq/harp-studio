@@ -16,7 +16,8 @@ import {
   resolveCurriculumTrack,
   toggleCurriculumDayCompleted,
 } from '../core/gradedCurriculum';
-import type { JamProgressionId, JamStyleId } from '../core/jamStyles';
+import { getJamStyle, JamProgressionId, JamStyleId } from '../core/jamStyles';
+import type { JamPosition } from '../audio/jamBandEngine';
 import {
   BreathAction,
   ChromaticTuning,
@@ -51,6 +52,8 @@ import {
   parseJianpuTextMeta,
 } from '../core/tabParser';
 import { inferBeatsPerMeasure } from '../core/tabSheetExporter';
+import { generateSongAccompaniment } from '../core/songAccompaniment';
+import { safeStorageSetItem } from '../core/storageMigration';
 import { midiBytesToJianpu } from '../core/midiParser';
 import { GuideMelodySynth } from '../audio/guideSynth';
 import {
@@ -114,7 +117,17 @@ interface FollowAlongPanelProps {
     progressionId: JamProgressionId;
     customText?: string;
   }) => boolean;
+  onUpdateJamPractice?: (opts: {
+    styleId?: JamStyleId;
+    keyPc?: number;
+    bpm?: number;
+    progressionId?: JamProgressionId;
+    customText?: string;
+  }) => void;
   onStopJamPractice?: () => void;
+  subscribeJamState?: (cb: (running: boolean) => void) => () => void;
+  subscribeJamPosition?: (cb: (pos: JamPosition | null) => void) => () => void;
+  getSharedAudioContext?: () => AudioContext | null;
 }
 
 export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
@@ -140,7 +153,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   embedded = false,
   syncedTempo,
   onStartJamPractice,
+  onUpdateJamPractice,
   onStopJamPractice,
+  subscribeJamState,
+  subscribeJamPosition,
+  getSharedAudioContext,
 }) => {
   const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -194,6 +211,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     customText?: string;
   } | null>(null);
   const [jamPracticeRunning, setJamPracticeRunning] = React.useState(false);
+  const [jamBarIndex, setJamBarIndex] = React.useState<number | null>(null);
+  const jamBarChipRefs = React.useRef<Record<number, HTMLSpanElement | null>>({});
 
   React.useEffect(() => {
     setCompletedDays(loadCompletedCurriculumDays(curriculumTrack));
@@ -279,9 +298,11 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   matchRef.current = match;
   const backingTimeRef = React.useRef<number>(backingTimeSec);
   backingTimeRef.current = backingTimeSec;
+  const sharedCtxGetterRef = React.useRef(getSharedAudioContext);
+  sharedCtxGetterRef.current = getSharedAudioContext;
   const guideSynthRef = React.useRef<GuideMelodySynth | null>(null);
   if (!guideSynthRef.current) {
-    guideSynthRef.current = new GuideMelodySynth();
+    guideSynthRef.current = new GuideMelodySynth(() => sharedCtxGetterRef.current?.() ?? null);
   }
   const lastGuidedNoteRef = React.useRef<number>(-1);
   const scorerRef = React.useRef(new PracticeScorer());
@@ -339,6 +360,78 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     ]
   );
   const totalBeats = React.useMemo(() => getTabTotalBeats(parsedNotes), [parsedNotes]);
+
+  const songAccompanimentPlan = React.useMemo(
+    () =>
+      generateSongAccompaniment(parsedNotes, songKey, {
+        bpm: Math.max(40, Math.round(bpm * speedRate)),
+        harmonicaType,
+        songId: activeSong?.id,
+        title: songTitle,
+        preferredStyleId: activeJamPreset?.styleId ?? activeSong?.jamStyleId,
+        explicitCustomChords: activeJamPreset?.customText ?? activeSong?.jamCustomChords,
+      }),
+    [
+      activeJamPreset?.customText,
+      activeJamPreset?.styleId,
+      activeSong?.id,
+      activeSong?.jamCustomChords,
+      activeSong?.jamStyleId,
+      bpm,
+      harmonicaType,
+      parsedNotes,
+      songKey,
+      songTitle,
+      speedRate,
+    ],
+  );
+
+  React.useEffect(() => {
+    if (!subscribeJamState) return;
+    return subscribeJamState((running) => {
+      setJamPracticeRunning(running);
+      if (!running) setJamBarIndex(null);
+    });
+  }, [subscribeJamState]);
+
+  React.useEffect(() => {
+    if (!subscribeJamPosition) return;
+    return subscribeJamPosition((pos) => {
+      setJamBarIndex(pos ? pos.barIndex : null);
+    });
+  }, [subscribeJamPosition]);
+
+  React.useEffect(() => {
+    if (!jamPracticeRunning || jamBarIndex === null) return;
+    const chip = jamBarChipRefs.current[jamBarIndex];
+    if (!chip || typeof chip.scrollIntoView !== 'function') return;
+    const reduced =
+      document.documentElement.dataset.reducedMotion === 'true' ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    chip.scrollIntoView({
+      behavior: reduced ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [jamPracticeRunning, jamBarIndex]);
+
+  React.useEffect(() => {
+    if (!jamPracticeRunning || !onUpdateJamPractice) return;
+    onUpdateJamPractice({
+      styleId: songAccompanimentPlan.styleId,
+      keyPc: songAccompanimentPlan.keyPc,
+      bpm: Math.max(40, Math.min(220, Math.round(bpm * speedRate))),
+      progressionId: songAccompanimentPlan.progressionId,
+      customText: songAccompanimentPlan.customText,
+    });
+  }, [
+    bpm,
+    jamPracticeRunning,
+    onUpdateJamPractice,
+    songAccompanimentPlan,
+    speedRate,
+  ]);
 
   React.useEffect(() => {
     if (isPracticing || externalTabId) {
@@ -469,11 +562,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           };
           const nextMap = { ...prev, [pbKey]: nextRec };
           updatedPbMap = nextMap;
-          try {
-            localStorage.setItem(PB_STORAGE_KEY, JSON.stringify(nextMap));
-          } catch {
-            // ignore
-          }
+          safeStorageSetItem(PB_STORAGE_KEY, JSON.stringify(nextMap));
           return nextMap;
         });
         setIsNewPb(achievedNewPb);
@@ -570,29 +659,26 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       setJamPracticeRunning(false);
       return;
     }
-    const preset =
-      activeJamPreset ??
-      (activeSong?.jamStyleId && activeSong?.jamProgressionId
-        ? {
-            styleId: activeSong.jamStyleId,
-            progressionId: activeSong.jamProgressionId,
-            customText: activeSong.jamCustomChords,
-          }
-        : null);
+    const effectiveBpm = Math.max(40, Math.min(220, Math.round(bpm * speedRate)));
     startJamForContext({
-      styleId: preset?.styleId,
-      progressionId: preset?.progressionId,
-      customText: preset?.customText,
-      bpmVal: Math.max(40, Math.round(bpm * speedRate)),
+      styleId: songAccompanimentPlan.styleId,
+      progressionId: songAccompanimentPlan.progressionId,
+      customText: songAccompanimentPlan.customText,
+      bpmVal: effectiveBpm,
       keyVal: songKey,
     });
+    const preview = songAccompanimentPlan.barChords.slice(0, 4).join(' | ');
+    onStatusMessage(
+      `已为《${songTitle}》生成专属伴奏（${songAccompanimentPlan.totalBars} 小节 · ${songAccompanimentPlan.beatsPerBar}/4 拍 · ${preview}${songAccompanimentPlan.totalBars > 4 ? ' ...' : ''}）`,
+    );
   }, [
-    activeJamPreset,
-    activeSong,
     bpm,
     jamPracticeRunning,
+    onStatusMessage,
     onStopJamPractice,
+    songAccompanimentPlan,
     songKey,
+    songTitle,
     speedRate,
     startJamForContext,
   ]);
@@ -675,11 +761,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       };
       const nextList = [...importedSongs, newSong];
       setImportedSongs(nextList);
-      try {
-        localStorage.setItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextList));
-      } catch {
-        // ignore
-      }
+      safeStorageSetItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextList));
       setShowCustomEditor(false);
       setSelectedTabId(newSong.id);
       setBpm(importedBpm);
@@ -732,6 +814,14 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
       lastGuidedNoteRef.current = -1;
       if (useBackingClock) {
         onStartBacking?.();
+      } else if (jamRunningRef.current && !waitForNote && resumeStartBeat === 0 && !hasValidLoop) {
+        startJamForContext({
+          styleId: songAccompanimentPlan.styleId,
+          progressionId: songAccompanimentPlan.progressionId,
+          customText: songAccompanimentPlan.customText,
+          bpmVal: effectiveBpm,
+          keyVal: songKey,
+        });
       }
       let loopStartPerfMs = performance.now();
       let activePracticeBpm = effectiveBpm;
@@ -1053,6 +1143,10 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         onToggleCollapsed={toggleCollapsed}
         onSelectSongOrCustom={(val) => {
           setActiveCurriculumDay(null);
+          if (jamPracticeRunning) {
+            onStopJamPractice?.();
+            setJamPracticeRunning(false);
+          }
           if (val === '__custom__') {
             setShowCustomEditor(true);
             setActiveJamPreset(null);
@@ -1082,11 +1176,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         onDeleteImportedSong={(targetId) => {
           const nextList = importedSongs.filter((s) => s.id !== targetId);
           setImportedSongs(nextList);
-          try {
-            localStorage.setItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextList));
-          } catch {
-            // ignore
-          }
+          safeStorageSetItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextList));
           setSelectedTabId(tabs[0]?.id ?? nextList[0]?.id ?? '__custom__');
           onStatusMessage('已从曲库删除该自建/导入简谱');
         }}
@@ -1140,6 +1230,43 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           setTheaterMode((v) => !v);
         }}
       />
+
+      {!collapsed && jamPracticeRunning && (
+        <div className="mb-2.5 flex items-center gap-2 overflow-x-auto rounded-hs-control border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-hs-xs">
+          <span className="shrink-0 font-semibold text-hs-warn">
+            本曲专属伴奏
+          </span>
+          <span className="shrink-0 rounded bg-hs-surface-2 px-1.5 py-0.5 font-mono text-hs-2xs text-hs-text border border-hs-border">
+            {getJamStyle(songAccompanimentPlan.styleId).label}
+          </span>
+          <span className="shrink-0 font-mono text-hs-2xs text-hs-muted">
+            {songAccompanimentPlan.beatsPerBar}/4 · {Math.max(40, Math.min(220, Math.round(bpm * speedRate)))} BPM · 1={songKey}
+          </span>
+          <div className="flex items-center gap-1 overflow-x-auto py-0.5">
+            {songAccompanimentPlan.barChords.map((chordText, idx) => {
+              const isCurrentBar = jamBarIndex === idx;
+              return (
+                <span
+                  key={`${idx}-${chordText}`}
+                  ref={(el) => {
+                    jamBarChipRefs.current[idx] = el;
+                  }}
+                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-hs-2xs transition ${
+                    isCurrentBar
+                      ? 'border-amber-500 bg-amber-500/25 font-semibold text-hs-text shadow-sm'
+                      : 'border-hs-border bg-hs-panel text-hs-sub'
+                  }`}
+                >
+                  <span className={`mr-1 ${isCurrentBar ? 'text-hs-warn' : 'text-hs-muted'}`}>
+                    M{idx + 1}
+                  </span>
+                  {chordText}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {!collapsed && showRankExam && (
         <RankExamDrawer
@@ -1623,11 +1750,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
               };
               const nextImported = [newSong, ...importedSongs.filter((s) => s.title !== songTitle)].slice(0, 20);
               setImportedSongs(nextImported);
-              try {
-                localStorage.setItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextImported));
-              } catch {
-                // ignore
-              }
+              safeStorageSetItem('harpstudio_imported_jianpu_v1', JSON.stringify(nextImported));
               setShowCustomEditor(false);
               setSelectedTabId(newSong.id);
               if (collapsed) setCollapsed(false);

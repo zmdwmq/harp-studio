@@ -4,6 +4,7 @@ import {
   ChromaticRangeMode,
   ChromaticRhythmFeel,
 } from '../../core/chromaticScales';
+import { safeStorageSetItem } from '../../core/storageMigration';
 
 export const MASTERY_STORAGE_KEY = 'harpstudio_chromatic_mastery_v1';
 export const TEMPLATES_STORAGE_KEY = 'harpstudio_chromatic_templates_v1';
@@ -229,18 +230,10 @@ export function loadCustomLicks(): CustomLickPreset[] {
 }
 
 export function saveCustomLicks(licks: CustomLickPreset[]): void {
-  try {
-    localStorage.setItem(CUSTOM_LICKS_STORAGE_KEY, JSON.stringify(licks));
-  } catch {
-    // ignore
-  }
+  safeStorageSetItem(CUSTOM_LICKS_STORAGE_KEY, JSON.stringify(licks));
 }
 
 export function saveCustomChromaticTemplates(templates: ChromaticPracticeTemplate[]): void {
-  try {
-    const custom = templates.filter((t) => !t.builtin);
-    localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(custom));
-  } catch {
-    // ignore
-  }
+  const custom = templates.filter((t) => !t.builtin);
+  safeStorageSetItem(TEMPLATES_STORAGE_KEY, JSON.stringify(custom));
 }

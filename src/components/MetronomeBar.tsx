@@ -384,10 +384,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
 
             <button
               onClick={onToggle}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
+              className={`inline-flex items-center gap-1 rounded-hs-control px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
                 enabled
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/45 shadow-[0_0_10px_rgba(16,185,129,0.25)]'
-                  : 'bg-[#1b202c] text-hs-sub border border-hs-border hover:border-sky-400/60'
+                  ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/45 shadow-[0_0_10px_rgba(16,185,129,0.22)]'
+                  : 'bg-hs-surface-3 text-hs-sub border border-hs-border hover:border-sky-400/60'
               }`}
             >
               {enabled ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
@@ -434,15 +434,15 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeBpm(Math.max(40, bpm - 1))}
-                className="h-5 w-5 rounded border border-hs-border bg-[#1b202c] text-[11px] font-bold text-hs-sub hover:border-sky-400/60"
+                className="h-5 w-5 rounded border border-hs-border bg-hs-surface-3 text-[11px] font-bold text-hs-sub hover:border-sky-400/60"
               >
                 -
               </button>
-              <span className="px-1 font-mono text-xs font-bold text-sky-300">{bpm} BPM</span>
+              <span className="px-1 font-mono text-xs font-bold text-hs-accent">{bpm} BPM</span>
               <button
                 type="button"
                 onClick={() => onChangeBpm(Math.min(220, bpm + 1))}
-                className="h-5 w-5 rounded border border-hs-border bg-[#1b202c] text-[11px] font-bold text-hs-sub hover:border-sky-400/60"
+                className="h-5 w-5 rounded border border-hs-border bg-hs-surface-3 text-[11px] font-bold text-hs-sub hover:border-sky-400/60"
               >
                 +
               </button>
@@ -451,15 +451,15 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                 onClick={handleTapTempo}
                 className={`ml-0.5 rounded border px-1.5 py-0.5 text-[10px] font-semibold transition ${
                   tapFlash
-                    ? 'border-sky-400 bg-sky-500/25 text-sky-200'
-                    : 'border-hs-border bg-[#1b202c] text-hs-sub hover:border-sky-400 hover:text-sky-300'
+                    ? 'border-sky-400 bg-sky-500/25 text-hs-accent'
+                    : 'border-hs-border bg-hs-surface-3 text-hs-sub hover:border-sky-400 hover:text-hs-accent'
                 }`}
               >
                 Tap
               </button>
             </div>
 
-            <span className="rounded-md border border-white/[0.06] bg-hs-bg px-2 py-0.5 text-[11px] text-hs-muted">
+            <span className="rounded-md border border-hs-border bg-hs-bg px-2 py-0.5 text-[11px] text-hs-muted">
               {sigLabel} · {t.metroSounds[sound]}
             </span>
 
@@ -491,7 +491,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
 
           <div className="flex items-center gap-2">
             {visualPendulum && (
-              <div className="relative h-2 w-24 overflow-hidden rounded-full bg-[#090c12] border border-white/[0.06]">
+              <div className="relative h-2 w-24 overflow-hidden rounded-full bg-hs-surface-1 border border-hs-border">
                 <div
                   className="absolute top-0 bottom-0 w-4 -translate-x-1/2 rounded-full bg-sky-400 transition-all"
                   style={{
@@ -549,10 +549,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
 
           <button
             onClick={onToggle}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition active:scale-95 ${
+            className={`inline-flex items-center gap-1.5 rounded-hs-control px-3 py-1 text-xs font-semibold transition active:scale-95 ${
               enabled
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/45 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
-                : 'bg-[#1b202c] text-hs-sub border border-hs-border hover:border-sky-400/60'
+                ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/45 shadow-[0_0_12px_rgba(16,185,129,0.22)]'
+                : 'bg-hs-surface-3 text-hs-sub border border-hs-border hover:border-sky-400/60'
             }`}
           >
             {enabled ? (
@@ -673,10 +673,10 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
 
         {/* BPM + 拍号 + 节奏型 + 音色 + 音量 + 拓展抽屉 */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.05] bg-[#0b0e15]/90 px-2 py-1">
+          <div className="flex items-center gap-1.5 rounded-hs-control border border-hs-border bg-hs-surface-1 px-2 py-1">
             <button
               onClick={() => onChangeBpm(Math.max(40, bpm - 1))}
-              className="h-6 w-6 rounded-md border border-hs-border bg-[#1b202c] text-xs font-bold text-hs-sub hover:border-sky-400/60 active:scale-95 transition"
+              className="h-6 w-6 rounded-md border border-hs-border bg-hs-surface-3 text-xs font-bold text-hs-sub hover:border-sky-400/60 active:scale-95 transition"
             >
               -
             </button>
@@ -691,7 +691,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
             />
             <button
               onClick={() => onChangeBpm(Math.min(220, bpm + 1))}
-              className="h-6 w-6 rounded-md border border-hs-border bg-[#1b202c] text-xs font-bold text-hs-sub hover:border-sky-400/60 active:scale-95 transition"
+              className="h-6 w-6 rounded-md border border-hs-border bg-hs-surface-3 text-xs font-bold text-hs-sub hover:border-sky-400/60 active:scale-95 transition"
             >
               +
             </button>
@@ -711,7 +711,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                     setEditingBpm(false);
                   }
                 }}
-                className="w-16 rounded border border-sky-400/60 bg-hs-bg px-1 py-0.5 text-center font-mono text-xs font-bold text-sky-300 outline-none"
+                className="w-16 rounded border border-sky-400/60 bg-hs-bg px-1 py-0.5 text-center font-mono text-xs font-bold text-hs-accent outline-none"
               />
             ) : (
               <button
@@ -721,7 +721,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                   setEditingBpm(true);
                 }}
                 title="点击直接输入 BPM（或使用 [ / ] 键 ±5）"
-                className="w-16 rounded px-1 py-0.5 text-center font-mono text-xs font-bold text-sky-300 hover:bg-sky-500/10 transition"
+                className="w-16 rounded px-1 py-0.5 text-center font-mono text-xs font-bold text-hs-accent hover:bg-sky-500/10 transition"
               >
                 {bpm} BPM
               </button>
@@ -730,7 +730,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               type="button"
               onClick={() => onChangeBpm(Math.max(40, Math.round(bpm / 2)))}
               title="半速 (÷2)"
-              className="rounded border border-hs-border bg-[#1b202c] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-hs-sub hover:border-sky-400/60 hover:text-sky-300 transition"
+              className="rounded border border-hs-border bg-hs-surface-3 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-hs-sub hover:border-sky-400/60 hover:text-hs-accent transition"
             >
               ÷2
             </button>
@@ -738,7 +738,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               type="button"
               onClick={() => onChangeBpm(Math.min(220, Math.round(bpm * 2)))}
               title="倍速 (×2)"
-              className="rounded border border-hs-border bg-[#1b202c] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-hs-sub hover:border-sky-400/60 hover:text-sky-300 transition"
+              className="rounded border border-hs-border bg-hs-surface-3 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-hs-sub hover:border-sky-400/60 hover:text-hs-accent transition"
             >
               ×2
             </button>
@@ -747,8 +747,8 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               title="连续点击几次可测出心仪速度"
               className={`rounded-md border px-2 py-1 text-[11px] font-semibold active:scale-95 transition ${
                 tapFlash
-                  ? 'border-sky-400 bg-sky-500/25 text-sky-200 shadow-[0_0_10px_rgba(56,189,248,0.45)]'
-                  : 'border-hs-border bg-[#1b202c] text-hs-sub hover:border-sky-400 hover:text-sky-300'
+                  ? 'border-sky-400 bg-sky-500/25 text-hs-accent shadow-[0_0_10px_rgba(56,189,248,0.45)]'
+                  : 'border-hs-border bg-hs-surface-3 text-hs-sub hover:border-sky-400 hover:text-hs-accent'
               }`}
             >
               Tap
@@ -899,7 +899,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
 
       {/* 麦克风起音抢拍/拖拍实时评测条 */}
       {rhythmCoachEnabled && enabled && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/25 bg-[#0b0e15] px-3 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-hs-control border border-emerald-500/30 bg-hs-surface-1 px-3 py-1.5 text-[11px]">
           <div className="flex items-center gap-2">
             <Activity className="h-3.5 w-3.5 text-emerald-400" />
             <span className="font-semibold text-emerald-300">节奏教练</span>
@@ -913,7 +913,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
                     : `偏晚拖拍 (+${rhythmCoachStats.lastOffsetMs}ms)`}
             </span>
           </div>
-          <div className="relative h-2 w-40 rounded-full bg-hs-panel border border-white/[0.06]">
+          <div className="relative h-2 w-40 rounded-full bg-hs-panel border border-hs-border">
             <div className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-emerald-400/60" />
             {rhythmCoachStats.lastOffsetMs !== null && (
               <div
@@ -1002,13 +1002,13 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               ? 'border-orange-400/60 bg-orange-500/15'
               : enabled && subStep === 0 && !isGapMuted && !isRandomMuted
                 ? 'border-sky-400/40 bg-sky-500/10'
-                : 'border-hs-border bg-[#0b0e15]'
+                : 'border-hs-border bg-hs-surface-1'
           }`}
         >
           <span className="text-[10px] font-semibold uppercase tracking-wider text-hs-muted">
             视觉节拍摆
           </span>
-          <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-hs-panel border border-white/[0.06]">
+          <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-hs-panel border border-hs-border">
             <div
               className={`absolute top-0.5 bottom-0.5 w-8 -translate-x-1/2 rounded-full transition-all ${
                 enabled && currentBeat === 0

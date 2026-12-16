@@ -75,7 +75,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
           const colorClass = note.isRest
             ? isActive
               ? 'border-dashed border-amber-400 bg-amber-500/15 text-amber-200 scale-105'
-              : 'border-dashed border-slate-600/70 bg-slate-800/35 text-slate-400'
+              : 'border-dashed border-hs-border-strong bg-hs-surface-2 text-hs-muted'
             : !note.mapped
               ? isActive
                 ? 'bg-rose-500 text-white border-rose-300'
@@ -102,13 +102,13 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                 <div
                   onClick={() => onClickMeasure?.(note.measureIndex)}
                   title={`点击框选第 ${note.measureIndex + 1} 小节（再点另一小节可扩展循环区间）`}
-                  className={`flex shrink-0 flex-col items-center justify-between border-l-2 border-slate-700/80 pl-1.5 pr-0.5 text-[9px] font-mono text-slate-500 ${
+                  className={`flex shrink-0 flex-col items-center justify-between border-l-2 border-hs-border-strong pl-1.5 pr-0.5 text-[9px] font-mono text-hs-muted ${
                     onClickMeasure && !isPracticing ? 'cursor-pointer hover:text-amber-300' : ''
                   } ${
                     layoutView === 'multiline' &&
                     idx > 0 &&
                     note.measureIndex % 4 === 0
-                      ? 'basis-full h-0 border-l-0 border-t border-slate-800/80 pt-1 mt-1'
+                      ? 'basis-full h-0 border-l-0 border-t border-hs-border pt-1 mt-1'
                       : ''
                   }`}
                 >
@@ -197,7 +197,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
                     </span>
                   )}
                   {note.lyric && (
-                    <span className="mt-0.5 text-[10px] text-slate-300/90">{note.lyric}</span>
+                    <span className="mt-0.5 text-[10px] text-hs-sub">{note.lyric}</span>
                   )}
                   {reviewDetail && (
                     <div className="mt-1 flex flex-col items-center gap-0.5 border-t border-white/10 pt-1 font-mono text-[8px] leading-tight">
@@ -252,7 +252,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
     {theaterMode && (
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-hs-border bg-hs-panel px-6 py-4">
         <div>
-          <div className="text-xs text-slate-400">当前目标孔位</div>
+          <div className="text-xs text-hs-muted">当前目标孔位</div>
           <div className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-sky-300">
             <span>
               {activeNoteIdx >= 0 && parsedNotes[activeNoteIdx]
@@ -269,7 +269,7 @@ export const FollowAlongNoteStream: React.FC<FollowAlongNoteStreamProps> = ({
           </div>
         </div>
         <div className="text-right">
-          <div className="text-xs text-slate-400">实时吹奏检测</div>
+          <div className="text-xs text-hs-muted">实时吹奏检测</div>
           <div className="mt-1 font-mono text-xl font-bold text-emerald-300">
             {match
               ? `${match.holeLabel}孔 · ${match.noteName} (${match.centsOffset >= 0 ? '+' : ''}${match.centsOffset}¢)`

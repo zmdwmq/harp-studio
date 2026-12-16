@@ -34,6 +34,7 @@ import {
   loadCustomIrFromArrayBuffer,
   setActiveCustomIr,
 } from '../core/reverbIrLibrary';
+import { prewarmSoundFont } from './soundFontService';
 import {
   BackingSectionMarker,
   HarpProjectFile,
@@ -308,6 +309,7 @@ export class AudioEngine {
         this.backingGain.connect(this.ctx.destination);
         void ensurePitchShifterWorklet(this.ctx);
         void ensureRecorderWorklet(this.ctx);
+        prewarmSoundFont(this.ctx);
         void hydrateCustomIrFromStorage(this.ctx).then((ir) => {
           if (ir && this.dspHandle && this.activePreset.reverbType === 'custom_ir') {
             this.dspHandle.applyParams(this.ctx!, this.activePreset);
@@ -818,6 +820,18 @@ export class AudioEngine {
 
   setOnJamPosition(cb: ((pos: JamPosition | null) => void) | null): void {
     this.jamBand.setOnPosition(cb);
+  }
+
+  subscribeJamState(cb: (running: boolean) => void): () => void {
+    return this.jamBand.subscribeRunning(cb);
+  }
+
+  subscribeJamPosition(cb: (pos: JamPosition | null) => void): () => void {
+    return this.jamBand.subscribePosition(cb);
+  }
+
+  getSharedAudioContext(): AudioContext {
+    return this.ensureContext();
   }
 
   estimateBackingBpm(): number | null {

@@ -295,7 +295,11 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                     loops: 0,
                   })
                 }
-                onStopJamPractice={() => engine.stopJam()}
+                onUpdateJamPractice={(opts) => engine.updateJam?.(opts)}
+                onStopJamPractice={() => engine.stopJam?.()}
+                subscribeJamState={(cb) => engine.subscribeJamState?.(cb) ?? (() => {})}
+                subscribeJamPosition={(cb) => engine.subscribeJamPosition?.(cb) ?? (() => {})}
+                getSharedAudioContext={() => engine.getSharedAudioContext?.() ?? null}
               />
             )}
 
@@ -331,6 +335,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 onSendToFollowAlong={onSendChromaticToFollow}
                 onTargetCueChange={onTargetCueChange}
                 onStatusMessage={onStatusMessage}
+                getSharedAudioContext={() => engine.getSharedAudioContext?.() ?? null}
               />
                 </React.Suspense>
               </ProGate>
@@ -380,6 +385,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 micActive={micActive}
                 onEnsureMic={ensureMic}
                 onStatusMessage={onStatusMessage}
+                getSharedAudioContext={() => engine.getSharedAudioContext?.() ?? null}
               />
                 </React.Suspense>
               </ProGate>

@@ -212,13 +212,22 @@ export async function ensureSoundFontForContext(
       const { WorkletSynthesizer: WorkletSynthCtor } = await import('spessasynth_lib');
       await ctx.audioWorklet.addModule(WORKLET_URL);
       const synth = new WorkletSynthCtor(ctx);
-      await synth.soundBankManager.addSoundBank(sf2Buf.slice(0), 'main');
-      await synth.isReady;
-
       const gain = ctx.createGain();
       gain.gain.value = 1.0;
       synth.connect(gain);
       gain.connect(ctx.destination);
+      try {
+        await synth.soundBankManager.addSoundBank(sf2Buf.slice(0), 'main');
+        await synth.isReady;
+      } catch (initErr) {
+        try {
+          synth.disconnect(gain);
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+        throw initErr;
+      }
 
       const entry: ContextSynthEntry = {
         synth,
@@ -273,21 +282,22 @@ export function tryPlaySoundFontNote(
     const vel = Math.max(1, Math.min(127, Math.round(opts.velocity ?? 100)));
     const startTime = Math.max(ctx.currentTime, opts.startTimeSec);
     const stopTime = startTime + Math.max(0.04, opts.durationSec);
+    const noteOnTime = startTime <= ctx.currentTime + 0.015 ? 0 : startTime;
 
     if (ch !== 9 && typeof opts.program === 'number') {
       const prog = Math.max(0, Math.min(127, Math.round(opts.program)));
       if (entry.lastPrograms.get(ch) !== prog) {
-        entry.synth.programChange(ch, prog, { time: startTime });
+        entry.synth.programChange(ch, prog, { time: noteOnTime });
         entry.lastPrograms.set(ch, prog);
       }
     }
 
     if (typeof opts.channelVolume === 'number') {
       const volByte = Math.max(0, Math.min(127, Math.round(opts.channelVolume * 127)));
-      entry.synth.controllerChange(ch, 7, volByte, { time: startTime });
+      entry.synth.controllerChange(ch, 7, volByte, { time: noteOnTime });
     }
 
-    entry.synth.noteOn(ch, midi, vel, { time: startTime });
+    entry.synth.noteOn(ch, midi, vel, { time: noteOnTime });
     entry.synth.noteOff(ch, midi, { time: stopTime });
     return true;
   } catch (err) {

@@ -315,10 +315,12 @@ function scheduleJamStepAudio(
     };
 
     let sfReady = true;
-    if (k) sfReady = tryDrum(36, k) && sfReady;
-    if (s) sfReady = tryDrum(38, s) && sfReady;
-    if (h) sfReady = tryDrum(42, h) && sfReady;
-    if (r) sfReady = tryDrum(51, r) && sfReady;
+    if (drumVol > 0.005) {
+      if (k) sfReady = tryDrum(36, k) && sfReady;
+      if (s) sfReady = tryDrum(38, s) && sfReady;
+      if (h) sfReady = tryDrum(42, h) && sfReady;
+      if (r) sfReady = tryDrum(51, r) && sfReady;
+    }
 
     if (sfReady && chord) {
       for (const ev of style.bass) {
@@ -630,8 +632,37 @@ export class JamBandEngine {
   private barIndex = 0;
   private loop = 0;
   private onPosition: ((pos: JamPosition | null) => void) | null = null;
+  private positionListeners = new Set<(pos: JamPosition | null) => void>();
+  private stateListeners = new Set<(running: boolean) => void>();
 
   constructor(private readonly getContext: () => AudioContext) {}
+
+  subscribeRunning(cb: (running: boolean) => void): () => void {
+    this.stateListeners.add(cb);
+    return () => {
+      this.stateListeners.delete(cb);
+    };
+  }
+
+  subscribePosition(cb: (pos: JamPosition | null) => void): () => void {
+    this.positionListeners.add(cb);
+    return () => {
+      this.positionListeners.delete(cb);
+    };
+  }
+
+  private notifyPosition(pos: JamPosition | null): void {
+    this.onPosition?.(pos);
+    for (const fn of this.positionListeners) {
+      fn(pos);
+    }
+  }
+
+  private notifyRunning(running: boolean): void {
+    for (const fn of this.stateListeners) {
+      fn(running);
+    }
+  }
 
   setOnPosition(cb: ((pos: JamPosition | null) => void) | null): void {
     this.onPosition = cb;
@@ -695,6 +726,7 @@ export class JamBandEngine {
     this.ensureGraph(ctx);
     this.applyGains(ctx);
     this.running = true;
+    this.notifyRunning(true);
     this.nextStepTime = ctx.currentTime + 0.08;
     this.timerId = window.setInterval(() => this.tick(ctx), 25);
     this.tick(ctx);
@@ -722,6 +754,9 @@ export class JamBandEngine {
     const wasRunning = this.running;
     this.running = false;
     this.ending = false;
+    if (wasRunning) {
+      this.notifyRunning(false);
+    }
     stopSoundFontAll(this.outCtx);
     if (this.timerId !== null) {
       window.clearInterval(this.timerId);
@@ -744,7 +779,7 @@ export class JamBandEngine {
       this.master = null;
       this.parts = null;
     }
-    if (notify && wasRunning) this.onPosition?.(null);
+    if (notify && wasRunning) this.notifyPosition(null);
   }
 
   private tick(ctx: AudioContext): void {
@@ -807,7 +842,7 @@ export class JamBandEngine {
       const delay = Math.max(0, (t - ctx.currentTime) * 1000);
       const id = window.setTimeout(() => {
         this.uiTimeouts.delete(id);
-        this.onPosition?.(pos);
+        this.notifyPosition(pos);
       }, delay);
       this.uiTimeouts.add(id);
     }

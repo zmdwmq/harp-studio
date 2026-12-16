@@ -11,10 +11,19 @@ export class GuideMelodySynth {
   private ctx: AudioContext | null = null;
   private activeNodes: Set<{ osc: OscillatorNode; gain: GainNode }> = new Set();
 
+  constructor(private readonly getExternalContext?: () => AudioContext | null) {}
+
   private ensureContext(): AudioContext | null {
+    const external = this.getExternalContext?.() ?? null;
+    if (external && external.state !== 'closed') {
+      if (external.state === 'suspended') {
+        void external.resume();
+      }
+      return external;
+    }
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return null;
-    if (!this.ctx) {
-      this.ctx = new AudioContext();
+    if (!this.ctx || this.ctx.state === 'closed') {
+      this.ctx = new AudioContext({ latencyHint: 'interactive' });
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -149,7 +158,7 @@ export class GuideMelodySynth {
   }
 
   stopAll(): void {
-    stopSoundFontAll(this.ctx);
+    stopSoundFontAll(this.getExternalContext?.() ?? this.ctx);
     for (const handle of this.activeNodes) {
       try {
         handle.osc.stop();
@@ -164,9 +173,9 @@ export class GuideMelodySynth {
 
   dispose(): void {
     this.stopAll();
-    if (this.ctx) {
+    if (this.ctx && !this.getExternalContext) {
       void this.ctx.close().catch(() => {});
-      this.ctx = null;
     }
+    this.ctx = null;
   }
 }

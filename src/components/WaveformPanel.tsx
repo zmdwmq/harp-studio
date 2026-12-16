@@ -372,7 +372,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = ({
           </button>
           <div
             onClick={handleWaveClick}
-            className="relative h-2 flex-1 cursor-pointer overflow-hidden rounded-hs-pill bg-slate-800/80"
+            className="relative h-2 flex-1 cursor-pointer overflow-hidden rounded-hs-pill bg-hs-surface-1 border border-hs-border"
             title="点击跳转进度"
           >
             <div

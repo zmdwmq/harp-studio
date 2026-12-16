@@ -44,6 +44,7 @@ import {
 } from '../core/chromaticScales';
 import { PluginTabSong } from '../core/pluginSystem';
 import { GuideMelodySynth } from '../audio/guideSynth';
+import { safeStorageSetItem } from '../core/storageMigration';
 import { ChordDroneSynth } from '../audio/chordDroneSynth';
 import {
   ChromaticPracticeTemplate,
@@ -79,6 +80,7 @@ interface ChromaticMasteryPanelProps {
   onStatusMessage: (msg: string) => void;
   embedded?: boolean;
   syncedTempo?: { bpm: number; isSwing: boolean; nonce: number } | null;
+  getSharedAudioContext?: () => AudioContext | null;
 }
 
 export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
@@ -95,6 +97,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
   onStatusMessage,
   embedded = false,
   syncedTempo,
+  getSharedAudioContext,
 }) => {
   const [collapsedState, setCollapsed] = React.useState(false);
   const collapsed = embedded ? false : collapsedState;
@@ -154,10 +157,23 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
   const [marathonReport, setMarathonReport] = React.useState<MarathonKeyResult[] | null>(null);
   const [masteryMap, setMasteryMap] = React.useState<MasteryRecordMap>(() => loadMasteryMap());
 
+  const sharedCtxGetterRef = React.useRef(getSharedAudioContext);
+  sharedCtxGetterRef.current = getSharedAudioContext;
   const synthRef = React.useRef<GuideMelodySynth | null>(null);
-  if (!synthRef.current) synthRef.current = new GuideMelodySynth();
+  if (!synthRef.current) {
+    synthRef.current = new GuideMelodySynth(() => sharedCtxGetterRef.current?.() ?? null);
+  }
   const droneSynthRef = React.useRef<ChordDroneSynth | null>(null);
-  if (!droneSynthRef.current) droneSynthRef.current = new ChordDroneSynth();
+  if (!droneSynthRef.current) {
+    droneSynthRef.current = new ChordDroneSynth(() => sharedCtxGetterRef.current?.() ?? null);
+  }
+
+  React.useEffect(() => {
+    return () => {
+      synthRef.current?.dispose();
+      droneSynthRef.current?.dispose();
+    };
+  }, []);
   const holdFramesRef = React.useRef(0);
   const hitStepsRef = React.useRef<Set<number>>(new Set());
   const hitCountRef = React.useRef(0);
@@ -256,11 +272,7 @@ export const ChromaticMasteryPanel: React.FC<ChromaticMasteryPanelProps> = ({
               slideMistakes: (cur?.slideMistakes ?? 0) + mistakeTotal,
             },
           };
-          try {
-            localStorage.setItem(MASTERY_STORAGE_KEY, JSON.stringify(next));
-          } catch {
-            // ignore
-          }
+          safeStorageSetItem(MASTERY_STORAGE_KEY, JSON.stringify(next));
           return next;
         });
       }

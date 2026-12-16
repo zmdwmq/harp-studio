@@ -36,7 +36,7 @@ export const ReedTunerPanel: React.FC<ReedTunerPanelProps> = ({
     <div className="rounded-lg border border-hs-border bg-hs-bg p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400">{t.a4Ref}</span>
+          <span className="text-xs text-hs-muted">{t.a4Ref}</span>
           {A4_PRESETS.map((hz) => (
             <button
               key={hz}
@@ -44,24 +44,24 @@ export const ReedTunerPanel: React.FC<ReedTunerPanelProps> = ({
               className={`rounded px-2 py-1 font-mono text-xs transition ${
                 a4Hz === hz
                   ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold'
-                  : 'bg-[#181d28] text-slate-400 hover:text-slate-200'
+                  : 'bg-hs-surface-3 text-hs-muted hover:text-hs-text'
               }`}
             >
               {hz} Hz
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-slate-500">{t.a4Hint}</span>
+        <span className="text-[11px] text-hs-muted">{t.a4Hint}</span>
       </div>
 
       <div className="grid items-center gap-4 md:grid-cols-3">
         {/* 目标音名与频率 */}
         <div className="flex items-baseline gap-3">
-          <span className="text-4xl font-black font-mono text-slate-100">
+          <span className="text-4xl font-black font-mono text-hs-text">
             {tuner ? tuner.noteName : '--'}
           </span>
           <div className="flex flex-col text-xs font-mono">
-            <span className="text-slate-400">
+            <span className="text-hs-muted">
               {t.targetFreq}{tuner ? `${tuner.targetHz.toFixed(2)} Hz` : '--'}
             </span>
             <span className="text-sky-400">
@@ -77,7 +77,7 @@ export const ReedTunerPanel: React.FC<ReedTunerPanelProps> = ({
             <span
               className={`text-sm font-bold ${
                 !tuner
-                  ? 'text-slate-500'
+                  ? 'text-hs-muted'
                   : isPerfect
                     ? 'text-emerald-400'
                     : isFlat

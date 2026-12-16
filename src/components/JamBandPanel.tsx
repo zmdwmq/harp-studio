@@ -47,6 +47,7 @@ import {
   recommendJamKeyPc,
 } from '../core/jamStyles';
 import { Button, Card, Pill, Slider } from './ui';
+import { safeStorageSetItem } from '../core/storageMigration';
 
 export interface JamBandPanelProps {
   embedded?: boolean;
@@ -227,6 +228,16 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
   const lastSampleAtRef = React.useRef<number>(0);
 
   React.useEffect(() => {
+    setRunning(Boolean(engine.isJamRunning?.()));
+    return engine.subscribeJamState?.((isRunning) => {
+      setRunning(isRunning);
+      if (!isRunning) {
+        setPosition(null);
+      }
+    });
+  }, [engine]);
+
+  React.useEffect(() => {
     setScaleMode((prev) => {
       if (isChromatic && prev === 'blues') return 'auto_jazz';
       if (!isChromatic && prev === 'auto_jazz') return 'blues';
@@ -252,23 +263,19 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
 
   // Persist preferences
   React.useEffect(() => {
-    try {
-      const payload: PersistedJamPrefs = {
-        styleId,
-        keyPc,
-        bpm,
-        progressionId,
-        customText,
-        volumes,
-        master,
-        loops,
-        syncMetroBpm,
-        muteMetroOnJam,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // ignore storage errors
-    }
+    const payload: PersistedJamPrefs = {
+      styleId,
+      keyPc,
+      bpm,
+      progressionId,
+      customText,
+      volumes,
+      master,
+      loops,
+      syncMetroBpm,
+      muteMetroOnJam,
+    };
+    safeStorageSetItem(STORAGE_KEY, JSON.stringify(payload));
   }, [styleId, keyPc, bpm, progressionId, customText, volumes, master, loops, syncMetroBpm, muteMetroOnJam]);
 
   const finalizeImprovSessionRef = React.useRef<() => void>(() => {});

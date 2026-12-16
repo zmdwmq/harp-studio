@@ -269,6 +269,7 @@ export class Metronome {
   resyncBeatOne(getContext: () => AudioContext, offsetMs = 0): void {
     if (!this.enabled) return;
     const ctx = getContext();
+    if (!ctx || ctx.state === 'closed') return;
     for (const tid of this.uiTimeoutIds) {
       window.clearTimeout(tid);
     }
@@ -282,11 +283,13 @@ export class Metronome {
   nudgeMs(getContext: () => AudioContext, deltaMs: number): void {
     if (!this.enabled) return;
     const ctx = getContext();
+    if (!ctx || ctx.state === 'closed') return;
     this.nextNoteTime = Math.max(ctx.currentTime + 0.01, this.nextNoteTime + deltaMs / 1000);
   }
 
   playGoalChime(getContext: () => AudioContext): void {
     const ctx = getContext();
+    if (!ctx || ctx.state === 'closed') return;
     this.playTargetChime(ctx, ctx.currentTime + 0.02);
   }
 
@@ -496,6 +499,9 @@ export class Metronome {
     onComplete: () => void
   ): () => void {
     const ctx = getContext();
+    if (!ctx || ctx.state === 'closed') {
+      return () => {};
+    }
     const bpm = Math.max(40, Math.min(220, opts.bpm ?? this.bpm));
     const beats = Math.max(1, opts.beatsPerBar ?? this.beatsPerBar);
     if (opts.sound !== undefined) this.sound = opts.sound;
@@ -550,6 +556,7 @@ export class Metronome {
     strength: 'accent' | 'secondary' | 'normal' | 'sub',
     beatIndex = 0
   ): void {
+    if (!ctx || ctx.state === 'closed') return;
     const subScale = strength === 'sub' ? Math.max(0.05, this.subVolumeRatio) : 1;
     const amp =
       this.volume *
@@ -565,8 +572,11 @@ export class Metronome {
 
     const gsMidi = resolveMetronomeGsMidi(this.sound, strength);
     if (gsMidi !== null && typeof AudioContext !== 'undefined' && ctx instanceof AudioContext) {
-      const vel =
-        strength === 'accent' ? 115 : strength === 'secondary' ? 92 : strength === 'normal' ? 80 : 62;
+      const baseVel =
+        strength === 'accent' ? 127 : strength === 'secondary' ? 108 : strength === 'normal' ? 96 : 74;
+      const volScale = Math.pow(Math.min(1.5, Math.max(0.1, this.volume * 1.4)), 0.7);
+      const subVelScale = strength === 'sub' ? Math.max(0.45, this.subVolumeRatio) : 1;
+      const vel = Math.round(Math.min(127, Math.max(24, baseVel * volScale * subVelScale)));
       if (
         tryPlaySoundFontNote(ctx, {
           channel: 9,
@@ -574,7 +584,7 @@ export class Metronome {
           velocity: vel,
           startTimeSec: time,
           durationSec: 0.14,
-          channelVolume: Math.min(1, Math.max(0, this.volume)),
+          channelVolume: 1.0,
         })
       ) {
         return;

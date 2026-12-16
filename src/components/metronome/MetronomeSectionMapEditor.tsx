@@ -26,7 +26,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
         className={`flex items-center gap-1 rounded border px-1.5 py-0.5 ${
           activeSectionIndex === idx
             ? 'border-teal-400/60 bg-teal-500/15'
-            : 'border-hs-border bg-[#0b0e15]'
+            : 'border-hs-border bg-hs-surface-2'
         }`}
       >
         <input
@@ -51,7 +51,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
           }}
           className="w-8 bg-transparent text-center font-mono text-amber-300 outline-none"
         />
-        <span className="text-slate-500">小节 @</span>
+        <span className="text-hs-muted">小节 @</span>
         <input
           type="number"
           min={40}
@@ -64,7 +64,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
           }}
           className="w-10 bg-transparent text-center font-mono text-sky-300 outline-none"
         />
-        <span className="text-slate-500">BPM</span>
+        <span className="text-hs-muted">BPM</span>
         <select
           value={sec.beatsPerBar ?? 4}
           onChange={(e) => {
@@ -92,7 +92,7 @@ export const MetronomeSectionMapEditor: React.FC<MetronomeSectionMapEditorProps>
           className={`rounded px-1 text-[10px] ${
             sec.muted
               ? 'bg-amber-500/25 text-amber-300'
-              : 'text-slate-500 hover:text-hs-sub'
+              : 'text-hs-muted hover:text-hs-sub'
           }`}
           title="切换本段是否静音盲打"
         >
