@@ -1243,6 +1243,8 @@ export class JamBandEngine {
     this.barIndex = Math.max(0, Math.min(maxBar, Math.floor(barIndex)));
     this.stepInBar = Math.max(0, Math.min(this.compiled.stepsPerBar - 1, Math.floor(stepInBar)));
     this.voiceLead = { compMidis: null, padMidis: null };
+    this.uiTimeouts.forEach((id) => window.clearTimeout(id));
+    this.uiTimeouts.clear();
     if (this.running && this.outCtx) {
       stopSoundFontAll(this.outCtx);
       this.nextStepTime = this.outCtx.currentTime + 0.03;
