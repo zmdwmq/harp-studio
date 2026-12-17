@@ -1291,7 +1291,7 @@ export class AudioEngine {
     patch: Partial<
       Pick<
         HarpTrackMeta,
-        'name' | 'presetId' | 'volume' | 'pan' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
+        'name' | 'presetId' | 'fxBypass' | 'volume' | 'pan' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
       >
     >
   ): HarpTrackMeta[] {

@@ -24,6 +24,7 @@ export interface TrackMetaSnapshot {
   id: string;
   name: string;
   presetId: DspPresetId;
+  fxBypass?: boolean;
   volume: number;
   pan?: number;
   muted: boolean;

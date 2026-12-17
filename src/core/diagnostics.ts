@@ -8,6 +8,7 @@ import {
 import type { AudioMemoryStats } from '../audio/AudioEngine';
 import { APP_VERSION } from './version';
 import { safeGetJson } from './safeStorage';
+import { getLocalStatsSummary, isLocalStatsOptIn, LocalStatsSummary } from './feedbackAndStats';
 
 export interface DiagnosticEventEntry {
   at: string;
@@ -196,6 +197,7 @@ export interface DiagnosticsBundle {
   audioContext: DiagnosticsRuntimeContext;
   frontendEvents: DiagnosticEventEntry[];
   native: NativeDiagnosticsSnapshot | null;
+  localStats?: LocalStatsSummary;
 }
 
 export async function buildDiagnosticsBundle(
@@ -214,6 +216,7 @@ export async function buildDiagnosticsBundle(
     audioContext: { ...latestContextSnapshot, ...context },
     frontendEvents: getDiagnosticEvents(),
     native,
+    ...(isLocalStatsOptIn() ? { localStats: getLocalStatsSummary() } : {}),
   };
 }
 

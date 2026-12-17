@@ -7,6 +7,8 @@ export const STORAGE_KEYS = {
   settingsSchema: 'harpstudio_settings_schema_v1',
   onboarded: 'harpstudio_onboarded_v1',
   recoveryDraftMeta: 'harpstudio_recovery_draft_meta_v1',
+  localTelemetryOptIn: 'harpstudio_local_telemetry_optin_v1',
+  localTelemetryCounters: 'harpstudio_local_telemetry_counters_v1',
 
   // 外观、布局与体验模式
   experienceMode: 'harpstudio_experience_mode_v1',
@@ -39,6 +41,7 @@ export const STORAGE_KEYS = {
   latencyWebAudioMs: 'harpstudio_latency_webaudio_ms_v1',
   latencyWasapiMs: 'harpstudio_latency_wasapi_ms_v1',
   latencyLegacyMs: 'harpstudio_latency_ms_v1',
+  deviceLatencyProfiles: 'harpstudio_device_latency_profiles_v1',
   inputChannelMode: 'harpstudio_input_ch_v1',
   wasapiBufferFrames: 'harpstudio_wasapi_buf_v1',
   countIn: 'harpstudio_countin_v1',
@@ -163,6 +166,7 @@ export const USER_BACKUP_EXACT_KEYS: readonly string[] = [
   STORAGE_KEYS.latencyWebAudioMs,
   STORAGE_KEYS.latencyWasapiMs,
   STORAGE_KEYS.latencyLegacyMs,
+  STORAGE_KEYS.deviceLatencyProfiles,
   STORAGE_KEYS.midiEngine,
   STORAGE_KEYS.guideProgram,
   STORAGE_KEYS.locale,

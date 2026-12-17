@@ -2,6 +2,12 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-17] release | HarpStudio v2.0.0（Phase 3 专业品质与分发合规：M57–M60）
+- **M57 录音/母带专业化**：升级 [loudnessNormalizer.ts](file:///f:/google/harp-studio/src/core/loudnessNormalizer.ts)（4x True Peak 与 `-1.0 dBTP` 总线压限）与 [exportPipeline.ts](file:///f:/google/harp-studio/src/audio/exportPipeline.ts)，接入每轨非破坏性 `fxBypass`（[TrackListPanel.tsx](file:///f:/google/harp-studio/src/components/TrackListPanel.tsx) / [audioEnginePlayback.ts](file:///f:/google/harp-studio/src/audio/audioEnginePlayback.ts) / [mixRenderer.ts](file:///f:/google/harp-studio/src/audio/mixRenderer.ts)），新增 [deviceLatencyProfile.ts](file:///f:/google/harp-studio/src/core/deviceLatencyProfile.ts) 与 [masteringAndLatency.test.ts](file:///f:/google/harp-studio/src/core/__tests__/masteringAndLatency.test.ts)（3 项）。
+- **M58 伴奏质量阶段二**：新增 [jamHumanizer.ts](file:///f:/google/harp-studio/src/core/jamHumanizer.ts)，抽离纯函数 `buildJamEventTimeline` 并接入 [JamBandPanel.tsx](file:///f:/google/harp-studio/src/components/JamBandPanel.tsx) 段落切换；优化 [soundFontService.ts](file:///f:/google/harp-studio/src/audio/soundFontService.ts) 离线 `SoundBank` 复用；新增 [jamQualityPhase2.test.ts](file:///f:/google/harp-studio/src/core/__tests__/jamQualityPhase2.test.ts)（3 项）。
+- **M59 Windows 分发与合规**：新增 [THIRD_PARTY_LICENSES.md](file:///f:/google/harp-studio/THIRD_PARTY_LICENSES.md)，在 [win-release.yml](file:///f:/google/harp-studio/.github/workflows/win-release.yml) 预留条件式 Authenticode 签名，新增 [verify-release-assets.mjs](file:///f:/google/harp-studio/scripts/verify-release-assets.mjs) 与 [distributionCompliance.test.ts](file:///f:/google/harp-studio/src/core/__tests__/distributionCompliance.test.ts)（3 项）。
+- **M60 v2.0 集成收官**：新增 [feedbackAndStats.ts](file:///f:/google/harp-studio/src/core/feedbackAndStats.ts)（Opt-in 本地隐私统计 + 脱敏反馈模板），集成至 [HelpAndOnboarding.tsx](file:///f:/google/harp-studio/src/components/HelpAndOnboarding.tsx) 与 [diagnostics.ts](file:///f:/google/harp-studio/src/core/diagnostics.ts)，新增 [v2Integration.test.ts](file:///f:/google/harp-studio/src/core/__tests__/v2Integration.test.ts)（2 项）。
+
 ## [2026-12-17] release | HarpStudio v1.4.0（Phase 2 学习闭环深化：M55–M56）
 - **M55 练习数据洞察**：新增 `practiceInsights.ts`（7 天周报 / 30 天月报聚合、断档日补零、环比对比、技巧三维趋势与薄弱孔位排行），升级 `AccuracyTrackerModal.tsx` 视图并支持在 `shareCard.ts` 导出带周期洞察的 PNG 分享卡。
 - **M56 曲库与内容生态**：新增 `songCatalogAudit.ts`（42 首内置曲目授权台账与元数据门禁）、加固 `harpPack.ts`（防膨胀与音频头/调性白名单校验）及 `scoreRangeFit.ts`（MIDI / MusicXML 舒适音域自动移调）。

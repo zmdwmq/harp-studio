@@ -7,6 +7,7 @@ export interface LoudnessNormalizeResult {
   afterLufs: number;
   gainDb: number;
   peakDb: number;
+  truePeakDb?: number;
 }
 
 export type LoudnessPresetId = 'bilibili' | 'douyin' | 'music' | 'original';
@@ -127,20 +128,126 @@ export function evaluateLoudnessReport(
 export function formatExportLoudnessSummary(
   result: LoudnessNormalizeResult & { presetId: LoudnessPresetId; targetLufs: number | null }
 ): string {
+  const tp = typeof result.truePeakDb === 'number' ? result.truePeakDb : result.peakDb;
   if (result.targetLufs === null) {
-    return `原始响度导出：${result.beforeLufs.toFixed(1)} LUFS · 峰值 ${result.peakDb.toFixed(1)} dB`;
+    return `原始响度导出：${result.beforeLufs.toFixed(1)} LUFS · 峰值 ${tp.toFixed(1)} dBTP`;
   }
   const sign = result.gainDb >= 0 ? '+' : '';
-  return `响度已标准化：${result.beforeLufs.toFixed(1)} → ${result.afterLufs.toFixed(1)} LUFS (${sign}${result.gainDb.toFixed(1)} dB · 峰值 ${result.peakDb.toFixed(1)} dB)`;
+  return `响度已标准化：${result.beforeLufs.toFixed(1)} → ${result.afterLufs.toFixed(1)} LUFS (${sign}${result.gainDb.toFixed(1)} dB · 峰值 ${tp.toFixed(1)} dBTP)`;
 }
 
-/** 测量多声道音频的积分响度（LUFS）与峰值电平（dBFS） */
+/**
+ * 4x 过采样三次 Hermite (Catmull-Rom) 插值测量真实峰值（True Peak, dBTP）
+ */
+export function measureTruePeakDb(channels: Float32Array[]): number {
+  if (!channels.length || channels[0].length === 0) {
+    return -99;
+  }
+
+  let maxAbs = 0;
+  const subOffsets = [0.25, 0.5, 0.75];
+
+  for (const ch of channels) {
+    const len = ch.length;
+    for (let i = 0; i < len; i++) {
+      const a = Math.abs(ch[i]);
+      if (a > maxAbs) maxAbs = a;
+      if (i + 1 < len) {
+        const p0 = i > 0 ? ch[i - 1] : ch[0];
+        const p1 = ch[i];
+        const p2 = ch[i + 1];
+        const p3 = i + 2 < len ? ch[i + 2] : ch[len - 1];
+        const m1 = 0.5 * (p2 - p0);
+        const m2 = 0.5 * (p3 - p1);
+        for (let k = 0; k < 3; k++) {
+          const t = subOffsets[k];
+          const t2 = t * t;
+          const t3 = t2 * t;
+          const v =
+            (2 * t3 - 3 * t2 + 1) * p1 +
+            (t3 - 2 * t2 + t) * m1 +
+            (-2 * t3 + 3 * t2) * p2 +
+            (t3 - t2) * m2;
+          const av = Math.abs(v);
+          if (av > maxAbs) maxAbs = av;
+        }
+      }
+    }
+  }
+
+  return maxAbs > 1e-6 ? Number((20 * Math.log10(maxAbs)).toFixed(2)) : -99;
+}
+
+/**
+ * 导出总线 True Peak 压限器：先以立体声联动包络平滑压限，再进行 4x True Peak 复检微调，
+ * 确保输出严格满足 <= maxTruePeakDb（默认 -1.0 dBTP）。
+ */
+export function applyTruePeakBusLimiter(
+  channels: Float32Array[],
+  maxTruePeakDb = -1.0
+): { peakDb: number; truePeakDb: number; gainReductionDb: number } {
+  if (!channels.length || channels[0].length === 0) {
+    return { peakDb: -99, truePeakDb: -99, gainReductionDb: 0 };
+  }
+
+  const len = channels[0].length;
+  const ceiling = Math.pow(10, maxTruePeakDb / 20);
+  const beforeTruePeakDb = measureTruePeakDb(channels);
+
+  // 立体声联动快速起音/平滑释放包络限幅
+  let env = 0;
+  const releaseCoeff = 0.995;
+  for (let i = 0; i < len; i++) {
+    let linkedPeak = 0;
+    for (let c = 0; c < channels.length; c++) {
+      const a = Math.abs(channels[c][i]);
+      if (a > linkedPeak) linkedPeak = a;
+    }
+    env = linkedPeak > env ? linkedPeak : env * releaseCoeff + linkedPeak * (1 - releaseCoeff);
+    if (env > ceiling && env > 1e-9) {
+      const limited = ceiling * Math.tanh(env / ceiling);
+      const gain = Math.min(1, limited / env);
+      for (let c = 0; c < channels.length; c++) {
+        channels[c][i] *= gain;
+      }
+    }
+  }
+
+  // 4x True Peak 复检：若存在帧间过冲，施加线性微调缩放至严格 <= maxTruePeakDb
+  let truePeakDb = measureTruePeakDb(channels);
+  if (truePeakDb > maxTruePeakDb) {
+    const linearTp = Math.pow(10, truePeakDb / 20);
+    const trim = (ceiling * 0.999) / linearTp;
+    for (let c = 0; c < channels.length; c++) {
+      const ch = channels[c];
+      for (let i = 0; i < len; i++) {
+        ch[i] *= trim;
+      }
+    }
+    truePeakDb = measureTruePeakDb(channels);
+  }
+
+  let samplePeak = 0;
+  for (let c = 0; c < channels.length; c++) {
+    const ch = channels[c];
+    for (let i = 0; i < len; i++) {
+      const a = Math.abs(ch[i]);
+      if (a > samplePeak) samplePeak = a;
+    }
+  }
+  const peakDb = samplePeak > 1e-6 ? Number((20 * Math.log10(samplePeak)).toFixed(2)) : -99;
+  const gainReductionDb = Number(Math.max(0, beforeTruePeakDb - truePeakDb).toFixed(2));
+
+  return { peakDb, truePeakDb, gainReductionDb };
+}
+
+/** 测量多声道音频的积分响度（LUFS）、采样峰值（dBFS）与真实峰值（dBTP） */
 export function measureIntegratedLufs(
   channels: Float32Array[],
   sampleRate: number
-): { lufs: number; peakDb: number } {
+): { lufs: number; peakDb: number; truePeakDb: number } {
   if (!channels.length || channels[0].length === 0 || sampleRate <= 0) {
-    return { lufs: -70, peakDb: -99 };
+    return { lufs: -70, peakDb: -99, truePeakDb: -99 };
   }
 
   const len = channels[0].length;
@@ -202,7 +309,11 @@ export function measureIntegratedLufs(
       totalMean += s / len;
     }
     const lufs = totalMean > 1e-12 ? -0.691 + 10 * Math.log10(totalMean) : -70;
-    return { lufs: Number(lufs.toFixed(2)), peakDb: Number(peakDb.toFixed(2)) };
+    return {
+      lufs: Number(lufs.toFixed(2)),
+      peakDb: Number(peakDb.toFixed(2)),
+      truePeakDb: measureTruePeakDb(channels),
+    };
   }
 
   const absMean = blockMeans.reduce((a, b) => a + b, 0) / blockMeans.length;
@@ -219,11 +330,12 @@ export function measureIntegratedLufs(
 
   const finalMean = gatedCount > 0 ? gatedSum / gatedCount : absMean;
   const lufs = finalMean > 1e-12 ? -0.691 + 10 * Math.log10(finalMean) : -70;
-  return { lufs: Number(lufs.toFixed(2)), peakDb: Number(peakDb.toFixed(2)) };
+  const truePeakDb = measureTruePeakDb(channels);
+  return { lufs: Number(lufs.toFixed(2)), peakDb: Number(peakDb.toFixed(2)), truePeakDb };
 }
 
 /**
- * 将音频通道标准化至目标响度（默认 -14 LUFS），并应用安全峰值限幅（默认 -1.0 dBFS）
+ * 将音频通道标准化至目标响度（默认 -14 LUFS），并应用 True Peak 总线压限（默认 -1.0 dBTP）
  */
 export function normalizeAudioChannelsToLufs(
   channels: Float32Array[],
@@ -231,39 +343,37 @@ export function normalizeAudioChannelsToLufs(
   targetLufs = -14,
   maxPeakDb = -1.0
 ): LoudnessNormalizeResult {
-  const { lufs: beforeLufs, peakDb: rawPeakDb } = measureIntegratedLufs(channels, sampleRate);
+  const { lufs: beforeLufs, peakDb: rawPeakDb, truePeakDb: rawTruePeakDb } = measureIntegratedLufs(
+    channels,
+    sampleRate
+  );
   if (beforeLufs <= -65 || channels.length === 0 || channels[0].length === 0) {
     return {
       beforeLufs,
       afterLufs: beforeLufs,
       gainDb: 0,
       peakDb: rawPeakDb,
+      truePeakDb: rawTruePeakDb,
     };
   }
 
   const desiredGainDb = Math.max(-18, Math.min(18, targetLufs - beforeLufs));
   const desiredGain = Math.pow(10, desiredGainDb / 20);
-  const ceiling = Math.pow(10, maxPeakDb / 20);
 
   const len = channels[0].length;
   for (const ch of channels) {
     for (let i = 0; i < len; i++) {
-      let s = ch[i] * desiredGain;
-      // 柔和软限幅保护，避免超越 -1dB 天花板产生硬削波
-      if (s > ceiling) {
-        s = ceiling * Math.tanh(s / ceiling);
-      } else if (s < -ceiling) {
-        s = -ceiling * Math.tanh(-s / ceiling);
-      }
-      ch[i] = s;
+      ch[i] *= desiredGain;
     }
   }
 
-  const { lufs: afterLufs, peakDb } = measureIntegratedLufs(channels, sampleRate);
+  applyTruePeakBusLimiter(channels, maxPeakDb);
+  const { lufs: afterLufs, peakDb, truePeakDb } = measureIntegratedLufs(channels, sampleRate);
   return {
     beforeLufs,
     afterLufs,
     gainDb: Number(desiredGainDb.toFixed(2)),
     peakDb,
+    truePeakDb,
   };
 }

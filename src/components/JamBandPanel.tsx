@@ -2,6 +2,7 @@ import React from 'react';
 import { Award, ChevronDown, ChevronUp, Disc3, Drum, History, Play, Sparkles, Square } from 'lucide-react';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { JamConfig, JamPartVolumes, JamPosition } from '../audio/jamBandEngine';
+import type { JamSectionMode } from '../core/jamHumanizer';
 import { isPlainObject, safeGetItem, safeGetJson, safeSetItem } from '../core/safeStorage';
 import {
   getEffectiveSoundEngineMode,
@@ -192,6 +193,7 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
   const [volumes, setVolumes] = React.useState<JamPartVolumes>(initial.volumes);
   const [master, setMaster] = React.useState<number>(initial.master);
   const [loops, setLoops] = React.useState<number>(initial.loops);
+  const [sectionMode, setSectionMode] = React.useState<JamSectionMode>('auto');
   const [syncMetroBpm, setSyncMetroBpm] = React.useState<boolean>(initial.syncMetroBpm);
   const [muteMetroOnJam, setMuteMetroOnJam] = React.useState<boolean>(initial.muteMetroOnJam);
   const [collapsedState, setCollapsedState] = React.useState<boolean>(
@@ -253,8 +255,9 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
       volumes,
       master,
       loops,
+      sectionMode,
     }),
-    [styleId, keyPc, bpm, progressionId, customText, volumes, master, loops]
+    [styleId, keyPc, bpm, progressionId, customText, volumes, master, loops, sectionMode]
   );
 
   // Persist preferences
@@ -604,6 +607,21 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
             <option value={2}>2 遍</option>
             <option value={4}>4 遍</option>
             <option value={8}>8 遍</option>
+          </select>
+        </div>
+
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 whitespace-nowrap text-hs-xs text-hs-muted">段落</span>
+          <select
+            aria-label="伴奏段落模式"
+            className={`${selectClass} min-w-0 max-w-full`}
+            value={sectionMode}
+            onChange={(e) => setSectionMode(e.target.value as JamSectionMode)}
+          >
+            <option value="auto">自动 A/B</option>
+            <option value="verse_a">A 主歌</option>
+            <option value="chorus_b">B 副歌</option>
+            <option value="bridge_lift">C 过门</option>
           </select>
         </div>
       </div>

@@ -38,7 +38,7 @@ interface TrackListPanelProps {
     patch: Partial<
       Pick<
         HarpTrackMeta,
-        'name' | 'presetId' | 'volume' | 'pan' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
+        'name' | 'presetId' | 'fxBypass' | 'volume' | 'pan' | 'muted' | 'solo' | 'offsetMs' | 'fadeInMs' | 'fadeOutMs'
       >
     >
   ) => void;
@@ -272,8 +272,11 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                 <div className="flex flex-wrap items-center gap-2 rounded-hs-control border border-hs-border bg-hs-bg px-2.5 py-1">
                   <select
                     value={t.presetId}
+                    disabled={Boolean(t.fxBypass)}
                     onChange={(e) => onUpdateTrack(t.id, { presetId: e.target.value as DspPresetId })}
-                    className="rounded-hs-control border border-hs-border bg-hs-panel px-2 py-1 text-hs-xs text-hs-text outline-none focus:border-sky-400"
+                    className={`rounded-hs-control border border-hs-border bg-hs-panel px-2 py-1 text-hs-xs text-hs-text outline-none focus:border-sky-400 ${
+                      t.fxBypass ? 'opacity-50' : ''
+                    }`}
                   >
                     {presets.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -281,6 +284,19 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
                       </option>
                     ))}
                   </select>
+
+                  <button
+                    type="button"
+                    onClick={() => onUpdateTrack(t.id, { fxBypass: !t.fxBypass })}
+                    title={t.fxBypass ? 'FX 已旁路（点击恢复效果链）' : 'FX 启用中（点击旁路以对比干声）'}
+                    className={`rounded-hs-control border px-2 py-1 text-hs-xs font-semibold transition duration-hs-fast ${
+                      t.fxBypass
+                        ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                        : 'border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                    }`}
+                  >
+                    {t.fxBypass ? '旁路' : 'FX'}
+                  </button>
 
                   <div className="flex w-20 items-center gap-1.5" title={`音量 ${Math.round(t.volume * 100)}%`}>
                     <Volume2 className="h-3.5 w-3.5 shrink-0 text-sky-400/80" />

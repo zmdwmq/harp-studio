@@ -8,6 +8,12 @@ import {
   normalizeKeyForHarmonicaType,
 } from '../core/harmonicaMap';
 import { AppUpdateCheckResult, checkForAppUpdate, formatFriendlyUpdateError } from '../core/appUpdater';
+import { getDiagnosticEvents, getDiagnosticsContextSnapshot } from '../core/diagnostics';
+import {
+  buildFeedbackIssueDraft,
+  isLocalStatsOptIn,
+  setLocalStatsOptIn,
+} from '../core/feedbackAndStats';
 import type { UiExperienceMode } from '../core/experienceMode';
 import { APP_VERSION } from '../core/version';
 
@@ -485,6 +491,34 @@ export const HelpModal: React.FC<{
   const [updateState, setUpdateState] = React.useState<AppUpdateCheckResult | null>(null);
   const [installProgress, setInstallProgress] = React.useState<number | null>(null);
   const [installing, setInstalling] = React.useState(false);
+  const [localStatsEnabled, setLocalStatsEnabled] = React.useState<boolean>(() => isLocalStatsOptIn());
+  const [feedbackCopied, setFeedbackCopied] = React.useState(false);
+
+  const handleToggleLocalStats = React.useCallback((next: boolean) => {
+    setLocalStatsOptIn(next);
+    setLocalStatsEnabled(next);
+  }, []);
+
+  const handleCopyFeedbackTemplate = React.useCallback(async () => {
+    const ctx = getDiagnosticsContextSnapshot();
+    const recentWarnings = getDiagnosticEvents()
+      .filter((ev) => ev.level !== 'INFO')
+      .slice(-5)
+      .map((ev) => `[${ev.source}] ${ev.message}`);
+    const draft = buildFeedbackIssueDraft({
+      runtime: typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window ? 'tauri' : 'web',
+      audioBackend: ctx.audioBackend,
+      sampleRate: ctx.sampleRate,
+      recentWarnings,
+    });
+    try {
+      await navigator.clipboard?.writeText(draft);
+      setFeedbackCopied(true);
+      window.setTimeout(() => setFeedbackCopied(false), 2500);
+    } catch {
+      // ignore clipboard permission errors
+    }
+  }, []);
 
   const handleCheckUpdate = React.useCallback(async () => {
     setUpdateChecking(true);
@@ -915,6 +949,36 @@ export const HelpModal: React.FC<{
                 {isEn ? 'Export Diagnostics' : isJa ? '診断ログ出力' : '导出诊断包'}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => void handleCopyFeedbackTemplate()}
+              className="inline-flex items-center gap-1 text-hs-xs font-medium text-sky-400 hover:opacity-80"
+              title="复制脱敏后的环境信息与反馈模板（不含个人路径）"
+            >
+              {feedbackCopied
+                ? isEn
+                  ? 'Template Copied'
+                  : isJa
+                    ? 'コピー済み'
+                    : '已复制反馈模板'
+                : isEn
+                  ? 'Copy Feedback Template'
+                  : isJa
+                    ? 'フィードバック雛形'
+                    : '复制反馈模板'}
+            </button>
+            <label
+              className="inline-flex cursor-pointer items-center gap-1.5 text-hs-xs text-hs-muted"
+              title="仅在本机记录功能使用次数，绝不上传网络"
+            >
+              <input
+                type="checkbox"
+                checked={localStatsEnabled}
+                onChange={(e) => handleToggleLocalStats(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-hs-border accent-sky-500"
+              />
+              <span>{isEn ? 'Local Stats (Opt-in)' : isJa ? 'ローカル統計' : '本地统计 (仅本机)'}</span>
+            </label>
           </div>
           <button
             onClick={onClose}

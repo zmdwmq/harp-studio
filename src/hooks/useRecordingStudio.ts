@@ -2,6 +2,11 @@ import React from 'react';
 import { AudioEngine, BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
 import type { LoopbackLatencyResult } from '../audio/audioEngineLatencyProbe';
 import type { TapLatencyResult } from '../audio/tapLatencyCalibration';
+import {
+  buildAudioDeviceFingerprint,
+  lookupDeviceLatencyProfile,
+  saveDeviceLatencyProfile,
+} from '../core/deviceLatencyProfile';
 import { MetronomeSound } from '../audio/Metronome';
 import { I18nDict } from '../core/i18n';
 import { safeGetItem, safeSetItem } from '../core/safeStorage';
@@ -23,6 +28,9 @@ interface UseRecordingStudioArgs {
   engine: AudioEngine;
   t: I18nDict;
   audioBackend?: 'webaudio' | 'wasapi';
+  inputDeviceLabel?: string;
+  outputDeviceLabel?: string;
+  sampleRate?: number;
   micActive: boolean;
   onEnsureMicActive: () => Promise<void>;
   isRecording: boolean;
@@ -46,6 +54,9 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
     engine,
     t,
     audioBackend = 'webaudio',
+    inputDeviceLabel = '',
+    outputDeviceLabel = '',
+    sampleRate = 48000,
     micActive,
     onEnsureMicActive,
     isRecording,
@@ -92,10 +103,25 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   const [liveRecordingPeaks, setLiveRecordingPeaks] = React.useState<number[]>([]);
   const lastLiveWaveUpdateRef = React.useRef<number>(0);
 
-  const activeBackendRef = React.useRef<'webaudio' | 'wasapi'>(audioBackend);
-  const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() =>
-    readBackendLatencyMs(audioBackend),
+  const deviceFpInput = React.useMemo(
+    () => ({
+      backend: audioBackend,
+      inputLabel: inputDeviceLabel,
+      outputLabel: outputDeviceLabel,
+      sampleRate,
+    }),
+    [audioBackend, inputDeviceLabel, outputDeviceLabel, sampleRate]
   );
+  const deviceFp = React.useMemo(
+    () => buildAudioDeviceFingerprint(deviceFpInput),
+    [deviceFpInput]
+  );
+  const activeBackendRef = React.useRef<'webaudio' | 'wasapi'>(audioBackend);
+  const activeDeviceFpRef = React.useRef<string>(deviceFp);
+  const [latencyCompensationMs, setLatencyCompensationMs] = React.useState<number>(() => {
+    const matched = lookupDeviceLatencyProfile(deviceFpInput);
+    return matched ? matched.latencyMs : readBackendLatencyMs(audioBackend);
+  });
   const [measuredLatencyMs, setMeasuredLatencyMs] = React.useState<number | null>(() =>
     engine.getMeasuredRoundTripMs(),
   );
@@ -109,12 +135,22 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   });
 
   React.useEffect(() => {
-    if (activeBackendRef.current === audioBackend) return;
+    const backendChanged = activeBackendRef.current !== audioBackend;
+    const fpChanged = activeDeviceFpRef.current !== deviceFp;
+    if (!backendChanged && !fpChanged) return;
     activeBackendRef.current = audioBackend;
-    const next = readBackendLatencyMs(audioBackend);
-    setLatencyCompensationMs(next);
-    engine.setLatencyCompensationMs(next);
-  }, [audioBackend, engine]);
+    activeDeviceFpRef.current = deviceFp;
+    const matched = lookupDeviceLatencyProfile(deviceFpInput);
+    if (matched) {
+      setLatencyCompensationMs(matched.latencyMs);
+      engine.setLatencyCompensationMs(matched.latencyMs);
+      setStatusMsg(`已自动匹配当前设备历史校准延迟：${matched.latencyMs} ms`);
+    } else if (backendChanged) {
+      const next = readBackendLatencyMs(audioBackend);
+      setLatencyCompensationMs(next);
+      engine.setLatencyCompensationMs(next);
+    }
+  }, [audioBackend, deviceFp, deviceFpInput, engine, setStatusMsg]);
 
   React.useEffect(() => {
     engine.setLatencyCompensationMs(latencyCompensationMs);
@@ -359,7 +395,8 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
       if (res.ok && res.latencyMs !== undefined) {
         setLatencyCompensationMs(res.latencyMs);
         setMeasuredLatencyMs(res.latencyMs);
-        setStatusMsg(`校准完成：测得往返延迟 ${res.latencyMs} ms，后续叠录将自动对齐`);
+        saveDeviceLatencyProfile(deviceFpInput, res.latencyMs, 'loopback');
+        setStatusMsg(`校准完成：测得往返延迟 ${res.latencyMs} ms，已记住当前设备指纹`);
       } else {
         setStatusMsg('未检测到扬声器回环脉冲（若戴耳机请使用戴耳机对拍校准或 -5/+5 微调）');
       }
@@ -386,7 +423,8 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
       if (res.ok && res.latencyMs !== undefined) {
         setLatencyCompensationMs(res.latencyMs);
         setMeasuredLatencyMs(res.latencyMs);
-        setStatusMsg(`对拍校准完成：建议延迟补偿 ${res.latencyMs} ms`);
+        saveDeviceLatencyProfile(deviceFpInput, res.latencyMs, 'tap');
+        setStatusMsg(`对拍校准完成：建议延迟补偿 ${res.latencyMs} ms，已记住当前设备指纹`);
       } else if (res.reason !== 'cancelled') {
         setStatusMsg('有效起音拍数不足，请提高麦克风增益或再试一次');
       }

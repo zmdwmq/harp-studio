@@ -193,7 +193,6 @@ export function schedulePlaybackGraph(params: StartPlaybackSessionParams): numbe
         noiseGateEnabled,
         noiseGateThresholdDb,
       );
-      const dsp = createDspChain(ctx, resolvePreset(track.presetId));
       const tGain = ctx.createGain();
       const trackStartAt = startAt + whenOffset;
       const playDur = track.buffer.duration - bufOffset;
@@ -205,8 +204,13 @@ export function schedulePlaybackGraph(params: StartPlaybackSessionParams): numbe
         track.fadeInMs ?? 0,
         track.fadeOutMs ?? 0,
       );
-      tSrc.connect(dsp.input);
-      dsp.output.connect(tGain);
+      if (track.fxBypass) {
+        tSrc.connect(tGain);
+      } else {
+        const dsp = createDspChain(ctx, resolvePreset(track.presetId));
+        tSrc.connect(dsp.input);
+        dsp.output.connect(tGain);
+      }
       if (typeof ctx.createStereoPanner === 'function') {
         const panner = ctx.createStereoPanner();
         panner.pan.value = clampPan(track.pan);

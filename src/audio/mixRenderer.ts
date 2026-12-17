@@ -11,6 +11,7 @@ import { createPitchShifterNode, ensurePitchShifterWorklet } from './pitchShifte
 export interface OfflineMixTrackInput {
   buffer: AudioBuffer;
   presetId: DspPresetId;
+  fxBypass?: boolean;
   volume: number;
   pan?: number;
   offsetMs: number;
@@ -207,7 +208,6 @@ export async function renderOfflineMix(params: OfflineMixParams): Promise<AudioB
       params.noiseGate?.enabled ?? false,
       params.noiseGate?.thresholdDb ?? -45
     );
-    const dsp = createDspChain(offline, resolvePreset(track.presetId));
     const rGain = offline.createGain();
     const playDur = track.buffer.duration - bufOffset;
     applyTrackFadeEnvelope(
@@ -218,8 +218,13 @@ export async function renderOfflineMix(params: OfflineMixParams): Promise<AudioB
       track.fadeInMs ?? 0,
       track.fadeOutMs ?? 0
     );
-    rSrc.connect(dsp.input);
-    dsp.output.connect(rGain);
+    if (track.fxBypass) {
+      rSrc.connect(rGain);
+    } else {
+      const dsp = createDspChain(offline, resolvePreset(track.presetId));
+      rSrc.connect(dsp.input);
+      dsp.output.connect(rGain);
+    }
     if (typeof offline.createStereoPanner === 'function') {
       const panner = offline.createStereoPanner();
       panner.pan.value = Math.max(-1, Math.min(1, track.pan ?? 0));

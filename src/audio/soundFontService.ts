@@ -1,4 +1,4 @@
-import type { SpessaSynthProcessor } from 'spessasynth_core';
+import type { BasicSoundBank, SpessaSynthProcessor } from 'spessasynth_core';
 import type { WorkletSynthesizer } from 'spessasynth_lib';
 import { recordDiagnosticEvent } from '../core/diagnostics';
 import { getLicenseSnapshot } from '../core/license';
@@ -48,9 +48,11 @@ interface ContextSynthEntry {
 }
 
 let cachedSf2Buffer: ArrayBuffer | null = null;
+let cachedParsedSoundBank: BasicSoundBank | null = null;
 let sf2LoadPromise: Promise<ArrayBuffer | null> | null = null;
 let loadState: SoundFontLoadState = 'idle';
 let lastSf2FailureAt = 0;
+let lastLoadDurationMs: number | null = null;
 
 const contextEntries = new WeakMap<AudioContext, ContextSynthEntry>();
 const contextInitPromises = new WeakMap<AudioContext, Promise<ContextSynthEntry | null>>();
@@ -122,6 +124,35 @@ export function getSoundFontLoadState(): SoundFontLoadState {
   return loadState;
 }
 
+export interface SoundFontDiagnostics {
+  state: SoundFontLoadState;
+  bufferBytes: number;
+  hasParsedBank: boolean;
+  lastLoadDurationMs: number | null;
+}
+
+/** 查询当前 SoundFont 内存占用与首音加载耗时诊断 */
+export function getSoundFontDiagnostics(): SoundFontDiagnostics {
+  return {
+    state: loadState,
+    bufferBytes: cachedSf2Buffer?.byteLength ?? 0,
+    hasParsedBank: cachedParsedSoundBank !== null,
+    lastLoadDurationMs,
+  };
+}
+
+/** 主动释放 SoundFont 缓存（用于低内存回收或测试清理） */
+export function releaseSoundFontCache(options?: { keepBuffer?: boolean }): void {
+  cachedParsedSoundBank = null;
+  if (!options?.keepBuffer) {
+    cachedSf2Buffer = null;
+    if (loadState === 'ready') {
+      loadState = 'idle';
+    }
+  }
+  notifyListeners();
+}
+
 export async function loadGeneralUserSf2Buffer(): Promise<ArrayBuffer | null> {
   if (cachedSf2Buffer) return cachedSf2Buffer;
   if (sf2LoadPromise) return sf2LoadPromise;
@@ -134,6 +165,7 @@ export async function loadGeneralUserSf2Buffer(): Promise<ArrayBuffer | null> {
   notifyListeners();
 
   sf2LoadPromise = (async () => {
+    const startAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     try {
       const resp = await fetch(SOUNDFONT_URL);
       if (!resp.ok) {
@@ -151,6 +183,8 @@ export async function loadGeneralUserSf2Buffer(): Promise<ArrayBuffer | null> {
       }
       cachedSf2Buffer = buf;
       lastSf2FailureAt = 0;
+      const endAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      lastLoadDurationMs = Math.max(0, Math.round(endAt - startAt));
       loadState = 'ready';
       notifyListeners();
       return buf;
@@ -348,9 +382,11 @@ export async function renderOfflineSoundFontEvents(
     const { SoundBankLoader, SpessaSynthProcessor: ProcessorCtor } = await import(
       'spessasynth_core'
     );
-    const bank = SoundBankLoader.fromArrayBuffer(sf2Buf.slice(0));
+    if (!cachedParsedSoundBank) {
+      cachedParsedSoundBank = SoundBankLoader.fromArrayBuffer(sf2Buf.slice(0));
+    }
     const processor = new ProcessorCtor(safeSampleRate);
-    processor.soundBankManager.addSoundBank(bank, 'main');
+    processor.soundBankManager.addSoundBank(cachedParsedSoundBank, 'main');
     await processor.ready;
 
     const totalFrames = Math.max(1, Math.ceil(safeDurationSec * safeSampleRate));

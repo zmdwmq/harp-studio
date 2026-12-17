@@ -523,6 +523,8 @@ export default function App() {
     engine,
     t,
     audioBackend,
+    inputDeviceLabel: devices.find((d) => d.deviceId === selectedDeviceId)?.label ?? '',
+    outputDeviceLabel: outputDevices.find((d) => d.deviceId === selectedOutputDeviceId)?.label ?? '',
     micActive,
     onEnsureMicActive: () => ensureMicRef.current(),
     isRecording,

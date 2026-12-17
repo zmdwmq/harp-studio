@@ -2,6 +2,7 @@ import {
   LoudnessNormalizeResult,
   LoudnessPresetId,
   LoudnessSelfCheckReport,
+  applyTruePeakBusLimiter,
   evaluateLoudnessReport,
   getLoudnessPresetById,
   measureIntegratedLufs,
@@ -68,14 +69,17 @@ export async function renderAndNormalizeMix(
     };
   }
 
-  const { lufs, peakDb } = measureIntegratedLufs([ch0, ch1], rendered.sampleRate);
+  const { lufs: beforeLufs } = measureIntegratedLufs([ch0, ch1], rendered.sampleRate);
+  applyTruePeakBusLimiter([ch0, ch1], preset.maxPeakDb);
+  const { lufs: afterLufs, peakDb, truePeakDb } = measureIntegratedLufs([ch0, ch1], rendered.sampleRate);
   return {
     buffer: rendered,
     loudnessResult: {
-      beforeLufs: lufs,
-      afterLufs: lufs,
+      beforeLufs,
+      afterLufs,
       gainDb: 0,
       peakDb,
+      truePeakDb,
       presetId: preset.id,
       targetLufs: null,
     },

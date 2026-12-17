@@ -41,6 +41,7 @@ export interface SerializedTrack {
   id: string;
   name: string;
   presetId: DspPresetId;
+  fxBypass?: boolean;
   volume: number;
   muted: boolean;
   solo: boolean;
@@ -169,6 +170,7 @@ export function migrateProjectData(raw: unknown): MigratedProjectResult {
       id: typeof tr.id === 'string' && tr.id ? tr.id : `migrated_track_${idx + 1}`,
       name: typeof tr.name === 'string' && tr.name ? tr.name : `Track ${idx + 1}`,
       presetId: (typeof tr.presetId === 'string' && tr.presetId ? tr.presetId : 'clean') as DspPresetId,
+      fxBypass: Boolean(tr.fxBypass),
       volume: Math.min(2, Math.max(0, numOr(tr.volume, 1))),
       muted: Boolean(tr.muted),
       solo: Boolean(tr.solo),

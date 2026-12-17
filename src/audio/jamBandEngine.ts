@@ -5,6 +5,11 @@
  */
 import { normalizeAudioChannelsToLufs } from '../core/loudnessNormalizer';
 import {
+  JamSectionMode,
+  computeHumanizedStepTiming,
+  resolveJamBarSection,
+} from '../core/jamHumanizer';
+import {
   OfflineMidiEvent,
   getEffectiveSoundEngineMode,
   renderOfflineSoundFontEvents,
@@ -75,6 +80,12 @@ export interface JamConfig {
   loops: number;
   /** 单曲级 GM 乐器/打击乐键位覆盖 */
   gmOverride?: Partial<JamGmPrograms>;
+  /** 段落切换模式（默认 auto） */
+  sectionMode?: JamSectionMode;
+  /** 可复现人性化随机种子（默认 2026） */
+  humanizeSeed?: number;
+  /** 人性化强度 0~1（默认 1） */
+  humanizeAmount?: number;
 }
 
 export interface JamPosition {
@@ -178,18 +189,6 @@ interface VoiceLeadState {
   padMidis: number[] | null;
 }
 
-function humanizeOffsetSec(barIndex: number, step: number, maxMs: number): number {
-  if (maxMs <= 0 || step === 0) return 0; // 第1拍对齐准点，后续拍点给极微呼吸感
-  const seed = Math.sin((barIndex + 1) * 19.37 + step * 7.91);
-  return Math.max(0, (seed * 0.5 + 0.5) * (maxMs / 1000));
-}
-
-function humanizeVelocityFactor(barIndex: number, step: number): number {
-  if (step === 0) return 1;
-  const seed = Math.sin((barIndex + 1) * 13.17 + step * 5.43);
-  return 0.94 + (seed * 0.5 + 0.5) * 0.1;
-}
-
 export function resolvePhraseDrumFill(
   barIndex: number,
   step: number,
@@ -269,8 +268,13 @@ export function computeCompStepDurSteps(
   return Math.min(ev.durSteps, remaining);
 }
 
-export function selectActiveCompEvents(style: JamStyle, barIndex: number): CompEvent[] {
-  if (style.compB && barIndex >= (style.sectionBStartBar ?? 8)) {
+export function selectActiveCompEvents(
+  style: JamStyle,
+  barIndex: number,
+  sectionMode: JamSectionMode = 'auto',
+): CompEvent[] {
+  const sec = resolveJamBarSection(barIndex, style.sectionBStartBar ?? 8, sectionMode);
+  if (style.compB && sec.useSectionBComp) {
     return style.compB;
   }
   return style.comp;
@@ -348,20 +352,33 @@ function scheduleJamStepAudio(
   gmOverride?: Partial<JamGmPrograms>,
   voiceLead?: VoiceLeadState,
   explicitVolumes?: { master: number; drums: number; bass: number; comp: number },
+  sectionMode: JamSectionMode = 'auto',
+  humanizeSeed = 2026,
+  humanizeAmount = 1,
 ): JamChord | null {
   const style = cs.style;
   const chord = chordAtStep(bar, step, cs.stepsPerBar);
   const stepSec = 60 / Math.max(20, bpm) / style.stepsPerBeat;
   const mix = resolveStyleMixProfile(style);
   const accent = beatAccentFactor(step, style.stepsPerBeat, style.beatsPerBar);
-  const jitterSec = humanizeOffsetSec(barIndex, step, mix.humanizeMs);
-  const activeCompEvents = selectActiveCompEvents(style, barIndex);
+  const secInfo = resolveJamBarSection(barIndex, style.sectionBStartBar ?? 8, sectionMode);
+  const compHuman = computeHumanizedStepTiming({
+    seed: humanizeSeed,
+    barIndex,
+    step,
+    stepsPerBar: cs.stepsPerBar,
+    maxMs: mix.humanizeMs,
+    role: 'comp',
+    amount: humanizeAmount,
+  });
+  const jitterSec = compHuman.offsetSec;
+  const activeCompEvents = selectActiveCompEvents(style, barIndex, sectionMode);
   const segSteps = cs.stepsPerBar / Math.max(1, bar.chords.length);
   const segEnd = (Math.floor(step / segSteps) + 1) * segSteps;
 
   const isPhraseEndBar = (barIndex + 1) % 4 === 0;
   const hasDrums = cs.kick.size > 0 || cs.snare.size > 0;
-  const velHumanize = humanizeVelocityFactor(barIndex, step);
+  const velHumanize = compHuman.velocityFactor * secInfo.energyScale;
 
   const fillDrums = resolvePhraseDrumFill(
     barIndex,
@@ -663,6 +680,257 @@ export function estimateJamRenderDurationSec(cfg: JamConfig): {
   return { totalSec, effectiveSec, truncated };
 }
 
+export interface JamEventTimelineResult {
+  events: OfflineMidiEvent[];
+  totalDurationSec: number;
+  totalBars: number;
+  sectionTransitions: number[];
+}
+
+/**
+ * 纯无状态伴奏 MIDI 事件时间轴构建器（支持确定性 humanizeSeed 与段落切换，用于离线渲染与回归基线测试）。
+ */
+export function buildJamEventTimeline(cfg: JamConfig): JamEventTimelineResult {
+  const bars = buildProgression(cfg.progressionId, cfg.keyPc, cfg.customText ?? '');
+  if (bars.length === 0) {
+    return { events: [], totalDurationSec: 0, totalBars: 0, sectionTransitions: [] };
+  }
+  const compiled = compileStyle(getJamStyle(cfg.styleId));
+  const totalLoops = cfg.loops > 0 ? Math.min(16, cfg.loops) : 2;
+  const maxDurationSec = JAM_MAX_RENDER_DURATION_SEC;
+  const seed = cfg.humanizeSeed ?? 2026;
+  const humanizeAmount = cfg.humanizeAmount ?? 1;
+  const sectionMode = cfg.sectionMode ?? 'auto';
+
+  let cursor = 0.02;
+  const stepSlots: Array<{ globalBarIdx: number; barIdx: number; nextBarIdx: number; step: number; time: number }> = [];
+  const sectionTransitions: number[] = [];
+  let prevSection: 'A' | 'B' | 'C' | null = null;
+  let globalBarIdx = 0;
+
+  outer: for (let loopIdx = 0; loopIdx < totalLoops; loopIdx++) {
+    for (let barIdx = 0; barIdx < bars.length; barIdx++) {
+      const nextBarIdx = (barIdx + 1) % bars.length;
+      const secInfo = resolveJamBarSection(globalBarIdx, compiled.style.sectionBStartBar ?? 8, sectionMode);
+      if (prevSection !== null && prevSection !== secInfo.section) {
+        sectionTransitions.push(globalBarIdx);
+      }
+      prevSection = secInfo.section;
+
+      for (let step = 0; step < compiled.stepsPerBar; step++) {
+        if (cursor >= maxDurationSec) break outer;
+        stepSlots.push({ globalBarIdx, barIdx, nextBarIdx, step, time: cursor });
+        cursor += stepDurationSec(compiled.style, cfg.bpm, step);
+      }
+      globalBarIdx += 1;
+    }
+  }
+
+  const clamp = (v: number) => Math.max(0, Math.min(1.5, v));
+  const { bassProgram, compProgram, padProgram, kickMidi, snareMidi, hatMidi, rideMidi } =
+    resolveJamPrograms(compiled.style, cfg.gmOverride);
+  const masterGain = clamp(cfg.master);
+  const drumVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.drums) * 127));
+  const bassVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.bass) * 127));
+  const compVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.comp) * 127));
+  const padVol = Math.round(Math.min(127, compVol * 0.78));
+
+  const mix = resolveStyleMixProfile(compiled.style);
+  const offlineVoiceLead: VoiceLeadState = { compMidis: null, padMidis: null };
+  const midiEvents: OfflineMidiEvent[] = [
+    { timeSec: 0, type: 'program', channel: 1, a: compProgram, b: 0 },
+    { timeSec: 0, type: 'program', channel: 2, a: bassProgram, b: 0 },
+    { timeSec: 0, type: 'program', channel: 3, a: padProgram, b: 0 },
+    { timeSec: 0, type: 'cc', channel: 9, a: 7, b: drumVol },
+    { timeSec: 0, type: 'cc', channel: 2, a: 7, b: bassVol },
+    { timeSec: 0, type: 'cc', channel: 1, a: 7, b: compVol },
+    { timeSec: 0, type: 'cc', channel: 3, a: 7, b: padVol },
+    { timeSec: 0, type: 'cc', channel: 1, a: 91, b: mix.reverbComp },
+    { timeSec: 0, type: 'cc', channel: 3, a: 91, b: mix.reverbPad },
+    { timeSec: 0, type: 'cc', channel: 1, a: 10, b: mix.panComp },
+    { timeSec: 0, type: 'cc', channel: 3, a: 10, b: mix.panPad },
+  ];
+
+  const pushNote = (ch: number, midi: number, vel: number, startSec: number, durSec: number) => {
+    const safeVel = Math.round(Math.min(127, Math.max(1, vel)));
+    const safeStart = Math.max(0, startSec);
+    midiEvents.push({ timeSec: safeStart, type: 'noteOn', channel: ch, a: midi, b: safeVel });
+    midiEvents.push({
+      timeSec: safeStart + Math.max(0.05, durSec),
+      type: 'noteOff',
+      channel: ch,
+      a: midi,
+      b: 0,
+    });
+  };
+
+  const hasDrums = compiled.kick.size > 0 || compiled.snare.size > 0;
+  for (const ev of stepSlots) {
+    const bar = bars[ev.barIdx];
+    const nextBar = bars[ev.nextBarIdx];
+    const step = ev.step;
+    const t = ev.time;
+    const stepSec = 60 / Math.max(20, cfg.bpm) / compiled.style.stepsPerBeat;
+    const chord = chordAtStep(bar, step, compiled.stepsPerBar);
+    const secInfo = resolveJamBarSection(ev.globalBarIdx, compiled.style.sectionBStartBar ?? 8, sectionMode);
+
+    const fillDrums = resolvePhraseDrumFill(
+      ev.globalBarIdx,
+      step,
+      compiled.stepsPerBar,
+      hasDrums,
+      compiled.kick.get(step),
+      compiled.snare.get(step),
+      compiled.hat.get(step),
+    );
+    const k = fillDrums.kick;
+    const s = fillDrums.snare;
+    const h = fillDrums.hat;
+    const r = compiled.ride.get(step);
+
+    if (k) {
+      const hum = computeHumanizedStepTiming({
+        seed,
+        barIndex: ev.globalBarIdx,
+        step,
+        stepsPerBar: compiled.stepsPerBar,
+        maxMs: mix.humanizeMs,
+        role: 'kick',
+        amount: humanizeAmount,
+      });
+      pushNote(9, kickMidi, k * 115 * hum.velocityFactor * secInfo.energyScale, t + hum.offsetSec, 0.25);
+    }
+    if (s) {
+      const hum = computeHumanizedStepTiming({
+        seed,
+        barIndex: ev.globalBarIdx,
+        step,
+        stepsPerBar: compiled.stepsPerBar,
+        maxMs: mix.humanizeMs,
+        role: 'snare',
+        amount: humanizeAmount,
+      });
+      pushNote(9, snareMidi, s * 115 * hum.velocityFactor * secInfo.energyScale, t + hum.offsetSec, 0.25);
+    }
+    if (h) {
+      const hum = computeHumanizedStepTiming({
+        seed,
+        barIndex: ev.globalBarIdx,
+        step,
+        stepsPerBar: compiled.stepsPerBar,
+        maxMs: mix.humanizeMs,
+        role: 'hat',
+        amount: humanizeAmount,
+      });
+      pushNote(9, hatMidi, h * 110 * hum.velocityFactor * secInfo.energyScale, t + hum.offsetSec, 0.18);
+    }
+    if (r) {
+      const hum = computeHumanizedStepTiming({
+        seed,
+        barIndex: ev.globalBarIdx,
+        step,
+        stepsPerBar: compiled.stepsPerBar,
+        maxMs: mix.humanizeMs,
+        role: 'perc',
+        amount: humanizeAmount,
+      });
+      pushNote(9, rideMidi, r * 110 * hum.velocityFactor * secInfo.energyScale, t + hum.offsetSec, 0.32);
+    }
+
+    if (chord) {
+      const isPhraseEndBar = (ev.globalBarIdx + 1) % 4 === 0;
+      const segSteps = compiled.stepsPerBar / Math.max(1, bar.chords.length);
+      const segEnd = (Math.floor(step / segSteps) + 1) * segSteps;
+      const activeCompEvents = selectActiveCompEvents(compiled.style, ev.globalBarIdx, sectionMode);
+
+      for (let bIdx = 0; bIdx < compiled.style.bass.length; bIdx += 1) {
+        const bEv = compiled.style.bass[bIdx];
+        if (bEv.step !== step) continue;
+        const lookStep = step + bEv.durSteps;
+        const nextChord =
+          lookStep < compiled.stepsPerBar
+            ? chordAtStep(bar, lookStep, compiled.stepsPerBar)
+            : chordAtStep(nextBar, 0, compiled.stepsPerBar);
+        const tone = resolveBassToneForStep(
+          bEv,
+          bIdx,
+          compiled.style.bass.length,
+          step,
+          bar,
+          compiled.stepsPerBar,
+          chord,
+          nextChord,
+          isPhraseEndBar,
+        );
+        const midi = resolveBassMidi(tone, chord, nextChord);
+        const hum = computeHumanizedStepTiming({
+          seed,
+          barIndex: ev.globalBarIdx,
+          step,
+          stepsPerBar: compiled.stepsPerBar,
+          maxMs: mix.humanizeMs,
+          role: 'bass',
+          amount: humanizeAmount,
+        });
+        pushNote(2, midi, 100 * hum.velocityFactor * secInfo.energyScale, t + hum.offsetSec, bEv.durSteps * stepSec * 0.92);
+      }
+
+      for (const cEv of activeCompEvents) {
+        if (cEv.step !== step) continue;
+        const noteSpecs = computeCompNotes(chord, cEv, offlineVoiceLead);
+        const durSteps = computeCompStepDurSteps(
+          cEv,
+          step,
+          segEnd,
+          compiled.style.arpeggioSustain,
+        );
+        const accent = beatAccentFactor(step, compiled.style.stepsPerBeat, compiled.style.beatsPerBar);
+        const hum = computeHumanizedStepTiming({
+          seed,
+          barIndex: ev.globalBarIdx,
+          step,
+          stepsPerBar: compiled.stepsPerBar,
+          maxMs: mix.humanizeMs,
+          role: 'comp',
+          amount: humanizeAmount,
+        });
+        const vel = Math.min(118, Math.max(32, (cEv.velocity ?? 1) * 86 * accent * hum.velocityFactor * secInfo.energyScale));
+        const durSec = durSteps * stepSec * 0.94;
+        for (const spec of noteSpecs) {
+          pushNote(1, spec.midi, vel, t + spec.delaySec + hum.offsetSec, durSec);
+        }
+      }
+
+      if (compiled.style.pad) {
+        for (const pEv of compiled.style.pad) {
+          if (ev.globalBarIdx < (pEv.enterAtBar ?? 0)) continue;
+          const shouldPad =
+            pEv.step === step ||
+            (bar.chords.length > 1 && shouldTriggerPadAtStep(bar, step, compiled.stepsPerBar));
+          if (!shouldPad) continue;
+          const midis = voiceLeadChordMidis(chord, offlineVoiceLead.padMidis, pEv.voicing);
+          offlineVoiceLead.padMidis = midis;
+          const durSteps =
+            bar.chords.length > 1
+              ? Math.min(pEv.durSteps, segEnd - step)
+              : Math.min(pEv.durSteps, compiled.stepsPerBar - step);
+          const vel = Math.min(100, Math.max(24, (pEv.velocity ?? 0.45) * 90 * secInfo.energyScale));
+          for (const m of midis) {
+            pushNote(3, m, vel, t, durSteps * stepSec * 0.96);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    events: midiEvents,
+    totalDurationSec: cursor + 0.6,
+    totalBars: globalBarIdx,
+    sectionTransitions,
+  };
+}
+
 export async function renderJamToAudioBuffer(
   cfg: JamConfig,
   sampleRate = 44100
@@ -691,125 +959,12 @@ export async function renderJamToAudioBuffer(
   const clamp = (v: number) => Math.max(0, Math.min(1.5, v));
 
   if (getEffectiveSoundEngineMode() === 'gs') {
-    const { bassProgram, compProgram, padProgram, kickMidi, snareMidi, hatMidi, rideMidi } =
-      resolveJamPrograms(compiled.style, cfg.gmOverride);
-    const masterGain = clamp(cfg.master);
-    const drumVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.drums) * 127));
-    const bassVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.bass) * 127));
-    const compVol = Math.round(Math.min(127, masterGain * clamp(cfg.volumes.comp) * 127));
-    const padVol = Math.round(Math.min(127, compVol * 0.78));
-
-    const mix = resolveStyleMixProfile(compiled.style);
-    const offlineVoiceLead: VoiceLeadState = { compMidis: null, padMidis: null };
-    const midiEvents: OfflineMidiEvent[] = [
-      { timeSec: 0, type: 'program', channel: 1, a: compProgram, b: 0 },
-      { timeSec: 0, type: 'program', channel: 2, a: bassProgram, b: 0 },
-      { timeSec: 0, type: 'program', channel: 3, a: padProgram, b: 0 },
-      { timeSec: 0, type: 'cc', channel: 9, a: 7, b: drumVol },
-      { timeSec: 0, type: 'cc', channel: 2, a: 7, b: bassVol },
-      { timeSec: 0, type: 'cc', channel: 1, a: 7, b: compVol },
-      { timeSec: 0, type: 'cc', channel: 3, a: 7, b: padVol },
-      { timeSec: 0, type: 'cc', channel: 1, a: 91, b: mix.reverbComp },
-      { timeSec: 0, type: 'cc', channel: 3, a: 91, b: mix.reverbPad },
-      { timeSec: 0, type: 'cc', channel: 1, a: 10, b: mix.panComp },
-      { timeSec: 0, type: 'cc', channel: 3, a: 10, b: mix.panPad },
-    ];
-
-    const pushNote = (ch: number, midi: number, vel: number, startSec: number, durSec: number) => {
-      midiEvents.push({ timeSec: startSec, type: 'noteOn', channel: ch, a: midi, b: vel });
-      midiEvents.push({
-        timeSec: startSec + Math.max(0.05, durSec),
-        type: 'noteOff',
-        channel: ch,
-        a: midi,
-        b: 0,
-      });
-    };
-
-    for (const ev of events) {
-      const bar = bars[ev.barIdx];
-      const nextBar = bars[ev.nextBarIdx];
-      const step = ev.step;
-      const t = ev.time;
-      const stepSec = 60 / Math.max(20, cfg.bpm) / compiled.style.stepsPerBeat;
-      const chord = chordAtStep(bar, step, compiled.stepsPerBar);
-
-      const k = compiled.kick.get(step);
-      if (k) pushNote(9, kickMidi, Math.round(Math.min(127, k * 115)), t, 0.25);
-      const s = compiled.snare.get(step);
-      if (s) pushNote(9, snareMidi, Math.round(Math.min(127, s * 115)), t, 0.25);
-      const h = compiled.hat.get(step);
-      if (h) pushNote(9, hatMidi, Math.round(Math.min(127, h * 110)), t, 0.18);
-      const r = compiled.ride.get(step);
-      if (r) pushNote(9, rideMidi, Math.round(Math.min(127, r * 110)), t, 0.32);
-
-      if (chord) {
-        const isPhraseEndBar = (ev.barIdx + 1) % 4 === 0;
-        const segSteps = compiled.stepsPerBar / Math.max(1, bar.chords.length);
-        const segEnd = (Math.floor(step / segSteps) + 1) * segSteps;
-        const activeCompEvents = selectActiveCompEvents(compiled.style, ev.barIdx);
-        for (let bIdx = 0; bIdx < compiled.style.bass.length; bIdx += 1) {
-          const bEv = compiled.style.bass[bIdx];
-          if (bEv.step !== step) continue;
-          const lookStep = step + bEv.durSteps;
-          const nextChord =
-            lookStep < compiled.stepsPerBar
-              ? chordAtStep(bar, lookStep, compiled.stepsPerBar)
-              : chordAtStep(nextBar, 0, compiled.stepsPerBar);
-          const tone = resolveBassToneForStep(
-            bEv,
-            bIdx,
-            compiled.style.bass.length,
-            step,
-            bar,
-            compiled.stepsPerBar,
-            chord,
-            nextChord,
-            isPhraseEndBar,
-          );
-          const midi = resolveBassMidi(tone, chord, nextChord);
-          pushNote(2, midi, 100, t, bEv.durSteps * stepSec * 0.92);
-        }
-        for (const cEv of activeCompEvents) {
-          if (cEv.step !== step) continue;
-          const noteSpecs = computeCompNotes(chord, cEv, offlineVoiceLead);
-          const durSteps = computeCompStepDurSteps(
-            cEv,
-            step,
-            segEnd,
-            compiled.style.arpeggioSustain,
-          );
-          const accent = beatAccentFactor(step, compiled.style.stepsPerBeat, compiled.style.beatsPerBar);
-          const jitter = humanizeOffsetSec(ev.barIdx, step, mix.humanizeMs);
-          const vel = Math.round(Math.min(118, Math.max(32, (cEv.velocity ?? 1) * 86 * accent)));
-          const durSec = durSteps * stepSec * 0.94;
-          for (const spec of noteSpecs) {
-            pushNote(1, spec.midi, vel, t + spec.delaySec + jitter, durSec);
-          }
-        }
-        if (compiled.style.pad) {
-          for (const pEv of compiled.style.pad) {
-            if (ev.barIdx < (pEv.enterAtBar ?? 0)) continue;
-            const shouldPad =
-              pEv.step === step ||
-              (bar.chords.length > 1 && shouldTriggerPadAtStep(bar, step, compiled.stepsPerBar));
-            if (!shouldPad) continue;
-            const midis = voiceLeadChordMidis(chord, offlineVoiceLead.padMidis, pEv.voicing);
-            offlineVoiceLead.padMidis = midis;
-            const durSteps =
-              bar.chords.length > 1
-                ? Math.min(pEv.durSteps, segEnd - step)
-                : Math.min(pEv.durSteps, compiled.stepsPerBar - step);
-            const vel = Math.round(Math.min(100, Math.max(24, (pEv.velocity ?? 0.45) * 90)));
-            for (const m of midis) {
-              pushNote(3, m, vel, t, durSteps * stepSec * 0.96);
-            }
-          }
-        }
-      }
-    }
-
-    const pcm = await renderOfflineSoundFontEvents(midiEvents, cursor + 0.6, sampleRate);
+    const timeline = buildJamEventTimeline(cfg);
+    const pcm = await renderOfflineSoundFontEvents(
+      timeline.events,
+      timeline.totalDurationSec,
+      sampleRate
+    );
     if (pcm) {
       normalizeAudioChannelsToLufs(pcm, sampleRate, -14, -1.0);
       const offline = new OfflineAudioContext(2, pcm[0].length, sampleRate);
@@ -1172,6 +1327,9 @@ export class JamBandEngine {
         bass: this.cfg!.volumes.bass,
         comp: this.cfg!.volumes.comp,
       },
+      this.cfg!.sectionMode ?? 'auto',
+      this.cfg!.humanizeSeed ?? 2026,
+      this.cfg!.humanizeAmount ?? 1,
     );
 
     if (step % style.stepsPerBeat === 0) {

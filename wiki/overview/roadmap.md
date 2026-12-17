@@ -226,3 +226,20 @@
 - [x] **内置曲库授权审计**：新增 `songCatalogAudit.ts`，覆盖全部 42 首内置曲目的授权台账与元数据一致性校验
 - [x] **`.harppack` 导入安全校验**：加固 `harpPack.ts` 体积限制、合法类型/调性白名单、简谱有效性及 WAV 头校验
 - [x] **MIDI/MusicXML 舒适音域移调**：新增 `scoreRangeFit.ts` 并在 `midiParser.ts`、`scoreImporter.ts`、`useFollowImport.ts` 自动适配目标口琴音域，新增 `songEcosystem.test.ts`（3 项）通过回归
+
+## M57：录音/母带专业化（已完成 ✅，Phase 3）
+- [x] **总线压限与 True Peak（−1 dBTP）检测**：升级 `loudnessNormalizer.ts`（4x 过采样三次 Hermite 插值 `measureTruePeakDb` 与立体声联动 `applyTruePeakBusLimiter`）及 `exportPipeline.ts`
+- [x] **非破坏性每轨 FX 旁路**：为 `TrackMetaSnapshot`、`audioEnginePlayback.ts`、`mixRenderer.ts`、`TrackListPanel.tsx` 与 `projectSerializer.ts` 接入 `fxBypass`
+- [x] **设备指纹自动匹配历史校准延迟**：新增 `deviceLatencyProfile.ts` 并接入 `useRecordingStudio.ts` 与 `App.tsx`，新增 `masteringAndLatency.test.ts`（3 项）
+
+## M58：伴奏质量阶段二（已完成 ✅，Phase 3）
+- [x] **Seeded 离线回归基线与人性化段落引擎**：新增 `jamHumanizer.ts`，抽离纯函数 `buildJamEventTimeline` 并接入 `JamBandPanel.tsx` 段落切换（`自动 A/B` / `A 主歌` / `B 副歌` / `C 过门`）
+- [x] **SF2 内存复用与首音延迟优化**：升级 `soundFontService.ts` 缓存离线 `SoundBank` 实例并新增 `getSoundFontDiagnostics()` / `releaseSoundFontCache()`，新增 `jamQualityPhase2.test.ts`（3 项）
+
+## M59：Windows 分发与合规（已完成 ✅，Phase 3）
+- [x] **第三方许可与分发合规**：新增 `THIRD_PARTY_LICENSES.md` 并随 `tauri.conf.json` 资源与便携版 ZIP 一同分发
+- [x] **条件式 Authenticode 签名与 ORT 懒加载门禁**：升级 `win-release.yml`，新增 `scripts/verify-release-assets.mjs`（`check:release-assets`）与 `distributionCompliance.test.ts`（3 项）
+
+## M60：v2.0 集成收官（已完成 ✅，Phase 3）
+- [x] **Opt-in 本地隐私统计与脱敏反馈模板**：新增 `feedbackAndStats.ts`（默认关闭、纯本机统计、自动剥离路径）并在 `HelpAndOnboarding.tsx` 与 `diagnostics.ts` 集成
+- [x] **收官测试与文档同步**：新增 `v2Integration.test.ts`（2 项）并同步路线图与变更日志

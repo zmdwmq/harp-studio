@@ -72,6 +72,7 @@ export function toTrackMeta(t: InternalHarpTrack): TrackMetaSnapshot {
     id: t.id,
     name: t.name,
     presetId: t.presetId,
+    fxBypass: Boolean(t.fxBypass),
     volume: t.volume,
     pan: t.pan ?? 0,
     muted: t.muted,

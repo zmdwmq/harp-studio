@@ -27,6 +27,9 @@ jobs:
           npm ci
           npm run typecheck
           npm test
+          npm run build:web
+          npm run check:bundle
+          npm run check:release-assets
       - name: Run Rust tests & clippy
         working-directory: src-tauri
         run: |
@@ -49,8 +52,56 @@ jobs:
             npm run tauri:build
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run tauri:portable
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Optional Windows Authenticode Code Signing
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_BASE64)) {
+            Write-Host "::notice::WINDOWS_SIGN_PFX_BASE64 not set; skipping Authenticode signing and preserving unsigned Windows binaries."
+            exit 0
+          }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) {
+            throw "signtool.exe not found in Windows Kits 10 SDK."
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "hs-codesign.pfx"
+          $tauriKeyPath = Join-Path $env:RUNNER_TEMP "hs-tauri.key"
+          try {
+            [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX_BASE64.Trim()))
+            $targets = @()
+            $mainExe = Get-Item "src-tauri/target/release/harp-studio.exe" -ErrorAction SilentlyContinue
+            $setupExe = Get-ChildItem "src-tauri/target/release/bundle/nsis/HarpStudio_*_x64-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($mainExe) { $targets += $mainExe.FullName }
+            if ($setupExe) { $targets += $setupExe.FullName }
+            foreach ($bin in $targets) {
+              & $signtool.FullName sign /f $pfxPath /p $env:WINDOWS_SIGN_PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $bin
+              if ($LASTEXITCODE -ne 0) { throw "signtool failed for $bin" }
+            }
+            if ($setupExe -and -not [string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+              $ver = (Get-Content package.json -Raw -Encoding UTF8 | ConvertFrom-Json).version
+              [System.IO.File]::WriteAllText($tauriKeyPath, $env:TAURI_SIGNING_PRIVATE_KEY, [System.Text.UTF8Encoding]::new($false))
+              if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD)) {
+                npx tauri signer sign -f -k $tauriKeyPath --app-version $ver $setupExe.FullName
+              } else {
+                npx tauri signer sign -f -k $tauriKeyPath -p $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD --app-version $ver $setupExe.FullName
+              }
+              if ($LASTEXITCODE -ne 0) { throw "tauri signer re-sign failed after Authenticode signing" }
+            }
+          } finally {
+            if (Test-Path $pfxPath) { Remove-Item $pfxPath -Force }
+            if (Test-Path $tauriKeyPath) { Remove-Item $tauriKeyPath -Force }
+          }
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw -Encoding UTF8 | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive -Path src-tauri/target/release/harp-studio.exe,LICENSE,THIRD_PARTY_LICENSES.md -DestinationPath "release/HarpStudio_${v}_x64-portable.zip" -Force
       - name: Generate SHA256SUMS & Updater latest.json
         shell: pwsh
         run: |

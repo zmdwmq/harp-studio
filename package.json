@@ -1,6 +1,6 @@
 {
   "name": "harp-studio",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "private": true,
   "author": {
     "name": "HarpStudio Official",
@@ -14,10 +14,11 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "tauri:portable": "tauri build --no-bundle && powershell -NoProfile -Command \"$v=(Get-Content package.json -Raw -Encoding UTF8|ConvertFrom-Json).version; New-Item -ItemType Directory -Force release|Out-Null; Compress-Archive -Path src-tauri/target/release/harp-studio.exe -DestinationPath release/HarpStudio_${v}_x64-portable.zip -Force\"",
+    "tauri:portable": "tauri build --no-bundle && powershell -NoProfile -Command \"$v=(Get-Content package.json -Raw -Encoding UTF8|ConvertFrom-Json).version; New-Item -ItemType Directory -Force release|Out-Null; Compress-Archive -Path src-tauri/target/release/harp-studio.exe,LICENSE,THIRD_PARTY_LICENSES.md -DestinationPath release/HarpStudio_${v}_x64-portable.zip -Force\"",
     "test": "vitest run src",
     "test:e2e": "playwright test",
     "check:bundle": "node scripts/check-bundle-budget.mjs",
+    "check:release-assets": "node scripts/verify-release-assets.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
