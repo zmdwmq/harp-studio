@@ -2,7 +2,7 @@ import React from 'react';
 import type { AudioEngine, BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { exportDiagnosticsReport } from '../core/diagnostics';
-import type { ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
+import type { ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType, PitchMatchResult } from '../core/harmonicaMap';
 import type { AppLocale, I18nDict } from '../core/i18n';
 import type { PedalActionId, PedalBindings } from '../core/pedalController';
 import type { HoleDiagnosticStat, PluginRegistryEntry, PluginTabSong, PluginTheme, createAccuracyTrackerPlugin } from '../core/pluginSystem';
@@ -68,10 +68,15 @@ export interface AppModalsLayerProps {
   pluginThemes: PluginTheme[];
   harpType: HarmonicaType;
   harpKey: HarmonicaKey;
+  onChangeHarpType?: (type: HarmonicaType) => void;
+  onChangeHarpKey?: (key: HarmonicaKey) => void;
   diatonicTuning: DiatonicTuning;
   chromaticTuning: ChromaticTuning;
   activePluginTuningHolesC?: HarmonicaHole[];
   micActive: boolean;
+  onToggleMic?: () => void;
+  liveRms?: number;
+  liveMatch?: PitchMatchResult | null;
   monitorEnabled: boolean;
   monitorFxMode: 'dry' | 'warm' | 'hall';
   showOnboarding: boolean;
@@ -180,10 +185,15 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   pluginThemes,
   harpType,
   harpKey,
+  onChangeHarpType,
+  onChangeHarpKey,
   diatonicTuning,
   chromaticTuning,
   activePluginTuningHolesC,
   micActive,
+  onToggleMic,
+  liveRms = 0,
+  liveMatch = null,
   monitorEnabled,
   monitorFxMode,
   showOnboarding,
@@ -309,6 +319,15 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
     {showOnboarding && (
       <OnboardingModal
         locale={locale}
+        harpType={harpType}
+        harpKey={harpKey}
+        onChangeHarpType={onChangeHarpType}
+        onChangeHarpKey={onChangeHarpKey}
+        micActive={micActive}
+        onToggleMic={onToggleMic}
+        liveRms={liveRms}
+        liveMatch={liveMatch}
+        onQuickStartBeginnerSong={() => selectStudioDockTab('follow')}
         onClose={() => {
           setShowOnboarding(false);
           try {

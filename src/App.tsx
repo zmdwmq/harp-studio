@@ -572,6 +572,8 @@ export default function App() {
     setCountInEnabled,
     countInBeat,
     punchInPhase,
+    punchTargetTrackId,
+    setPunchTargetTrackId,
     isSamplingNoise,
     hasNoiseProfile,
     preRecordEnabled,
@@ -1848,6 +1850,8 @@ export default function App() {
             onOpenLatencyModal={() => setShowLatencyModal(true)}
             isRecording={isRecording}
             punchInPhase={punchInPhase}
+            punchTargetTrackId={punchTargetTrackId}
+            onChangePunchTargetTrackId={setPunchTargetTrackId}
             countInBeat={countInBeat}
             metroBeats={metroBeats}
             tracks={tracks}
@@ -1929,10 +1933,23 @@ export default function App() {
         pluginThemes={pluginThemes}
         harpType={harpType}
         harpKey={harpKey}
+        onChangeHarpType={(ht) => {
+          const nextKey = normalizeKeyForHarmonicaType(ht, harpKey);
+          setHarpType(ht);
+          if (nextKey !== harpKey) setHarpKey(nextKey);
+          engine.setHarmonicaConfig(ht, nextKey, diatonicTuning, chromaticTuning);
+        }}
+        onChangeHarpKey={(k) => {
+          setHarpKey(k);
+          engine.setHarmonicaConfig(harpType, k, diatonicTuning, chromaticTuning);
+        }}
         diatonicTuning={diatonicTuning}
         chromaticTuning={chromaticTuning}
         activePluginTuningHolesC={activePluginTuning?.holesC}
         micActive={micActive}
+        onToggleMic={handleToggleMic}
+        liveRms={meter.rms}
+        liveMatch={meter.match}
         monitorEnabled={monitorEnabled}
         monitorFxMode={monitorFxMode}
         showOnboarding={showOnboarding}

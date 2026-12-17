@@ -30,6 +30,7 @@ import { DetectedKeyResult, detectKeyFromChroma } from '../core/keyDetector';
 import { recordDetectedKeyUsage } from '../core/practiceSummary';
 import { PitchTrajectoryPanel, StageWaveMode } from './visualizer/PitchTrajectoryPanel';
 import { ReedTunerPanel } from './visualizer/ReedTunerPanel';
+import { LiveTechniqueScopePanel } from './visualizer/LiveTechniqueScopePanel';
 
 interface HarmonicaVisualizerProps {
   t: I18nDict;
@@ -239,7 +240,7 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   onChangeA4Hz,
   improvOverlay = null,
 }) => {
-  const [stageMode, setStageMode] = React.useState<'practice' | 'tuner'>('practice');
+  const [stageMode, setStageMode] = React.useState<'practice' | 'tuner' | 'technique'>('practice');
   const [notationMode, setNotationMode] = React.useState<'note' | 'jianpu'>('jianpu');
   const [pitchDisplay, setPitchDisplay] = React.useState<'standard' | 'harmonica'>('standard');
   const [songKeyIndex, setSongKeyIndex] = React.useState<number>(() => {
@@ -418,6 +419,16 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
                 >
                   {t.tunerMode}
                 </button>
+                <button
+                  onClick={() => setStageMode('technique')}
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                    stageMode === 'technique'
+                      ? 'bg-purple-500/25 text-purple-300'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  压音/颤音仪
+                </button>
               </div>
 
               {stageMode === 'practice' && (
@@ -553,6 +564,14 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
 
       {!collapsed && (stageMode === 'tuner' ? (
         <ReedTunerPanel t={t} tuner={tuner} a4Hz={a4Hz} onChangeA4Hz={onChangeA4Hz} />
+      ) : stageMode === 'technique' ? (
+        <LiveTechniqueScopePanel
+          pitchHz={pitchHz}
+          match={match}
+          holes={holes}
+          micActive={Boolean(pitchHz !== null || rms > 0)}
+          a4Hz={a4Hz}
+        />
       ) : (
         <div className="flex flex-col gap-2.5">
           {/* 把位与音阶高亮工具条 */}

@@ -174,3 +174,11 @@
 ## M41：引擎调度集成测试与 FollowAlongPanel 拆分（已完成 ✅）
 - [x] **FakeAudioContext 测试底座与调度集成测试**：新增 `src/test/fakeAudioContext.ts`、`jamBandEngine.integration.test.ts`（7 项）与 `metronome.integration.test.ts`（5 项），覆盖实时调度网格、动态改速、A-B 循环、`seekBar`、GS 未加载回退与定时器清理，并修复 `JamBandEngine.seekBar` 未清理过期 `uiTimeouts` 的潜在闪回问题
 - [x] **FollowAlongPanel.tsx 行为不变拆分**：从 2146 行拆分为 1483 行，抽离 `useAccompanimentBar`、`useFollowImport`、`useFollowPedalShortcuts`、`useFollowSession` 4 个内聚 Hook，全量 29 个测试文件 221 项测试与 Rust 校验全绿
+
+## M42–M47：新手体验闭环、专业录音补齐、技法示波器与生态导出（已完成 ✅，v1.2.3）
+- [x] **M42（新手向导与跟吹诊断）**：3 步交互式向导（选琴联动 + 麦克风自检试吹 + 记号图解）与 `practiceDiagnostics.ts` 五类问题实时轻量纠错及报告诊断
+- [x] **M43（无缝 Punch-In 与可视化 Comping）**：`punchInSpliceAudio()` 支持目标音轨 15ms Crossfade 无缝补录（可撤销）+ `CompingLaneEditor` 可视化 Take 波形泳道选段与单段试听
+- [x] **M44（实时压音轨迹与颤音仪）**：`liveTechniqueAnalyzer.ts` + `LiveTechniqueScopePanel` 舞台第 3 页签，提供 3 秒滚动压音曲线与颤音速率/深度/规律度实时分析
+- [x] **M45（标准 MIDI & MusicXML 导出）**：`scoreExporter.ts` 在谱纸弹窗支持导出 `.mid`（SMF Format 0）与 `.musicxml`（MusicXML 3.1）
+- [x] **M46（曲库难度分级与打卡激励）**：`songDifficulty.ts` 自动评估「入门 / 进阶 / 挑战」三级并支持筛选；`PracticeReportModal` 展示连续打卡与新解锁成就徽章
+- [x] **M47（文档同步与发布 `v1.2.3`）**：同步 Wiki、全量前后端校验并发布签名安装包至 `zmdwmq/harp-studio`

@@ -23,6 +23,11 @@ import { FREE_FOLLOW_SONG_LIMIT, useLicense } from '../../core/license';
 import { TRANSLATIONS } from '../../core/i18n';
 import { loadLocalePreference } from '../../hooks/useAppPreferences';
 import { PluginTabSong } from '../../core/pluginSystem';
+import {
+  SONG_DIFFICULTY_META,
+  type SongDifficultyAssessment,
+  type SongDifficultyLevel,
+} from '../../core/songDifficulty';
 import { computeSongMasteryStars } from '../../core/practiceStats';
 import { ProBadge } from '../ui';
 import type { PracticePbRecord } from './followAlongStorage';
@@ -35,6 +40,9 @@ export interface FollowAlongToolbarProps {
   showCustomEditor: boolean;
   selectedTabId: string;
   allSongs: PluginTabSong[];
+  songDifficultyMap?: Record<string, SongDifficultyAssessment>;
+  difficultyFilter?: 'all' | SongDifficultyLevel;
+  onChangeDifficultyFilter?: (filter: 'all' | SongDifficultyLevel) => void;
   importedSongs: PluginTabSong[];
   pbMap?: Record<string, PracticePbRecord>;
   isPracticing: boolean;
@@ -73,6 +81,9 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
   showCustomEditor,
   selectedTabId,
   allSongs,
+  songDifficultyMap = {},
+  difficultyFilter = 'all',
+  onChangeDifficultyFilter,
   importedSongs,
   pbMap = {},
   isPracticing,
@@ -125,25 +136,79 @@ export const FollowAlongToolbar: React.FC<FollowAlongToolbarProps> = ({
       )}
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
+        {onChangeDifficultyFilter && (
+          <div
+            className="inline-flex items-center rounded-lg border border-hs-border bg-hs-bg p-0.5 text-[11px]"
+            role="group"
+            aria-label="曲库难度筛选"
+          >
+            {(
+              [
+                { id: 'all', label: '全部' },
+                { id: 'beginner', label: '入门' },
+                { id: 'intermediate', label: '进阶' },
+                { id: 'challenge', label: '挑战' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={isPracticing || isCountingIn}
+                onClick={() => onChangeDifficultyFilter(opt.id)}
+                className={`rounded-md px-2 py-0.5 font-medium transition disabled:opacity-50 ${
+                  difficultyFilter === opt.id
+                    ? 'bg-sky-500/20 text-hs-accent'
+                    : 'text-hs-muted hover:text-hs-text'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <select
           value={showCustomEditor ? '__custom__' : selectedTabId}
           disabled={isPracticing || isCountingIn}
           onChange={(e) => onSelectSongOrCustom(e.target.value)}
           className="rounded-lg border border-hs-border bg-hs-bg px-2 py-1 text-xs text-hs-text disabled:opacity-50"
         >
-          {allSongs.map((tb, idx) => {
-            const rec = pbMap[tb.id];
-            const stars = rec ? computeSongMasteryStars(rec.bestScore, rec.playCount) : 0;
-            const starPrefix = stars > 0 ? `${'★'.repeat(stars)} ` : '';
-            const lockedPrefix = !isPro && idx >= FREE_FOLLOW_SONG_LIMIT ? '[Pro] ' : '';
-            return (
-              <option key={tb.id} value={tb.id}>
-                {lockedPrefix}{starPrefix}{tb.title}
-              </option>
-            );
-          })}
+          {allSongs
+            .filter(
+              (tb) =>
+                difficultyFilter === 'all' ||
+                tb.id === selectedTabId ||
+                songDifficultyMap[tb.id]?.level === difficultyFilter
+            )
+            .map((tb) => {
+              const origIdx = allSongs.findIndex((x) => x.id === tb.id);
+              const rec = pbMap[tb.id];
+              const stars = rec ? computeSongMasteryStars(rec.bestScore, rec.playCount) : 0;
+              const starPrefix = stars > 0 ? `${'★'.repeat(stars)} ` : '';
+              const lockedPrefix = !isPro && origIdx >= FREE_FOLLOW_SONG_LIMIT ? '[Pro] ' : '';
+              const diff = songDifficultyMap[tb.id];
+              const diffPrefix = diff ? `[${diff.label}] ` : '';
+              return (
+                <option key={tb.id} value={tb.id}>
+                  {lockedPrefix}{diffPrefix}{starPrefix}{tb.title}
+                </option>
+              );
+            })}
           <option value="__custom__">自定义简谱...</option>
         </select>
+
+        {!showCustomEditor && songDifficultyMap[selectedTabId] && (() => {
+          const diff = songDifficultyMap[selectedTabId];
+          const meta = SONG_DIFFICULTY_META[diff.level];
+          return (
+            <span
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
+              title={diff.reason}
+            >
+              {diff.label} · {diff.reason}
+            </span>
+          );
+        })()}
 
         {!showCustomEditor && (
           <MasteryStarsBadge

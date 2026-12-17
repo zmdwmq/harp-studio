@@ -19,12 +19,12 @@ import {
   Wind,
   ShieldAlert,
   GitMerge,
-  Plus,
   Award,
 } from 'lucide-react';
 import { HarpTrackMeta } from '../audio/AudioEngine';
 import { DspPreset, DspPresetId } from '../core/dspPresets';
 import { I18nDict } from '../core/i18n';
+import { CompingLaneEditor } from './CompingLaneEditor';
 import { Button, Card, EmptyState, Pill } from './ui';
 
 interface TrackListPanelProps {
@@ -52,7 +52,10 @@ interface TrackListPanelProps {
   onPreviewTrackRegion?: (id: string, startSec: number, endSec: number) => void;
   onDebreathTrack?: (id: string) => void;
   onDepopTrack?: (id: string) => void;
-  onCompTracks?: (selections: { trackId: string; startSec: number; endSec: number }[]) => void;
+  onCompTracks?: (
+    selections: { trackId: string; startSec: number; endSec: number }[],
+    options?: { muteSourceTrackIds?: string[] }
+  ) => void;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
@@ -94,9 +97,6 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   const [selEndSec, setSelEndSec] = React.useState(0);
   const dragAnchorSecRef = React.useRef<number | null>(null);
   const [compOpen, setCompOpen] = React.useState(false);
-  const [compSegments, setCompSegments] = React.useState<
-    { trackId: string; startSec: number; endSec: number }[]
-  >([]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -157,19 +157,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
               size="sm"
               variant="subtle"
               active={compOpen}
-              onClick={() => {
-                setCompOpen((v) => {
-                  const next = !v;
-                  if (next && compSegments.length === 0 && tracks.length >= 2) {
-                    const mid = Number((tracks[0].durationSec / 2).toFixed(2));
-                    setCompSegments([
-                      { trackId: tracks[0].id, startSec: 0, endSec: mid },
-                      { trackId: tracks[1].id, startSec: mid, endSec: Number(tracks[1].durationSec.toFixed(2)) },
-                    ]);
-                  }
-                  return next;
-                });
-              }}
+              onClick={() => setCompOpen((v) => !v)}
               title="从多个 Take 音轨中选取最佳片段并交叉淡入淡出拼合为一条主轨"
               leftIcon={<GitMerge className="h-3.5 w-3.5" />}
               className={compOpen ? 'border-violet-400 bg-violet-500/20 text-violet-200' : ''}
@@ -189,96 +177,12 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
       </div>
 
       {!collapsed && compOpen && onCompTracks && tracks.length >= 1 && (
-        <Card variant="inset" padding="sm" className="mb-3 border-violet-500/35 space-y-2 text-hs-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold text-violet-300">
-              多轨精选拼合（Comping · 15ms Crossfade 无缝拼接）
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                size="xs"
-                variant="secondary"
-                onClick={() => {
-                  const base = tracks[0];
-                  setCompSegments((prev) => [
-                    ...prev,
-                    { trackId: base.id, startSec: 0, endSec: Number(base.durationSec.toFixed(2)) },
-                  ]);
-                }}
-                leftIcon={<Plus className="h-3 w-3" />}
-                className="text-hs-xs"
-              >
-                加片段
-              </Button>
-              <button
-                type="button"
-                onClick={() => {
-                  onCompTracks(compSegments);
-                  setCompOpen(false);
-                }}
-                className="inline-flex items-center gap-1 rounded-hs-control bg-violet-500 px-2.5 py-0.5 text-hs-xs font-semibold text-white hover:bg-violet-400"
-              >
-                <GitMerge className="h-3 w-3" />
-                合成主轨
-              </button>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            {compSegments.map((seg, idx) => (
-              <div key={idx} className="flex flex-wrap items-center gap-2 text-hs-xs">
-                <span className="w-10 font-mono text-hs-muted">#{idx + 1}</span>
-                <select
-                  value={seg.trackId}
-                  onChange={(e) =>
-                    setCompSegments((prev) =>
-                      prev.map((s, i) => (i === idx ? { ...s, trackId: e.target.value } : s))
-                    )
-                  }
-                  className="flex-1 min-w-[120px] rounded-hs-control border border-hs-border bg-hs-panel px-2 py-1 text-hs-text"
-                >
-                  {tracks.map((tr) => (
-                    <option key={tr.id} value={tr.id}>
-                      {tr.name} ({tr.durationSec.toFixed(1)}s)
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  step={0.1}
-                  min={0}
-                  value={seg.startSec}
-                  onChange={(e) =>
-                    setCompSegments((prev) =>
-                      prev.map((s, i) => (i === idx ? { ...s, startSec: Number(e.target.value) } : s))
-                    )
-                  }
-                  className="w-16 rounded-hs-control border border-hs-border bg-hs-panel px-1.5 py-1 font-mono text-hs-text"
-                />
-                <span className="text-hs-muted">–</span>
-                <input
-                  type="number"
-                  step={0.1}
-                  min={0}
-                  value={seg.endSec}
-                  onChange={(e) =>
-                    setCompSegments((prev) =>
-                      prev.map((s, i) => (i === idx ? { ...s, endSec: Number(e.target.value) } : s))
-                    )
-                  }
-                  className="w-16 rounded-hs-control border border-hs-border bg-hs-panel px-1.5 py-1 font-mono text-hs-text"
-                />
-                <button
-                  type="button"
-                  onClick={() => setCompSegments((prev) => prev.filter((_, i) => i !== idx))}
-                  className="rounded p-1 text-hs-muted hover:text-rose-400"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </Card>
+        <CompingLaneEditor
+          tracks={tracks}
+          onCompTracks={onCompTracks}
+          onPreviewRegion={onPreviewTrackRegion}
+          onClose={() => setCompOpen(false)}
+        />
       )}
 
       {!collapsed && (tracks.length === 0 ? (

@@ -263,9 +263,10 @@ export function useTrackEditingActions({
   };
 
   const handleCompTracks = (
-    selections: { trackId: string; startSec: number; endSec: number }[]
+    selections: { trackId: string; startSec: number; endSec: number }[],
+    options?: { muteSourceTrackIds?: string[] }
   ) => {
-    const next = engine.compTracks(selections);
+    const next = engine.compTracks(selections, options);
     if (!next) {
       setStatusMsg('精选拼合失败：请确认至少包含一个有效时间片段');
       return;

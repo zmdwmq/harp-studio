@@ -1,80 +1,162 @@
 import React from 'react';
-import { HelpCircle, X, ChevronRight, ChevronLeft, Sparkles, FileDown, RefreshCw } from 'lucide-react';
+import { HelpCircle, X, ChevronRight, ChevronLeft, Sparkles, FileDown, RefreshCw, Mic, CheckCircle2, Music } from 'lucide-react';
 import { AppLocale } from '../core/i18n';
+import {
+  HarmonicaKey,
+  HarmonicaType,
+  PitchMatchResult,
+  normalizeKeyForHarmonicaType,
+} from '../core/harmonicaMap';
 import { AppUpdateCheckResult, checkForAppUpdate, formatFriendlyUpdateError } from '../core/appUpdater';
 import { APP_VERSION } from '../core/version';
 
-const ONBOARDING_STEPS: Record<AppLocale, { title: string; desc: string }[]> = {
-  zh: [
+export const NotationCheatSheetCard: React.FC<{
+  locale: AppLocale;
+  compact?: boolean;
+}> = ({ locale, compact = false }) => {
+  const isEn = locale === 'en';
+  const isJa = locale === 'ja';
+
+  const items: { badge: string; badgeClass: string; title: string; desc: string }[] = [
     {
-      title: '1. 选择你的口琴、护眼模式与工作区视角',
-      desc: '顶部栏支持选择十孔布鲁斯（12 调）、半音阶（12/14/16 孔）或 24 孔复音，并可切换「全部 / 练琴 / 录音」视图胶囊，或开启「长辈模式」大字护眼。舞台区支持简谱/音名、-8va 切换、把位音阶高亮、实时音高轨迹与调琴频率监测。',
+      badge: '4+',
+      badgeClass: 'border-sky-400/50 bg-sky-500/15 text-sky-300',
+      title: isEn ? 'Blow (+)' : isJa ? '吹き (+)' : '吹气（+ / 蓝色）',
+      desc: isEn
+        ? 'Blow gently into hole 4.'
+        : isJa ? '4番の穴をやさしく吹きます。' : '数字 + 加号代表往外吹第 4 孔，不要太用力。',
     },
     {
-      title: '2. 声卡、WASAPI 低抖动耳返与脚踏控制',
-      desc: '点击「开启麦克风」查看实时电平与孔位高亮。桌面端支持 WASAPI 64~512 帧低延迟采集与同频直通耳返；使用带硬件监听的声卡请保持「耳返：关」。双手持琴时可在「全局设置 → 脚踏开关映射」绑定 MIDI / 蓝牙翻谱脚踏。',
+      badge: '4-',
+      badgeClass: 'border-amber-400/50 bg-amber-500/15 text-amber-300',
+      title: isEn ? 'Draw (-)' : isJa ? '吸い (-)' : '吸气（- / 橙色）',
+      desc: isEn
+        ? 'Draw air gently from hole 4.'
+        : isJa ? '4番の穴をやさしく吸います。' : '数字 + 减号代表往里吸第 4 孔，保持口腔放松。',
     },
     {
-      title: '3. 节拍网格、Phase Vocoder 伴奏与真实混响',
-      desc: '导入伴奏自动测调并生成节拍网格（一键对齐节拍器/跟吹）；「混音 / 段落」抽屉支持相干相位声码器（Phase Vocoder）高音质升降调/变速、Mid-Side 伴奏消原唱、段落标签与 AB 吸附；音色支持真实声学卷积 IR（含自定义 .wav IR）与口琴中频让位。',
+      badge: "3-'",
+      badgeClass: 'border-rose-400/50 bg-rose-500/15 text-rose-300',
+      title: isEn ? "Bend (')" : isJa ? "ベンド (')" : "压音（带 ' 记号）",
+      desc: isEn
+        ? 'Lower the pitch with tongue/throat. Beginners can skip songs with bends first.'
+        : isJa ? '舌や喉で音程を下げます。初心者はまず単音曲から始めましょう。' : "表示需要把音压低半音或全音；新手建议先练不带 ' 的入门曲。",
     },
     {
-      title: '4. 离线转简谱、技巧教练、曲目中心与出片',
-      desc: '「复盘简谱轨」支持导入音轨或外部音频离线自动转简谱并一键入库；音轨「技巧点评」从颤音/压音/吐音三维打分并记录进步曲线；「曲目中心」集中管理工程并支持轻量/完整 .harppack 分享包互通，还能导出 -16/-14/-12 LUFS 多平台成品与 1080p / 剪映叠加视频。',
+      badge: '3(1.5)',
+      badgeClass: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300',
+      title: isEn ? 'Beat Duration' : isJa ? '音の長さ（拍数）' : '括号数字 = 拍数',
+      desc: isEn
+        ? 'Number in () shows beat length; 1=C means C major key.'
+        : isJa ? '()内は拍数、1=C はハ長調を意味します。' : '括号里的数字代表这个音吹几拍（如 1.5 拍）；1=C 表示 C 调简谱。',
     },
-  ],
-  en: [
-    {
-      title: '1. Harmonica Stage, Comfort Mode & Workspace Focus',
-      desc: 'Select 10-hole Diatonic (12 keys), Chromatic (12/14/16-hole), or 24-hole Tremolo, switch the top All / Practice / Record view capsule, or enable Comfort Mode for large fonts. The stage supports Jianpu/Notes, -8va, Position/Blues scales, live Pitch Curve, and Reed Tuner.',
-    },
-    {
-      title: '2. Mic, WASAPI Direct Monitor & Foot Pedals',
-      desc: 'Enable Mic for live VU metering and hole tracking. Desktop supports WASAPI 64–512 frame low-latency capture & direct monitor FX (keep Software Monitor OFF on hardware-monitoring interfaces). Bind MIDI or Bluetooth pedals in Settings -> Pedal Mapping.',
-    },
-    {
-      title: '3. Beat Grid, Phase Vocoder & Acoustic IR Reverb',
-      desc: 'Backing tracks auto-detect key & generate a Beat Grid (aligning Metronome/Follow-Along). Mix/Sections offers Phase Vocoder HQ pitch/tempo, Mid-Side Vocal Cut & section markers, paired with acoustic convolution IR reverb (custom .wav IR supported) and Harmonica Mid-Pocket ducking.',
-    },
-    {
-      title: '4. Offline Audio-to-Tab, Technique Coach & Song Hub',
-      desc: 'Transcribe audio files or tracks into Jianpu offline, review Vibrato/Bend/Articulation progression with Technique Coach, organize workspaces in the Song & Project Hub (with light/full .harppack bundles), and export platform-loudness (-16/-14/-12 LUFS) 1080p or overlay videos.',
-    },
-  ],
-  ja: [
-    {
-      title: '1. ハーモニカ表示・シニアモード・ビュー切替',
-      desc: '10ホールズ（12調）・クロマチック（12/14/16穴）・24穴複音を選択でき、上部の「全部 / 練琴 / 録音」切替や大きな文字の「シニアモード」に対応。ステージでは数字譜/音名、-8va、ポジション＆ブルース音階強調、リアルタイム音程軌跡とチューナーが使えます。',
-    },
-    {
-      title: '2. マイク・WASAPI 低遅延モニター・ペダル連携',
-      desc: '「マイク接続」でリアルタイム表示。Windows版はWASAPI 64〜512フレーム低遅延＆直通モニター（防噴/ショートリバーブ）に対応（I/Fのダイレクトモニター使用時はOFF）。設定からMIDI/Bluetoothペダルも登録できます。',
-    },
-    {
-      title: '3. ビートグリッド・Phase Vocoder・畳み込みリバーブ',
-      desc: '伴奏読込時にキー＆ビートグリッドを自動検出しメトロノームと同期。「Mix / セクション」でPhase Vocoder高音質移調/速度、Mid-Sideボーカル低減、さらに実録音畳み込みIRリバーブやハーモニカ帯域自動ダッキングが利用可能です。',
-    },
-    {
-      title: '4. オフライン採譜・演奏コーチ・曲ハブ・動画書き出し',
-      desc: '音声ファイルやトラックから自動で数字譜を採譜し曲ハブへ直接登録。演奏コーチがビブラート/ベンド/タンギングをスコア比較し、曲ハブでプロジェクト管理や .harppack 共有、マルチプラットフォーム音量(-16/-14/-12 LUFS)の1080p・クロマキー動画書き出しまで完結します。',
-    },
-  ],
+  ];
+
+  return (
+    <div className={`grid gap-2 ${compact ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+      {items.map((item) => (
+        <div
+          key={item.badge}
+          className="flex items-start gap-2.5 rounded-xl border border-hs-border bg-hs-bg/80 p-2.5"
+        >
+          <span
+            className={`inline-flex min-w-[46px] shrink-0 items-center justify-center rounded-lg border px-1.5 py-1 font-mono text-xs font-bold ${item.badgeClass}`}
+          >
+            {item.badge}
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-hs-text">{item.title}</div>
+            <div className="mt-0.5 text-[11px] leading-relaxed text-hs-muted">{item.desc}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 };
 
-export const OnboardingModal: React.FC<{
+export interface OnboardingModalProps {
   locale: AppLocale;
   onClose: () => void;
-}> = ({ locale, onClose }) => {
-  const steps = ONBOARDING_STEPS[locale];
-  const [stepIdx, setStepIdx] = React.useState(0);
-  const isLast = stepIdx === steps.length - 1;
+  harpType?: HarmonicaType;
+  harpKey?: HarmonicaKey;
+  onChangeHarpType?: (t: HarmonicaType) => void;
+  onChangeHarpKey?: (k: HarmonicaKey) => void;
+  micActive?: boolean;
+  onToggleMic?: () => void;
+  liveRms?: number;
+  liveMatch?: PitchMatchResult | null;
+  onQuickStartBeginnerSong?: () => void;
+}
 
-  const titleText =
-    locale === 'zh'
-      ? '欢迎使用 HarpStudio · 新手引导'
-      : locale === 'en'
-        ? 'Welcome to HarpStudio · Quick Tour'
-        : 'HarpStudio へようこそ · クイックガイド';
+const WIZARD_HARP_TYPES: {
+  id: HarmonicaType;
+  zhTitle: string;
+  zhDesc: string;
+  enTitle: string;
+  enDesc: string;
+}[] = [
+  {
+    id: 'diatonic10',
+    zhTitle: '十孔布鲁斯口琴',
+    zhDesc: '10 个孔，体积小巧，最常见于流行/民谣/布鲁斯入门',
+    enTitle: '10-Hole Diatonic',
+    enDesc: 'Most common for pop, folk & blues beginners',
+  },
+  {
+    id: 'chromatic12',
+    zhTitle: '半音阶口琴',
+    zhDesc: '右侧带推键，12/14/16 孔，适合古典与完整流行独奏',
+    enTitle: 'Chromatic (with Slide)',
+    enDesc: 'Button slide for full chromatic scales & solos',
+  },
+  {
+    id: 'tremolo24',
+    zhTitle: '24 孔复音口琴',
+    zhDesc: '双排孔音色清亮，适合怀旧金曲、校园民谣与独奏',
+    enTitle: '24-Hole Tremolo',
+    enDesc: 'Double-row reeds with rich, shimmering folk tone',
+  },
+];
+
+const BEGINNER_KEYS: HarmonicaKey[] = ['C', 'G', 'A', 'D', 'F', 'Bb'];
+
+export const OnboardingModal: React.FC<OnboardingModalProps> = ({
+  locale,
+  onClose,
+  harpType = 'diatonic10',
+  harpKey = 'C',
+  onChangeHarpType,
+  onChangeHarpKey,
+  micActive = false,
+  onToggleMic,
+  liveRms = 0,
+  liveMatch = null,
+  onQuickStartBeginnerSong,
+}) => {
+  const [stepIdx, setStepIdx] = React.useState(0);
+  const [hasHeardNote, setHasHeardNote] = React.useState(false);
+  const [lastHeardSummary, setLastHeardSummary] = React.useState<string | null>(null);
+  const totalSteps = 3;
+  const isLast = stepIdx === totalSteps - 1;
+  const isEn = locale === 'en';
+  const isJa = locale === 'ja';
+
+  React.useEffect(() => {
+    if (liveMatch) {
+      setHasHeardNote(true);
+      const act =
+        liveMatch.action === 'blow' || liveMatch.action === 'slide_blow'
+          ? isEn ? 'Blow' : '吹气'
+          : isEn ? 'Draw' : '吸气';
+      setLastHeardSummary(`${liveMatch.holeLabel} · ${act} (${liveMatch.noteName})`);
+    }
+  }, [liveMatch, isEn]);
+
+  const titleText = isEn
+    ? 'Welcome to HarpStudio · Quick Setup'
+    : isJa
+      ? 'HarpStudio へようこそ · クイック設定'
+      : '欢迎使用 HarpStudio · 3 步新手快速上手';
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -108,7 +190,7 @@ export const OnboardingModal: React.FC<{
 
         {/* 步骤进度条 */}
         <div className="mb-4 flex gap-1.5">
-          {steps.map((_, i) => (
+          {Array.from({ length: totalSteps }).map((_, i) => (
             <div
               key={i}
               className={`h-1.5 flex-1 rounded-full transition-colors ${
@@ -118,12 +200,172 @@ export const OnboardingModal: React.FC<{
           ))}
         </div>
 
-        <div className="min-h-[120px] rounded-xl border border-hs-border bg-hs-bg p-4">
-          <h3 className="mb-2 text-hs-sm font-bold text-hs-accent">{steps[stepIdx].title}</h3>
-          <p className="text-hs-xs leading-relaxed text-hs-sub">{steps[stepIdx].desc}</p>
+        <div className="min-h-[210px] rounded-xl border border-hs-border bg-hs-bg p-4">
+          {stepIdx === 0 && (
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-hs-sm font-bold text-hs-accent">
+                  {isEn ? '1. What harmonica do you have?' : '1. 我有一把什么口琴？'}
+                </h3>
+                <p className="mt-0.5 text-hs-xs text-hs-muted">
+                  {isEn
+                    ? 'Pick your harmonica type and key so the hole numbers match your instrument.'
+                    : '选好你的琴型和调性，下面的谱面孔位才会和你手里的琴完全对上。'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {WIZARD_HARP_TYPES.map((item) => {
+                  const active = harpType === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeHarpType?.(item.id);
+                        const nextKey = normalizeKeyForHarmonicaType(item.id, harpKey);
+                        if (nextKey !== harpKey) onChangeHarpKey?.(nextKey);
+                      }}
+                      className={`rounded-xl border p-2.5 text-left transition ${
+                        active
+                          ? 'border-sky-400 bg-sky-500/15 text-hs-text'
+                          : 'border-hs-border bg-hs-panel text-hs-sub hover:border-sky-400/50'
+                      }`}
+                    >
+                      <div className="text-xs font-bold">
+                        {isEn ? item.enTitle : item.zhTitle}
+                      </div>
+                      <div className="mt-1 text-[11px] leading-snug text-hs-muted">
+                        {isEn ? item.enDesc : item.zhDesc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-xs text-hs-sub">
+                  {isEn ? 'Key:' : '调性：'}
+                </span>
+                {BEGINNER_KEYS.map((k) => {
+                  const active = harpKey === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => onChangeHarpKey?.(k)}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                        active
+                          ? 'border-sky-400 bg-sky-500/20 text-sky-300'
+                          : 'border-hs-border bg-hs-panel text-hs-sub hover:border-sky-400/50'
+                      }`}
+                    >
+                      {k === 'C' ? (isEn ? 'C (Recommended)' : 'C 调 (推荐)') : `${k} 调`}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {stepIdx === 1 && (
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-hs-sm font-bold text-hs-accent">
+                  {isEn ? '2. Mic Self-Check & First Note' : '2. 麦克风自检 + 试吹第一个音'}
+                </h3>
+                <p className="mt-0.5 text-hs-xs text-hs-muted">
+                  {isEn
+                    ? 'Make sure the app can hear your harmonica clearly before practicing.'
+                    : '先确认软件能清晰听到你的琴声，这样跟吹打分和纠错才会准。'}
+                </p>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-hs-border bg-hs-panel p-3">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                      micActive ? 'bg-emerald-500/20 text-emerald-400' : 'bg-sky-500/15 text-sky-400'
+                    }`}
+                  >
+                    <Mic className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-hs-text">
+                      {micActive
+                        ? isEn ? 'Microphone is ON' : '麦克风已开启'
+                        : isEn ? 'Microphone is OFF' : '麦克风尚未开启'}
+                    </div>
+                    <div className="text-[11px] text-hs-muted">
+                      {micActive
+                        ? isEn ? 'Try blowing hole 4 gently' : '对着麦克风轻轻吹响第 4 孔试试看'
+                        : isEn ? 'Click to enable live pitch detection' : '点击右侧按钮开启实时收音'}
+                    </div>
+                  </div>
+                </div>
+                {onToggleMic && (
+                  <button
+                    type="button"
+                    onClick={onToggleMic}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      micActive
+                        ? 'border border-hs-border bg-hs-bg text-hs-sub hover:text-hs-text'
+                        : 'bg-sky-500 text-slate-950 hover:bg-sky-400'
+                    }`}
+                  >
+                    {micActive
+                      ? isEn ? 'Turn Off' : '关闭麦克风'
+                      : isEn ? 'Enable Mic' : '开启麦克风检测'}
+                  </button>
+                )}
+              </div>
+
+              {micActive && (
+                <div className="space-y-2 rounded-xl border border-hs-border bg-hs-panel p-3">
+                  <div className="flex items-center justify-between text-[11px] text-hs-muted">
+                    <span>{isEn ? 'Input Level' : '实时音量'}</span>
+                    <span>{liveRms > 0.015 ? (isEn ? 'Sound detected' : '已收到声音') : (isEn ? 'Waiting for sound...' : '等待吹奏...')}</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-hs-bg">
+                    <div
+                      className="h-full rounded-full bg-emerald-400 transition-all duration-75"
+                      style={{ width: `${Math.min(100, Math.round(liveRms * 550))}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 pt-1 text-xs">
+                    {hasHeardNote ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        {isEn ? `Heard: ${lastHeardSummary}` : `自检通过！刚才吹响了：${lastHeardSummary}`}
+                      </span>
+                    ) : (
+                      <span className="text-hs-muted">
+                        {isEn
+                          ? 'Blow any single hole gently for 1 second to verify.'
+                          : '轻轻吹响任意一个单孔保持 1 秒，看到绿色提示即代表一切正常。'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {stepIdx === 2 && (
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-hs-sm font-bold text-hs-accent">
+                  {isEn ? '3. Reading Hole Tabs Made Simple' : '3. 孔位记号一看就懂'}
+                </h3>
+                <p className="mt-0.5 text-hs-xs text-hs-muted">
+                  {isEn
+                    ? 'You can reopen this cheat-sheet anytime from the Follow-Along toolbar.'
+                    : '记住这 4 个符号就能看懂全部口琴谱，练琴时也可以随时点「？记号图解」查看。'}
+                </p>
+              </div>
+              <NotationCheatSheetCard locale={locale} />
+            </div>
+          )}
         </div>
 
-        <div className="mt-5 flex items-center justify-between">
+        <div className="mt-5 flex items-center justify-between gap-2">
           <button
             onClick={onClose}
             className="text-hs-xs text-hs-muted hover:text-hs-text"
@@ -141,13 +383,26 @@ export const OnboardingModal: React.FC<{
                 {locale === 'zh' ? '上一步' : locale === 'en' ? 'Back' : '戻る'}
               </button>
             )}
+            {isLast && onQuickStartBeginnerSong && (
+              <button
+                type="button"
+                onClick={() => {
+                  onQuickStartBeginnerSong();
+                  onClose();
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+              >
+                <Music className="h-3.5 w-3.5" />
+                {isEn ? 'Go to Follow-Along' : '去练入门曲'}
+              </button>
+            )}
             <button
               onClick={() => (isLast ? onClose() : setStepIdx((s) => s + 1))}
               className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400"
             >
               {isLast
                 ? locale === 'zh'
-                  ? '开始使用'
+                  ? '进入工作台'
                   : locale === 'en'
                     ? 'Get Started'
                     : '始める'

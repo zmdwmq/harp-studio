@@ -1,5 +1,10 @@
 import React from 'react';
 import { FollowAlongToolbar } from './followAlong/FollowAlongToolbar';
+import {
+  assessSongDifficulty,
+  type SongDifficultyAssessment,
+  type SongDifficultyLevel,
+} from '../core/songDifficulty';
 import { FollowAlongReviewBar } from './followAlong/FollowAlongReviewBar';
 import { CurriculumDrawer } from './followAlong/CurriculumDrawer';
 import { RankExamDrawer } from './followAlong/RankExamDrawer';
@@ -67,6 +72,7 @@ import {
 } from '../audio/soundFontService';
 import { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { PracticeReportModal } from './PracticeReportModal';
+import { NotationCheatSheetCard } from './HelpAndOnboarding';
 import { FollowAlongCustomEditor } from './FollowAlongCustomEditor';
 import { FollowAlongPracticeSettings } from './followAlong/FollowAlongPracticeSettings';
 import { FollowAlongNoteStream } from './followAlong/FollowAlongNoteStream';
@@ -92,6 +98,8 @@ interface FollowAlongPanelProps {
   chromaticTuning: ChromaticTuning;
   customHolesC?: HarmonicaHole[];
   match: PitchMatchResult | null;
+  meterRms?: number;
+  pitchConfidence?: number;
   micActive: boolean;
   onEnsureMic: () => Promise<void>;
   onStartCountIn: (bpm: number, onDone: () => void) => () => void;
@@ -140,6 +148,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   chromaticTuning,
   customHolesC,
   match,
+  meterRms = 0,
+  pitchConfidence = 0,
   micActive,
   onEnsureMic,
   onStartCountIn,
@@ -170,6 +180,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     }
   });
   const collapsed = embedded ? false : collapsedState;
+  const [showNotationLegend, setShowNotationLegend] = React.useState(false);
   const { importedSongs, setImportedSongs, handleImportJianpuFile: importJianpuFile } =
     useFollowImport({
       harmonicaType,
@@ -195,6 +206,14 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const [selectedTabId, setSelectedTabId] = React.useState<string>(
     () => allSongs[0]?.id ?? 'custom'
   );
+  const [difficultyFilter, setDifficultyFilter] = React.useState<'all' | SongDifficultyLevel>('all');
+  const songDifficultyMap = React.useMemo(() => {
+    const map: Record<string, SongDifficultyAssessment> = {};
+    for (const s of allSongs) {
+      map[s.id] = assessSongDifficulty(s, harmonicaType, harpKey);
+    }
+    return map;
+  }, [allSongs, harmonicaType, harpKey]);
   const [customNotation, setCustomNotation] = React.useState<string>(
     '3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 3(1.5) 2(0.5) 2(2)'
   );
@@ -372,6 +391,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     setLastReview,
     showReviewOverlay,
     setShowReviewOverlay,
+    liveDiagnosticHint,
+    sessionMotivation,
     guideSynthRef,
     scorerRef,
     stopPractice,
@@ -400,6 +421,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     useCountIn,
     micActive,
     match,
+    meterRms,
+    pitchConfidence,
     onEnsureMic,
     onStartCountIn,
     onStartBacking,
@@ -543,6 +566,9 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         showCustomEditor={showCustomEditor}
         selectedTabId={selectedTabId}
         allSongs={allSongs}
+        songDifficultyMap={songDifficultyMap}
+        difficultyFilter={difficultyFilter}
+        onChangeDifficultyFilter={setDifficultyFilter}
         importedSongs={importedSongs}
         pbMap={pbMap}
         isPracticing={isPracticing}
@@ -1287,6 +1313,18 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowNotationLegend((v) => !v)}
+                    className={`rounded-hs-control border px-2 py-0.5 text-[11px] transition duration-hs-fast ${
+                      showNotationLegend
+                        ? 'border-hs-accent/50 bg-hs-accent-soft text-hs-accent font-medium'
+                        : 'border-hs-border bg-hs-panel text-hs-sub hover:border-hs-accent/50 hover:text-hs-accent'
+                    }`}
+                    title="查看 4+ / 4- / 压音 / 拍数 记号含义"
+                  >
+                    ? 记号图解
+                  </button>
                   {gsActive && sfLoadState === 'loading' && (
                     <span className="rounded bg-hs-accent-soft px-1.5 py-0.5 text-[10px] text-hs-accent">
                       GS 加载中...
@@ -1316,6 +1354,31 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
               </div>
             );
           })()}
+
+          {showNotationLegend && (
+            <div className="mb-2 rounded-xl border border-hs-border bg-hs-panel/90 p-2.5">
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-semibold text-hs-accent">孔位与简谱记号速查</span>
+                <button
+                  type="button"
+                  onClick={() => setShowNotationLegend(false)}
+                  className="text-[11px] text-hs-muted hover:text-hs-text"
+                >
+                  收起
+                </button>
+              </div>
+              <NotationCheatSheetCard locale="zh" compact />
+            </div>
+          )}
+
+          {isPracticing && liveDiagnosticHint && (
+            <div className="mb-1.5 flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200 transition-opacity">
+              <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 font-semibold text-amber-300">
+                {liveDiagnosticHint.label}
+              </span>
+              <span className="truncate">{liveDiagnosticHint.message}</span>
+            </div>
+          )}
 
           {/* 滚动动态简谱（主显示简谱 + 下方自动映射口琴孔位 + 小节线 + 实时命中标记 + 可选歌词） */}
           <FollowAlongNoteStream
@@ -1383,6 +1446,8 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           report={report}
           isNewPb={isNewPb}
           pb={pbMap[showCustomEditor || !activeSong ? 'custom' : activeSong.id]}
+          streak={sessionMotivation?.streak}
+          newlyUnlockedBadges={sessionMotivation?.newlyUnlockedBadges}
           onClose={() => setReport(null)}
         />
       )}

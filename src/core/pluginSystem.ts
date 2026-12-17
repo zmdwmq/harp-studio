@@ -31,6 +31,7 @@ export interface PluginTabSong {
   bpm: number;
   harmonicaType: HarmonicaType;
   key?: HarmonicaKey;
+  difficulty?: 'beginner' | 'intermediate' | 'challenge';
   notation: string;
   author?: string;
   jamStyleId?: JamStyleId;

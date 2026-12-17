@@ -319,3 +319,74 @@ export function compAudioSegments(
   }
   return out;
 }
+
+/**
+ * 局部补录无缝拼接（Punch-In Splice）：将新录制的片段按时间对齐替换进原音轨对应区间，
+ * 并在切入/切出点应用等功率交叉淡入淡出（Crossfade），同时自动扩展超出原轨边界的缓冲。
+ */
+export function punchInSpliceAudio(
+  baseSamples: Float32Array,
+  punchSamples: Float32Array,
+  sampleRate: number,
+  baseOffsetSec: number,
+  punchStartSec: number,
+  crossfadeMs = 15
+): { samples: Float32Array; offsetSec: number } {
+  if (sampleRate <= 0) {
+    return { samples: new Float32Array(baseSamples), offsetSec: baseOffsetSec };
+  }
+  if (punchSamples.length === 0) {
+    return { samples: new Float32Array(baseSamples), offsetSec: baseOffsetSec };
+  }
+  if (baseSamples.length === 0) {
+    return { samples: new Float32Array(punchSamples), offsetSec: punchStartSec };
+  }
+
+  const baseEndSec = baseOffsetSec + baseSamples.length / sampleRate;
+  const punchEndSec = punchStartSec + punchSamples.length / sampleRate;
+  const newOffsetSec = Math.min(baseOffsetSec, punchStartSec);
+  const newEndSec = Math.max(baseEndSec, punchEndSec);
+  const totalSamples = Math.max(1, Math.round((newEndSec - newOffsetSec) * sampleRate));
+
+  const out = new Float32Array(totalSamples);
+  const baseWriteIdx = Math.max(0, Math.round((baseOffsetSec - newOffsetSec) * sampleRate));
+  out.set(
+    baseSamples.subarray(0, Math.min(baseSamples.length, totalSamples - baseWriteIdx)),
+    baseWriteIdx
+  );
+
+  const punchWriteIdx = Math.max(0, Math.round((punchStartSec - newOffsetSec) * sampleRate));
+  const punchLen = Math.min(punchSamples.length, totalSamples - punchWriteIdx);
+  if (punchLen <= 0) {
+    return { samples: out, offsetSec: newOffsetSec };
+  }
+
+  const fadeSamples = Math.min(
+    Math.floor(punchLen / 3),
+    Math.max(1, Math.floor((crossfadeMs / 1000) * sampleRate))
+  );
+
+  for (let k = 0; k < fadeSamples; k++) {
+    const t = (k + 1) / (fadeSamples + 1);
+    const fadeOut = Math.cos(t * Math.PI * 0.5);
+    const fadeIn = Math.sin(t * Math.PI * 0.5);
+    const idx = punchWriteIdx + k;
+    out[idx] = out[idx] * fadeOut + punchSamples[k] * fadeIn;
+  }
+
+  const midEnd = punchLen - fadeSamples;
+  for (let k = fadeSamples; k < midEnd; k++) {
+    out[punchWriteIdx + k] = punchSamples[k];
+  }
+
+  for (let k = 0; k < fadeSamples; k++) {
+    const pIdx = midEnd + k;
+    const oIdx = punchWriteIdx + pIdx;
+    const t = (k + 1) / (fadeSamples + 1);
+    const fadeOut = Math.cos(t * Math.PI * 0.5);
+    const fadeIn = Math.sin(t * Math.PI * 0.5);
+    out[oIdx] = punchSamples[pIdx] * fadeOut + out[oIdx] * fadeIn;
+  }
+
+  return { samples: out, offsetSec: newOffsetSec };
+}

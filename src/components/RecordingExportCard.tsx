@@ -46,6 +46,8 @@ interface RecordingExportCardProps {
   onOpenLatencyModal?: () => void;
   isRecording: boolean;
   punchInPhase: 'idle' | 'preroll' | 'recording';
+  punchTargetTrackId?: string;
+  onChangePunchTargetTrackId?: (id: string) => void;
   countInBeat: number | null;
   metroBeats: number;
   tracks: HarpTrackMeta[];
@@ -118,6 +120,8 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onOpenLatencyModal,
   isRecording,
   punchInPhase,
+  punchTargetTrackId = 'new',
+  onChangePunchTargetTrackId,
   countInBeat,
   metroBeats,
   tracks,
@@ -449,6 +453,23 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
 
       {(track || tracks.length > 0) && (
         <div className="flex flex-wrap gap-2">
+          {tracks.length > 0 && onChangePunchTargetTrackId && (
+            <select
+              aria-label="局部补录目标音轨"
+              value={punchTargetTrackId}
+              onChange={(e) => onChangePunchTargetTrackId(e.target.value)}
+              disabled={punchInPhase !== 'idle' || isRecording}
+              className="rounded-hs-control border border-hs-border bg-hs-panel px-2 py-1 text-hs-xs text-hs-text disabled:opacity-40"
+              title="选择将局部补录结果新建为独立音轨，或无缝覆盖到已有音轨"
+            >
+              <option value="new">补录：新建音轨</option>
+              {tracks.map((tr) => (
+                <option key={tr.id} value={tr.id}>
+                  覆盖：{tr.name}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={onTogglePunchIn}

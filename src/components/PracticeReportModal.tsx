@@ -1,5 +1,6 @@
 import React from 'react';
-import { Award, Download } from 'lucide-react';
+import { Award, Download, Flame, Sparkles } from 'lucide-react';
+import type { PracticeBadgeStatus, StrictStreakResult } from '../core/practiceStats';
 import { PracticeReport } from '../core/tabParser';
 import { downloadScoreCardPng } from '../core/shareCard';
 import { Button, Card, Modal, Pill } from './ui';
@@ -15,6 +16,8 @@ interface PracticeReportModalProps {
   report: PracticeReport;
   isNewPb: boolean;
   pb?: PracticePbSummary;
+  streak?: StrictStreakResult | null;
+  newlyUnlockedBadges?: PracticeBadgeStatus[];
   onClose: () => void;
 }
 
@@ -22,6 +25,8 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
   report,
   isNewPb,
   pb,
+  streak,
+  newlyUnlockedBadges = [],
   onClose,
 }) => {
   return (
@@ -197,6 +202,69 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
           </Card>
         );
       })()}
+
+      {streak && (
+        <Card variant="inset" padding="sm" className="space-y-1.5 border-emerald-500/25">
+          <div className="flex items-center justify-between text-hs-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-hs-text">
+              <Flame className="h-3.5 w-3.5 text-amber-400" />
+              {streak.currentStreak > 0
+                ? `已连续打卡 ${streak.currentStreak} 天`
+                : '今日练琴累计中'}
+            </span>
+            <span className="font-mono text-hs-2xs text-hs-muted">
+              今日 {Math.floor(streak.todaySeconds / 60)}/{streak.todayGoalMinutes} 分钟 · {streak.todayGoalPct}%
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-hs-bg">
+            <div
+              className="h-full rounded-full bg-emerald-400 transition-all"
+              style={{ width: `${Math.min(100, streak.todayGoalPct)}%` }}
+            />
+          </div>
+        </Card>
+      )}
+
+      {newlyUnlockedBadges.length > 0 && (
+        <Card variant="inset" padding="sm" className="space-y-1.5 border-amber-400/45 bg-amber-500/10">
+          <div className="inline-flex items-center gap-1.5 text-hs-xs font-bold text-amber-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>解锁新成就徽章！</span>
+          </div>
+          <div className="space-y-1">
+            {newlyUnlockedBadges.map((b) => (
+              <div key={b.id} className="text-hs-xs text-hs-text">
+                🏅 <span className="font-semibold">{b.title}</span>
+                <span className="text-hs-muted"> — {b.description}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {report.diagnostics && report.diagnostics.length > 0 && (
+        <Card variant="inset" padding="sm" className="space-y-2 border-amber-500/30 bg-amber-500/5">
+          <div className="font-semibold text-hs-warn-fg text-hs-sm">演奏诊断与改进建议</div>
+          <div className="space-y-1.5">
+            {report.diagnostics.map((d) => (
+              <div
+                key={d.kind}
+                className="rounded-lg border border-hs-border/60 bg-hs-bg/70 px-2.5 py-2 text-hs-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-hs-text">{d.title}</span>
+                  {d.exampleNotes.length > 0 && (
+                    <span className="font-mono text-[10px] text-hs-muted">
+                      常见于: {d.exampleNotes.join(' / ')}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-hs-sub leading-relaxed">{d.tip}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {report.weakSpots.length > 0 && (
         <Card variant="inset" padding="sm" className="text-hs-sm space-y-1">

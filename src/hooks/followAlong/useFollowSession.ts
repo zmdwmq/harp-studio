@@ -8,10 +8,21 @@ import {
 import type { BreathAction, HarmonicaKey, PitchMatchResult } from '../../core/harmonicaMap';
 import type { JamGmPrograms, JamProgressionId, JamStyleId } from '../../core/jamStyles';
 import type { PluginTabSong } from '../../core/pluginSystem';
-import { recordPracticeSession } from '../../core/practiceStats';
+import {
+  buildPracticeMotivationSnapshot,
+  loadDailyMinutesGoal,
+  loadPracticeDailyLog,
+  recordPracticeSession,
+  type PracticeBadgeStatus,
+  type StrictStreakResult,
+} from '../../core/practiceStats';
 import { getRankDefinitionById, recordRankExamSongAttempt } from '../../core/rankExam';
 import type { SongAccompanimentPlan } from '../../core/songAccompaniment';
 import { safeStorageSetItem } from '../../core/storageMigration';
+import {
+  diagnoseLiveFrame,
+  type LiveDiagnosticResult,
+} from '../../core/practiceDiagnostics';
 import {
   PracticeScorer,
   chordNameToMidiNotes,
@@ -46,6 +57,8 @@ export interface UseFollowSessionParams {
   useCountIn: boolean;
   micActive: boolean;
   match: PitchMatchResult | null;
+  meterRms?: number;
+  pitchConfidence?: number;
   onEnsureMic: () => Promise<void>;
   onStartCountIn: (bpm: number, onDone: () => void) => () => void;
   onStartBacking?: () => void;
@@ -91,6 +104,8 @@ export function useFollowSession({
   useCountIn,
   micActive,
   match,
+  meterRms = 0,
+  pitchConfidence = 0,
   onEnsureMic,
   onStartCountIn,
   onStartBacking,
@@ -119,10 +134,19 @@ export function useFollowSession({
     detailsByIdx: Record<number, PracticeNoteDetail>;
   } | null>(null);
   const [showReviewOverlay, setShowReviewOverlay] = React.useState<boolean>(true);
+  const [liveDiagnosticHint, setLiveDiagnosticHint] = React.useState<LiveDiagnosticResult | null>(null);
+  const [sessionMotivation, setSessionMotivation] = React.useState<{
+    streak: StrictStreakResult;
+    newlyUnlockedBadges: PracticeBadgeStatus[];
+  } | null>(null);
 
   const livePracticeBpmRef = React.useRef<number>(84);
   const matchRef = React.useRef<PitchMatchResult | null>(match);
   matchRef.current = match;
+  const rmsRef = React.useRef<number>(meterRms);
+  rmsRef.current = meterRms;
+  const confidenceRef = React.useRef<number>(pitchConfidence);
+  confidenceRef.current = pitchConfidence;
   const backingTimeRef = React.useRef<number>(backingTimeSec);
   backingTimeRef.current = backingTimeSec;
   const sharedCtxGetterRef = React.useRef(getSharedAudioContext);
@@ -161,6 +185,7 @@ export function useFollowSession({
       }
       setIsCountingIn(false);
       setIsPracticing(false);
+      setLiveDiagnosticHint(null);
       const stoppedAtIdx = lastActiveIdxRef.current;
       if (stoppedAtIdx > 0 && stoppedAtIdx < parsedNotes.length - 1) {
         const curMeasure = parsedNotes[stoppedAtIdx]?.measureIndex ?? 0;
@@ -209,10 +234,36 @@ export function useFollowSession({
           20,
           Math.round((parsedNotes.length / Math.max(30, livePracticeBpmRef.current || bpm)) * 60),
         );
+        const dailyGoalMinutes = loadDailyMinutesGoal();
+        const beforeSnap = buildPracticeMotivationSnapshot({
+          dailyLog: loadPracticeDailyLog(),
+          dailyGoalMinutes,
+          pbMap,
+          completedCurriculumDaysCount: 0,
+          improvHistory: [],
+          techniqueHistory: [],
+        });
+        const beforeUnlocked = new Set(
+          beforeSnap.badges.filter((b) => b.unlocked).map((b) => b.id),
+        );
         recordPracticeSession({
           source: 'followAlong',
           seconds: estSeconds,
           accuracyPct: rep.totalScore,
+        });
+        const afterSnap = buildPracticeMotivationSnapshot({
+          dailyLog: loadPracticeDailyLog(),
+          dailyGoalMinutes,
+          pbMap: updatedPbMap,
+          completedCurriculumDaysCount: 0,
+          improvHistory: [],
+          techniqueHistory: [],
+        });
+        setSessionMotivation({
+          streak: afterSnap.streak,
+          newlyUnlockedBadges: afterSnap.badges.filter(
+            (b) => b.unlocked && !beforeUnlocked.has(b.id),
+          ),
         });
         if (activeRankExam && !showCustomEditor && activeSong && activeSong.id === activeRankExam.songId) {
           const rankDef = getRankDefinitionById(activeRankExam.rankId);
@@ -348,6 +399,9 @@ export function useFollowSession({
       let holdAccumMs = 0;
       let restStartMs = performance.now();
       let lastTickPerfMs = restStartMs;
+      let diagCandidateKind: LiveDiagnosticResult['kind'] | null = null;
+      let diagCandidateMs = 0;
+      let diagShownUntilMs = 0;
       lastBeatUiRef.current = -1;
       lastActiveIdxRef.current = -2;
 
@@ -484,12 +538,45 @@ export function useFollowSession({
           setCurrentBeat(beat);
         }
 
-        const idx = scorerRef.current.recordFrame(beat, matchRef.current);
+        const idx = scorerRef.current.recordFrame(
+          beat,
+          matchRef.current,
+          rmsRef.current,
+          confidenceRef.current,
+        );
         if (idx !== lastActiveIdxRef.current) {
           lastActiveIdxRef.current = idx;
           setActiveNoteIdx(idx);
         }
         const cur = idx >= 0 ? parsedNotes[idx] : null;
+        if (cur && !cur.isRest) {
+          const diag = diagnoseLiveFrame({
+            note: cur,
+            match: matchRef.current,
+            rms: rmsRef.current,
+            confidence: confidenceRef.current,
+          });
+          if (diag) {
+            if (diag.kind === diagCandidateKind) {
+              diagCandidateMs += dtMs;
+            } else {
+              diagCandidateKind = diag.kind;
+              diagCandidateMs = dtMs;
+            }
+            if (diagCandidateMs >= 240 && nowPerfMs >= diagShownUntilMs) {
+              diagShownUntilMs = nowPerfMs + 1600;
+              setLiveDiagnosticHint(diag);
+            }
+          } else {
+            diagCandidateKind = null;
+            diagCandidateMs = 0;
+            if (nowPerfMs >= diagShownUntilMs) {
+              setLiveDiagnosticHint((prev) => (prev ? null : prev));
+            }
+          }
+        } else if (nowPerfMs >= diagShownUntilMs) {
+          setLiveDiagnosticHint((prev) => (prev ? null : prev));
+        }
         if (cur && !cur.isRest && idx !== lastGuidedNoteRef.current) {
           lastGuidedNoteRef.current = idx;
           const noteDurSec = (cur.durationBeats * 60) / activePracticeBpm;
@@ -543,6 +630,8 @@ export function useFollowSession({
     setLastReview,
     showReviewOverlay,
     setShowReviewOverlay,
+    liveDiagnosticHint,
+    sessionMotivation,
     guideSynthRef,
     scorerRef,
     stopPractice,

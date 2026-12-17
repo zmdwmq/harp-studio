@@ -1,4 +1,10 @@
 import {
+  PracticeDiagnosticKind,
+  PracticeDiagnosticSummary,
+  diagnoseLiveFrame,
+  summarizePracticeDiagnostics,
+} from './practiceDiagnostics';
+import {
   ChromaticTuning,
   DiatonicTuning,
   HarmonicaHole,
@@ -407,6 +413,7 @@ export interface PracticeReport {
   totalScore: number;
   grade: 'S' | 'A' | 'B' | 'C';
   weakSpots: string[];
+  diagnostics?: PracticeDiagnosticSummary[];
   details: PracticeNoteDetail[];
   pitchCurve: PracticePitchPoint[];
 }
@@ -433,6 +440,7 @@ export class PracticeScorer {
     absCentsSum: number;
     signedCentsSum: number;
     firstHitBeat: number | null;
+    diagCounts: Partial<Record<PracticeDiagnosticKind, number>>;
   }[] = [];
   private pitchSamples: PracticePitchPoint[] = [];
 
@@ -445,10 +453,16 @@ export class PracticeScorer {
       absCentsSum: 0,
       signedCentsSum: 0,
       firstHitBeat: null,
+      diagCounts: {},
     }));
   }
 
-  recordFrame(currentBeat: number, match: PitchMatchResult | null): number {
+  recordFrame(
+    currentBeat: number,
+    match: PitchMatchResult | null,
+    rms?: number,
+    confidence?: number
+  ): number {
     const activeIdx = this.notes.findIndex(
       (n) => currentBeat >= n.startBeat && currentBeat < n.startBeat + n.durationBeats
     );
@@ -486,6 +500,11 @@ export class PracticeScorer {
       st.signedCentsSum += match!.centsOffset;
       if (st.firstHitBeat === null) {
         st.firstHitBeat = currentBeat;
+      }
+    } else {
+      const diag = diagnoseLiveFrame({ note, match, rms, confidence });
+      if (diag) {
+        st.diagCounts[diag.kind] = (st.diagCounts[diag.kind] ?? 0) + 1;
       }
     }
 
@@ -613,6 +632,19 @@ export class PracticeScorer {
       }
     }
 
+    const diagnostics = summarizePracticeDiagnostics(
+      this.notes
+        .map((note, i) => ({
+          note,
+          st: this.stats[i],
+        }))
+        .filter((x) => !x.note.isRest && x.st)
+        .map((x) => ({
+          noteLabel: `${formatJianpuText(x.note, displayMode)}(${formatMappedHoleLabel(x.note.mapped)})`,
+          counts: x.st.diagCounts,
+        }))
+    );
+
     return {
       songTitle,
       totalNotes,
@@ -624,6 +656,7 @@ export class PracticeScorer {
       totalScore,
       grade,
       weakSpots,
+      diagnostics,
       details,
       pitchCurve,
     };

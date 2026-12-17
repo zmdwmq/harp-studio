@@ -1,7 +1,8 @@
 import React from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Download, FileText, Printer } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Download, FileCode2, FileMusic, FileText, Printer } from 'lucide-react';
 import { HarmonicaKey, HarmonicaType } from '../../core/harmonicaMap';
 import { TRANSLATIONS } from '../../core/i18n';
+import { tabNotesToMidiBytes, tabNotesToMusicXml } from '../../core/scoreExporter';
 import { TabNoteEvent } from '../../core/tabParser';
 import {
   buildPrintableTabSheetHtml,
@@ -181,6 +182,41 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
     notifyAction(labels.txtDone);
   };
 
+  const handleDownloadMidi = () => {
+    const bytes = tabNotesToMidiBytes(notes, {
+      title: options.title,
+      bpm,
+      songKey,
+    });
+    const blob = new Blob([new Uint8Array(bytes)], { type: 'audio/midi' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${sanitizeFilename(options.title)}.mid`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notifyAction('已导出标准 MIDI (.mid)，可导入 DAW / 编曲软件');
+  };
+
+  const handleDownloadMusicXml = () => {
+    const xml = tabNotesToMusicXml(notes, {
+      title: options.title,
+      bpm,
+      songKey,
+      includeLyrics: hasLyrics && showLyrics,
+      includeChords: hasChords && showChords,
+      includeHoleLabels: true,
+    });
+    const blob = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${sanitizeFilename(options.title)}.musicxml`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notifyAction('已导出 MusicXML (.musicxml)，可用 MuseScore 等打谱软件打开');
+  };
+
   return (
     <Modal
       open={open}
@@ -346,6 +382,28 @@ export const TabSheetExportModal: React.FC<TabSheetExportModalProps> = ({
               <FileText className="h-4 w-4" />
               <span>{labels.exportTxt}</span>
             </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                disabled={notes.length === 0}
+                onClick={handleDownloadMidi}
+              >
+                <FileMusic className="h-3.5 w-3.5" />
+                <span>导出 MIDI</span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                disabled={notes.length === 0}
+                onClick={handleDownloadMusicXml}
+              >
+                <FileCode2 className="h-3.5 w-3.5" />
+                <span>MusicXML</span>
+              </Button>
+            </div>
           </div>
         </div>
       </div>

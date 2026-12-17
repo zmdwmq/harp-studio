@@ -34,6 +34,7 @@ import {
   loadCustomIrFromArrayBuffer,
   setActiveCustomIr,
 } from '../core/reverbIrLibrary';
+import { punchInSpliceAudio } from '../core/audioEditing';
 import { prewarmSoundFont } from './soundFontService';
 import {
   BackingSectionMarker,
@@ -1851,7 +1852,8 @@ export class AudioEngine {
 
   /** 多轨试唱精选拼合（Comping）：按选定片段顺序交叉淡入淡出合成为一条新主轨 */
   compTracks(
-    selections: { trackId: string; startSec: number; endSec: number }[]
+    selections: { trackId: string; startSec: number; endSec: number }[],
+    options?: { muteSourceTrackIds?: string[] }
   ): HarpTrackMeta[] | null {
     if (selections.length === 0) return null;
     const resolved = selections
@@ -1874,6 +1876,14 @@ export class AudioEngine {
       seq
     );
     if (!compedTrack) return null;
+    if (options?.muteSourceTrackIds?.length) {
+      const muteSet = new Set(options.muteSourceTrackIds);
+      for (const tr of this.tracks) {
+        if (muteSet.has(tr.id)) {
+          tr.muted = true;
+        }
+      }
+    }
     this.tracks.push(compedTrack);
     return this.getTracks();
   }
@@ -1909,14 +1919,22 @@ export class AudioEngine {
     return { tracks: this.getTracks(), splitCount };
   }
 
-  /** Punch-In 局部补录：预滚播放 -> 到达 A 点自动切入录音 -> 到达 B 点自动停止、精确裁剪并对齐 */
+  /** Punch-In 局部补录：预滚播放 -> 到达 A 点自动切入录音 -> 到达 B 点自动停止、精确裁剪并对齐（可选无缝覆盖进指定音轨） */
   startPunchInRecording(
     preRollSec: number,
     punchASec: number,
     punchBSec: number,
     onPhaseChange: (phase: 'preroll' | 'recording' | 'done') => void,
-    onAutoStop: (track: HarpTrackMeta | null) => void
+    onAutoStop: (track: HarpTrackMeta | null) => void,
+    targetTrackId?: string
   ): { cancel: () => void } {
+    const punchTarget = targetTrackId ? this.tracks.find((t) => t.id === targetTrackId) ?? null : null;
+    const wasTargetMuted = punchTarget ? punchTarget.muted : false;
+    const restoreTargetMute = () => {
+      if (punchTarget) {
+        punchTarget.muted = wasTargetMuted;
+      }
+    };
     return startPunchInSession(
       {
         ensureContext: () => this.ensureContext(),
@@ -1948,6 +1966,7 @@ export class AudioEngine {
         },
         stopRecording: () => this.stopRecording(),
         finalizePunchTrack: (trackId, targetPunchSec, safeA, safeB) => {
+          restoreTargetMute();
           const created = this.tracks.find((t) => t.id === trackId);
           if (!created) return null;
           const ctx = this.ensureContext();
@@ -1959,6 +1978,32 @@ export class AudioEngine {
             created.durationSec = trimmed.duration;
             created.peaks = computeWaveformPeaks(trimmed, 80);
           }
+
+          if (punchTarget && this.tracks.includes(punchTarget)) {
+            this.pushTrackUndoSnapshot();
+            const baseCh = punchTarget.buffer.getChannelData(0);
+            const punchCh = created.buffer.getChannelData(0);
+            const punchStartSec = Math.max(0, safeA - this.latencyCompensationMs / 1000);
+            const baseOffsetSec = punchTarget.offsetMs / 1000;
+            const spliced = punchInSpliceAudio(
+              baseCh,
+              punchCh,
+              punchTarget.buffer.sampleRate,
+              baseOffsetSec,
+              punchStartSec,
+              15
+            );
+            const nextBuf = ctx.createBuffer(1, spliced.samples.length, punchTarget.buffer.sampleRate);
+            nextBuf.copyToChannel(new Float32Array(spliced.samples), 0);
+            punchTarget.buffer = nextBuf;
+            punchTarget.offsetMs = Math.round(spliced.offsetSec * 1000);
+            punchTarget.durationSec = nextBuf.duration;
+            punchTarget.peaks = computeWaveformPeaks(nextBuf, 80);
+            // 移除临时生成的独立补录轨
+            this.tracks = this.tracks.filter((t) => t.id !== created.id);
+            return this.toMeta(punchTarget);
+          }
+
           created.name = `补录 ${safeA.toFixed(1)}s-${safeB.toFixed(1)}s`;
           created.offsetMs = Math.round(safeA * 1000) - this.latencyCompensationMs;
           created.fadeInMs = 25;
@@ -1969,7 +2014,16 @@ export class AudioEngine {
       preRollSec,
       punchASec,
       punchBSec,
-      onPhaseChange,
+      (phase) => {
+        if (punchTarget) {
+          if (phase === 'recording') {
+            punchTarget.muted = true;
+          } else if (phase === 'done') {
+            restoreTargetMute();
+          }
+        }
+        onPhaseChange(phase);
+      },
       onAutoStop
     );
   }

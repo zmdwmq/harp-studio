@@ -270,6 +270,8 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
                 chromaticTuning={chromaticTuning}
                 customHolesC={activePluginHolesC}
                 match={meter.match}
+                meterRms={meter.rms}
+                pitchConfidence={meter.confidence}
                 micActive={micActive}
                 onEnsureMic={ensureMic}
                 onStartCountIn={(bpmVal, onDone) =>

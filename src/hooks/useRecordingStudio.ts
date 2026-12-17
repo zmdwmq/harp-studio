@@ -82,7 +82,14 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   const [countInBeat, setCountInBeat] = React.useState<number | null>(null);
   const cancelCountInRef = React.useRef<(() => void) | null>(null);
   const [punchInPhase, setPunchInPhase] = React.useState<'idle' | 'preroll' | 'recording'>('idle');
+  const [punchTargetTrackId, setPunchTargetTrackId] = React.useState<string>('new');
   const cancelPunchInRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => {
+    if (punchTargetTrackId !== 'new' && !tracks.some((tr) => tr.id === punchTargetTrackId)) {
+      setPunchTargetTrackId('new');
+    }
+  }, [tracks, punchTargetTrackId]);
   const [isSamplingNoise, setIsSamplingNoise] = React.useState(false);
   const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
   const [preRecordEnabled, setPreRecordEnabled] = React.useState<boolean>(() => {
@@ -260,6 +267,7 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
     if (!micActive) {
       await onEnsureMicActive();
     }
+    const targetTrackId = punchTargetTrackId !== 'new' ? punchTargetTrackId : undefined;
     cancelPunchInRef.current = engine.startPunchInRecording(
       2.0,
       loopA,
@@ -284,11 +292,16 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
       (created) => {
         setTracks(engine.getTracks());
         if (created) {
-          setStatusMsg(`已完成局部补录：${created.name}（已对齐至 ${loopA.toFixed(1)}s）`);
+          setStatusMsg(
+            targetTrackId
+              ? `已完成无缝补录并替换至「${created.name}」（支持撤销）`
+              : `已完成局部补录：${created.name}（已对齐至 ${loopA.toFixed(1)}s）`
+          );
         } else {
           setStatusMsg('局部补录未采集到有效音频');
         }
-      }
+      },
+      targetTrackId
     ).cancel;
   };
 
@@ -425,6 +438,8 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
     setCountInEnabled,
     countInBeat,
     punchInPhase,
+    punchTargetTrackId,
+    setPunchTargetTrackId,
     isSamplingNoise,
     hasNoiseProfile,
     preRecordEnabled,
