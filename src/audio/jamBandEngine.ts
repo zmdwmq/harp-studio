@@ -455,6 +455,49 @@ function humanizeOffsetSec(barIndex: number, step: number, maxMs: number): numbe
   return Math.max(0, (seed * 0.5 + 0.5) * (maxMs / 1000));
 }
 
+function humanizeVelocityFactor(barIndex: number, step: number): number {
+  if (step === 0) return 1;
+  const seed = Math.sin((barIndex + 1) * 13.17 + step * 5.43);
+  return 0.94 + (seed * 0.5 + 0.5) * 0.1;
+}
+
+export function resolvePhraseDrumFill(
+  barIndex: number,
+  step: number,
+  stepsPerBar: number,
+  hasDrums: boolean,
+  baseKick: number | undefined,
+  baseSnare: number | undefined,
+  baseHat: number | undefined,
+): { kick: number | undefined; snare: number | undefined; hat: number | undefined } {
+  if (!hasDrums || stepsPerBar < 4) {
+    return { kick: baseKick, snare: baseSnare, hat: baseHat };
+  }
+  const isPhraseEndBar = (barIndex + 1) % 4 === 0;
+  if (!isPhraseEndBar) {
+    return { kick: baseKick, snare: baseSnare, hat: baseHat };
+  }
+  const isSectionEndBar = (barIndex + 1) % 8 === 0;
+  let kick = baseKick;
+  let snare = baseSnare;
+  let hat = baseHat;
+
+  if (isSectionEndBar && stepsPerBar >= 6 && step === stepsPerBar - 3) {
+    snare = Math.max(snare ?? 0, 0.28);
+  }
+  if (step === stepsPerBar - 2) {
+    snare = Math.max(snare ?? 0, 0.36);
+  }
+  if (step === stepsPerBar - 1) {
+    snare = Math.max(snare ?? 0, 0.58);
+    if (isSectionEndBar) {
+      kick = Math.max(kick ?? 0, 0.48);
+      hat = Math.max(hat ?? 0, 0.55);
+    }
+  }
+  return { kick, snare, hat };
+}
+
 function beatAccentFactor(step: number, stepsPerBeat: number, beatsPerBar: number): number {
   if (step === 0) return 1.06;
   if (beatsPerBar === 4 && step === 2 * stepsPerBeat) return 0.96;
@@ -588,16 +631,22 @@ function scheduleJamStepAudio(
   const segEnd = (Math.floor(step / segSteps) + 1) * segSteps;
 
   const isPhraseEndBar = (barIndex + 1) % 4 === 0;
-  const isLastStepOfBar = step === cs.stepsPerBar - 1;
   const hasDrums = cs.kick.size > 0 || cs.snare.size > 0;
+  const velHumanize = humanizeVelocityFactor(barIndex, step);
 
-  const k = cs.kick.get(step);
-  let s = cs.snare.get(step);
-  const h = cs.hat.get(step);
+  const fillDrums = resolvePhraseDrumFill(
+    barIndex,
+    step,
+    cs.stepsPerBar,
+    hasDrums,
+    cs.kick.get(step),
+    cs.snare.get(step),
+    cs.hat.get(step),
+  );
+  const k = fillDrums.kick;
+  const s = fillDrums.snare;
+  const h = fillDrums.hat;
   const r = cs.ride.get(step);
-  if (isPhraseEndBar && isLastStepOfBar && hasDrums && !s) {
-    s = 0.52; // 乐句第 4/8/12 小节末拍轻军鼓过门
-  }
 
   // 实时 AudioContext 下优先走 GeneralUser GS 采样（Pro 且已就绪），否则走轻量合成兜底
   const liveCtx = typeof AudioContext !== 'undefined' && ctx instanceof AudioContext ? ctx : null;
@@ -666,7 +715,7 @@ function scheduleJamStepAudio(
             channel: 2,
             program: bassProgram,
             midi,
-            velocity: Math.round(Math.min(118, 96 * accent)),
+            velocity: Math.round(Math.min(118, 96 * accent * velHumanize)),
             startTimeSec: t,
             durationSec: Math.max(0.08, ev.durSteps * stepSec * 0.92),
             channelVolume: bassVol,
@@ -684,7 +733,9 @@ function scheduleJamStepAudio(
           if (ev.step !== step) continue;
           const noteSpecs = computeCompNotes(chord, ev, voiceLead);
           const durSteps = computeCompStepDurSteps(ev, step, segEnd, style.arpeggioSustain);
-          const vel = Math.round(Math.min(118, Math.max(32, (ev.velocity ?? 1) * 86 * accent)));
+          const vel = Math.round(
+            Math.min(118, Math.max(32, (ev.velocity ?? 1) * 86 * accent * velHumanize)),
+          );
           const durSec = Math.max(0.08, durSteps * stepSec * 0.94);
           for (const spec of noteSpecs) {
             if (

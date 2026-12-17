@@ -43,6 +43,8 @@ export const Modal: React.FC<ModalProps> = ({
   bodyClassName,
   children,
 }) => {
+  const titleId = React.useId();
+
   React.useEffect(() => {
     if (!open || !closeOnEscape) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -59,12 +61,13 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-hs-backdrop p-4 pt-10 backdrop-blur-md"
+      className="hs-titlebar-no-drag hs-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-hs-backdrop p-4 pt-10 backdrop-blur-md"
       onClick={closeOnBackdrop ? onClose : undefined}
     >
       <div
         role="dialog"
         aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
         className={cn(
           'hs-modal-in flex max-h-[85vh] w-full flex-col overflow-hidden rounded-hs-modal border border-hs-border-strong bg-hs-panel shadow-hs-modal',
           SIZE_CLASSES[size],
@@ -77,7 +80,7 @@ export const Modal: React.FC<ModalProps> = ({
             <div className="flex min-w-0 items-center gap-2.5">
               {icon && <span className="shrink-0">{icon}</span>}
               <div className="min-w-0">
-                {title && <h2 className="truncate text-hs-lg font-bold text-hs-text">{title}</h2>}
+                {title && <h2 id={titleId} className="truncate text-hs-lg font-bold text-hs-text">{title}</h2>}
                 {subtitle && <p className="truncate text-hs-xs text-hs-muted">{subtitle}</p>}
               </div>
             </div>

@@ -347,7 +347,12 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
       }}
       className="hs-titlebar-no-drag fixed inset-0 z-50 flex items-center justify-center bg-hs-backdrop p-4 pt-10 backdrop-blur-md"
     >
-      <div className="hs-fade-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-hs-border bg-hs-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={locale === 'en' ? 'Plugin Center' : locale === 'ja' ? 'プラグイン管理センター' : '插件中心'}
+        className="hs-modal-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-hs-border bg-hs-panel shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)]"
+      >
         <div className="flex items-center justify-between border-b border-hs-border px-6 py-4">
           <div className="flex items-center gap-2">
             <Puzzle className="h-5 w-5 text-hs-accent" />
@@ -360,6 +365,8 @@ export const PluginManagerModal: React.FC<PluginManagerModalProps> = ({
             </h2>
           </div>
           <button
+            type="button"
+            aria-label={locale === 'en' ? 'Close dialog' : locale === 'ja' ? '閉じる' : '关闭弹窗'}
             onClick={onClose}
             className="rounded-lg p-1 text-hs-muted hover:bg-hs-bg hover:text-hs-text"
           >

@@ -136,6 +136,44 @@ describe('tabSheetExporter', () => {
       }
     }
   });
+
+  it('toggles lyrics, chords, and hole legend visibility in printable HTML output', () => {
+    const notes = parseJianpuTab('[C] 1 2 3 4', 'diatonic10', 'C').map((n, i) => ({
+      ...n,
+      lyric: i === 0 ? '唱词' : undefined,
+    }));
+    const withAll = buildPrintableTabSheetHtml(notes, {
+      title: '开关联动测试',
+      bpm: 90,
+      beatsPerMeasure: 4,
+      harmonicaType: 'diatonic10',
+      harpKey: 'C',
+      songKey: 'C',
+      notationMode: 'movable',
+      showLyrics: true,
+      showChords: true,
+      showHoleLegend: true,
+    });
+    expect(withAll).toContain('唱词');
+    expect(withAll).toContain('class="chord">C<');
+    expect(withAll).toContain('class="legend"');
+
+    const withNone = buildPrintableTabSheetHtml(notes, {
+      title: '开关联动测试',
+      bpm: 90,
+      beatsPerMeasure: 4,
+      harmonicaType: 'diatonic10',
+      harpKey: 'C',
+      songKey: 'C',
+      notationMode: 'movable',
+      showLyrics: false,
+      showChords: false,
+      showHoleLegend: false,
+    });
+    expect(withNone).not.toContain('唱词');
+    expect(withNone).not.toContain('class="chord">C<');
+    expect(withNone).not.toContain('class="legend"');
+  });
 });
 
 describe('userDataBackup', () => {

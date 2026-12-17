@@ -434,7 +434,13 @@ export function computeMeasureNoteLayout(
   innerW: number,
   startX = 0,
 ): MeasureNoteLayout {
-  const weights = tokens.map((tk) => 1 + tk.dashCount * 0.65 + (tk.hasDot ? 0.2 : 0));
+  const weights = tokens.map(
+    (tk) =>
+      1 +
+      tk.dashCount * 0.65 +
+      (tk.hasDot ? 0.2 : 0) +
+      Math.max(0, (tk.holeText.length - 2) * 0.16),
+  );
   const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
   const unitW = Math.min(54, innerW / totalWeight);
   const isDense = tokens.length >= 6 || unitW < 34;
@@ -659,7 +665,8 @@ export function renderTabSheetPages(
 
           if (options.showLyrics !== false && tk.lyric) {
             ctx.fillStyle = '#334155';
-            ctx.font = '13px "Microsoft YaHei", sans-serif';
+            const lyricFontSize = unitW < 28 ? 10 : unitW < 36 ? 11.5 : 13;
+            ctx.font = `${lyricFontSize}px "Microsoft YaHei", sans-serif`;
             ctx.fillText(tk.lyric, cx, y + 154);
           }
           ctx.textAlign = 'left';

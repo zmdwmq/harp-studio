@@ -172,7 +172,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="hs-fade-in w-full max-w-lg rounded-2xl border border-hs-border bg-hs-panel p-6 shadow-hs-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={titleText}
+        className="hs-modal-in w-full max-w-lg rounded-2xl border border-hs-border bg-hs-panel p-6 shadow-hs-modal"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -181,6 +184,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             <h2 className="text-hs-base font-bold text-hs-text">{titleText}</h2>
           </div>
           <button
+            type="button"
+            aria-label={isEn ? 'Close dialog' : isJa ? '閉じる' : '关闭弹窗'}
             onClick={onClose}
             className="rounded-lg p-1 text-hs-muted hover:bg-hs-bg hover:text-hs-text"
           >
@@ -476,7 +481,10 @@ export const HelpModal: React.FC<{
       onClick={onClose}
     >
       <div
-        className="hs-fade-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-hs-border bg-hs-panel shadow-hs-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEn ? 'HarpStudio User Guide & FAQ' : isJa ? 'HarpStudio ヘルプ & FAQ' : 'HarpStudio 使用帮助与常见问题'}
+        className="hs-modal-in flex max-h-[84vh] w-full max-w-2xl flex-col rounded-2xl border border-hs-border bg-hs-panel shadow-hs-modal"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-hs-border px-6 py-4">
@@ -487,6 +495,8 @@ export const HelpModal: React.FC<{
             </h2>
           </div>
           <button
+            type="button"
+            aria-label={isEn ? 'Close dialog' : isJa ? '閉じる' : '关闭弹窗'}
             onClick={onClose}
             className="rounded-lg p-1 text-hs-muted hover:bg-hs-bg hover:text-hs-text"
           >

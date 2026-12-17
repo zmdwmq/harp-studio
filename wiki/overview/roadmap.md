@@ -182,3 +182,8 @@
 - [x] **M45（标准 MIDI & MusicXML 导出）**：`scoreExporter.ts` 在谱纸弹窗支持导出 `.mid`（SMF Format 0）与 `.musicxml`（MusicXML 3.1）
 - [x] **M46（曲库难度分级与打卡激励）**：`songDifficulty.ts` 自动评估「入门 / 进阶 / 挑战」三级并支持筛选；`PracticeReportModal` 展示连续打卡与新解锁成就徽章
 - [x] **M47（文档同步与发布 `v1.2.3`）**：同步 Wiki、全量前后端校验并发布签名安装包至 `zmdwmq/harp-studio`
+
+## M48：伴奏/导出打磨、UI 质感、全面审计与云端自动发版验证（已完成 ✅，v1.2.4）
+- [x] **伴奏与谱纸导出打磨**：抽离 4/8 小节多拍鼓组过门 `resolvePhraseDrumFill()` 与力度人味微调，新增 `auditSongAccompanimentDiversity()`；增强谱纸宽孔位胶囊权重与窄小节歌词字号自适应
+- [x] **UI 质感与全面审计**：提升浅色主题 `--hs-muted` 对比度至 WCAG AA，完善 `Button`/`Modal` 微交互及自定义弹窗 `role="dialog"` / `aria-label` 无障碍属性
+- [x] **云端自动发版验证（`v1.2.4`）**：通过 `git push origin v1.2.4` 触发 GitHub Actions 全自动构建、Tauri 签名与主仓 Release 发布

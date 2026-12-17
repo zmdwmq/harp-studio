@@ -11,6 +11,7 @@ import {
 } from './jamStyles';
 import { alignChordsToBarCount, findCuratedArrangement } from './songArrangements';
 import { inferBeatsPerMeasure } from './tabSheetExporter';
+import { computeJamStyleDistance, extractJamStyleFingerprint } from './jamStyleAudit';
 
 export interface SongAccompanimentPlan {
   styleId: JamStyleId;
@@ -514,5 +515,41 @@ export function generateSongAccompaniment(
     arrangementLabel,
     gmOverride,
     recommendedVolumes,
+  };
+}
+
+export interface AccompanimentDiversityReport {
+  styleIds: JamStyleId[];
+  minStyleDistance: number;
+  allDistinctLabels: boolean;
+  passesThreshold: boolean;
+}
+
+/**
+ * 审计同一首曲目在不同伴奏风格下的编配差异度，确保切换风格时律动、配器与织体明显区分。
+ */
+export function auditSongAccompanimentDiversity(
+  notes: TabNoteEvent[],
+  songKey: HarmonicaKey,
+  styleIds: JamStyleId[],
+  minThreshold = 0.22,
+): AccompanimentDiversityReport {
+  const plans = styleIds.map((styleOverride) =>
+    generateSongAccompaniment(notes, songKey, { styleOverride }),
+  );
+  const labels = new Set(plans.map((p) => p.arrangementLabel ?? p.styleId));
+  const fps = plans.map((p) => extractJamStyleFingerprint(getJamStyle(p.styleId)));
+  let minStyleDistance = fps.length < 2 ? 0 : 1;
+  for (let i = 0; i < fps.length; i += 1) {
+    for (let j = i + 1; j < fps.length; j += 1) {
+      const dist = computeJamStyleDistance(fps[i], fps[j]);
+      if (dist < minStyleDistance) minStyleDistance = dist;
+    }
+  }
+  return {
+    styleIds: plans.map((p) => p.styleId),
+    minStyleDistance,
+    allDistinctLabels: labels.size === styleIds.length,
+    passesThreshold: fps.length < 2 ? true : minStyleDistance >= minThreshold,
   };
 }

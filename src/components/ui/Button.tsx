@@ -76,7 +76,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap transition duration-hs-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 disabled:opacity-45 disabled:pointer-events-none',
+          'inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap transition duration-hs-fast active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 disabled:opacity-45 disabled:pointer-events-none',
           pill ? 'rounded-hs-pill' : 'rounded-hs-control',
           SIZE_CLASSES[size],
           VARIANT_CLASSES[variant],
