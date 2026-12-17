@@ -27,6 +27,7 @@ import type { InputChannelMode } from '../../audio/recorderWorklet';
 import { AppLocale, I18nDict, LOCALE_OPTIONS } from '../../core/i18n';
 import type { PluginTheme } from '../../core/pluginSystem';
 import { UI_SCALE_OPTIONS, UiScaleTier } from '../../core/uiScale';
+import { UiExperienceMode } from '../../core/experienceMode';
 import type { ThemePreference } from '../HeaderBar';
 import { Button, ProBadge, SegmentedControl } from '../ui';
 
@@ -44,6 +45,8 @@ export interface HeaderPrefsPopoverProps {
   isTauri: boolean;
   uiScale: UiScaleTier;
   onChangeUiScale?: (scale: UiScaleTier) => void;
+  experienceMode?: UiExperienceMode;
+  onChangeExperienceMode?: (mode: UiExperienceMode) => void;
   onApplyComfortPreset?: () => void;
   devices: AudioInputDevice[];
   selectedDeviceId: string;
@@ -81,6 +84,8 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
   isTauri,
   uiScale,
   onChangeUiScale,
+  experienceMode = 'studio',
+  onChangeExperienceMode,
   onApplyComfortPreset,
   devices,
   selectedDeviceId,
@@ -225,7 +230,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
         </span>
       </button>
 
-      {isTauri && onChangeAudioBackend && (
+      {experienceMode === 'studio' && isTauri && onChangeAudioBackend && (
         <label className="block space-y-1">
           <span className="text-hs-xs text-hs-muted">音频采集引擎 (Windows)</span>
           <select
@@ -239,7 +244,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
         </label>
       )}
 
-      {isTauri && audioBackend === 'wasapi' && onChangeWasapiBufferFrames && (
+      {experienceMode === 'studio' && isTauri && audioBackend === 'wasapi' && onChangeWasapiBufferFrames && (
         <label className="block space-y-1">
           <span className="text-hs-xs text-hs-muted">WASAPI 缓冲帧数 (低延迟调节)</span>
           <select
@@ -256,7 +261,7 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
         </label>
       )}
 
-      {onChangeInputChannelMode && (
+      {experienceMode === 'studio' && onChangeInputChannelMode && (
         <label className="block space-y-1">
           <span className="text-hs-xs text-hs-muted">声卡输入通道</span>
           <select
@@ -348,22 +353,24 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
         </button>
       )}
 
-      <button
-        type="button"
-        onClick={() => {
-          onCloseMenu();
-          onOpenPedal();
-        }}
-        className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-surface-1 px-3 py-2 text-hs-sm text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent transition duration-hs-fast"
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Footprints className="h-3.5 w-3.5 text-hs-accent" />
-          {t.prefsPedalMap}
-        </span>
-        <span className="text-hs-2xs text-hs-muted">
-          {midiDeviceCount > 0 ? `已连 ${midiDeviceCount} 台` : '配置'}
-        </span>
-      </button>
+      {experienceMode === 'studio' && (
+        <button
+          type="button"
+          onClick={() => {
+            onCloseMenu();
+            onOpenPedal();
+          }}
+          className="flex w-full items-center justify-between rounded-hs-control border border-hs-border bg-hs-surface-1 px-3 py-2 text-hs-sm text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent transition duration-hs-fast"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Footprints className="h-3.5 w-3.5 text-hs-accent" />
+            {t.prefsPedalMap}
+          </span>
+          <span className="text-hs-2xs text-hs-muted">
+            {midiDeviceCount > 0 ? `已连 ${midiDeviceCount} 台` : '配置'}
+          </span>
+        </button>
+      )}
 
       {/* MIDI 音色引擎（GeneralUser GS Pro 独享 / 轻量合成切换 + 示范乐器） */}
       <div className="space-y-2 rounded-hs-control border border-hs-border bg-hs-surface-1 p-2.5">
@@ -477,6 +484,18 @@ export const HeaderPrefsPopover: React.FC<HeaderPrefsPopoverProps> = ({
             <span>{t.prefsDataBackup}</span>
           </span>
           <span className="text-hs-2xs text-hs-good-fg">{t.freeBadge}</span>
+        </button>
+      )}
+      {experienceMode === 'guided' && onChangeExperienceMode && (
+        <button
+          type="button"
+          onClick={() => {
+            onChangeExperienceMode('studio');
+            onCloseMenu();
+          }}
+          className="flex w-full items-center justify-center rounded-hs-control border border-hs-accent/35 bg-hs-accent-soft px-3 py-1.5 text-hs-xs font-medium text-hs-accent hover:bg-hs-accent/20 transition duration-hs-fast"
+        >
+          切到完整工作台以调整 WASAPI / 声道 / 脚踏
         </button>
       )}
     </div>,

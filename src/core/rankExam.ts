@@ -1,5 +1,6 @@
 import type { HarmonicaType } from './harmonicaMap';
 import type { PracticePbRecord } from '../components/followAlong/followAlongStorage';
+import { isPlainObject, safeGetJson, safeSetJson } from './safeStorage';
 
 export const RANK_EXAM_STORAGE_KEY = 'harpstudio_rank_exams_v1';
 export const RANK_EXAM_UPDATED_EVENT = 'harpstudio:rank-exam-updated';
@@ -142,53 +143,45 @@ function emitRankExamUpdated(): void {
 }
 
 export function loadRankExamRecords(): Record<string, RankExamRecord> {
-  try {
-    if (typeof localStorage === 'undefined') return {};
-    const raw = localStorage.getItem(RANK_EXAM_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const result: Record<string, RankExamRecord> = {};
-    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
-      const rec = val as Partial<RankExamRecord>;
-      const songBestScores: Record<string, number> = {};
-      if (rec.songBestScores && typeof rec.songBestScores === 'object') {
-        for (const [sid, sc] of Object.entries(rec.songBestScores)) {
-          if (typeof sc === 'number' && Number.isFinite(sc)) {
-            songBestScores[sid] = Math.max(0, Math.min(100, sc));
-          }
+  const parsed = safeGetJson<Record<string, unknown> | null>(
+    RANK_EXAM_STORAGE_KEY,
+    null,
+    isPlainObject,
+  );
+  if (!parsed) return {};
+  const result: Record<string, RankExamRecord> = {};
+  for (const [key, val] of Object.entries(parsed)) {
+    if (!isPlainObject(val)) continue;
+    const rec = val as Partial<RankExamRecord>;
+    const songBestScores: Record<string, number> = {};
+    if (isPlainObject(rec.songBestScores)) {
+      for (const [sid, sc] of Object.entries(rec.songBestScores)) {
+        if (typeof sc === 'number' && Number.isFinite(sc)) {
+          songBestScores[sid] = Math.max(0, Math.min(100, sc));
         }
       }
-      result[key] = {
-        rankId: typeof rec.rankId === 'string' ? rec.rankId : key,
-        passed: Boolean(rec.passed),
-        passedAt: typeof rec.passedAt === 'string' ? rec.passedAt : undefined,
-        bestAvgScore:
-          typeof rec.bestAvgScore === 'number' && Number.isFinite(rec.bestAvgScore)
-            ? Math.max(0, Math.min(100, rec.bestAvgScore))
-            : 0,
-        attempts:
-          typeof rec.attempts === 'number' && Number.isFinite(rec.attempts)
-            ? Math.max(0, Math.round(rec.attempts))
-            : 0,
-        songBestScores,
-        lastAttemptAt: typeof rec.lastAttemptAt === 'string' ? rec.lastAttemptAt : undefined,
-      };
     }
-    return result;
-  } catch {
-    return {};
+    result[key] = {
+      rankId: typeof rec.rankId === 'string' ? rec.rankId : key,
+      passed: Boolean(rec.passed),
+      passedAt: typeof rec.passedAt === 'string' ? rec.passedAt : undefined,
+      bestAvgScore:
+        typeof rec.bestAvgScore === 'number' && Number.isFinite(rec.bestAvgScore)
+          ? Math.max(0, Math.min(100, rec.bestAvgScore))
+          : 0,
+      attempts:
+        typeof rec.attempts === 'number' && Number.isFinite(rec.attempts)
+          ? Math.max(0, Math.round(rec.attempts))
+          : 0,
+      songBestScores,
+      lastAttemptAt: typeof rec.lastAttemptAt === 'string' ? rec.lastAttemptAt : undefined,
+    };
   }
+  return result;
 }
 
 export function saveRankExamRecords(records: Record<string, RankExamRecord>): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(RANK_EXAM_STORAGE_KEY, JSON.stringify(records));
-  } catch {
-    // ignore storage errors
-  }
+  safeSetJson(RANK_EXAM_STORAGE_KEY, records);
 }
 
 export function evaluateRankExamStatus(

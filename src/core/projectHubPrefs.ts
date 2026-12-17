@@ -1,31 +1,21 @@
 import type { SongProjectSummary } from '../adapters/projectHubStorage';
 import { getLatestSongTechniqueEntry, type TechniqueHistoryEntry } from './techniqueHistory';
+import { safeGetJson, safeSetJson } from './safeStorage';
 
 export type ProjectHubSortKey = 'updated_desc' | 'title_asc' | 'key_asc' | 'score_desc';
 
 export const PROJECT_HUB_FAVORITES_KEY = 'harpstudio_hub_favorites_v1';
 
 export function loadFavoriteProjectIds(): string[] {
-  if (typeof localStorage === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(PROJECT_HUB_FAVORITES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return Array.from(new Set(parsed.filter((item): item is string => typeof item === 'string' && item.length > 0)));
-  } catch {
-    return [];
-  }
+  const parsed = safeGetJson<unknown[]>(PROJECT_HUB_FAVORITES_KEY, [], Array.isArray);
+  return Array.from(
+    new Set(parsed.filter((item): item is string => typeof item === 'string' && item.length > 0)),
+  );
 }
 
 export function saveFavoriteProjectIds(ids: string[]): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    const unique = Array.from(new Set(ids.filter((item) => typeof item === 'string' && item.length > 0)));
-    localStorage.setItem(PROJECT_HUB_FAVORITES_KEY, JSON.stringify(unique));
-  } catch {
-    // ignore storage quota errors
-  }
+  const unique = Array.from(new Set(ids.filter((item) => typeof item === 'string' && item.length > 0)));
+  safeSetJson(PROJECT_HUB_FAVORITES_KEY, unique);
 }
 
 export function toggleFavoriteProjectId(id: string, existing?: string[]): string[] {

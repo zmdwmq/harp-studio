@@ -1,3 +1,5 @@
+import { safeGetItem } from './safeStorage';
+
 export type UiScaleTier = 'standard' | 'large' | 'xlarge';
 
 export const UI_SCALE_STORAGE_KEY = 'harpstudio_ui_scale_v1';
@@ -17,13 +19,9 @@ export const UI_SCALE_OPTIONS: UiScaleOption[] = [
 ];
 
 export function loadUiScalePreference(): UiScaleTier {
-  try {
-    const val = localStorage.getItem(UI_SCALE_STORAGE_KEY);
-    if (val === 'standard' || val === 'large' || val === 'xlarge') {
-      return val;
-    }
-  } catch {
-    // ignore
+  const val = safeGetItem(UI_SCALE_STORAGE_KEY);
+  if (val === 'standard' || val === 'large' || val === 'xlarge') {
+    return val;
   }
   return 'standard';
 }

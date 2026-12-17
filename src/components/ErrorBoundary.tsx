@@ -1,6 +1,8 @@
 import React from 'react';
 import { exportDiagnosticsReport, recordDiagnosticEvent } from '../core/diagnostics';
 import { APP_VERSION } from '../core/version';
+import { safeGetItem } from '../core/safeStorage';
+import { STORAGE_KEYS } from '../core/storageKeys';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -13,14 +15,14 @@ interface ErrorBoundaryState {
 type FallbackLocale = 'zh' | 'en' | 'ja';
 
 function detectFallbackLocale(): FallbackLocale {
+  const saved = safeGetItem(STORAGE_KEYS.locale) ?? safeGetItem(STORAGE_KEYS.localeLegacy);
+  if (saved === 'en' || saved === 'ja' || saved === 'zh') return saved;
   try {
-    const saved = localStorage.getItem('harpstudio_locale');
-    if (saved === 'en' || saved === 'ja' || saved === 'zh') return saved;
     const nav = navigator.language?.toLowerCase() ?? '';
     if (nav.startsWith('ja')) return 'ja';
     if (nav.startsWith('en')) return 'en';
   } catch {
-    // ignore storage errors
+    // ignore navigator access errors
   }
   return 'zh';
 }

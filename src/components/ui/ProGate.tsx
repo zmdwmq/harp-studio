@@ -2,6 +2,8 @@ import React from 'react';
 import { Crown, Lock } from 'lucide-react';
 import { AppLocale, TRANSLATIONS } from '../../core/i18n';
 import { ProFeatureKey, requestProUpgrade, useLicense } from '../../core/license';
+import { safeGetItem } from '../../core/safeStorage';
+import { STORAGE_KEYS } from '../../core/storageKeys';
 import { Button } from './Button';
 import { Card } from './Card';
 
@@ -23,12 +25,8 @@ export const ProBadge: React.FC<{
 
 function resolveGateLocale(explicit?: AppLocale): AppLocale {
   if (explicit) return explicit;
-  try {
-    const saved = localStorage.getItem('harpstudio_locale');
-    if (saved === 'zh' || saved === 'en' || saved === 'ja') return saved;
-  } catch {
-    // ignore
-  }
+  const saved = safeGetItem(STORAGE_KEYS.locale) ?? safeGetItem(STORAGE_KEYS.localeLegacy);
+  if (saved === 'zh' || saved === 'en' || saved === 'ja') return saved;
   return 'zh';
 }
 

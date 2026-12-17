@@ -6,7 +6,9 @@
 function resolveStorage(storage?: Storage): Storage | null {
   if (storage) return storage;
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
+    if (typeof localStorage !== 'undefined') return localStorage;
+    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+    return null;
   } catch {
     return null;
   }

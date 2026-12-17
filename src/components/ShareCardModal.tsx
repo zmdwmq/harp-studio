@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, Copy, Download, Image as ImageIcon } from 'lucide-react';
 import { TRANSLATIONS } from '../core/i18n';
 import { loadLocalePreference, THEME_STORAGE_KEY } from '../hooks/useAppPreferences';
+import { safeGetItem } from '../core/safeStorage';
 import {
   ACHIEVEMENT_CARD_HEIGHT,
   ACHIEVEMENT_CARD_WIDTH,
@@ -22,7 +23,7 @@ interface ShareCardModalProps {
 
 function detectInitialTheme(): ShareCardThemeId {
   try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY) ?? 'dark';
+    const stored = safeGetItem(THEME_STORAGE_KEY) ?? 'dark';
     const prefersDark =
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&

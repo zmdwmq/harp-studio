@@ -13,3 +13,4 @@ export {
 } from './SegmentedControl';
 export { Switch, type SwitchProps } from './Switch';
 export { ToastProvider, useToast, type ToastInput, type ToastVariant } from './Toast';
+export { PanelErrorBoundary } from './PanelErrorBoundary';

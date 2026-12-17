@@ -1,6 +1,7 @@
 import type { HarmonicaKey } from './harmonicaMap';
 import type { JamProgressionId, JamStyleId } from './jamStyles';
 import type { PluginTabSong } from './pluginSystem';
+import { safeGetJson, safeSetJson } from './safeStorage';
 
 export type BluesTechniqueTag =
   | '单音与把位'
@@ -126,17 +127,8 @@ export const BLUES_CROSS_HARP_SONGS: readonly BluesCourseSongEntry[] = [
 ] as const;
 
 export function loadCompletedBluesCourseSteps(): number[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  try {
-    const raw = window.localStorage.getItem(BLUES_COURSE_DONE_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((d): d is number => typeof d === 'number' && Number.isInteger(d))
-      : [];
-  } catch {
-    return [];
-  }
+  const parsed = safeGetJson<unknown[]>(BLUES_COURSE_DONE_STORAGE_KEY, [], Array.isArray);
+  return parsed.filter((d): d is number => typeof d === 'number' && Number.isInteger(d));
 }
 
 export function toggleBluesCourseStepCompleted(step: number): number[] {
@@ -144,12 +136,6 @@ export function toggleBluesCourseStepCompleted(step: number): number[] {
   if (prev.has(step)) prev.delete(step);
   else prev.add(step);
   const next = Array.from(prev).sort((a, b) => a - b);
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(BLUES_COURSE_DONE_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
-    }
-  }
+  safeSetJson(BLUES_COURSE_DONE_STORAGE_KEY, next);
   return next;
 }

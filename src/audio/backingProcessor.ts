@@ -2,6 +2,7 @@ import { applyMidSideVocalCut } from '../core/vocalCut';
 import { estimateBpmFromPcm } from '../core/metronomePresets';
 import { isTauriRuntime } from '../adapters/platformAdapter';
 import { dspProcessBackingPitchTempoRust } from '../adapters/tauriDspBridge';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 
 export type BackingPitchEngineStatus = 'idle' | 'rendering' | 'ready' | 'realtime' | 'error';
 
@@ -12,13 +13,9 @@ export function needsBackingPitchTempo(tempoRate: number, pitchSemitones: number
 }
 
 function loadInitialHqEnabled(): boolean {
-  try {
-    const raw = localStorage.getItem(HQ_PITCH_ENGINE_STORAGE_KEY);
-    if (raw === '0') return false;
-    if (raw === '1') return true;
-  } catch {
-    // ignore
-  }
+  const raw = safeGetItem(HQ_PITCH_ENGINE_STORAGE_KEY);
+  if (raw === '0') return false;
+  if (raw === '1') return true;
   return isTauriRuntime();
 }
 
@@ -66,11 +63,7 @@ export class BackingProcessor {
 
   setHqEnabled(enabled: boolean): void {
     this.hqEnabled = enabled;
-    try {
-      localStorage.setItem(HQ_PITCH_ENGINE_STORAGE_KEY, enabled ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    safeSetItem(HQ_PITCH_ENGINE_STORAGE_KEY, enabled ? '1' : '0');
     if (!enabled) {
       this.jobCounter++;
       this.setStatus('realtime');

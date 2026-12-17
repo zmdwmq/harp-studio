@@ -2,6 +2,7 @@ import React from 'react';
 import { Award, ChevronDown, ChevronUp, Disc3, Drum, History, Play, Sparkles, Square } from 'lucide-react';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { JamConfig, JamPartVolumes, JamPosition } from '../audio/jamBandEngine';
+import { isPlainObject, safeGetItem, safeGetJson, safeSetItem } from '../core/safeStorage';
 import {
   getEffectiveSoundEngineMode,
   getSoundFontLoadState,
@@ -99,10 +100,13 @@ function loadPrefs(harpKey: HarmonicaKey, isChromatic: boolean): PersistedJamPre
     muteMetroOnJam: true,
   };
 
+  const parsed = safeGetJson<Partial<PersistedJamPrefs> | null>(
+    STORAGE_KEY,
+    null,
+    isPlainObject,
+  );
+  if (!parsed) return fallback;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<PersistedJamPrefs>;
     const styleId = isJamStyleId(parsed.styleId) ? parsed.styleId : fallback.styleId;
     const keyPc =
       typeof parsed.keyPc === 'number' && parsed.keyPc >= 0 && parsed.keyPc <= 11
@@ -190,22 +194,14 @@ export const JamBandPanel: React.FC<JamBandPanelProps> = ({
   const [loops, setLoops] = React.useState<number>(initial.loops);
   const [syncMetroBpm, setSyncMetroBpm] = React.useState<boolean>(initial.syncMetroBpm);
   const [muteMetroOnJam, setMuteMetroOnJam] = React.useState<boolean>(initial.muteMetroOnJam);
-  const [collapsedState, setCollapsedState] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem(COLLAPSED_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsedState, setCollapsedState] = React.useState<boolean>(
+    () => safeGetItem(COLLAPSED_STORAGE_KEY) === '1',
+  );
   const collapsed = embedded ? false : collapsedState;
   const toggleCollapsed = () => {
     setCollapsedState((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem(COLLAPSED_STORAGE_KEY, next ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
+      safeSetItem(COLLAPSED_STORAGE_KEY, next ? '1' : '0');
       return next;
     });
   };

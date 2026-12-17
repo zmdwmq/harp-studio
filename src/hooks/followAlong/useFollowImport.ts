@@ -11,6 +11,7 @@ import { midiBytesToJianpu } from '../../core/midiParser';
 import type { PluginTabSong } from '../../core/pluginSystem';
 import { abcToJianpu, musicXmlToJianpu } from '../../core/scoreImporter';
 import { safeStorageSetItem } from '../../core/storageMigration';
+import { safeGetJson } from '../../core/safeStorage';
 import { parseJianpuTab, parseJianpuTextMeta } from '../../core/tabParser';
 
 const IMPORTED_JIANPU_STORAGE_KEY = 'harpstudio_imported_jianpu_v1';
@@ -38,14 +39,9 @@ export function useFollowImport({
   setBpm,
   onStatusMessage,
 }: UseFollowImportParams) {
-  const [importedSongs, setImportedSongs] = React.useState<PluginTabSong[]>(() => {
-    try {
-      const raw = localStorage.getItem(IMPORTED_JIANPU_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as PluginTabSong[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [importedSongs, setImportedSongs] = React.useState<PluginTabSong[]>(() =>
+    safeGetJson<PluginTabSong[]>(IMPORTED_JIANPU_STORAGE_KEY, [], Array.isArray),
+  );
 
   const handleImportJianpuFile = React.useCallback(
     async (

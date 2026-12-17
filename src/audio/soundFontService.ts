@@ -2,6 +2,7 @@ import type { SpessaSynthProcessor } from 'spessasynth_core';
 import type { WorkletSynthesizer } from 'spessasynth_lib';
 import { recordDiagnosticEvent } from '../core/diagnostics';
 import { getLicenseSnapshot } from '../core/license';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 
 export type SoundEngineMode = 'gs' | 'synth';
 
@@ -56,22 +57,14 @@ const contextInitPromises = new WeakMap<AudioContext, Promise<ContextSynthEntry 
 const stateListeners = new Set<() => void>();
 
 let currentEngineMode: SoundEngineMode = (() => {
-  try {
-    const saved = localStorage.getItem(SOUND_ENGINE_STORAGE_KEY);
-    return saved === 'synth' ? 'synth' : 'gs';
-  } catch {
-    return 'gs';
-  }
+  const saved = safeGetItem(SOUND_ENGINE_STORAGE_KEY);
+  return saved === 'synth' ? 'synth' : 'gs';
 })();
 
 let currentGuideProgram: number = (() => {
-  try {
-    const saved = Number(localStorage.getItem(GUIDE_PROGRAM_STORAGE_KEY));
-    if (Number.isFinite(saved) && saved >= 0 && saved <= 127) {
-      return Math.round(saved);
-    }
-  } catch {
-    // ignore
+  const saved = Number(safeGetItem(GUIDE_PROGRAM_STORAGE_KEY));
+  if (Number.isFinite(saved) && saved >= 0 && saved <= 127) {
+    return Math.round(saved);
   }
   return DEFAULT_GUIDE_PROGRAM;
 })();
@@ -110,11 +103,7 @@ export function setSoundEngineMode(mode: SoundEngineMode): void {
   if (mode === 'gs') {
     resetSoundFontRetryCooldown();
   }
-  try {
-    localStorage.setItem(SOUND_ENGINE_STORAGE_KEY, mode);
-  } catch {
-    // ignore
-  }
+  safeSetItem(SOUND_ENGINE_STORAGE_KEY, mode);
   notifyListeners();
 }
 
@@ -125,11 +114,7 @@ export function getGuideInstrumentProgram(): number {
 export function setGuideInstrumentProgram(program: number): void {
   const clamped = Math.max(0, Math.min(127, Math.round(program)));
   currentGuideProgram = clamped;
-  try {
-    localStorage.setItem(GUIDE_PROGRAM_STORAGE_KEY, String(clamped));
-  } catch {
-    // ignore
-  }
+  safeSetItem(GUIDE_PROGRAM_STORAGE_KEY, String(clamped));
   notifyListeners();
 }
 

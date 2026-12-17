@@ -23,6 +23,7 @@ import {
   normalizeKeyForHarmonicaType,
 } from '../core/harmonicaMap';
 import type { ImprovOverlayContext } from '../core/improvCoach';
+import type { UiExperienceMode } from '../core/experienceMode';
 import { useLicense } from '../core/license';
 import type { PluginTabSong } from '../core/pluginSystem';
 import { FollowAlongPanel } from './FollowAlongPanel';
@@ -44,6 +45,7 @@ const LiveTabTranscriberPanel = React.lazy(() =>
 export type StudioDockTab = 'follow' | 'chromatic' | 'jam' | 'ear' | 'transcriber' | 'tracks' | 'all' | 'none';
 
 interface StudioExtensionCardProps {
+  experienceMode?: UiExperienceMode;
   studioDockTab: StudioDockTab;
   onSelectStudioDockTab: (tab: StudioDockTab) => void;
   pluginTabs: PluginTabSong[];
@@ -95,6 +97,7 @@ interface StudioExtensionCardProps {
 }
 
 export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
+  experienceMode = 'studio',
   studioDockTab,
   onSelectStudioDockTab,
   pluginTabs,
@@ -139,6 +142,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   syncedTempo,
 }) => {
   const { isPro } = useLicense();
+  const isGuided = experienceMode === 'guided';
   const hasFollowTabs = pluginTabs.length > 0 || injectedChromaticTabs.length > 0;
 
   const ensureMic = async () => {
@@ -149,7 +153,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   if (pluginTabs.length > 0) {
     dockTabs.push({ id: 'follow', label: '动态简谱跟吹', icon: <BookOpen className="h-3.5 w-3.5" /> });
   }
-  if (chromaticMasteryPluginEnabled) {
+  if (chromaticMasteryPluginEnabled && (!isGuided || harpType.startsWith('chromatic'))) {
     dockTabs.push({ id: 'chromatic', label: '半音阶 12 调', icon: <Music2 className="h-3.5 w-3.5" />, isProFeature: true });
   }
   if (jamBandPluginEnabled) {
@@ -158,7 +162,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
   if (earTrainingPluginEnabled) {
     dockTabs.push({ id: 'ear', label: '听音找孔训练', icon: <Ear className="h-3.5 w-3.5" />, isProFeature: true });
   }
-  if (liveTabTranscriberPluginEnabled) {
+  if (liveTabTranscriberPluginEnabled && !isGuided) {
     dockTabs.push({ id: 'transcriber', label: '复盘简谱轨', icon: <FileMusic className="h-3.5 w-3.5" />, isProFeature: true });
   }
   const firstAvailableTab: StudioDockTab = dockTabs[0]?.id ?? 'follow';
@@ -251,6 +255,7 @@ export const StudioExtensionCard: React.FC<StudioExtensionCardProps> = ({
           {hasFollowTabs &&
             (studioDockTab === 'follow' || studioDockTab === 'all') && (
               <FollowAlongPanel
+                experienceMode={experienceMode}
                 embedded={studioDockTab !== 'all'}
                 tabs={[...injectedChromaticTabs, ...pluginTabs]}
                 externalTabId={externalFollowTabId}

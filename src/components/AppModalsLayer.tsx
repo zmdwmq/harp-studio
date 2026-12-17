@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AudioEngine, BackingTrackInfo, HarpTrackMeta } from '../audio/AudioEngine';
+import type { UiExperienceMode } from '../core/experienceMode';
 import type { VideoJianpuSubtitle } from '../audio/VideoExporter';
 import { exportDiagnosticsReport } from '../core/diagnostics';
 import type { ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType, PitchMatchResult } from '../core/harmonicaMap';
@@ -8,6 +9,7 @@ import type { PedalActionId, PedalBindings } from '../core/pedalController';
 import type { HoleDiagnosticStat, PluginRegistryEntry, PluginTabSong, PluginTheme, createAccuracyTrackerPlugin } from '../core/pluginSystem';
 import type { SongMasteryLevel } from '../core/projectSerializer';
 import type { TechniqueCoachReport } from '../core/techniqueCoach';
+import { safeSetItem } from '../core/safeStorage';
 import type { TechniqueHistoryEntry } from '../core/techniqueHistory';
 import type { ProjectHubConfig, SongProjectSummary } from '../adapters/projectHubStorage';
 import { APP_VERSION } from '../core/version';
@@ -169,6 +171,8 @@ export interface AppModalsLayerProps {
   measuredLatencyMs?: number | null;
   isCalibrating?: boolean;
   isRecording?: boolean;
+  experienceMode?: UiExperienceMode;
+  onChangeExperienceMode?: (mode: UiExperienceMode) => void;
   onRunLoopbackCalibration?: () => Promise<LoopbackLatencyResult>;
   onRunTapCalibration?: (
     onBeat?: (beatIndex: number, totalBeats: number) => void,
@@ -194,6 +198,8 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
   onToggleMic,
   liveRms = 0,
   liveMatch = null,
+  experienceMode = 'studio',
+  onChangeExperienceMode,
   monitorEnabled,
   monitorFxMode,
   showOnboarding,
@@ -328,13 +334,11 @@ export const AppModalsLayer: React.FC<AppModalsLayerProps> = ({
         liveRms={liveRms}
         liveMatch={liveMatch}
         onQuickStartBeginnerSong={() => selectStudioDockTab('follow')}
+        experienceMode={experienceMode}
+        onChangeExperienceMode={onChangeExperienceMode}
         onClose={() => {
           setShowOnboarding(false);
-          try {
-            localStorage.setItem(ONBOARDED_STORAGE_KEY, '1');
-          } catch {
-            // ignore
-          }
+          safeSetItem(ONBOARDED_STORAGE_KEY, '1');
         }}
       />
     )}

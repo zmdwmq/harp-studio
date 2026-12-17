@@ -30,18 +30,20 @@ import {
 } from '../core/earTraining';
 import { GuideMelodySynth } from '../audio/guideSynth';
 import { safeStorageSetItem } from '../core/storageMigration';
+import { isPlainObject, safeGetItem, safeGetJson, safeRemoveItem, safeSetItem } from '../core/safeStorage';
 
 const EAR_STATS_STORAGE_KEY = 'harpstudio_ear_training_stats_v1';
 
+function isEarStatsRecord(value: unknown): value is Record<string, HoleAccuracyStat> {
+  return isPlainObject(value);
+}
+
 function loadEarStats(): Record<string, HoleAccuracyStat> {
-  try {
-    const raw = localStorage.getItem(EAR_STATS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, HoleAccuracyStat>) : {};
-  } catch {
-    return {};
-  }
+  return safeGetJson<Record<string, HoleAccuracyStat>>(
+    EAR_STATS_STORAGE_KEY,
+    {},
+    isEarStatsRecord,
+  );
 }
 
 interface EarTrainingPanelProps {
@@ -71,13 +73,9 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
   embedded = false,
   getSharedAudioContext,
 }) => {
-  const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_ear_collapsed_v1') !== '0';
-    } catch {
-      return true;
-    }
-  });
+  const [collapsedState, setCollapsed] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_ear_collapsed_v1') !== '0',
+  );
   const collapsed = embedded ? false : collapsedState;
   const [mode, setMode] = React.useState<EarTrainingMode>('bend_focus');
   const [showAnswer, setShowAnswer] = React.useState(false);
@@ -245,11 +243,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem('harpstudio_ear_collapsed_v1', next ? '1' : '0');
-      } catch {
-        // ignore
-      }
+      safeSetItem('harpstudio_ear_collapsed_v1', next ? '1' : '0');
       return next;
     });
   };
@@ -462,11 +456,7 @@ export const EarTrainingPanel: React.FC<EarTrainingPanelProps> = ({
                   type="button"
                   onClick={() => {
                     setStatsMap({});
-                    try {
-                      localStorage.removeItem(EAR_STATS_STORAGE_KEY);
-                    } catch {
-                      // ignore
-                    }
+                    safeRemoveItem(EAR_STATS_STORAGE_KEY);
                   }}
                   className="inline-flex items-center gap-1 text-[11px] text-hs-muted hover:text-rose-400"
                 >

@@ -1,43 +1,10 @@
 import { runSettingsMigrations, safeStorageSetItem, SETTINGS_SCHEMA_VERSION } from './storageMigration';
+import { STORAGE_KEYS, USER_BACKUP_EXACT_KEYS } from './storageKeys';
 import { APP_VERSION } from './version';
 
 export const BACKUP_FORMAT_ID = 'harpstudio-user-backup';
 
-const BACKUP_EXACT_KEYS: readonly string[] = [
-  'harpstudio_custom_presets',
-  'harpstudio_custom_presets_v1',
-  'harpstudio_practice_stats_v1',
-  'harpstudio_pitch_accuracy_v1',
-  'harpstudio_practice_log_v1',
-  'harpstudio_rank_exams_v1',
-  'harpstudio_improv_history_v1',
-  'harpstudio_technique_history_v1',
-  'harpstudio_plugins_v1',
-  'harpstudio_pedal_bindings_v1',
-  'harpstudio_metronome_prefs_v1',
-  'harpstudio_chromatic_mastery_v1',
-  'harpstudio_chromatic_templates_v1',
-  'harpstudio_chromatic_custom_licks_v1',
-  'harpstudio_blues_course_done_v1',
-  'harpstudio_follow_pb_v1',
-  'harpstudio_imported_jianpu_v1',
-  'harpstudio_ear_stats_v1',
-  'harpstudio_detected_keys_v1',
-  'harpstudio_custom_ir_v1',
-  'harpstudio_curriculum_done_v1',
-  'harpstudio_daily_goal_frames_v1',
-  'harpstudio_daily_minutes_goal_v1',
-  'harpstudio_latency_comp_webaudio_ms_v1',
-  'harpstudio_latency_comp_wasapi_ms_v1',
-  'harpstudio_sound_engine_mode_v1',
-  'harpstudio_guide_instrument_v1',
-  'harpstudio_locale_v1',
-  'harpstudio_theme_v1',
-  'harpstudio_ui_scale_v1',
-  'harpstudio_ui_mode_v1',
-  'harpstudio_reduced_motion_v1',
-  'harpstudio_project_hub_prefs_v1',
-];
+const BACKUP_EXACT_KEYS: readonly string[] = USER_BACKUP_EXACT_KEYS;
 
 const EXCLUDED_KEY_SUBSTRINGS = ['license', 'pro_vault', 'request_code', 'corrupt_backup_'];
 
@@ -116,13 +83,13 @@ function safeParseJson<T>(raw: string | undefined): T | null {
 }
 
 export function summarizeBackupEntries(entries: Record<string, string>): BackupAssetSummary {
-  const practiceLog = safeParseJson<Record<string, unknown>>(entries['harpstudio_practice_log_v1']);
-  const importedSongs = safeParseJson<unknown[]>(entries['harpstudio_imported_jianpu_v1']);
+  const practiceLog = safeParseJson<Record<string, unknown>>(entries[STORAGE_KEYS.practiceLog]);
+  const importedSongs = safeParseJson<unknown[]>(entries[STORAGE_KEYS.importedJianpu]);
   const presets = safeParseJson<unknown[]>(
-    entries['harpstudio_custom_presets_v1'] || entries['harpstudio_custom_presets'],
+    entries[STORAGE_KEYS.customPresets] || entries[STORAGE_KEYS.customPresetsLegacy],
   );
   const rankExams = safeParseJson<Record<string, { passed?: boolean }>>(
-    entries['harpstudio_rank_exams_v1'],
+    entries[STORAGE_KEYS.rankExams],
   );
 
   const practiceDays =

@@ -4,6 +4,7 @@ import type { InputChannelMode } from '../audio/recorderWorklet';
 import { isTauriRuntime } from '../adapters/platformAdapter';
 import { WasapiStatsSnapshot, wasapiGetStats } from '../adapters/tauriDspBridge';
 import type { I18nDict } from '../core/i18n';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 
 export function isLikelyBluetoothDevice(label?: string): boolean {
   return /bluetooth|hands-free|hfp|ag audio|airpods|buds|wh-1000|freebuds|蓝牙/i.test(label ?? '');
@@ -14,6 +15,7 @@ interface UseAudioDevicesAndMonitorParams {
   t: I18nDict;
   isRecording: boolean;
   cancelVideoExportRef: React.MutableRefObject<(() => void) | null>;
+  onEmergencySaveRecording?: () => Promise<void>;
   setStatusMsg: (msg: string) => void;
 }
 
@@ -22,8 +24,11 @@ export function useAudioDevicesAndMonitor({
   t,
   isRecording,
   cancelVideoExportRef,
+  onEmergencySaveRecording,
   setStatusMsg,
 }: UseAudioDevicesAndMonitorParams) {
+  const emergencySaveRef = React.useRef(onEmergencySaveRecording);
+  emergencySaveRef.current = onEmergencySaveRecording;
   const [devices, setDevices] = React.useState<AudioInputDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = React.useState<string>('');
   const [outputDevices, setOutputDevices] = React.useState<AudioOutputDevice[]>([]);
@@ -33,21 +38,13 @@ export function useAudioDevicesAndMonitor({
   const [monitorFxMode, setMonitorFxMode] = React.useState<'dry' | 'warm' | 'hall'>('hall');
   const [audioBackend, setAudioBackend] = React.useState<'webaudio' | 'wasapi'>('webaudio');
   const [inputChannelMode, setInputChannelMode] = React.useState<InputChannelMode>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_input_ch_v1');
-      if (saved === 'ch1' || saved === 'ch2' || saved === 'mix') return saved;
-    } catch {
-      // ignore
-    }
+    const saved = safeGetItem('harpstudio_input_ch_v1');
+    if (saved === 'ch1' || saved === 'ch2' || saved === 'mix') return saved;
     return 'ch1';
   });
   const [wasapiBufferFrames, setWasapiBufferFrames] = React.useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem('harpstudio_wasapi_buf_v1'));
-      if ([0, 64, 128, 256, 512].includes(saved)) return saved;
-    } catch {
-      // ignore
-    }
+    const saved = Number(safeGetItem('harpstudio_wasapi_buf_v1'));
+    if ([0, 64, 128, 256, 512].includes(saved)) return saved;
     return 0;
   });
   const [wasapiStats, setWasapiStats] = React.useState<WasapiStatsSnapshot | null>(null);
@@ -66,11 +63,7 @@ export function useAudioDevicesAndMonitor({
 
   React.useEffect(() => {
     engine.setInputChannelMode(inputChannelMode);
-    try {
-      localStorage.setItem('harpstudio_input_ch_v1', inputChannelMode);
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_input_ch_v1', inputChannelMode);
   }, [engine, inputChannelMode]);
 
   React.useEffect(() => {
@@ -120,29 +113,36 @@ export function useAudioDevicesAndMonitor({
     const onDeviceChange = () => refreshDeviceLists(true);
     engine.setOnMicEndedCallback(() => {
       if (!micActiveRef.current) return;
-      void engine.listInputDevices(false).then((list) => {
+      const runRecovery = async () => {
+        if (isRecordingRef.current && emergencySaveRef.current) {
+          try {
+            await emergencySaveRef.current();
+          } catch {
+            // ignore emergency save errors
+          }
+        }
+        const list = await engine.listInputDevices(false);
         setDevices(list);
         if (list.length > 0) {
           const fallback = list[0];
           setSelectedDeviceId(fallback.deviceId);
-          void engine
-            .startMic(fallback.deviceId, fallback.label)
-            .then(() => {
-              setStatusMsg(
-                `🔌 麦克风连接中断，已自动回落到：${fallback.label || '默认麦克风'}`
-              );
-            })
-            .catch(() => {
-              engine.stopMic();
-              setMicActive(false);
-              setStatusMsg('⚠️ 麦克风已断开，请检查设备后重新开启');
-            });
+          try {
+            await engine.startMic(fallback.deviceId, fallback.label);
+            setStatusMsg(
+              `🔌 麦克风连接中断${isRecordingRef.current ? '（已紧急保存已录片段）' : ''}，已自动回落到：${fallback.label || '默认麦克风'}`
+            );
+          } catch {
+            engine.stopMic();
+            setMicActive(false);
+            setStatusMsg('⚠️ 麦克风已断开，请检查设备后重新开启');
+          }
         } else {
           engine.stopMic();
           setMicActive(false);
           setStatusMsg('⚠️ 麦克风已断开，当前无可用输入设备');
         }
-      });
+      };
+      void runRecovery();
     });
     navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange);
     return () => {
@@ -155,6 +155,24 @@ export function useAudioDevicesAndMonitor({
       engine.stopMic();
     };
   }, [engine, cancelVideoExportRef, setStatusMsg]);
+
+  React.useEffect(() => {
+    if (!micActive) return;
+    const ctx = engine.getSharedAudioContext();
+    if (!ctx || typeof ctx.addEventListener !== 'function') return;
+    const onStateChange = () => {
+      const state = ctx.state as string;
+      if ((state === 'suspended' || state === 'interrupted') && micActiveRef.current) {
+        void ctx.resume().catch(() => {
+          setStatusMsg('⚠️ 音频上下文被系统挂起，请点击麦克风按钮重新激活');
+        });
+      }
+    };
+    ctx.addEventListener('statechange', onStateChange);
+    return () => {
+      ctx.removeEventListener('statechange', onStateChange);
+    };
+  }, [engine, micActive, setStatusMsg]);
 
   React.useEffect(() => {
     if (!isTauriRuntime() || audioBackend !== 'wasapi' || !micActive) {
@@ -275,11 +293,7 @@ export function useAudioDevicesAndMonitor({
   const handleChangeWasapiBufferFrames = React.useCallback(
     (frames: number) => {
       setWasapiBufferFrames(frames);
-      try {
-        localStorage.setItem('harpstudio_wasapi_buf_v1', String(frames));
-      } catch {
-        // ignore
-      }
+      safeSetItem('harpstudio_wasapi_buf_v1', String(frames));
       void engine.setWasapiBufferFrames(frames, selectedDeviceId || undefined);
     },
     [engine, selectedDeviceId]

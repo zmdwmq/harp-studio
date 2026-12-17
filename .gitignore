@@ -42,3 +42,7 @@ yolo11n.pt
 # Pro licensing private keys & issued license files (NEVER commit)
 .secrets/
 *.hslic
+
+# Playwright E2E outputs
+playwright-report/
+test-results/

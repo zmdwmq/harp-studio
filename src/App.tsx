@@ -13,7 +13,6 @@ import {
 } from './audio/AudioEngine';
 import type { VideoJianpuSubtitle } from './audio/VideoExporter';
 import type { JamConfig } from './audio/jamBandEngine';
-import { BUILTIN_DSP_PRESETS, BUILTIN_PRESET_LIST, DspPreset, DspPresetId } from './core/dspPresets';
 import {
   BreathAction,
   ChromaticTuning,
@@ -24,19 +23,16 @@ import {
 } from './core/harmonicaMap';
 import type { ImprovOverlayContext } from './core/improvCoach';
 import { TRANSLATIONS } from './core/i18n';
+import { getExperienceModeVisibility, type UiExperienceMode } from './core/experienceMode';
 import { setDiagnosticsContextSnapshot } from './core/diagnostics';
 import { onProUpgradeRequested, refreshLicenseStatus } from './core/license';
 import { useRecordingStudio } from './hooks/useRecordingStudio';
 import { useAudioDevicesAndMonitor } from './hooks/useAudioDevicesAndMonitor';
 import { useMeterAndPitchLoop } from './hooks/useMeterAndPitchLoop';
-import {
-  DEFAULT_METRONOME_PREFS,
-  PracticeRoutinePreset,
-} from './core/metronomePresets';
 import type { PluginHostContext } from './core/pluginSystem';
 import type { BackingSectionMarker } from './core/projectSerializer';
 import { platformAdapter } from './adapters/platformAdapter';
-import { HeaderBar, type WorkspaceView } from './components/HeaderBar';
+import { HeaderBar } from './components/HeaderBar';
 import { WaveformPanel } from './components/WaveformPanel';
 import { HarmonicaVisualizer } from './components/HarmonicaVisualizer';
 import { TrackListPanel } from './components/TrackListPanel';
@@ -44,15 +40,13 @@ import { PresetPanel } from './components/PresetPanel';
 import { MetronomeBar } from './components/MetronomeBar';
 import { AppFooterBar } from './components/AppFooterBar';
 import { AppModalsLayer } from './components/AppModalsLayer';
-import { LoudnessPresetId } from './core/loudnessNormalizer';
-import { HarpPocketMode } from './core/mixPocket';
 import { snapTimeToBeatGrid } from './core/beatGridAnalyzer';
 import type { TechniqueCoachReport } from './core/techniqueCoach';
 import {
   loadTechniqueHistory,
   type TechniqueHistoryEntry,
 } from './core/techniqueHistory';
-import { StudioExtensionCard, StudioDockTab } from './components/StudioExtensionCard';
+import { StudioExtensionCard } from './components/StudioExtensionCard';
 import { RecordingExportCard } from './components/RecordingExportCard';
 import type { PluginTabSong } from './core/pluginSystem';
 import {
@@ -67,20 +61,12 @@ import { loadLocalePreference, useAppPreferences } from './hooks/useAppPreferenc
 import { useProjectAndExport } from './hooks/useProjectAndExport';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useMetronomeController } from './hooks/useMetronomeController';
+import { useMetronomeRoutineActions } from './hooks/useMetronomeRoutineActions';
+import { useStudioAudioPrefs } from './hooks/useStudioAudioPrefs';
+import { useStudioWorkspacePrefs } from './hooks/useStudioWorkspacePrefs';
+import { useDraftRecovery } from './hooks/useDraftRecovery';
 import { useTrackEditingActions } from './hooks/useTrackEditingActions';
-
-const CUSTOM_PRESETS_STORAGE_KEY = 'harpstudio_custom_presets_v1';
-
-function loadCustomPresets(): DspPreset[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_PRESETS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+import { PanelErrorBoundary } from './components/ui';
 
 export default function App() {
   const engineRef = React.useRef<AudioEngine | null>(null);
@@ -125,89 +111,6 @@ export default function App() {
   const [toastVisible, setToastVisible] = React.useState(false);
   const toastInitRef = React.useRef(false);
   const [isDraggingAudio, setIsDraggingAudio] = React.useState(false);
-
-  const handleResetMetronomePrefs = React.useCallback(() => {
-    const d = DEFAULT_METRONOME_PREFS;
-    setMetroBpm(d.bpm);
-    setMetroBeats(d.beatsPerBar);
-    setMetroSubdivision(d.subdivision);
-    setMetroSound(d.sound);
-    setMetroVol(d.volume);
-    setMetroPan(d.pan);
-    setMetroBeatPattern([...d.beatPattern]);
-    setMetroGapPlayBars(d.gapPlayBars);
-    setMetroGapMuteBars(d.gapMuteBars);
-    setMetroRandomDropRate(d.randomDropRate);
-    setMetroSwingRatio(d.swingRatio);
-    setMetroSubVolumeRatio(d.subVolumeRatio);
-    setMetroTrainer({ ...d.trainer });
-    setMetroGroovePattern(d.groovePattern);
-    setMetroCustomGrooveMask([...d.customGrooveMask]);
-    setMetroPolyrhythm(d.polyrhythm);
-    setMetroRhythmCoachEnabled(d.rhythmCoachEnabled);
-    setMetroFollowBackingPlay(d.followBackingPlay);
-    setMetroAbLockEnabled(d.abLockEnabled);
-    setMetroBeat1OffsetMs(d.beat1OffsetMs);
-    setMetroSectionMapEnabled(d.sectionMapEnabled);
-    setMetroSectionMap(d.sectionMap.map((s) => ({ ...s })));
-    setMetroBlues12Bar(d.blues12Bar);
-    setMetroVisualPendulum(d.visualPendulum);
-    setMetroGoalMinutes(d.goalMinutes);
-    engine.setMetronomeConfig({
-      bpm: d.bpm,
-      beatsPerBar: d.beatsPerBar,
-      subdivision: d.subdivision,
-      sound: d.sound,
-      volume: d.volume,
-      pan: d.pan,
-      forceMute: false,
-      beatPattern: [...d.beatPattern],
-      gapPlayBars: d.gapPlayBars,
-      gapMuteBars: d.gapMuteBars,
-      randomDropRate: d.randomDropRate,
-      swingRatio: d.swingRatio,
-      subVolumeRatio: d.subVolumeRatio,
-      groovePattern: d.groovePattern,
-      customGrooveMask: [...d.customGrooveMask],
-      polyrhythm: d.polyrhythm,
-      trainer: { ...d.trainer },
-    });
-    setStatusMsg('节拍器已恢复默认设置');
-  }, [engine]);
-
-  const handleApplyPracticeRoutine = React.useCallback(
-    (routine: PracticeRoutinePreset) => {
-      const nextPattern = getDefaultBeatPattern(routine.beatsPerBar);
-      setMetroBpm(routine.bpm);
-      setMetroBeats(routine.beatsPerBar);
-      setMetroSubdivision(routine.subdivision);
-      setMetroSound(routine.sound);
-      setMetroBeatPattern(nextPattern);
-      setMetroGapPlayBars(routine.gapPlayBars);
-      setMetroGapMuteBars(routine.gapMuteBars);
-      setMetroRandomDropRate(routine.randomDropRate);
-      setMetroBlues12Bar(routine.blues12Bar);
-      setMetroGoalMinutes(routine.goalMinutes);
-      setMetroTrainer(routine.trainer);
-      setMetroGroovePattern('none');
-      setMetroPolyrhythm('off');
-      engine.setMetronomeConfig({
-        bpm: routine.bpm,
-        beatsPerBar: routine.beatsPerBar,
-        subdivision: routine.subdivision,
-        sound: routine.sound,
-        beatPattern: nextPattern,
-        gapPlayBars: routine.gapPlayBars,
-        gapMuteBars: routine.gapMuteBars,
-        randomDropRate: routine.randomDropRate,
-        groovePattern: 'none',
-        polyrhythm: 'off',
-        trainer: routine.trainer,
-      });
-      setStatusMsg(`✓ 已加载训练编排「${routine.name}」`);
-    },
-    [engine]
-  );
 
   React.useEffect(() => {
     if (!toastInitRef.current) {
@@ -265,6 +168,8 @@ export default function App() {
     setRightRailCollapsed,
     splitRatio,
     setSplitRatio,
+    experienceMode,
+    setExperienceMode,
   } = useAppPreferences(pluginThemes);
 
   const cancelVideoExportRef = React.useRef<(() => void) | null>(null);
@@ -299,6 +204,14 @@ export default function App() {
     t,
     isRecording,
     cancelVideoExportRef,
+    onEmergencySaveRecording: async () => {
+      const saved = await engine.stopRecordingAuto();
+      setIsRecording(false);
+      setIsPlaying(false);
+      if (saved) {
+        setTracks(engine.getTracks());
+      }
+    },
     setStatusMsg,
   });
 
@@ -307,6 +220,8 @@ export default function App() {
       if (!micActive) await handleToggleMic();
     };
   }, [micActive, handleToggleMic]);
+
+  const modeVisibility = getExperienceModeVisibility(experienceMode);
 
   React.useEffect(() => {
     setDiagnosticsContextSnapshot({
@@ -402,7 +317,111 @@ export default function App() {
     setStatusMsg,
   });
 
-  const [customPresets, setCustomPresets] = React.useState<DspPreset[]>(() => loadCustomPresets());
+  const { handleResetMetronomePrefs, handleApplyPracticeRoutine } = useMetronomeRoutineActions({
+    engine,
+    setStatusMsg,
+    setMetroBpm,
+    setMetroBeats,
+    setMetroSubdivision,
+    setMetroSound,
+    setMetroVol,
+    setMetroPan,
+    setMetroBeatPattern,
+    setMetroGapPlayBars,
+    setMetroGapMuteBars,
+    setMetroRandomDropRate,
+    setMetroSwingRatio,
+    setMetroSubVolumeRatio,
+    setMetroTrainer,
+    setMetroGroovePattern,
+    setMetroCustomGrooveMask,
+    setMetroPolyrhythm,
+    setMetroRhythmCoachEnabled,
+    setMetroFollowBackingPlay,
+    setMetroAbLockEnabled,
+    setMetroBeat1OffsetMs,
+    setMetroSectionMapEnabled,
+    setMetroSectionMap,
+    setMetroBlues12Bar,
+    setMetroVisualPendulum,
+    setMetroGoalMinutes,
+  });
+
+  const {
+    workspaceView,
+    studioDockTab,
+    selectStudioDockTab,
+    handleChangeWorkspaceView,
+    handleStartSplitDrag,
+  } = useStudioWorkspacePrefs({
+    splitContainerRef,
+    setSplitRatio,
+    setFocusStage,
+    setRightRailCollapsed,
+    setStatusMsg,
+    isRecording,
+    tracksCount: tracks.length,
+  });
+
+  const handleChangeExperienceMode = React.useCallback(
+    (next: UiExperienceMode) => {
+      setExperienceMode(next);
+      if (next === 'guided' && (studioDockTab === 'transcriber' || studioDockTab === 'tracks')) {
+        selectStudioDockTab('follow');
+      }
+      setStatusMsg(
+        next === 'guided'
+          ? '已切换至「引导模式」：隐藏专业工程参数，聚焦 30 天课程与跟吹练习'
+          : '已切换至「完整工作台」：恢复多轨录音、波形与全部音频设置',
+      );
+    },
+    [selectStudioDockTab, setExperienceMode, setStatusMsg, studioDockTab],
+  );
+
+  const {
+    customPresets,
+    setCustomPresets,
+    allPresets,
+    presetId,
+    setPresetId,
+    editingParams,
+    setEditingParams,
+    loudnessPresetId,
+    setLoudnessPresetId,
+    harpPocketMode,
+    setHarpPocketMode,
+    customIrInfo,
+    setCustomIrInfo,
+  } = useStudioAudioPrefs(engine, pluginPresets, setStatusMsg);
+
+  const activeSongRef = React.useRef<{ id: string | null; title: string | null }>({
+    id: null,
+    title: null,
+  });
+
+  const {
+    pendingDraft,
+    isRestoringDraft,
+    handleRestoreDraft,
+    handleDismissDraft,
+  } = useDraftRecovery({
+    engine,
+    tracks,
+    track,
+    isRecording,
+    customPresets,
+    activeSongTitle: activeSongRef.current.title,
+    onRestoreState: (restored) => {
+      setTrack(restored.backingInfo);
+      setTracks(restored.tracks);
+      setLoopA(0);
+      setLoopB(restored.backingInfo?.durationSec ?? 0);
+      setCurrentTimeSec(0);
+      setIsPlaying(false);
+    },
+    setStatusMsg,
+  });
+
   const [selectedPluginTuningId, setSelectedPluginTuningId] = React.useState<string | null>(null);
   const activePluginTuning = React.useMemo(
     () =>
@@ -421,14 +440,6 @@ export default function App() {
       activePluginTuning?.holesC
     );
   }, [engine, harpType, harpKey, diatonicTuning, chromaticTuning, activePluginTuning]);
-  const allPresets = React.useMemo(
-    () => [...BUILTIN_PRESET_LIST, ...pluginPresets, ...customPresets],
-    [pluginPresets, customPresets]
-  );
-  const [presetId, setPresetId] = React.useState<DspPresetId>('bright_folk');
-  const [editingParams, setEditingParams] = React.useState<DspPreset>(
-    () => ({ ...BUILTIN_DSP_PRESETS.bright_folk })
-  );
 
   React.useEffect(() => {
     if (
@@ -439,59 +450,6 @@ export default function App() {
     }
   }, [selectedPluginTuningId, pluginTunings]);
 
-  React.useEffect(() => {
-    if (!allPresets.some((p) => p.id === presetId)) {
-      const fallback = BUILTIN_DSP_PRESETS.bright_folk;
-      setPresetId('bright_folk');
-      setEditingParams({ ...fallback });
-      engine.setPreset('bright_folk');
-      setStatusMsg('当前音色所属插件已停用，已自动切换回清亮民谣预设');
-    }
-  }, [allPresets, presetId, engine]);
-  const [loudnessPresetId, setLoudnessPresetId] = React.useState<LoudnessPresetId>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_loudness_preset_v1');
-      if (
-        saved === 'bilibili' ||
-        saved === 'douyin' ||
-        saved === 'music' ||
-        saved === 'original'
-      ) {
-        return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return 'bilibili';
-  });
-  React.useEffect(() => {
-    engine.setExportLoudnessPreset(loudnessPresetId);
-    try {
-      localStorage.setItem('harpstudio_loudness_preset_v1', loudnessPresetId);
-    } catch {
-      // ignore
-    }
-  }, [engine, loudnessPresetId]);
-  const [harpPocketMode, setHarpPocketMode] = React.useState<HarpPocketMode>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_harp_pocket_v1');
-      if (saved === 'off' || saved === 'gentle' || saved === 'solo') return saved;
-    } catch {
-      // ignore
-    }
-    return 'off';
-  });
-  React.useEffect(() => {
-    engine.setHarpPocketMode(harpPocketMode);
-    try {
-      localStorage.setItem('harpstudio_harp_pocket_v1', harpPocketMode);
-    } catch {
-      // ignore
-    }
-  }, [engine, harpPocketMode]);
-  const [customIrInfo, setCustomIrInfo] = React.useState<{ name: string; durationSec: number } | null>(
-    () => engine.getCustomReverbIrInfo()
-  );
   const [exportFormat, setExportFormat] = React.useState<'wav' | 'flac' | 'mp3' | 'video'>('wav');
   const [showVideoExportModal, setShowVideoExportModal] = React.useState(false);
   const [showProjectHub, setShowProjectHub] = React.useState(false);
@@ -502,15 +460,6 @@ export default function App() {
   const [techniqueHistory, setTechniqueHistory] = React.useState<TechniqueHistoryEntry[]>(() =>
     loadTechniqueHistory()
   );
-  const [workspaceView, setWorkspaceView] = React.useState<WorkspaceView>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_workspace_view_v1');
-      if (saved === 'all' || saved === 'practice' || saved === 'record') return saved;
-    } catch {
-      // ignore
-    }
-    return 'all';
-  });
   const [videoExportConfig, setVideoExportConfig] = React.useState<VideoExportConfig>(() =>
     loadSavedVideoExportConfig()
   );
@@ -528,36 +477,6 @@ export default function App() {
   const [sectionMarkers, setSectionMarkers] = React.useState<BackingSectionMarker[]>([]);
   const [injectedChromaticTabs, setInjectedChromaticTabs] = React.useState<PluginTabSong[]>([]);
   const [externalFollowTabId, setExternalFollowTabId] = React.useState<string | null>(null);
-
-  const [studioDockTab, setStudioDockTab] = React.useState<StudioDockTab>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_dock_tab_v1');
-      if (
-        saved === 'follow' ||
-        saved === 'chromatic' ||
-        saved === 'jam' ||
-        saved === 'ear' ||
-        saved === 'transcriber' ||
-        saved === 'tracks' ||
-        saved === 'all' ||
-        saved === 'none'
-      ) {
-        return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return 'follow';
-  });
-
-  const selectStudioDockTab = (tab: StudioDockTab) => {
-    setStudioDockTab(tab);
-    try {
-      localStorage.setItem('harpstudio_dock_tab_v1', tab);
-    } catch {
-      // ignore
-    }
-  };
   const [backingVol, setBackingVol] = React.useState(0.75);
   const [followAlongTargetCue, setFollowAlongTargetCue] = React.useState<{
     hole: number;
@@ -634,15 +553,6 @@ export default function App() {
   }, []);
 
   React.useEffect(() => {
-    engine.registerCustomPresets([...pluginPresets, ...customPresets]);
-    try {
-      localStorage.setItem(CUSTOM_PRESETS_STORAGE_KEY, JSON.stringify(customPresets));
-    } catch {
-      // ignore
-    }
-  }, [engine, pluginPresets, customPresets]);
-
-  React.useEffect(() => {
     engine.setOnBeatCallback((beat, meta) => {
       setCurrentBeat(beat);
       if (meta) {
@@ -691,16 +601,6 @@ export default function App() {
     setCurrentTimeSec,
     syncLiveRecordingPeaks,
   });
-
-  React.useEffect(() => {
-    if (!isRecording && tracks.length === 0) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isRecording, tracks.length]);
 
   const handleImportTrack = async () => {
     const file = await platformAdapter.openAudioFile();
@@ -779,11 +679,6 @@ export default function App() {
     }
   };
 
-  const activeSongRef = React.useRef<{ id: string | null; title: string | null }>({
-    id: null,
-    title: null,
-  });
-
   const {
     handleSelectPreset,
     handleChangeDspParams,
@@ -828,29 +723,6 @@ export default function App() {
     setCoachReport,
     setStatusMsg,
   });
-
-  const handleStartSplitDrag = React.useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const container = splitContainerRef.current;
-      if (!container) return;
-      const onMove = (ev: MouseEvent) => {
-        const rect = container.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const ratio = (ev.clientX - rect.left) / rect.width;
-        setSplitRatio(Math.max(0.48, Math.min(0.76, Number(ratio.toFixed(3)))));
-      };
-      const onUp = () => {
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
-        document.body.style.cursor = '';
-      };
-      document.body.style.cursor = 'col-resize';
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
-    },
-    [setSplitRatio]
-  );
 
   useGlobalShortcuts({
     engine,
@@ -974,28 +846,6 @@ export default function App() {
       selectStudioDockTab('follow');
     },
     [selectStudioDockTab]
-  );
-
-  const handleChangeWorkspaceView = React.useCallback(
-    (next: WorkspaceView) => {
-      setWorkspaceView(next);
-      try {
-        localStorage.setItem('harpstudio_workspace_view_v1', next);
-      } catch {
-        // ignore
-      }
-      if (next === 'practice') {
-        if (studioDockTab === 'none') selectStudioDockTab('follow');
-        setStatusMsg('已切换至「练琴模式」：隐藏右栏录制控制台，专注跟吹与练习');
-      } else if (next === 'record') {
-        setFocusStage(false);
-        setRightRailCollapsed(false);
-        setStatusMsg('已切换至「录音翻奏模式」：聚焦伴奏、音色预设、多轨叠录与导出');
-      } else {
-        setStatusMsg('已恢复「全能工作台」视图');
-      }
-    },
-    [setFocusStage, setRightRailCollapsed, setStatusMsg, studioDockTab]
   );
 
   const {
@@ -1216,6 +1066,8 @@ export default function App() {
         }}
         uiScale={uiScale}
         onChangeUiScale={setUiScale}
+        experienceMode={experienceMode}
+        onChangeExperienceMode={handleChangeExperienceMode}
         workspaceView={workspaceView}
         onChangeWorkspaceView={handleChangeWorkspaceView}
         harpType={harpType}
@@ -1291,10 +1143,49 @@ export default function App() {
       />
 
       {(() => {
-        const hideRightRail = focusStage || workspaceView === 'practice';
-        const hidePracticeExtension = workspaceView === 'record';
+        const hideRightRail =
+          focusStage || workspaceView === 'practice';
+        const hidePracticeExtension = !modeVisibility.isGuided && workspaceView === 'record';
+        const showWaveform = Boolean(track) || modeVisibility.showEmptyWaveformPanel;
         return (
       <main className="mx-auto min-h-0 w-full max-w-[1920px] flex-1 overflow-y-auto px-4 py-3 xl:overflow-hidden xl:px-5">
+        {pendingDraft && (
+          <div
+            role="status"
+            className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-hs-card border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-hs-xs"
+          >
+            <div className="flex flex-wrap items-center gap-2 text-hs-text">
+              <span className="font-semibold text-hs-warn-fg">
+                发现上次未保存的工程草稿
+              </span>
+              <span className="text-hs-sub">
+                {pendingDraft.title ? `「${pendingDraft.title}」· ` : ''}
+                {pendingDraft.tracksCount} 条音轨{pendingDraft.hasBacking ? ' + 伴奏' : ''}
+              </span>
+              <span className="font-mono text-hs-2xs text-hs-muted">
+                ({new Date(pendingDraft.savedAt).toLocaleTimeString()})
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isRestoringDraft}
+                onClick={() => void handleRestoreDraft()}
+                className="rounded-hs-control bg-amber-500 px-2.5 py-1 text-hs-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition"
+              >
+                {isRestoringDraft ? '恢复中...' : '立即恢复'}
+              </button>
+              <button
+                type="button"
+                disabled={isRestoringDraft}
+                onClick={handleDismissDraft}
+                className="rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-1 text-hs-xs text-hs-muted hover:text-hs-text transition"
+              >
+                丢弃
+              </button>
+            </div>
+          </div>
+        )}
         <div
           ref={splitContainerRef}
           style={
@@ -1315,7 +1206,9 @@ export default function App() {
         >
           {/* 左主舞台：伴奏波形 + 口琴实时孔位/音准 + 节拍器 + 练琴扩展面板 */}
           <div className="flex min-w-0 flex-col gap-3 [&>*]:shrink-0 xl:h-full xl:overflow-y-auto xl:pr-1">
-        <WaveformPanel
+        {showWaveform && (
+          <PanelErrorBoundary panelName="伴奏波形与移调变速">
+            <WaveformPanel
           t={t}
           compact={false}
           focusStage={focusStage}
@@ -1410,11 +1303,15 @@ export default function App() {
           onDeleteSectionMarker={handleDeleteSectionMarker}
           onApplySectionRange={handleApplySectionRange}
         />
+          </PanelErrorBoundary>
+        )}
 
         {metronomePluginEnabled && (
-          <MetronomeBar
+          <PanelErrorBoundary panelName="智能节拍器">
+            <MetronomeBar
             t={t}
             enabled={metroEnabled}
+            simplified={modeVisibility.isGuided}
             bpm={metroBpm}
             beatsPerBar={metroBeats}
             subdivision={metroSubdivision}
@@ -1599,9 +1496,11 @@ export default function App() {
               setStatusMsg(`已按伴奏倍速 (${tempoRate.toFixed(2)}x) 同步节拍器至 ${synced} BPM`);
             }}
           />
+          </PanelErrorBoundary>
         )}
 
-        <HarmonicaVisualizer
+        <PanelErrorBoundary panelName="口琴实时孔位舞台">
+          <HarmonicaVisualizer
           t={t}
           type={harpType}
           harpKey={harpKey}
@@ -1622,10 +1521,13 @@ export default function App() {
             engine.setA4Reference(hz);
           }}
         />
+        </PanelErrorBoundary>
 
         {/* 工作台扩展模块一体化卡片（录音聚焦视图隐藏） */}
         {!hidePracticeExtension && (
+        <PanelErrorBoundary panelName="练琴扩展工作台">
         <StudioExtensionCard
+          experienceMode={experienceMode}
           studioDockTab={studioDockTab}
           onSelectStudioDockTab={selectStudioDockTab}
           pluginTabs={pluginTabs}
@@ -1716,6 +1618,7 @@ export default function App() {
           }}
           syncedTempo={syncedTempoBus}
         />
+        </PanelErrorBoundary>
         )}
 
         {/* 插件快捷工具条（当已启用插件提供动作按钮时显示） */}
@@ -1775,6 +1678,8 @@ export default function App() {
           {/* 右侧停靠控制台：音色预设 → 多轨叠录机架 → 录音导出 */}
           {!hideRightRail && !rightRailCollapsed && (
           <aside className="flex min-w-0 flex-col gap-3.5 [&>*]:shrink-0 xl:h-full xl:overflow-y-auto xl:pl-1 xl:pr-1">
+          {!modeVisibility.isGuided && (
+          <PanelErrorBoundary panelName="音色与混响预设">
           <PresetPanel
             t={t}
             compact={false}
@@ -1789,8 +1694,11 @@ export default function App() {
             onImportCustomIr={() => void handleImportCustomIr()}
             onClearCustomIr={handleClearCustomIr}
           />
+          </PanelErrorBoundary>
+          )}
 
-          {multitrackRackPluginEnabled && (
+          {(!modeVisibility.isGuided || tracks.length > 0) && multitrackRackPluginEnabled && (
+            <PanelErrorBoundary panelName="多轨叠录机架">
             <TrackListPanel
               t={t}
               tracks={tracks}
@@ -1814,9 +1722,12 @@ export default function App() {
               onUndo={handleUndoTrackEdit}
               onRedo={handleRedoTrackEdit}
             />
+            </PanelErrorBoundary>
           )}
 
+          <PanelErrorBoundary panelName="录音与导出控制台">
           <RecordingExportCard
+            experienceMode={experienceMode}
             t={t}
             countInEnabled={countInEnabled}
             onChangeCountInEnabled={setCountInEnabled}
@@ -1900,6 +1811,7 @@ export default function App() {
             isLoopTakeRecording={isLoopTakeRecording}
             onToggleLoopTake={() => void handleToggleLoopTake()}
           />
+          </PanelErrorBoundary>
           </aside>
           )}
         </div>
@@ -1950,6 +1862,8 @@ export default function App() {
         onToggleMic={handleToggleMic}
         liveRms={meter.rms}
         liveMatch={meter.match}
+        experienceMode={experienceMode}
+        onChangeExperienceMode={handleChangeExperienceMode}
         monitorEnabled={monitorEnabled}
         monitorFxMode={monitorFxMode}
         showOnboarding={showOnboarding}

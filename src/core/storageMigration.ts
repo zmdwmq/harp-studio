@@ -1,38 +1,40 @@
 import { recordDiagnosticEvent } from './diagnostics';
+import { JSON_SCHEMA_KEYS, LEGACY_KEY_ALIASES, STORAGE_KEYS } from './storageKeys';
 import { APP_VERSION } from './version';
 
-export const SETTINGS_SCHEMA_VERSION = 5;
-const SETTINGS_SCHEMA_META_KEY = 'harpstudio_settings_schema_v1';
-
-const JSON_STORAGE_KEYS = [
-  'harpstudio_custom_presets',
-  'harpstudio_custom_presets_v1',
-  'harpstudio_practice_stats_v1',
-  'harpstudio_pitch_accuracy_v1',
-  'harpstudio_practice_log_v1',
-  'harpstudio_rank_exams_v1',
-  'harpstudio_improv_history_v1',
-  'harpstudio_technique_history_v1',
-  'harpstudio_plugins_v1',
-  'harpstudio_pedal_bindings_v1',
-  'harpstudio_metronome_prefs_v1',
-  'harpstudio_chromatic_mastery_v1',
-  'harpstudio_chromatic_templates_v1',
-  'harpstudio_chromatic_custom_licks_v1',
-  'harpstudio_blues_course_done_v1',
-  'harpstudio_follow_pb_v1',
-  'harpstudio_imported_jianpu_v1',
-  'harpstudio_ear_stats_v1',
-  'harpstudio_detected_keys_v1',
-  'harpstudio_custom_ir_v1',
-];
+export const SETTINGS_SCHEMA_VERSION = 6;
+const SETTINGS_SCHEMA_META_KEY = STORAGE_KEYS.settingsSchema;
 
 export interface SettingsMigrationReport {
   previousVersion: number;
   currentVersion: number;
+  appliedVersions: number[];
   repairedKeys: string[];
+  migratedKeys: string[];
   migratedAt: string;
 }
+
+type MigrationHandler = (storage: Storage, migratedKeys: string[]) => void;
+
+/**
+ * 有序版本迁移注册表：key 表示目标版本号（从 key-1 升级到 key）。
+ */
+const MIGRATION_STEPS: Record<number, MigrationHandler> = {
+  6: (storage, migratedKeys) => {
+    for (const { from, to } of LEGACY_KEY_ALIASES) {
+      try {
+        const oldVal = storage.getItem(from);
+        const curVal = storage.getItem(to);
+        if (oldVal !== null && oldVal !== '' && (curVal === null || curVal === '')) {
+          storage.setItem(to, oldVal);
+          migratedKeys.push(`${from}->${to}`);
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  },
+};
 
 function getStorage(storage?: Storage): Storage | null {
   if (storage) return storage;
@@ -50,12 +52,16 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
   const storage = getStorage(storageArg);
   const nowIso = new Date().toISOString();
   const repairedKeys: string[] = [];
+  const migratedKeys: string[] = [];
+  const appliedVersions: number[] = [];
 
   if (!storage) {
     return {
       previousVersion: SETTINGS_SCHEMA_VERSION,
       currentVersion: SETTINGS_SCHEMA_VERSION,
+      appliedVersions,
       repairedKeys,
+      migratedKeys,
       migratedAt: nowIso,
     };
   }
@@ -73,8 +79,17 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
     previousVersion = 1;
   }
 
+  // 0. 按版本号依次执行增量迁移步骤
+  for (let targetVer = Math.max(2, Math.floor(previousVersion) + 1); targetVer <= SETTINGS_SCHEMA_VERSION; targetVer++) {
+    const step = MIGRATION_STEPS[targetVer];
+    if (step) {
+      step(storage, migratedKeys);
+      appliedVersions.push(targetVer);
+    }
+  }
+
   // 1. 校验并保护关键 JSON 存储键：无法解析时保留备份并移除坏键
-  for (const key of JSON_STORAGE_KEYS) {
+  for (const key of JSON_SCHEMA_KEYS) {
     const raw = storage.getItem(key);
     if (raw == null || raw === '') continue;
     try {
@@ -104,12 +119,14 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
     }
   };
 
-  clampNumberKey('harpstudio_daily_goal_frames_v1', 50, 10000, 300);
-  clampNumberKey('harpstudio_daily_minutes_goal_v1', 5, 240, 15);
-  clampNumberKey('harpstudio_a4_hz', 415, 465, 440);
-  clampNumberKey('harpstudio_song_key_v1', -1, 11, -1);
-  clampNumberKey('harpstudio_latency_ms_v1', -500, 500, 0);
-  clampNumberKey('harpstudio_noisegate_db_v1', -90, -10, -45);
+  clampNumberKey(STORAGE_KEYS.dailyGoalFrames, 50, 10000, 300);
+  clampNumberKey(STORAGE_KEYS.dailyMinutesGoal, 5, 240, 15);
+  clampNumberKey(STORAGE_KEYS.a4Hz, 415, 465, 440);
+  clampNumberKey(STORAGE_KEYS.songKey, -1, 11, -1);
+  clampNumberKey(STORAGE_KEYS.latencyLegacyMs, -500, 500, 0);
+  clampNumberKey(STORAGE_KEYS.latencyWebAudioMs, -500, 500, 0);
+  clampNumberKey(STORAGE_KEYS.latencyWasapiMs, -500, 500, 0);
+  clampNumberKey(STORAGE_KEYS.noiseGateDb, -90, -10, -45);
 
   const validateEnumKey = (key: string, allowed: string[], fallback: string) => {
     const raw = storage.getItem(key);
@@ -120,9 +137,10 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
     }
   };
 
-  validateEnumKey('harpstudio_wasapi_buf_v1', ['0', '64', '128', '256', '512'], '0');
-  validateEnumKey('harpstudio_ui_scale_v1', ['standard', 'large', 'xlarge'], 'standard');
-  validateEnumKey('harpstudio_input_ch_v1', ['ch1', 'ch2', 'mix'], 'ch1');
+  validateEnumKey(STORAGE_KEYS.wasapiBufferFrames, ['0', '64', '128', '256', '512'], '0');
+  validateEnumKey(STORAGE_KEYS.uiScale, ['standard', 'large', 'xlarge'], 'standard');
+  validateEnumKey(STORAGE_KEYS.inputChannelMode, ['ch1', 'ch2', 'mix'], 'ch1');
+  validateEnumKey(STORAGE_KEYS.experienceMode, ['guided', 'studio'], 'guided');
 
   // 3. 记录迁移元信息
   try {
@@ -132,6 +150,8 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
         version: SETTINGS_SCHEMA_VERSION,
         lastAppVersion: APP_VERSION,
         migratedAt: nowIso,
+        appliedVersions,
+        migratedKeys,
         repairedKeys,
       }),
     );
@@ -142,7 +162,9 @@ export function runSettingsMigrations(storageArg?: Storage): SettingsMigrationRe
   return {
     previousVersion,
     currentVersion: SETTINGS_SCHEMA_VERSION,
+    appliedVersions,
     repairedKeys,
+    migratedKeys,
     migratedAt: nowIso,
   };
 }

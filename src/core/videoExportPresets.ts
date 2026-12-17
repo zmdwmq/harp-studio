@@ -1,3 +1,5 @@
+import { isPlainObject, safeGetJson, safeSetJson } from './safeStorage';
+
 export type VideoLayoutMode = 'stage' | 'overlay_green' | 'overlay_black';
 export type VideoResolutionId = '720p' | '1080p';
 export type VideoContainerPreference = 'auto_mp4' | 'webm';
@@ -90,50 +92,45 @@ export function formatVideoConfigSummary(config: VideoExportConfig): string {
 }
 
 export function loadSavedVideoExportConfig(): VideoExportConfig {
-  try {
-    const raw = localStorage.getItem(VIDEO_EXPORT_CONFIG_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_VIDEO_EXPORT_CONFIG };
-    const parsed = JSON.parse(raw) as Partial<VideoExportConfig>;
-    return {
-      layoutMode:
-        parsed.layoutMode === 'overlay_green' ||
-        parsed.layoutMode === 'overlay_black' ||
-        parsed.layoutMode === 'stage'
-          ? parsed.layoutMode
-          : 'stage',
-      resolution: parsed.resolution === '1080p' ? '1080p' : '720p',
-      containerPref: parsed.containerPref === 'webm' ? 'webm' : 'auto_mp4',
-      backdrop:
-        parsed.backdrop === 'midnight' ||
-        parsed.backdrop === 'amber_stage' ||
-        parsed.backdrop === 'rose_studio' ||
-        parsed.backdrop === 'custom_image' ||
-        parsed.backdrop === 'theme'
-          ? parsed.backdrop
-          : 'theme',
-      customCoverDataUrl: null,
-      creatorSignature:
-        typeof parsed.creatorSignature === 'string' ? parsed.creatorSignature.slice(0, 40) : '',
-      showJianpuBar: typeof parsed.showJianpuBar === 'boolean' ? parsed.showJianpuBar : true,
-      jianpuOffsetSec:
-        typeof parsed.jianpuOffsetSec === 'number' && Number.isFinite(parsed.jianpuOffsetSec)
-          ? Math.max(-5, Math.min(5, parsed.jianpuOffsetSec))
-          : 0,
-    };
-  } catch {
-    return { ...DEFAULT_VIDEO_EXPORT_CONFIG };
-  }
+  const parsed = safeGetJson<Partial<VideoExportConfig> | null>(
+    VIDEO_EXPORT_CONFIG_STORAGE_KEY,
+    null,
+    isPlainObject,
+  );
+  if (!parsed) return { ...DEFAULT_VIDEO_EXPORT_CONFIG };
+  return {
+    layoutMode:
+      parsed.layoutMode === 'overlay_green' ||
+      parsed.layoutMode === 'overlay_black' ||
+      parsed.layoutMode === 'stage'
+        ? parsed.layoutMode
+        : 'stage',
+    resolution: parsed.resolution === '1080p' ? '1080p' : '720p',
+    containerPref: parsed.containerPref === 'webm' ? 'webm' : 'auto_mp4',
+    backdrop:
+      parsed.backdrop === 'midnight' ||
+      parsed.backdrop === 'amber_stage' ||
+      parsed.backdrop === 'rose_studio' ||
+      parsed.backdrop === 'custom_image' ||
+      parsed.backdrop === 'theme'
+        ? parsed.backdrop
+        : 'theme',
+    customCoverDataUrl: null,
+    creatorSignature:
+      typeof parsed.creatorSignature === 'string' ? parsed.creatorSignature.slice(0, 40) : '',
+    showJianpuBar: typeof parsed.showJianpuBar === 'boolean' ? parsed.showJianpuBar : true,
+    jianpuOffsetSec:
+      typeof parsed.jianpuOffsetSec === 'number' && Number.isFinite(parsed.jianpuOffsetSec)
+        ? Math.max(-5, Math.min(5, parsed.jianpuOffsetSec))
+        : 0,
+  };
 }
 
 export function saveVideoExportConfig(cfg: VideoExportConfig): void {
-  try {
-    const toSave: VideoExportConfig = {
-      ...cfg,
-      // customCoverDataUrl 不落盘 localStorage，避免超配额
-      customCoverDataUrl: null,
-    };
-    localStorage.setItem(VIDEO_EXPORT_CONFIG_STORAGE_KEY, JSON.stringify(toSave));
-  } catch {
-    // ignore storage errors
-  }
+  const toSave: VideoExportConfig = {
+    ...cfg,
+    // customCoverDataUrl 不落盘 localStorage，避免超配额
+    customCoverDataUrl: null,
+  };
+  safeSetJson(VIDEO_EXPORT_CONFIG_STORAGE_KEY, toSave);
 }

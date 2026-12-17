@@ -1,6 +1,7 @@
 import { ReverbType } from './dspPresets';
 import { encodeWav } from './wavEncoder';
 import { base64ToArrayBuffer, uint8ToBase64 } from './projectSerializer';
+import { isPlainObject, safeGetJson, safeRemoveItem, safeSetJson } from './safeStorage';
 
 export const CUSTOM_IR_STORAGE_KEY = 'harpstudio_custom_ir_v1';
 export const MAX_CUSTOM_IR_SEC = 6.0;
@@ -263,29 +264,21 @@ export function getActiveCustomIr(): CustomIrData | null {
 
 export function setActiveCustomIr(entry: CustomIrData | null): void {
   activeCustomIr = entry;
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    if (!entry) {
-      window.localStorage.removeItem(CUSTOM_IR_STORAGE_KEY);
-      return;
-    }
-    const persistRate = Math.min(entry.sampleRate, MAX_PERSISTED_IR_SR);
-    const persistChs = entry.channels.map((c) =>
-      persistRate === entry.sampleRate ? c : resampleChannelLinear(c, entry.sampleRate, persistRate)
-    );
-    const wavBytes = encodeWav(persistChs, persistRate);
-    const wavBase64 = uint8ToBase64(wavBytes);
-    window.localStorage.setItem(
-      CUSTOM_IR_STORAGE_KEY,
-      JSON.stringify({
-        name: entry.name,
-        sampleRate: persistRate,
-        wavBase64,
-      })
-    );
-  } catch {
-    // localStorage 配额超限或序列化失败时仅保留内存态，不中断主流程
+  if (!entry) {
+    safeRemoveItem(CUSTOM_IR_STORAGE_KEY);
+    return;
   }
+  const persistRate = Math.min(entry.sampleRate, MAX_PERSISTED_IR_SR);
+  const persistChs = entry.channels.map((c) =>
+    persistRate === entry.sampleRate ? c : resampleChannelLinear(c, entry.sampleRate, persistRate)
+  );
+  const wavBytes = encodeWav(persistChs, persistRate);
+  const wavBase64 = uint8ToBase64(wavBytes);
+  safeSetJson(CUSTOM_IR_STORAGE_KEY, {
+    name: entry.name,
+    sampleRate: persistRate,
+    wavBase64,
+  });
 }
 
 export async function loadCustomIrFromArrayBuffer(
@@ -319,11 +312,12 @@ export async function hydrateCustomIrFromStorage(
   ctx: BaseAudioContext
 ): Promise<CustomIrData | null> {
   if (activeCustomIr) return activeCustomIr;
-  if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
-    const raw = window.localStorage.getItem(CUSTOM_IR_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { name?: string; wavBase64?: string };
+    const parsed = safeGetJson<{ name?: string; wavBase64?: string } | null>(
+      CUSTOM_IR_STORAGE_KEY,
+      null,
+      isPlainObject,
+    );
     if (!parsed?.wavBase64 || typeof parsed.wavBase64 !== 'string') return null;
     const buf = base64ToArrayBuffer(parsed.wavBase64);
     const decoded = await ctx.decodeAudioData(buf);

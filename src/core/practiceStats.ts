@@ -3,6 +3,7 @@ import { formatDateKeyLocal } from './practiceSummary';
 import type { PracticePbRecord } from '../components/followAlong/followAlongStorage';
 import type { ImprovSessionReport } from './improvCoach';
 import type { TechniqueHistoryEntry } from './techniqueHistory';
+import { safeGetItem, safeGetJson, safeSetItem, safeSetJson } from './safeStorage';
 
 export const PRACTICE_LOG_STORAGE_KEY = 'harpstudio_practice_log_v1';
 export const DAILY_MINUTES_GOAL_STORAGE_KEY = 'harpstudio_daily_minutes_goal_v1';
@@ -188,64 +189,41 @@ function emitStatsUpdated(): void {
 }
 
 export function loadDailyMinutesGoal(): number {
-  try {
-    if (typeof localStorage === 'undefined') return DEFAULT_DAILY_MINUTES_GOAL;
-    const raw = Number(localStorage.getItem(DAILY_MINUTES_GOAL_STORAGE_KEY));
-    return Number.isFinite(raw) && raw >= 5 && raw <= 180
-      ? Math.round(raw)
-      : DEFAULT_DAILY_MINUTES_GOAL;
-  } catch {
-    return DEFAULT_DAILY_MINUTES_GOAL;
-  }
+  const raw = Number(safeGetItem(DAILY_MINUTES_GOAL_STORAGE_KEY));
+  return Number.isFinite(raw) && raw >= 5 && raw <= 180
+    ? Math.round(raw)
+    : DEFAULT_DAILY_MINUTES_GOAL;
 }
 
 export function saveDailyMinutesGoal(minutes: number): number {
   const clamped = Math.max(5, Math.min(180, Math.round(minutes)));
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(DAILY_MINUTES_GOAL_STORAGE_KEY, String(clamped));
-      emitStatsUpdated();
-    }
-  } catch {
-    // ignore storage errors
+  if (safeSetItem(DAILY_MINUTES_GOAL_STORAGE_KEY, String(clamped))) {
+    emitStatsUpdated();
   }
   return clamped;
 }
 
 export function loadPracticeDailyLog(): PracticeDailyLogEntry[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(PRACTICE_LOG_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is PracticeDailyLogEntry =>
-          Boolean(item) &&
-          typeof item === 'object' &&
-          isValidDateKey((item as PracticeDailyLogEntry).date) &&
-          typeof (item as PracticeDailyLogEntry).seconds === 'number' &&
-          (item as PracticeDailyLogEntry).seconds >= 0,
-      )
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-MAX_STORED_DAYS);
-  } catch {
-    return [];
-  }
+  const parsed = safeGetJson<unknown[]>(PRACTICE_LOG_STORAGE_KEY, [], Array.isArray);
+  return parsed
+    .filter(
+      (item): item is PracticeDailyLogEntry =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        isValidDateKey((item as PracticeDailyLogEntry).date) &&
+        typeof (item as PracticeDailyLogEntry).seconds === 'number' &&
+        (item as PracticeDailyLogEntry).seconds >= 0,
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-MAX_STORED_DAYS);
 }
 
 export function savePracticeDailyLog(entries: PracticeDailyLogEntry[]): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    const normalized = [...entries]
-      .filter((e) => isValidDateKey(e.date) && e.seconds >= 0)
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-MAX_STORED_DAYS);
-    localStorage.setItem(PRACTICE_LOG_STORAGE_KEY, JSON.stringify(normalized));
-  } catch {
-    // ignore storage errors
-  }
+  const normalized = [...entries]
+    .filter((e) => isValidDateKey(e.date) && e.seconds >= 0)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-MAX_STORED_DAYS);
+  safeSetJson(PRACTICE_LOG_STORAGE_KEY, normalized);
 }
 
 /**

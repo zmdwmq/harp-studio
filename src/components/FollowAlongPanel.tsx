@@ -1,5 +1,6 @@
 import React from 'react';
 import { FollowAlongToolbar } from './followAlong/FollowAlongToolbar';
+import { safeGetItem, safeSetItem, safeSetJson } from '../core/safeStorage';
 import {
   assessSongDifficulty,
   type SongDifficultyAssessment,
@@ -7,7 +8,16 @@ import {
 } from '../core/songDifficulty';
 import { FollowAlongReviewBar } from './followAlong/FollowAlongReviewBar';
 import { CurriculumDrawer } from './followAlong/CurriculumDrawer';
+import { GuidedCurriculumBanner } from './followAlong/GuidedCurriculumBanner';
 import { RankExamDrawer } from './followAlong/RankExamDrawer';
+import {
+  CurriculumSessionOutcome,
+  evaluateCurriculumSessionOutcome,
+  extractWeakHoleStatsFromReport,
+  getRecommendedNextLesson,
+} from '../core/curriculumProgress';
+import type { UiExperienceMode } from '../core/experienceMode';
+import { buildWeakHoleDrillPlan, type WeakHoleDrillPlan } from '../core/weakHoleDrill';
 import { CHROMATIC_GRADED_SONGS, ChromaticSongEntry } from '../core/chromaticSongLibrary';
 import {
   BLUES_CROSS_HARP_SONGS,
@@ -16,6 +26,7 @@ import {
 } from '../core/bluesCrossHarpCourse';
 import { FREE_FOLLOW_SONG_LIMIT, requestProUpgrade, useLicense } from '../core/license';
 import {
+  CurriculumDayLesson,
   loadCompletedCurriculumDays,
   resolveCurriculumTrack,
   toggleCurriculumDayCompleted,
@@ -112,6 +123,7 @@ interface FollowAlongPanelProps {
   onSubtitleStateChange?: (subtitle: VideoJianpuSubtitle | undefined) => void;
   externalTabId?: string | null;
   embedded?: boolean;
+  experienceMode?: UiExperienceMode;
   syncedTempo?: { bpm: number; isSwing: boolean; nonce: number } | null;
   onStartJamPractice?: (opts: {
     styleId: JamStyleId;
@@ -162,6 +174,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   onSubtitleStateChange,
   externalTabId,
   embedded = false,
+  experienceMode = 'studio',
   syncedTempo,
   onStartJamPractice,
   onUpdateJamPractice,
@@ -172,13 +185,9 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   subscribeJamPosition,
   getSharedAudioContext,
 }) => {
-  const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_follow_collapsed_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsedState, setCollapsed] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_follow_collapsed_v1') === '1',
+  );
   const collapsed = embedded ? false : collapsedState;
   const [showNotationLegend, setShowNotationLegend] = React.useState(false);
   const { importedSongs, setImportedSongs, handleImportJianpuFile: importJianpuFile } =
@@ -231,6 +240,35 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     loadCompletedBluesCourseSteps(),
   );
   const [activeCurriculumDay, setActiveCurriculumDay] = React.useState<number | null>(null);
+  const [curriculumOutcome, setCurriculumOutcome] = React.useState<CurriculumSessionOutcome | null>(
+    null,
+  );
+  const [weakHoleDrillPlan, setWeakHoleDrillPlan] = React.useState<WeakHoleDrillPlan | null>(null);
+
+  const recommendedCurriculum = React.useMemo(
+    () => getRecommendedNextLesson(curriculumTrack, completedDays),
+    [curriculumTrack, completedDays],
+  );
+
+  const loadCurriculumLesson = React.useCallback(
+    (lesson: CurriculumDayLesson, statusPrefix = '已加载课程') => {
+      setActiveCurriculumDay(lesson.day);
+      setCustomTitle(lesson.title);
+      setCustomNotation(lesson.notation);
+      setSongKey(lesson.songKey);
+      setBpm(lesson.bpm);
+      setShowCustomEditor(false);
+      setSelectedTabId('custom');
+      setShowCurriculum(false);
+      setActiveJamPreset(
+        lesson.jamStyleId && lesson.jamProgressionId
+          ? { styleId: lesson.jamStyleId, progressionId: lesson.jamProgressionId }
+          : null,
+      );
+      onStatusMessage(`${statusPrefix}：${lesson.title}`);
+    },
+    [onStatusMessage],
+  );
   const [activeJamPreset, setActiveJamPreset] = React.useState<{
     styleId: JamStyleId;
     progressionId: JamProgressionId;
@@ -420,6 +458,42 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
     backingOffsetSec,
     useCountIn,
     micActive,
+    completedCurriculumDaysCount: completedDays.length,
+    onPracticeFinished: (rep) => {
+      if (activeCurriculumDay !== null) {
+        const outcome = evaluateCurriculumSessionOutcome({
+          activeDay: activeCurriculumDay,
+          track: curriculumTrack,
+          report: rep,
+          completedDays,
+          harmonicaType,
+          harpKey,
+          diatonicTuning,
+          chromaticTuning,
+          customHolesC,
+        });
+        setCurriculumOutcome(outcome);
+        setWeakHoleDrillPlan(outcome.weakDrillPlan);
+        if (outcome.passed) {
+          setCompletedDays(outcome.completedDays);
+        }
+      } else {
+        setCurriculumOutcome(null);
+        const weakStats = extractWeakHoleStatsFromReport(rep);
+        setWeakHoleDrillPlan(
+          weakStats.length > 0
+            ? buildWeakHoleDrillPlan({
+                holeStats: weakStats,
+                harmonicaType,
+                harpKey,
+                diatonicTuning,
+                chromaticTuning,
+                customHolesC,
+              })
+            : null,
+        );
+      }
+    },
     match,
     meterRms,
     pitchConfidence,
@@ -539,11 +613,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem('harpstudio_follow_collapsed_v1', next ? '1' : '0');
-      } catch {
-        // ignore
-      }
+      safeSetItem('harpstudio_follow_collapsed_v1', next ? '1' : '0');
       return next;
     });
   };
@@ -919,6 +989,19 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
         />
       )}
 
+      {!collapsed && (
+        <GuidedCurriculumBanner
+          experienceMode={experienceMode}
+          recommendedLesson={recommendedCurriculum.lesson}
+          completedCount={recommendedCurriculum.completedCount}
+          totalCount={recommendedCurriculum.totalCount}
+          allCompleted={recommendedCurriculum.allCompleted}
+          activeDay={activeCurriculumDay}
+          onStartLesson={(lesson) => loadCurriculumLesson(lesson)}
+          onOpenCurriculum={() => setShowCurriculum((v) => !v)}
+        />
+      )}
+
       {!collapsed && activeRankExam && !showCustomEditor && (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-hs-control border border-hs-warn/40 bg-hs-warn-soft px-3 py-1.5 text-hs-xs">
           <div className="flex flex-wrap items-center gap-2 text-hs-text">
@@ -1223,14 +1306,7 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
                 };
                 const nextList = [...importedSongs, newSong];
                 setImportedSongs(nextList);
-                try {
-                  localStorage.setItem(
-                    'harpstudio_imported_jianpu_v1',
-                    JSON.stringify(nextList)
-                  );
-                } catch {
-                  // ignore
-                }
+                safeSetJson('harpstudio_imported_jianpu_v1', nextList);
                 setSelectedTabId(newSong.id);
                 setShowCustomEditor(false);
                 onStatusMessage(`已保存自编简谱「${title}」(1=${songKey}) 至本地曲库`);
@@ -1448,6 +1524,23 @@ export const FollowAlongPanel: React.FC<FollowAlongPanelProps> = ({
           pb={pbMap[showCustomEditor || !activeSong ? 'custom' : activeSong.id]}
           streak={sessionMotivation?.streak}
           newlyUnlockedBadges={sessionMotivation?.newlyUnlockedBadges}
+          curriculumOutcome={curriculumOutcome}
+          weakHoleDrillPlan={weakHoleDrillPlan}
+          onStartNextLesson={(lesson) => {
+            setReport(null);
+            loadCurriculumLesson(lesson, '已进入下一课');
+          }}
+          onStartWeakHoleDrill={(plan) => {
+            setReport(null);
+            setActiveCurriculumDay(null);
+            setCustomTitle(plan.title);
+            setCustomNotation(plan.notation);
+            setSongKey(plan.songKey);
+            setBpm(plan.bpm);
+            setShowCustomEditor(false);
+            setSelectedTabId('custom');
+            onStatusMessage(plan.summary);
+          }}
           onClose={() => setReport(null)}
         />
       )}

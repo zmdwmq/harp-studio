@@ -7,6 +7,7 @@ import {
 } from '../adapters/tauriDspBridge';
 import type { AudioMemoryStats } from '../audio/AudioEngine';
 import { APP_VERSION } from './version';
+import { safeGetJson } from './safeStorage';
 
 export interface DiagnosticEventEntry {
   at: string;
@@ -180,13 +181,7 @@ export function installGlobalErrorCapture(): void {
 }
 
 function readSettingsSchemaSnapshot(): unknown {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    const raw = window.localStorage.getItem('harpstudio_settings_schema_v1');
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  return safeGetJson<unknown>('harpstudio_settings_schema_v1', null);
 }
 
 export interface DiagnosticsBundle {

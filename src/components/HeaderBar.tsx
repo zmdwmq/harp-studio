@@ -26,6 +26,7 @@ import { AppLocale, I18nDict } from '../core/i18n';
 import { useLicense } from '../core/license';
 import { PluginTheme, PluginTuningExtension } from '../core/pluginSystem';
 import { UiScaleTier } from '../core/uiScale';
+import { UiExperienceMode, getExperienceModeVisibility } from '../core/experienceMode';
 import { HeaderHarpPopover } from './header/HeaderHarpPopover';
 import { HeaderPrefsPopover, PrefsPopoverPos } from './header/HeaderPrefsPopover';
 import { PracticeGoalPill } from './header/PracticeGoalPill';
@@ -43,6 +44,8 @@ interface HeaderBarProps {
   onApplyComfortPreset?: () => void;
   uiScale?: UiScaleTier;
   onChangeUiScale?: (scale: UiScaleTier) => void;
+  experienceMode?: UiExperienceMode;
+  onChangeExperienceMode?: (mode: UiExperienceMode) => void;
   workspaceView?: WorkspaceView;
   onChangeWorkspaceView?: (view: WorkspaceView) => void;
   harpType: HarmonicaType;
@@ -97,6 +100,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onApplyComfortPreset,
   uiScale = 'standard',
   onChangeUiScale,
+  experienceMode = 'studio',
+  onChangeExperienceMode,
   workspaceView = 'all',
   onChangeWorkspaceView,
   harpType,
@@ -146,6 +151,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenLicense,
 }) => {
   const { isPro } = useLicense();
+  const modeVisibility = getExperienceModeVisibility(experienceMode);
   const [openMenu, setOpenMenu] = React.useState<'harp' | 'prefs' | null>(null);
   const [showBackupModal, setShowBackupModal] = React.useState(false);
   const [prefsPos, setPrefsPos] = React.useState<PrefsPopoverPos | null>(null);
@@ -252,7 +258,45 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             </div>
           </div>
 
-          {onChangeWorkspaceView && (
+          {onChangeExperienceMode && (
+            <div
+              className="hs-titlebar-no-drag inline-flex items-center rounded-hs-pill border border-hs-border bg-hs-bg p-0.5 text-hs-xs"
+              role="group"
+              aria-label="界面复杂度模式"
+            >
+              {(
+                [
+                  {
+                    id: 'guided' as UiExperienceMode,
+                    label: '引导',
+                    tip: '引导模式：隐藏专业工程参数，聚焦选琴、30天课程与跟吹练习',
+                  },
+                  {
+                    id: 'studio' as UiExperienceMode,
+                    label: '工作台',
+                    tip: '完整工作台：显示录音混音、多轨叠录与全部专业音频设置',
+                  },
+                ]
+              ).map((opt) => {
+                const active = experienceMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={opt.tip}
+                    onClick={() => onChangeExperienceMode(opt.id)}
+                    className={`whitespace-nowrap rounded-hs-pill px-2.5 py-0.5 font-medium transition duration-hs-fast ${
+                      active ? 'bg-hs-good-soft text-hs-good-fg shadow-hs-card' : 'text-hs-muted hover:text-hs-text'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {modeVisibility.showWorkspaceViewCapsule && onChangeWorkspaceView && (
             <div
               className="hs-titlebar-no-drag inline-flex items-center rounded-hs-pill border border-hs-border bg-hs-bg p-0.5 text-hs-xs"
               role="group"
@@ -401,17 +445,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             </Button>
           )}
 
-          <Button
-            onClick={onOpenPlugins}
-            variant="subtle"
-            size="sm"
-            pill
-            title={t.pluginsBtn}
-            leftIcon={<Puzzle className="h-3.5 w-3.5" />}
-            className="py-1.5 text-hs-sub"
-          >
-            <span className="hidden 2xl:inline">{t.pluginsBtn}</span>
-          </Button>
+          {modeVisibility.showHeaderPluginsButton && (
+            <Button
+              onClick={onOpenPlugins}
+              variant="subtle"
+              size="sm"
+              pill
+              title={t.pluginsBtn}
+              leftIcon={<Puzzle className="h-3.5 w-3.5" />}
+              className="py-1.5 text-hs-sub"
+            >
+              <span className="hidden 2xl:inline">{t.pluginsBtn}</span>
+            </Button>
+          )}
 
           <div className="relative">
             <Button
@@ -447,6 +493,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 isTauri={isTauri}
                 uiScale={uiScale}
                 onChangeUiScale={onChangeUiScale}
+                experienceMode={experienceMode}
+                onChangeExperienceMode={onChangeExperienceMode}
                 onApplyComfortPreset={onApplyComfortPreset}
                 devices={devices}
                 selectedDeviceId={selectedDeviceId}

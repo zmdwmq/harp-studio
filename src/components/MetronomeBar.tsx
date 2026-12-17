@@ -75,6 +75,7 @@ interface MetronomeBarProps {
   sectionMap: MetronomeSectionItem[];
   hasBackingTrack: boolean;
   focusStage?: boolean;
+  simplified?: boolean;
   micActive?: boolean;
   blues12Bar: boolean;
   visualPendulum: boolean;
@@ -181,6 +182,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
   sectionMap,
   hasBackingTrack,
   focusStage = false,
+  simplified = false,
   blues12Bar,
   visualPendulum,
   goalMinutes,
@@ -867,24 +869,26 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
               );
             })()}
 
-          <button
-            type="button"
-            onClick={() => setShowTrainerDrawer((v) => !v)}
-            title="展开静音稳拍、阶梯提速、切分律动与节奏教练"
-            className={`inline-flex items-center gap-1 rounded-hs-control border px-2.5 py-1 text-[11px] font-medium transition duration-hs-fast ${
-              showTrainerDrawer || hasAdvancedActive
-                ? 'border-hs-accent/45 bg-hs-accent-soft text-hs-accent'
-                : 'border-hs-border bg-hs-surface-1 text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent'
-            }`}
-          >
-            <SlidersHorizontal className="h-3 w-3" />
-            <span>训练拓展</span>
-            {showTrainerDrawer ? (
-              <ChevronUp className="h-3 w-3" />
-            ) : (
-              <ChevronDown className="h-3 w-3" />
-            )}
-          </button>
+          {!simplified && (
+            <button
+              type="button"
+              onClick={() => setShowTrainerDrawer((v) => !v)}
+              title="展开静音稳拍、阶梯提速、切分律动与节奏教练"
+              className={`inline-flex items-center gap-1 rounded-hs-control border px-2.5 py-1 text-[11px] font-medium transition duration-hs-fast ${
+                showTrainerDrawer || hasAdvancedActive
+                  ? 'border-hs-accent/45 bg-hs-accent-soft text-hs-accent'
+                  : 'border-hs-border bg-hs-surface-1 text-hs-sub hover:border-hs-accent/60 hover:text-hs-accent'
+              }`}
+            >
+              <SlidersHorizontal className="h-3 w-3" />
+              <span>训练拓展</span>
+              {showTrainerDrawer ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
+          )}
 
           <button
             type="button"
@@ -1031,7 +1035,7 @@ export const MetronomeBar: React.FC<MetronomeBarProps> = ({
         </div>
       )}
 
-      {showTrainerDrawer && (
+      {!simplified && showTrainerDrawer && (
         <MetronomeProDrawer
           bpm={bpm}
           beatsPerBar={beatsPerBar}

@@ -1,5 +1,6 @@
 import type { HarmonicaKey, HarmonicaType } from './harmonicaMap';
 import type { TechniqueCoachReport } from './techniqueCoach';
+import { safeGetJson, safeRemoveItem, safeSetJson } from './safeStorage';
 
 export const TECHNIQUE_HISTORY_STORAGE_KEY = 'harpstudio_technique_history_v1';
 export const MAX_TECHNIQUE_HISTORY_ITEMS = 60;
@@ -86,28 +87,15 @@ export function createTechniqueHistoryEntry(
 }
 
 export function loadTechniqueHistory(): TechniqueHistoryEntry[] {
-  if (typeof localStorage === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(TECHNIQUE_HISTORY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidEntry).slice(0, MAX_TECHNIQUE_HISTORY_ITEMS);
-  } catch {
-    return [];
-  }
+  const parsed = safeGetJson<unknown[]>(TECHNIQUE_HISTORY_STORAGE_KEY, [], Array.isArray);
+  return parsed.filter(isValidEntry).slice(0, MAX_TECHNIQUE_HISTORY_ITEMS);
 }
 
 export function saveTechniqueHistory(entries: TechniqueHistoryEntry[]): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.setItem(
-      TECHNIQUE_HISTORY_STORAGE_KEY,
-      JSON.stringify(entries.slice(0, MAX_TECHNIQUE_HISTORY_ITEMS)),
-    );
-  } catch {
-    // ignore storage quota errors
-  }
+  safeSetJson(
+    TECHNIQUE_HISTORY_STORAGE_KEY,
+    entries.slice(0, MAX_TECHNIQUE_HISTORY_ITEMS),
+  );
 }
 
 export function recordTechniqueHistoryEntry(
@@ -176,10 +164,5 @@ export function computeTechniqueDelta(
 }
 
 export function clearTechniqueHistory(): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.removeItem(TECHNIQUE_HISTORY_STORAGE_KEY);
-  } catch {
-    // ignore
-  }
+  safeRemoveItem(TECHNIQUE_HISTORY_STORAGE_KEY);
 }

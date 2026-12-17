@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 import {
   Trash2,
   Volume2,
@@ -85,13 +86,9 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   onUndo,
   onRedo,
 }) => {
-  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_tracks_collapsed_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsed, setCollapsed] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_tracks_collapsed_v1') === '1',
+  );
   const [editingTrackId, setEditingTrackId] = React.useState<string | null>(null);
   const [selStartSec, setSelStartSec] = React.useState(0);
   const [selEndSec, setSelEndSec] = React.useState(0);
@@ -101,11 +98,7 @@ export const TrackListPanel: React.FC<TrackListPanelProps> = ({
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem('harpstudio_tracks_collapsed_v1', next ? '1' : '0');
-      } catch {
-        // ignore
-      }
+      safeSetItem('harpstudio_tracks_collapsed_v1', next ? '1' : '0');
       return next;
     });
   };

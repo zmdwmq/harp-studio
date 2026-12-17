@@ -8,6 +8,7 @@ import {
   normalizeKeyForHarmonicaType,
 } from '../core/harmonicaMap';
 import { AppUpdateCheckResult, checkForAppUpdate, formatFriendlyUpdateError } from '../core/appUpdater';
+import type { UiExperienceMode } from '../core/experienceMode';
 import { APP_VERSION } from '../core/version';
 
 export const NotationCheatSheetCard: React.FC<{
@@ -86,6 +87,8 @@ export interface OnboardingModalProps {
   liveRms?: number;
   liveMatch?: PitchMatchResult | null;
   onQuickStartBeginnerSong?: () => void;
+  experienceMode?: UiExperienceMode;
+  onChangeExperienceMode?: (mode: UiExperienceMode) => void;
 }
 
 const WIZARD_HARP_TYPES: {
@@ -132,6 +135,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   liveRms = 0,
   liveMatch = null,
   onQuickStartBeginnerSong,
+  experienceMode = 'guided',
+  onChangeExperienceMode,
 }) => {
   const [stepIdx, setStepIdx] = React.useState(0);
   const [hasHeardNote, setHasHeardNote] = React.useState(false);
@@ -268,6 +273,49 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   );
                 })}
               </div>
+              {onChangeExperienceMode && (
+                <div className="grid grid-cols-1 gap-2 border-t border-hs-border/70 pt-2.5 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        id: 'guided' as UiExperienceMode,
+                        zhTitle: '引导模式（新手推荐）',
+                        zhDesc: '隐藏专业录音工程参数，聚焦 30 天课程与跟吹练习',
+                        enTitle: 'Guided Mode (Recommended)',
+                        enDesc: 'Clean layout focused on 30-day lessons & practice',
+                      },
+                      {
+                        id: 'studio' as UiExperienceMode,
+                        zhTitle: '完整工作台',
+                        zhDesc: '开启多轨叠录、混响效果链与全套音频工程控件',
+                        enTitle: 'Full Studio',
+                        enDesc: 'Unlock multitrack recording, DSP & advanced audio controls',
+                      },
+                    ]
+                  ).map((item) => {
+                    const active = experienceMode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onChangeExperienceMode(item.id)}
+                        className={`rounded-xl border p-2 text-left transition ${
+                          active
+                            ? 'border-emerald-400 bg-emerald-500/15 text-hs-text'
+                            : 'border-hs-border bg-hs-panel text-hs-sub hover:border-emerald-400/50'
+                        }`}
+                      >
+                        <div className="text-[11px] font-bold">
+                          {isEn ? item.enTitle : item.zhTitle}
+                        </div>
+                        <div className="mt-0.5 text-[10px] leading-snug text-hs-muted">
+                          {isEn ? item.enDesc : item.zhDesc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

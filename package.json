@@ -1,6 +1,6 @@
 {
   "name": "harp-studio",
-  "version": "1.2.5",
+  "version": "1.3.0",
   "private": true,
   "author": {
     "name": "HarpStudio Official",
@@ -15,7 +15,9 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "tauri:portable": "tauri build --no-bundle && powershell -NoProfile -Command \"$v=(Get-Content package.json -Raw -Encoding UTF8|ConvertFrom-Json).version; New-Item -ItemType Directory -Force release|Out-Null; Compress-Archive -Path src-tauri/target/release/harp-studio.exe -DestinationPath release/HarpStudio_${v}_x64-portable.zip -Force\"",
-    "test": "vitest run",
+    "test": "vitest run src",
+    "test:e2e": "playwright test",
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -30,6 +32,7 @@
     "spessasynth_lib": "^4.4.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^22.9.0",
     "@types/react": "^18.3.12",

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { isTauriRuntime } from './platformAdapter';
 import type { SongMasteryLevel } from '../core/projectSerializer';
+import { safeGetJson, safeSetJson } from '../core/safeStorage';
 
 export interface ProjectHubConfig {
   rootDir: string;
@@ -124,22 +125,11 @@ async function idbDeleteBlob(id: string): Promise<void> {
 }
 
 function readWebIndex(): SongProjectSummary[] {
-  try {
-    const raw = localStorage.getItem(WEB_INDEX_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SongProjectSummary[]) : [];
-  } catch {
-    return [];
-  }
+  return safeGetJson<SongProjectSummary[]>(WEB_INDEX_STORAGE_KEY, [], Array.isArray);
 }
 
 function writeWebIndex(items: SongProjectSummary[]): void {
-  try {
-    localStorage.setItem(WEB_INDEX_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // ignore quota issues
-  }
+  safeSetJson(WEB_INDEX_STORAGE_KEY, items);
 }
 
 // ---------- Unified Hub API ----------

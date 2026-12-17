@@ -1,6 +1,7 @@
 import { DspPreset } from './dspPresets';
 import { HarmonicaHole, HarmonicaKey, HarmonicaType, PitchMatchResult } from './harmonicaMap';
 import type { JamProgressionId, JamStyleId } from './jamStyles';
+import { isPlainObject, safeGetJson, safeSetJson } from './safeStorage';
 
 export interface PluginTuningExtension {
   id: string;
@@ -457,53 +458,43 @@ export function createAccuracyTrackerPlugin(options?: {
     { label: string; frames: number; inTuneFrames: number; absCentsSum: number; signedCentsSum: number }
   >();
 
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(storageKey) : null;
-    if (raw) {
-      const parsed = JSON.parse(raw) as {
-        history?: AccuracyDailyRecord[];
-        holes?: Record<string, { label: string; frames: number; inTuneFrames: number; absCentsSum: number; signedCentsSum: number }>;
-      };
-      if (Array.isArray(parsed.history)) {
-        history = parsed.history.slice(-30);
-        const today = getTodayDateKey();
-        const todayRec = history.find((h) => h.date === today);
-        if (todayRec) {
-          totalFrames = todayRec.totalFrames;
-          inTuneFrames = todayRec.inTuneFrames;
-        }
+  const parsed = safeGetJson<{
+    history?: AccuracyDailyRecord[];
+    holes?: Record<string, { label: string; frames: number; inTuneFrames: number; absCentsSum: number; signedCentsSum: number }>;
+  } | null>(storageKey, null, isPlainObject);
+  if (parsed) {
+    if (Array.isArray(parsed.history)) {
+      history = parsed.history.slice(-30);
+      const today = getTodayDateKey();
+      const todayRec = history.find((h) => h.date === today);
+      if (todayRec) {
+        totalFrames = todayRec.totalFrames;
+        inTuneFrames = todayRec.inTuneFrames;
       }
-      if (parsed.holes && typeof parsed.holes === 'object') {
-        for (const [k, v] of Object.entries(parsed.holes)) {
-          if (v && typeof v.frames === 'number') {
-            holeMap.set(k, v);
-          }
+    }
+    if (isPlainObject(parsed.holes)) {
+      for (const [k, v] of Object.entries(parsed.holes)) {
+        if (v && typeof v.frames === 'number') {
+          holeMap.set(k, v);
         }
       }
     }
-  } catch {
-    // ignore storage errors
   }
 
   const persistState = () => {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      const today = getTodayDateKey();
-      const pct = totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0;
-      const others = history.filter((h) => h.date !== today);
-      if (totalFrames > 0) {
-        history = [...others, { date: today, totalFrames, inTuneFrames, accuracyPct: pct }].slice(-30);
-      } else {
-        history = others;
-      }
-      const holesObj: Record<string, unknown> = {};
-      for (const [k, v] of holeMap.entries()) {
-        holesObj[k] = v;
-      }
-      localStorage.setItem(storageKey, JSON.stringify({ history, holes: holesObj }));
-    } catch {
-      // ignore storage errors
+    const today = getTodayDateKey();
+    const pct = totalFrames > 0 ? Math.round((inTuneFrames / totalFrames) * 100) : 0;
+    const others = history.filter((h) => h.date !== today);
+    if (totalFrames > 0) {
+      history = [...others, { date: today, totalFrames, inTuneFrames, accuracyPct: pct }].slice(-30);
+    } else {
+      history = others;
     }
+    const holesObj: Record<string, unknown> = {};
+    for (const [k, v] of holeMap.entries()) {
+      holesObj[k] = v;
+    }
+    safeSetJson(storageKey, { history, holes: holesObj });
   };
 
   const getWeakestHoles = (limit = 3): WeakHoleStat[] =>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 import {
   BreathAction,
   ChromaticTunerResult,
@@ -244,41 +245,25 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   const [notationMode, setNotationMode] = React.useState<'note' | 'jianpu'>('jianpu');
   const [pitchDisplay, setPitchDisplay] = React.useState<'standard' | 'harmonica'>('standard');
   const [songKeyIndex, setSongKeyIndex] = React.useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem('harpstudio_song_key_v1'));
-      return Number.isInteger(saved) && saved >= 0 && saved < 12 ? saved : 7;
-    } catch {
-      return 7;
-    }
+    const saved = Number(safeGetItem('harpstudio_song_key_v1'));
+    return Number.isInteger(saved) && saved >= 0 && saved < 12 ? saved : 7;
   });
   const [scaleMode, setScaleMode] = React.useState<ScaleOverlayMode>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_scale_mode_v1');
-      if (saved === 'blues' || saved === 'major_pentatonic' || saved === 'natural_minor') {
-        return saved;
-      }
-      return 'off';
-    } catch {
-      return 'off';
+    const saved = safeGetItem('harpstudio_scale_mode_v1');
+    if (saved === 'blues' || saved === 'major_pentatonic' || saved === 'natural_minor') {
+      return saved;
     }
+    return 'off';
   });
-  const [showPitchCurve, setShowPitchCurve] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_pitch_curve_v1') !== '0';
-    } catch {
-      return true;
-    }
-  });
+  const [showPitchCurve, setShowPitchCurve] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_pitch_curve_v1') !== '0',
+  );
   const [waveMode, setWaveMode] = React.useState<StageWaveMode>(() => {
-    try {
-      const saved = localStorage.getItem('harpstudio_stage_wave_mode_v1');
-      if (saved === 'pitch' || saved === 'scope' || saved === 'envelope') {
-        return saved;
-      }
-      return 'pitch';
-    } catch {
-      return 'pitch';
+    const saved = safeGetItem('harpstudio_stage_wave_mode_v1');
+    if (saved === 'pitch' || saved === 'scope' || saved === 'envelope') {
+      return saved;
     }
+    return 'pitch';
   });
 
   // 实时演奏调性推断（基于音级直方图衰减累计）
@@ -306,21 +291,13 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
       }
     }
   }, [match, pitchHz]);
-  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_stage_collapsed_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsed, setCollapsed] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_stage_collapsed_v1') === '1',
+  );
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem('harpstudio_stage_collapsed_v1', next ? '1' : '0');
-      } catch {
-        // ignore
-      }
+      safeSetItem('harpstudio_stage_collapsed_v1', next ? '1' : '0');
       return next;
     });
   };
@@ -347,35 +324,19 @@ export const HarmonicaVisualizer: React.FC<HarmonicaVisualizerProps> = ({
   );
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem('harpstudio_song_key_v1', String(songKeyIndex));
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_song_key_v1', String(songKeyIndex));
   }, [songKeyIndex]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem('harpstudio_scale_mode_v1', scaleMode);
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_scale_mode_v1', scaleMode);
   }, [scaleMode]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem('harpstudio_pitch_curve_v1', showPitchCurve ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_pitch_curve_v1', showPitchCurve ? '1' : '0');
   }, [showPitchCurve]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem('harpstudio_stage_wave_mode_v1', waveMode);
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_stage_wave_mode_v1', waveMode);
   }, [waveMode]);
 
   const cents = match ? Math.max(-50, Math.min(50, match.centsOffset)) : 0;

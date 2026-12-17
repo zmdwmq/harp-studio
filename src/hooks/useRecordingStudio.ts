@@ -4,26 +4,19 @@ import type { LoopbackLatencyResult } from '../audio/audioEngineLatencyProbe';
 import type { TapLatencyResult } from '../audio/tapLatencyCalibration';
 import { MetronomeSound } from '../audio/Metronome';
 import { I18nDict } from '../core/i18n';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 
 function readBackendLatencyMs(backend: 'webaudio' | 'wasapi'): number {
-  try {
-    const backendKey = `harpstudio_latency_${backend}_ms_v1`;
-    const raw = localStorage.getItem(backendKey);
-    const fallback = backend === 'webaudio' ? localStorage.getItem('harpstudio_latency_ms_v1') : null;
-    const saved = Number(raw ?? fallback);
-    return Number.isFinite(saved) ? Math.max(-500, Math.min(500, Math.round(saved))) : 0;
-  } catch {
-    return 0;
-  }
+  const backendKey = `harpstudio_latency_${backend}_ms_v1`;
+  const raw = safeGetItem(backendKey);
+  const fallback = backend === 'webaudio' ? safeGetItem('harpstudio_latency_ms_v1') : null;
+  const saved = Number(raw ?? fallback);
+  return Number.isFinite(saved) ? Math.max(-500, Math.min(500, Math.round(saved))) : 0;
 }
 
 function writeBackendLatencyMs(backend: 'webaudio' | 'wasapi', ms: number): void {
-  try {
-    localStorage.setItem(`harpstudio_latency_${backend}_ms_v1`, String(ms));
-    localStorage.setItem('harpstudio_latency_ms_v1', String(ms));
-  } catch {
-    // ignore
-  }
+  safeSetItem(`harpstudio_latency_${backend}_ms_v1`, String(ms));
+  safeSetItem('harpstudio_latency_ms_v1', String(ms));
 }
 
 interface UseRecordingStudioArgs {
@@ -72,13 +65,9 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   } = args;
 
   const [recordWithBacking, setRecordWithBacking] = React.useState(true);
-  const [countInEnabled, setCountInEnabled] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_countin_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [countInEnabled, setCountInEnabled] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_countin_v1') === '1',
+  );
   const [countInBeat, setCountInBeat] = React.useState<number | null>(null);
   const cancelCountInRef = React.useRef<(() => void) | null>(null);
   const [punchInPhase, setPunchInPhase] = React.useState<'idle' | 'preroll' | 'recording'>('idle');
@@ -92,13 +81,9 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
   }, [tracks, punchTargetTrackId]);
   const [isSamplingNoise, setIsSamplingNoise] = React.useState(false);
   const [hasNoiseProfile, setHasNoiseProfile] = React.useState(false);
-  const [preRecordEnabled, setPreRecordEnabled] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_prerecord_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [preRecordEnabled, setPreRecordEnabled] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_prerecord_v1') === '1',
+  );
   const [monitorVolume, setMonitorVolume] = React.useState<number>(1.0);
   const [isGainChecking, setIsGainChecking] = React.useState(false);
   const [gainCheckHint, setGainCheckHint] = React.useState<string | null>(null);
@@ -115,20 +100,12 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
     engine.getMeasuredRoundTripMs(),
   );
   const [isCalibrating, setIsCalibrating] = React.useState(false);
-  const [noiseGateEnabled, setNoiseGateEnabled] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_noisegate_enabled_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [noiseGateEnabled, setNoiseGateEnabled] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_noisegate_enabled_v1') === '1',
+  );
   const [noiseGateThresholdDb, setNoiseGateThresholdDb] = React.useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem('harpstudio_noisegate_db_v1'));
-      return Number.isFinite(saved) ? Math.max(-60, Math.min(-25, Math.round(saved))) : -45;
-    } catch {
-      return -45;
-    }
+    const saved = Number(safeGetItem('harpstudio_noisegate_db_v1'));
+    return Number.isFinite(saved) ? Math.max(-60, Math.min(-25, Math.round(saved))) : -45;
   });
 
   React.useEffect(() => {
@@ -146,29 +123,17 @@ export function useRecordingStudio(args: UseRecordingStudioArgs) {
 
   React.useEffect(() => {
     engine.setPreRecordEnabled(preRecordEnabled);
-    try {
-      localStorage.setItem('harpstudio_prerecord_v1', preRecordEnabled ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_prerecord_v1', preRecordEnabled ? '1' : '0');
   }, [engine, preRecordEnabled]);
 
   React.useEffect(() => {
     engine.setNoiseGateConfig(noiseGateEnabled, noiseGateThresholdDb);
-    try {
-      localStorage.setItem('harpstudio_noisegate_enabled_v1', noiseGateEnabled ? '1' : '0');
-      localStorage.setItem('harpstudio_noisegate_db_v1', String(noiseGateThresholdDb));
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_noisegate_enabled_v1', noiseGateEnabled ? '1' : '0');
+    safeSetItem('harpstudio_noisegate_db_v1', String(noiseGateThresholdDb));
   }, [engine, noiseGateEnabled, noiseGateThresholdDb]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem('harpstudio_countin_v1', countInEnabled ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    safeSetItem('harpstudio_countin_v1', countInEnabled ? '1' : '0');
   }, [countInEnabled]);
 
   React.useEffect(() => {

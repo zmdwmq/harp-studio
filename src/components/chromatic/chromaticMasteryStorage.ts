@@ -5,6 +5,7 @@ import {
   ChromaticRhythmFeel,
 } from '../../core/chromaticScales';
 import { safeStorageSetItem } from '../../core/storageMigration';
+import { isPlainObject, safeGetJson, safeRemoveItem } from '../../core/safeStorage';
 
 export const MASTERY_STORAGE_KEY = 'harpstudio_chromatic_mastery_v1';
 export const TEMPLATES_STORAGE_KEY = 'harpstudio_chromatic_templates_v1';
@@ -186,47 +187,27 @@ export const DEFAULT_CHROMATIC_TEMPLATES: ChromaticPracticeTemplate[] = [
   },
 ];
 
+function isMasteryRecordMap(value: unknown): value is MasteryRecordMap {
+  return isPlainObject(value);
+}
+
 export function loadMasteryMap(): MasteryRecordMap {
-  try {
-    const raw = localStorage.getItem(MASTERY_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as MasteryRecordMap) : {};
-  } catch {
-    return {};
-  }
+  return safeGetJson<MasteryRecordMap>(MASTERY_STORAGE_KEY, {}, isMasteryRecordMap);
 }
 
 export function clearMasteryMapStorage(): void {
-  try {
-    localStorage.removeItem(MASTERY_STORAGE_KEY);
-  } catch {
-    // ignore
-  }
+  safeRemoveItem(MASTERY_STORAGE_KEY);
 }
 
 export function loadChromaticTemplates(): ChromaticPracticeTemplate[] {
-  try {
-    const raw = localStorage.getItem(TEMPLATES_STORAGE_KEY);
-    if (!raw) return DEFAULT_CHROMATIC_TEMPLATES;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return DEFAULT_CHROMATIC_TEMPLATES;
-    const custom = parsed.filter((item) => item && !item.builtin) as ChromaticPracticeTemplate[];
-    return [...DEFAULT_CHROMATIC_TEMPLATES, ...custom];
-  } catch {
-    return DEFAULT_CHROMATIC_TEMPLATES;
-  }
+  const parsed = safeGetJson<unknown[]>(TEMPLATES_STORAGE_KEY, [], Array.isArray);
+  if (parsed.length === 0) return DEFAULT_CHROMATIC_TEMPLATES;
+  const custom = parsed.filter((item) => item && !(item as ChromaticPracticeTemplate).builtin) as ChromaticPracticeTemplate[];
+  return [...DEFAULT_CHROMATIC_TEMPLATES, ...custom];
 }
 
 export function loadCustomLicks(): CustomLickPreset[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_LICKS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as CustomLickPreset[]) : [];
-  } catch {
-    return [];
-  }
+  return safeGetJson<CustomLickPreset[]>(CUSTOM_LICKS_STORAGE_KEY, [], Array.isArray);
 }
 
 export function saveCustomLicks(licks: CustomLickPreset[]): void {

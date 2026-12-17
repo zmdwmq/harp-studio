@@ -8,6 +8,12 @@ import {
   UI_SCALE_STORAGE_KEY,
   UiScaleTier,
 } from '../core/uiScale';
+import {
+  UiExperienceMode,
+  loadExperienceMode,
+  saveExperienceMode,
+} from '../core/experienceMode';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 import { ThemePreference } from '../components/HeaderBar';
 
 export { UI_SCALE_STORAGE_KEY };
@@ -33,22 +39,13 @@ const THEME_CSS_VARS = [
 ];
 
 function loadThemePreference(): ThemePreference {
-  try {
-    const val = localStorage.getItem(THEME_STORAGE_KEY);
-    if (val) return val;
-  } catch {
-    // ignore
-  }
-  return 'system';
+  const val = safeGetItem(THEME_STORAGE_KEY);
+  return val || 'system';
 }
 
 export function loadLocalePreference(): AppLocale {
-  try {
-    const val = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (val === 'zh' || val === 'en' || val === 'ja') return val;
-  } catch {
-    // ignore
-  }
+  const val = safeGetItem(LOCALE_STORAGE_KEY);
+  if (val === 'zh' || val === 'en' || val === 'ja') return val;
   return 'zh';
 }
 
@@ -87,6 +84,8 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   setRightRailCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
   splitRatio: number;
   setSplitRatio: React.Dispatch<React.SetStateAction<number>>;
+  experienceMode: UiExperienceMode;
+  setExperienceMode: React.Dispatch<React.SetStateAction<UiExperienceMode>>;
 } {
   React.useState(() => {
     try {
@@ -101,91 +100,54 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   const [uiScale, setUiScale] = React.useState<UiScaleTier>(() => loadUiScalePreference());
   const effectiveUiScale = resolveEffectiveUiScale(uiScale);
   const [locale, setLocale] = React.useState<AppLocale>(() => loadLocalePreference());
-  const [showOnboarding, setShowOnboarding] = React.useState(() => {
-    try {
-      return localStorage.getItem(ONBOARDED_STORAGE_KEY) !== '1';
-    } catch {
-      return false;
-    }
-  });
-  const [reducedMotion, setReducedMotion] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem(REDUCED_MOTION_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [focusStage, setFocusStage] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem(FOCUS_STAGE_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [rightRailCollapsed, setRightRailCollapsed] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem(RIGHT_RAIL_COLLAPSED_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [showOnboarding, setShowOnboarding] = React.useState(
+    () => safeGetItem(ONBOARDED_STORAGE_KEY) !== '1',
+  );
+  const [reducedMotion, setReducedMotion] = React.useState<boolean>(
+    () => safeGetItem(REDUCED_MOTION_STORAGE_KEY) === '1',
+  );
+  const [focusStage, setFocusStage] = React.useState<boolean>(
+    () => safeGetItem(FOCUS_STAGE_STORAGE_KEY) === '1',
+  );
+  const [rightRailCollapsed, setRightRailCollapsed] = React.useState<boolean>(
+    () => safeGetItem(RIGHT_RAIL_COLLAPSED_STORAGE_KEY) === '1',
+  );
   const [splitRatio, setSplitRatio] = React.useState<number>(() => {
-    try {
-      const raw = Number(localStorage.getItem(SPLIT_RATIO_STORAGE_KEY));
-      if (Number.isFinite(raw) && raw >= 0.48 && raw <= 0.78) return raw;
-    } catch {
-      // ignore
-    }
+    const raw = Number(safeGetItem(SPLIT_RATIO_STORAGE_KEY));
+    if (Number.isFinite(raw) && raw >= 0.48 && raw <= 0.78) return raw;
     return 0.62;
   });
+  const [experienceMode, setExperienceMode] = React.useState<UiExperienceMode>(() =>
+    loadExperienceMode(),
+  );
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, reducedMotion ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    saveExperienceMode(experienceMode);
+  }, [experienceMode]);
+
+  React.useEffect(() => {
+    safeSetItem(REDUCED_MOTION_STORAGE_KEY, reducedMotion ? '1' : '0');
     document.documentElement.setAttribute('data-reduced-motion', reducedMotion ? 'true' : 'false');
   }, [reducedMotion]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem(FOCUS_STAGE_STORAGE_KEY, focusStage ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    safeSetItem(FOCUS_STAGE_STORAGE_KEY, focusStage ? '1' : '0');
   }, [focusStage]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem(RIGHT_RAIL_COLLAPSED_STORAGE_KEY, rightRailCollapsed ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    safeSetItem(RIGHT_RAIL_COLLAPSED_STORAGE_KEY, rightRailCollapsed ? '1' : '0');
   }, [rightRailCollapsed]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem(SPLIT_RATIO_STORAGE_KEY, String(splitRatio));
-    } catch {
-      // ignore
-    }
+    safeSetItem(SPLIT_RATIO_STORAGE_KEY, String(splitRatio));
   }, [splitRatio]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    } catch {
-      // ignore
-    }
+    safeSetItem(LOCALE_STORAGE_KEY, locale);
   }, [locale]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem(UI_SCALE_STORAGE_KEY, uiScale);
-    } catch {
-      // ignore
-    }
+    safeSetItem(UI_SCALE_STORAGE_KEY, uiScale);
     document.documentElement.setAttribute('data-scale', effectiveUiScale);
   }, [uiScale, effectiveUiScale]);
 
@@ -202,11 +164,7 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
   }, [themePref, pluginThemes]);
 
   React.useEffect(() => {
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, themePref);
-    } catch {
-      // ignore
-    }
+    safeSetItem(THEME_STORAGE_KEY, themePref);
     const root = document.documentElement;
     const matchedPluginTheme = pluginThemes.find((pt) => pt.id === themePref);
     if (matchedPluginTheme) {
@@ -271,5 +229,7 @@ export function useAppPreferences(pluginThemes: PluginTheme[]): {
     setRightRailCollapsed,
     splitRatio,
     setSplitRatio,
+    experienceMode,
+    setExperienceMode,
   };
 }

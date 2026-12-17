@@ -1,5 +1,6 @@
 import { HarmonicaKey, HarmonicaType } from './harmonicaMap';
 import type { JamProgressionId, JamStyleId } from './jamStyles';
+import { safeGetJson, safeSetJson } from './safeStorage';
 
 export type CurriculumTier = 'beginner' | 'intermediate' | 'advanced';
 export type CurriculumTrack = 'diatonic' | 'chromatic';
@@ -666,17 +667,19 @@ function curriculumStorageKey(track: CurriculumTrack): string {
 }
 
 export function loadCompletedCurriculumDays(track: CurriculumTrack = 'diatonic'): number[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  try {
-    const raw = window.localStorage.getItem(curriculumStorageKey(track));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((d): d is number => typeof d === 'number' && Number.isInteger(d))
-      : [];
-  } catch {
-    return [];
-  }
+  const parsed = safeGetJson<unknown[]>(curriculumStorageKey(track), [], Array.isArray);
+  return parsed.filter((d): d is number => typeof d === 'number' && Number.isInteger(d));
+}
+
+export function saveCompletedCurriculumDays(
+  days: number[],
+  track: CurriculumTrack = 'diatonic',
+): number[] {
+  const normalized = Array.from(
+    new Set(days.filter((d) => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= 30)),
+  ).sort((a, b) => a - b);
+  safeSetJson(curriculumStorageKey(track), normalized);
+  return normalized;
 }
 
 export function toggleCurriculumDayCompleted(
@@ -686,13 +689,5 @@ export function toggleCurriculumDayCompleted(
   const prev = new Set(loadCompletedCurriculumDays(track));
   if (prev.has(day)) prev.delete(day);
   else prev.add(day);
-  const next = Array.from(prev).sort((a, b) => a - b);
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(curriculumStorageKey(track), JSON.stringify(next));
-    } catch {
-      // ignore storage errors
-    }
-  }
-  return next;
+  return saveCompletedCurriculumDays(Array.from(prev), track);
 }

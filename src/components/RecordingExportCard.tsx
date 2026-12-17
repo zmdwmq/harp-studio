@@ -10,6 +10,7 @@ import {
   getLoudnessPresetById,
 } from '../core/loudnessNormalizer';
 import { requestProUpgrade, useLicense } from '../core/license';
+import type { UiExperienceMode } from '../core/experienceMode';
 import { HARP_POCKET_PRESETS, HarpPocketMode } from '../core/mixPocket';
 
 import { Button, Card, ProBadge } from './ui';
@@ -86,6 +87,7 @@ interface RecordingExportCardProps {
   onRunGainCheck?: () => void;
   isLoopTakeRecording?: boolean;
   onToggleLoopTake?: () => void;
+  experienceMode?: UiExperienceMode;
 }
 
 export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
@@ -160,8 +162,10 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
   onRunGainCheck,
   isLoopTakeRecording = false,
   onToggleLoopTake,
+  experienceMode = 'studio',
 }) => {
   const { isPro } = useLicense();
+  const isGuided = experienceMode === 'guided';
   const exportOptions: { id: 'wav' | 'flac' | 'mp3' | 'video'; label: string }[] = [
     { id: 'wav', label: 'WAV' },
     ...(isTauriRuntime() ? [{ id: 'flac' as const, label: 'FLAC' }] : []),
@@ -207,6 +211,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         </div>
       </div>
 
+      {!isGuided && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-hs-control bg-white/[0.03] px-3 py-1.5 text-hs-xs">
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-hs-muted">
             <button
@@ -252,8 +257,9 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             </Button>
           </div>
         </div>
+      )}
 
-      {showRecSettings && (
+      {!isGuided && showRecSettings && (
         <div className="space-y-2">
           <Card variant="inset" padding="none" className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-hs-sm">
             <span className="text-hs-muted">{t.latencyCalibrateLabel}:</span>
@@ -451,7 +457,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         </Button>
       </div>
 
-      {(track || tracks.length > 0) && (
+      {!isGuided && (track || tracks.length > 0) && (
         <div className="flex flex-wrap gap-2">
           {tracks.length > 0 && onChangePunchTargetTrackId && (
             <select
@@ -514,6 +520,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
         </div>
       )}
 
+      {!isGuided && (
       <Card variant="inset" padding="none" className="space-y-1.5 p-2 text-hs-xs">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1">
@@ -602,6 +609,7 @@ export const RecordingExportCard: React.FC<RecordingExportCardProps> = ({
             </div>
           )}
         </Card>
+      )}
 
       {exportFormat === 'video' && videoConfigSummary && (
         <Card variant="inset" padding="none" className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-hs-xs">

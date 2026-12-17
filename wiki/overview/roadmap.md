@@ -192,3 +192,28 @@
 - [x] **统一存储工具 `safeStorage.ts`**：封装异常/损坏/配额安全的 `safeGetJson`/`safeSetJson`，迁移高风险模块并补充单元测试
 - [x] **包体积与大文件优化**：`vite.config.ts` 拆出 `vendor-spessasynth` / `vendor-onnxruntime` / `vendor-tauri` 消除 >500 kB 告警；`jamBandEngine.ts` 抽离纯合成模块 `jamSynth.ts`（零行为变更）
 - [x] **手册同步与发布 `v1.2.5`**：更新 `manual.html` 与重生成 `HarpStudio_User_Manual_zh.pdf`，完成全量前后端回归并走云端自动发版
+
+## M50：全量 `safeStorage` 迁移、`AudioEngine`/`App` 拆分与测试补强（已完成 ✅，v1.3.0）
+- [x] **全量 `safeStorage` 迁移**：分批迁移核心状态与全部其余模块共 36 个文件的 `localStorage` 直接调用，保留原键名并对损坏 JSON/异常存储自动回退默认值
+- [x] **`AudioEngine.ts` 与 `App.tsx` 拆分**：`AudioEngine.ts`（2588 → 2193 行）抽离 `audioEngineUtils.ts` / `audioEnginePlayback.ts` / `audioEngineMic.ts`；`App.tsx`（2053 → 1850 行）抽离 `useStudioAudioPrefs.ts` / `useStudioWorkspacePrefs.ts` / `useMetronomeRoutineActions.ts`
+- [x] **单测补强与全量回归**：新增 `audioEngineUtils.test.ts` 与迁移模块损坏 JSON 回退用例，全量 36 个测试文件 253 项、前端构建与 Rust 校验全绿
+
+## M51：引导/工作台模式与 30 天课程自动推进（已完成 ✅，v1.3.0）
+- [x] **「引导 / 工作台」双模式**：新增 `experienceMode.ts` 与顶栏/首启向导切换，隐藏引导模式下的底层音频工程控件并保持与 Pro 授权完全正交
+- [x] **30 天课程自动推进与薄弱孔位加练**：新增 `curriculumProgress.ts` 与 `GuidedCurriculumBanner.tsx`，达标（≥ 75 分）自动通关解锁下一课，并在报告弹窗直达下一课或薄弱孔位专项加练
+- [x] **全量回归与新增单测**：新增 `experienceMode.test.ts`、`curriculumProgress.test.ts` 与 `HeaderBar` 引导模式 UI 测试，全量 38 个测试文件 260 项、前端构建与 Rust 校验全绿
+
+## M52：数据层版本化与统一存储注册表（已完成 ✅，v1.3.0）
+- [x] **统一注册表 `storageKeys.ts`**：集中声明全部 `STORAGE_KEYS`、`JSON_SCHEMA_KEYS`、`USER_BACKUP_EXACT_KEYS` 与旧键别名映射，消除历史键名漂移
+- [x] **有序版本迁移（Schema v6）**：升级 `storageMigration.ts` 支持增量 `MIGRATION_STEPS`，对齐 `userDataBackup.ts` 导入导出往返一致
+- [x] **历代工程回归夹具**：新增 v0/v1/v2 工程夹具与 `projectMigrationRegression.test.ts`、`storageMigration.test.ts`，全量 40 个测试文件 267 项与 Rust 校验全绿
+
+## M53：崩溃与自愈（已完成 ✅，v1.3.0）
+- [x] **面板级 `PanelErrorBoundary` 隔离**：包裹 7 个核心面板卡片，局部渲染异常可一键重置恢复且不连累整页
+- [x] **工程自动保存与恢复**：基于 IndexedDB 压缩草稿 + 启动非阻塞横幅，防抖保存与录音定期快照双保险
+- [x] **设备热插拔与录音断线自愈**：录音中麦克风断开先紧急保存已录片段再自动回落设备，并监听 `AudioContext` 状态自动恢复；全量 42 个测试文件 270 项与 Rust 校验全绿
+
+## M54：测试覆盖扩展与 CI 质量门禁（已完成 ✅，v1.3.0）
+- [x] **`AudioEngine` 拆分模块测试**：新增 `audioEnginePlayback.test.ts`（3 项）与 `audioEngineMic.test.ts`（2 项），覆盖回放调度、循环缩放、设备枚举与 WASAPI/WebAudio 回落
+- [x] **Playwright Web 端关键流程 E2E**：新增 `playwright.config.ts` 与 `e2e/core-flow.spec.ts`，验证模式切换、选琴、跟吹流程与谱纸导出入口（Chromium 稳定通过）
+- [x] **Bundle 体积预算与 CI 门禁**：新增 `scripts/check-bundle-budget.mjs`（+10% 体积红线），并将 `check:bundle`、Playwright E2E、`npm audit --audit-level=high` 与 `rustsec/audit-check@v2` 接入 `.github/workflows/ci.yml`

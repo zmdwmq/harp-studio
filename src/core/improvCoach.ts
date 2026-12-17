@@ -7,6 +7,7 @@ import {
   chordSymbol,
   normalizePc,
 } from './jamStyles';
+import { safeGetJson, safeSetJson } from './safeStorage';
 
 export type ImprovToneTier = 'chord' | 'scale' | 'avoid';
 export type DiatonicPosition = 1 | 2 | 3;
@@ -284,15 +285,7 @@ export function scoreImprovSession(
 }
 
 export function loadImprovHistory(): ImprovSessionReport[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  try {
-    const raw = window.localStorage.getItem(IMPROV_HISTORY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as ImprovSessionReport[]) : [];
-  } catch {
-    return [];
-  }
+  return safeGetJson<ImprovSessionReport[]>(IMPROV_HISTORY_STORAGE_KEY, [], Array.isArray);
 }
 
 export function saveImprovSessionReport(
@@ -300,13 +293,7 @@ export function saveImprovSessionReport(
 ): ImprovSessionReport[] {
   const prev = loadImprovHistory();
   const next = [report, ...prev].slice(0, 20);
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(IMPROV_HISTORY_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
-    }
-  }
+  safeSetJson(IMPROV_HISTORY_STORAGE_KEY, next);
   if (report.totalNotes > 0) {
     recordPracticeSession({
       source: 'improv',

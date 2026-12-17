@@ -1,5 +1,8 @@
 import React from 'react';
-import { Award, Download, Flame, Sparkles } from 'lucide-react';
+import { Award, ChevronRight, Download, Flame, GraduationCap, Sparkles, Target } from 'lucide-react';
+import type { CurriculumSessionOutcome } from '../core/curriculumProgress';
+import type { CurriculumDayLesson } from '../core/gradedCurriculum';
+import type { WeakHoleDrillPlan } from '../core/weakHoleDrill';
 import type { PracticeBadgeStatus, StrictStreakResult } from '../core/practiceStats';
 import { PracticeReport } from '../core/tabParser';
 import { downloadScoreCardPng } from '../core/shareCard';
@@ -18,6 +21,10 @@ interface PracticeReportModalProps {
   pb?: PracticePbSummary;
   streak?: StrictStreakResult | null;
   newlyUnlockedBadges?: PracticeBadgeStatus[];
+  curriculumOutcome?: CurriculumSessionOutcome | null;
+  weakHoleDrillPlan?: WeakHoleDrillPlan | null;
+  onStartNextLesson?: (lesson: CurriculumDayLesson) => void;
+  onStartWeakHoleDrill?: (plan: WeakHoleDrillPlan) => void;
   onClose: () => void;
 }
 
@@ -27,8 +34,13 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
   pb,
   streak,
   newlyUnlockedBadges = [],
+  curriculumOutcome = null,
+  weakHoleDrillPlan = null,
+  onStartNextLesson,
+  onStartWeakHoleDrill,
   onClose,
 }) => {
+  const drillPlan = curriculumOutcome?.weakDrillPlan ?? weakHoleDrillPlan;
   return (
     <Modal
       open={true}
@@ -38,15 +50,39 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
       title="练琴得分报告"
       bodyClassName="space-y-4"
       footer={
-        <Button
-          type="button"
-          variant="primary"
-          size="md"
-          onClick={() => downloadScoreCardPng(report)}
-          leftIcon={<Download className="h-3.5 w-3.5" />}
-        >
-          保存打卡图 (.png)
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {drillPlan && onStartWeakHoleDrill && (
+            <Button
+              type="button"
+              variant="subtle"
+              size="md"
+              onClick={() => onStartWeakHoleDrill(drillPlan)}
+              leftIcon={<Target className="h-3.5 w-3.5 text-amber-400" />}
+            >
+              专项加练薄弱孔位
+            </Button>
+          )}
+          {curriculumOutcome?.passed && curriculumOutcome.nextLesson && onStartNextLesson && (
+            <Button
+              type="button"
+              variant="success"
+              size="md"
+              onClick={() => onStartNextLesson(curriculumOutcome.nextLesson!)}
+              rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
+            >
+              进入下一课 (Day {curriculumOutcome.nextLesson.day})
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={() => downloadScoreCardPng(report)}
+            leftIcon={<Download className="h-3.5 w-3.5" />}
+          >
+            保存打卡图 (.png)
+          </Button>
+        </div>
       }
     >
       <Card variant="inset" padding="md" className="flex items-center justify-between">
@@ -263,6 +299,34 @@ export const PracticeReportModal: React.FC<PracticeReportModalProps> = ({
               </div>
             ))}
           </div>
+        </Card>
+      )}
+
+      {curriculumOutcome && (
+        <Card
+          variant="inset"
+          padding="sm"
+          className={`space-y-1 ${
+            curriculumOutcome.passed
+              ? 'border-emerald-500/40 bg-emerald-500/10'
+              : 'border-amber-500/35 bg-amber-500/10'
+          }`}
+        >
+          <div className="inline-flex items-center gap-1.5 text-hs-xs font-bold text-hs-text">
+            <GraduationCap className="h-3.5 w-3.5 text-emerald-400" />
+            <span>
+              {curriculumOutcome.passed
+                ? curriculumOutcome.newlyCompleted
+                  ? `🎉 Day ${curriculumOutcome.activeDay} 自动通关！已推进 30 天路线`
+                  : `✓ Day ${curriculumOutcome.activeDay} 达标复习（${curriculumOutcome.completedDays.length}/30 天）`
+                : `Day ${curriculumOutcome.activeDay} 暂未达标（需 ≥ 75 分自动通关）`}
+            </span>
+          </div>
+          {curriculumOutcome.passed && curriculumOutcome.allCompleted && (
+            <div className="text-hs-xs text-hs-good-fg">
+              恭喜完成全部 30 天课程挑战！
+            </div>
+          )}
         </Card>
       )}
 

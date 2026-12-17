@@ -5,6 +5,7 @@ import { BUILTIN_DSP_PRESETS, DspPreset, DspPresetId } from '../core/dspPresets'
 import type { ChromaticTuning, DiatonicTuning, HarmonicaHole, HarmonicaKey, HarmonicaType } from '../core/harmonicaMap';
 import type { I18nDict } from '../core/i18n';
 import type { TechniqueCoachReport } from '../core/techniqueCoach';
+import { safeSetJson } from '../core/safeStorage';
 import {
   createTechniqueHistoryEntry,
   recordTechniqueHistoryEntry,
@@ -144,11 +145,7 @@ export function useTrackEditingActions({
     if (!res) return;
     setCustomPresets((prev) => {
       const next = [...prev.filter((p) => p.id !== res.preset.id), res.preset];
-      try {
-        localStorage.setItem('harpstudio_custom_presets_v1', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      safeSetJson('harpstudio_custom_presets_v1', next);
       return next;
     });
     setTracks(engine.getTracks());

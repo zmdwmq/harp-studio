@@ -56,6 +56,8 @@ export interface UseFollowSessionParams {
   backingOffsetSec: number;
   useCountIn: boolean;
   micActive: boolean;
+  completedCurriculumDaysCount?: number;
+  onPracticeFinished?: (report: PracticeReport) => void;
   match: PitchMatchResult | null;
   meterRms?: number;
   pitchConfidence?: number;
@@ -103,6 +105,8 @@ export function useFollowSession({
   backingOffsetSec,
   useCountIn,
   micActive,
+  completedCurriculumDaysCount = 0,
+  onPracticeFinished,
   match,
   meterRms = 0,
   pitchConfidence = 0,
@@ -239,7 +243,7 @@ export function useFollowSession({
           dailyLog: loadPracticeDailyLog(),
           dailyGoalMinutes,
           pbMap,
-          completedCurriculumDaysCount: 0,
+          completedCurriculumDaysCount,
           improvHistory: [],
           techniqueHistory: [],
         });
@@ -255,7 +259,7 @@ export function useFollowSession({
           dailyLog: loadPracticeDailyLog(),
           dailyGoalMinutes,
           pbMap: updatedPbMap,
-          completedCurriculumDaysCount: 0,
+          completedCurriculumDaysCount,
           improvHistory: [],
           techniqueHistory: [],
         });
@@ -265,6 +269,7 @@ export function useFollowSession({
             (b) => b.unlocked && !beforeUnlocked.has(b.id),
           ),
         });
+        onPracticeFinished?.(rep);
         if (activeRankExam && !showCustomEditor && activeSong && activeSong.id === activeRankExam.songId) {
           const rankDef = getRankDefinitionById(activeRankExam.rankId);
           const examRes = recordRankExamSongAttempt({

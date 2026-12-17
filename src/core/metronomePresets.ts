@@ -8,6 +8,7 @@ import type {
 } from '../audio/Metronome';
 import { DEFAULT_CUSTOM_GROOVE_MASK, getDefaultBeatPattern } from '../audio/Metronome';
 import type { PluginMetronomePreset } from './pluginSystem';
+import { isPlainObject, safeGetJson, safeSetJson } from './safeStorage';
 
 export interface MetronomeSectionItem {
   id: string;
@@ -76,27 +77,17 @@ function getTodayDateKey(): string {
 
 export function loadTodayMetroStats(): TodayMetroStats {
   const today = getTodayDateKey();
-  try {
-    const raw = localStorage.getItem(DAILY_STATS_KEY);
-    if (!raw) return { date: today, bars: 0 };
-    const parsed = JSON.parse(raw) as Partial<TodayMetroStats>;
-    if (parsed.date !== today || typeof parsed.bars !== 'number') {
-      return { date: today, bars: 0 };
-    }
-    return { date: today, bars: Math.max(0, Math.floor(parsed.bars)) };
-  } catch {
+  const parsed = safeGetJson<Partial<TodayMetroStats> | null>(DAILY_STATS_KEY, null, isPlainObject);
+  if (!parsed || parsed.date !== today || typeof parsed.bars !== 'number') {
     return { date: today, bars: 0 };
   }
+  return { date: today, bars: Math.max(0, Math.floor(parsed.bars)) };
 }
 
 export function incrementTodayMetroBars(): TodayMetroStats {
   const cur = loadTodayMetroStats();
   const next = { date: cur.date, bars: cur.bars + 1 };
-  try {
-    localStorage.setItem(DAILY_STATS_KEY, JSON.stringify(next));
-  } catch {
-    // ignore storage errors
-  }
+  safeSetJson(DAILY_STATS_KEY, next);
   return next;
 }
 const CUSTOM_PRESETS_KEY = 'harpstudio_metro_custom_presets_v1';
@@ -136,94 +127,74 @@ export const DEFAULT_METRONOME_PREFS: MetronomeSavedPrefs = {
 };
 
 export function loadMetronomePrefs(): MetronomeSavedPrefs {
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return DEFAULT_METRONOME_PREFS;
-    const parsed = JSON.parse(raw) as Partial<MetronomeSavedPrefs>;
-    const beatsPerBar =
-      typeof parsed.beatsPerBar === 'number' && parsed.beatsPerBar >= 2 && parsed.beatsPerBar <= 12
-        ? parsed.beatsPerBar
-        : DEFAULT_METRONOME_PREFS.beatsPerBar;
-    const beatPattern =
-      Array.isArray(parsed.beatPattern) && parsed.beatPattern.length === beatsPerBar
-        ? parsed.beatPattern
-        : getDefaultBeatPattern(beatsPerBar);
-    return {
-      ...DEFAULT_METRONOME_PREFS,
-      ...parsed,
-      beatsPerBar,
-      beatPattern,
-      bpm:
-        typeof parsed.bpm === 'number'
-          ? Math.max(40, Math.min(220, Math.round(parsed.bpm)))
-          : DEFAULT_METRONOME_PREFS.bpm,
-      volume:
-        typeof parsed.volume === 'number'
-          ? Math.max(0, Math.min(1, parsed.volume))
-          : DEFAULT_METRONOME_PREFS.volume,
-      pan:
-        typeof parsed.pan === 'number'
-          ? Math.max(-1, Math.min(1, parsed.pan))
-          : 0,
-      randomDropRate:
-        typeof parsed.randomDropRate === 'number'
-          ? Math.max(0, Math.min(0.6, parsed.randomDropRate))
-          : 0,
-      swingRatio:
-        typeof parsed.swingRatio === 'number'
-          ? Math.max(0.5, Math.min(0.75, parsed.swingRatio))
-          : 0.667,
-      subVolumeRatio:
-        typeof parsed.subVolumeRatio === 'number'
-          ? Math.max(0, Math.min(1, parsed.subVolumeRatio))
-          : 0.55,
-      customGrooveMask:
-        Array.isArray(parsed.customGrooveMask) && parsed.customGrooveMask.length === 16
-          ? parsed.customGrooveMask.map((v) => (v === 2 ? 2 : v === 1 ? 1 : 0))
-          : [...DEFAULT_CUSTOM_GROOVE_MASK],
-      beat1OffsetMs:
-        typeof parsed.beat1OffsetMs === 'number'
-          ? Math.max(-300, Math.min(300, Math.round(parsed.beat1OffsetMs)))
-          : 0,
-      sectionMap:
-        Array.isArray(parsed.sectionMap) && parsed.sectionMap.length > 0
-          ? parsed.sectionMap
-          : DEFAULT_SECTION_MAP.map((s) => ({ ...s })),
-      trainer: {
-        ...DEFAULT_METRONOME_PREFS.trainer,
-        ...(parsed.trainer ?? {}),
-      },
-    };
-  } catch {
-    return DEFAULT_METRONOME_PREFS;
-  }
+  const parsed = safeGetJson<Partial<MetronomeSavedPrefs> | null>(PREFS_KEY, null, isPlainObject);
+  if (!parsed) return DEFAULT_METRONOME_PREFS;
+  const beatsPerBar =
+    typeof parsed.beatsPerBar === 'number' && parsed.beatsPerBar >= 2 && parsed.beatsPerBar <= 12
+      ? parsed.beatsPerBar
+      : DEFAULT_METRONOME_PREFS.beatsPerBar;
+  const beatPattern =
+    Array.isArray(parsed.beatPattern) && parsed.beatPattern.length === beatsPerBar
+      ? parsed.beatPattern
+      : getDefaultBeatPattern(beatsPerBar);
+  return {
+    ...DEFAULT_METRONOME_PREFS,
+    ...parsed,
+    beatsPerBar,
+    beatPattern,
+    bpm:
+      typeof parsed.bpm === 'number'
+        ? Math.max(40, Math.min(220, Math.round(parsed.bpm)))
+        : DEFAULT_METRONOME_PREFS.bpm,
+    volume:
+      typeof parsed.volume === 'number'
+        ? Math.max(0, Math.min(1, parsed.volume))
+        : DEFAULT_METRONOME_PREFS.volume,
+    pan:
+      typeof parsed.pan === 'number'
+        ? Math.max(-1, Math.min(1, parsed.pan))
+        : 0,
+    randomDropRate:
+      typeof parsed.randomDropRate === 'number'
+        ? Math.max(0, Math.min(0.6, parsed.randomDropRate))
+        : 0,
+    swingRatio:
+      typeof parsed.swingRatio === 'number'
+        ? Math.max(0.5, Math.min(0.75, parsed.swingRatio))
+        : 0.667,
+    subVolumeRatio:
+      typeof parsed.subVolumeRatio === 'number'
+        ? Math.max(0, Math.min(1, parsed.subVolumeRatio))
+        : 0.55,
+    customGrooveMask:
+      Array.isArray(parsed.customGrooveMask) && parsed.customGrooveMask.length === 16
+        ? parsed.customGrooveMask.map((v) => (v === 2 ? 2 : v === 1 ? 1 : 0))
+        : [...DEFAULT_CUSTOM_GROOVE_MASK],
+    beat1OffsetMs:
+      typeof parsed.beat1OffsetMs === 'number'
+        ? Math.max(-300, Math.min(300, Math.round(parsed.beat1OffsetMs)))
+        : 0,
+    sectionMap:
+      Array.isArray(parsed.sectionMap) && parsed.sectionMap.length > 0
+        ? parsed.sectionMap
+        : DEFAULT_SECTION_MAP.map((s) => ({ ...s })),
+    trainer: {
+      ...DEFAULT_METRONOME_PREFS.trainer,
+      ...(isPlainObject(parsed.trainer) ? parsed.trainer : {}),
+    },
+  };
 }
 
 export function saveMetronomePrefs(prefs: MetronomeSavedPrefs): void {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // ignore storage errors
-  }
+  safeSetJson(PREFS_KEY, prefs);
 }
 
 export function loadCustomMetronomePresets(): CustomMetronomePreset[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as CustomMetronomePreset[]) : [];
-  } catch {
-    return [];
-  }
+  return safeGetJson<CustomMetronomePreset[]>(CUSTOM_PRESETS_KEY, [], Array.isArray);
 }
 
 export function saveCustomMetronomePresets(list: CustomMetronomePreset[]): void {
-  try {
-    localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(list));
-  } catch {
-    // ignore storage errors
-  }
+  safeSetJson(CUSTOM_PRESETS_KEY, list);
 }
 
 export const BLUES_12_BAR_CHORDS = [

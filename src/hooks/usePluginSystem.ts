@@ -18,7 +18,7 @@ import {
   serializePluginToJson,
 } from '../core/pluginSystem';
 import { loadCommunityPlugins } from '../plugins';
-import { isPlainObject, safeGetJson } from '../core/safeStorage';
+import { isPlainObject, safeGetJson, safeSetJson } from '../core/safeStorage';
 
 const USER_PLUGINS_STORAGE_KEY = 'harpstudio_user_plugins_v1';
 const USER_JSON_PLUGINS_STORAGE_KEY = 'harpstudio_json_plugins_v1';
@@ -63,45 +63,39 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
     for (const cp of loadCommunityPlugins()) {
       registerWithSavedState(cp);
     }
-    try {
-      const raw = localStorage.getItem(USER_PLUGINS_STORAGE_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as { id: string; code: string; enabled: boolean }[];
-        if (Array.isArray(saved)) {
-          for (const item of saved) {
-            try {
-              const p = evaluatePluginScript(item.code);
-              pm.register(p, item.enabled);
-              userPluginScriptsRef.current.push({ id: p.id, code: item.code });
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : String(err);
-              if (
-                err instanceof EvalError ||
-                /unsafe-eval|Content Security Policy|Refused to evaluate/i.test(msg)
-              ) {
-                deferredUserScriptsRef.current.push(item);
-              }
-            }
-          }
+    const saved = safeGetJson<{ id: string; code: string; enabled: boolean }[]>(
+      USER_PLUGINS_STORAGE_KEY,
+      [],
+      Array.isArray,
+    );
+    for (const item of saved) {
+      try {
+        const p = evaluatePluginScript(item.code);
+        pm.register(p, item.enabled);
+        userPluginScriptsRef.current.push({ id: p.id, code: item.code });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (
+          err instanceof EvalError ||
+          /unsafe-eval|Content Security Policy|Refused to evaluate/i.test(msg)
+        ) {
+          deferredUserScriptsRef.current.push(item);
         }
       }
-      const rawJson = localStorage.getItem(USER_JSON_PLUGINS_STORAGE_KEY);
-      if (rawJson) {
-        const savedJson = JSON.parse(rawJson) as { id: string; json: string; enabled: boolean }[];
-        if (Array.isArray(savedJson)) {
-          for (const item of savedJson) {
-            try {
-              const p = parseJsonPlugin(item.json);
-              pm.register(p, item.enabled);
-              userJsonPluginsRef.current.push({ id: p.id, json: item.json });
-            } catch {
-              // ignore broken user json
-            }
-          }
-        }
+    }
+    const savedJson = safeGetJson<{ id: string; json: string; enabled: boolean }[]>(
+      USER_JSON_PLUGINS_STORAGE_KEY,
+      [],
+      Array.isArray,
+    );
+    for (const item of savedJson) {
+      try {
+        const p = parseJsonPlugin(item.json);
+        pm.register(p, item.enabled);
+        userJsonPluginsRef.current.push({ id: p.id, json: item.json });
+      } catch {
+        // ignore broken user json
       }
-    } catch {
-      // ignore
     }
     pluginManagerRef.current = pm;
   }
@@ -172,34 +166,30 @@ export function usePluginSystem(setStatusMsg: (msg: string) => void) {
   );
 
   const persistUserPlugins = React.useCallback(() => {
-    try {
-      const entries = pluginManager.getAll();
-      const toSave = userPluginScriptsRef.current.map((item) => ({
-        ...item,
-        enabled: entries.find((e) => e.plugin.id === item.id)?.enabled ?? true,
-      }));
-      localStorage.setItem(USER_PLUGINS_STORAGE_KEY, JSON.stringify(toSave));
+    const entries = pluginManager.getAll();
+    const toSave = userPluginScriptsRef.current.map((item) => ({
+      ...item,
+      enabled: entries.find((e) => e.plugin.id === item.id)?.enabled ?? true,
+    }));
+    safeSetJson(USER_PLUGINS_STORAGE_KEY, toSave);
 
-      const toSaveJson = userJsonPluginsRef.current.map((item) => ({
-        ...item,
-        enabled: entries.find((e) => e.plugin.id === item.id)?.enabled ?? true,
-      }));
-      localStorage.setItem(USER_JSON_PLUGINS_STORAGE_KEY, JSON.stringify(toSaveJson));
+    const toSaveJson = userJsonPluginsRef.current.map((item) => ({
+      ...item,
+      enabled: entries.find((e) => e.plugin.id === item.id)?.enabled ?? true,
+    }));
+    safeSetJson(USER_JSON_PLUGINS_STORAGE_KEY, toSaveJson);
 
-      const userIds = new Set([
-        ...userPluginScriptsRef.current.map((u) => u.id),
-        ...userJsonPluginsRef.current.map((u) => u.id),
-      ]);
-      const builtinStates: Record<string, boolean> = {};
-      for (const entry of entries) {
-        if (entry.plugin.isBuiltin || !userIds.has(entry.plugin.id)) {
-          builtinStates[entry.plugin.id] = entry.enabled;
-        }
+    const userIds = new Set([
+      ...userPluginScriptsRef.current.map((u) => u.id),
+      ...userJsonPluginsRef.current.map((u) => u.id),
+    ]);
+    const builtinStates: Record<string, boolean> = {};
+    for (const entry of entries) {
+      if (entry.plugin.isBuiltin || !userIds.has(entry.plugin.id)) {
+        builtinStates[entry.plugin.id] = entry.enabled;
       }
-      localStorage.setItem(BUILTIN_PLUGIN_STATES_STORAGE_KEY, JSON.stringify(builtinStates));
-    } catch {
-      // ignore
     }
+    safeSetJson(BUILTIN_PLUGIN_STATES_STORAGE_KEY, builtinStates);
   }, [pluginManager]);
 
   React.useEffect(() => {

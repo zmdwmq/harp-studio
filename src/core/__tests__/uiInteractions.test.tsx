@@ -1135,4 +1135,57 @@ describe('UI DOM interaction regression tests', () => {
     expect(onCloseModal).toHaveBeenCalledTimes(1);
     localStorage.setItem('harpstudio_locale_v1', 'zh');
   });
+
+  it('16. HeaderBar guided/studio experience switch hides workspace capsule and plugins in guided mode', async () => {
+    const onChangeExperienceMode = vi.fn();
+    await renderNode(
+      <HeaderBar
+        t={TRANSLATIONS.zh}
+        experienceMode="guided"
+        onChangeExperienceMode={onChangeExperienceMode}
+        workspaceView="all"
+        onChangeWorkspaceView={() => {}}
+        harpType="diatonic10"
+        harpKey="C"
+        diatonicTuning="richter"
+        chromaticTuning="solo"
+        onChangeHarpType={() => {}}
+        onChangeHarpKey={() => {}}
+        onChangeDiatonicTuning={() => {}}
+        onChangeChromaticTuning={() => {}}
+        devices={[]}
+        selectedDeviceId=""
+        onSelectDevice={() => {}}
+        micActive={false}
+        onToggleMic={() => {}}
+        meter={{
+          rms: 0,
+          peak: 0,
+          clipping: false,
+          pitchHz: null,
+          confidence: 0,
+          match: null,
+          tuner: null,
+        }}
+        monitorEnabled={false}
+        onToggleMonitor={() => {}}
+        themePref="dark"
+        onChangeTheme={() => {}}
+        locale="zh"
+        onChangeLocale={() => {}}
+        onOpenPlugins={() => {}}
+        onOpenPedal={() => {}}
+        onOpenHelp={() => {}}
+      />,
+    );
+
+    expect(container.querySelector('[aria-label="界面复杂度模式"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="工作区视图聚焦"]')).toBeNull();
+    expect(findButtonByText(TRANSLATIONS.zh.pluginsBtn)).toBeUndefined();
+
+    const studioBtn = findButtonByText('工作台');
+    expect(studioBtn).toBeDefined();
+    await clickButton(studioBtn!);
+    expect(onChangeExperienceMode).toHaveBeenCalledWith('studio');
+  });
 });

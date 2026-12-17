@@ -19,6 +19,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:web
+      - run: npm run check:bundle
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm audit --audit-level=high
 
   verify-rust:
     runs-on: windows-latest
@@ -35,3 +39,8 @@ jobs:
         run: |
           cargo clippy --all-targets -- -D warnings
           cargo test
+      - name: Rust security audit
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          cargo-lock: src-tauri/Cargo.lock

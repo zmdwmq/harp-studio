@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeGetItem, safeSetItem } from '../core/safeStorage';
 import {
   FileMusic,
   Copy,
@@ -116,13 +117,9 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   const wasRecordingRef = React.useRef<boolean>(false);
   const audioFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const [collapsedState, setCollapsed] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('harpstudio_transcriber_collapsed_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsedState, setCollapsed] = React.useState<boolean>(
+    () => safeGetItem('harpstudio_transcriber_collapsed_v1') === '1',
+  );
   const collapsed = embedded ? false : collapsedState;
   const [manualCapture, setManualCapture] = React.useState(false);
   const [events, setEvents] = React.useState<TranscribedNoteEvent[]>([]);
@@ -149,11 +146,7 @@ export const LiveTabTranscriberPanel: React.FC<LiveTabTranscriberPanelProps> = (
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem('harpstudio_transcriber_collapsed_v1', next ? '1' : '0');
-      } catch {
-        // ignore
-      }
+      safeSetItem('harpstudio_transcriber_collapsed_v1', next ? '1' : '0');
       return next;
     });
   };

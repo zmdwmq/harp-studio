@@ -1,3 +1,5 @@
+import { isPlainObject, safeGetJson } from '../../core/safeStorage';
+
 export const PB_STORAGE_KEY = 'harpstudio_practice_pb_v1';
 
 export interface PracticePbRecord {
@@ -7,13 +9,10 @@ export interface PracticePbRecord {
   lastScores: number[];
 }
 
+function isPracticePbMap(value: unknown): value is Record<string, PracticePbRecord> {
+  return isPlainObject(value);
+}
+
 export function loadPracticePbMap(): Record<string, PracticePbRecord> {
-  try {
-    const raw = localStorage.getItem(PB_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, PracticePbRecord>) : {};
-  } catch {
-    return {};
-  }
+  return safeGetJson<Record<string, PracticePbRecord>>(PB_STORAGE_KEY, {}, isPracticePbMap);
 }

@@ -51,50 +51,41 @@ import {
   decompressProjectBytes,
   migrateProjectData,
 } from '../core/projectSerializer';
+import { isPlainObject, safeGetJson, safeSetJson } from '../core/safeStorage';
 
 const JAM_STORAGE_KEY = 'harpstudio_jam_band_v1';
 
 function readStoredJamConfig(): SerializedJamConfig | undefined {
-  try {
-    const raw = localStorage.getItem(JAM_STORAGE_KEY);
-    if (!raw) return undefined;
-    const p = JSON.parse(raw) as Partial<SerializedJamConfig>;
-    if (!p || !p.styleId || !p.progressionId) return undefined;
-    return {
-      styleId: p.styleId,
-      keyPc: typeof p.keyPc === 'number' ? p.keyPc : 0,
-      bpm: typeof p.bpm === 'number' ? p.bpm : 96,
-      progressionId: p.progressionId,
-      customText: typeof p.customText === 'string' ? p.customText : undefined,
-      volumes: {
-        drums: p.volumes?.drums ?? 0.85,
-        bass: p.volumes?.bass ?? 0.85,
-        comp: p.volumes?.comp ?? 0.75,
-      },
-      master: typeof p.master === 'number' ? p.master : 0.8,
-      loops: typeof p.loops === 'number' ? p.loops : 0,
-    };
-  } catch {
-    return undefined;
-  }
+  const p = safeGetJson<Partial<SerializedJamConfig> | null>(
+    JAM_STORAGE_KEY,
+    null,
+    isPlainObject,
+  );
+  if (!p || !p.styleId || !p.progressionId) return undefined;
+  return {
+    styleId: p.styleId,
+    keyPc: typeof p.keyPc === 'number' ? p.keyPc : 0,
+    bpm: typeof p.bpm === 'number' ? p.bpm : 96,
+    progressionId: p.progressionId,
+    customText: typeof p.customText === 'string' ? p.customText : undefined,
+    volumes: {
+      drums: p.volumes?.drums ?? 0.85,
+      bass: p.volumes?.bass ?? 0.85,
+      comp: p.volumes?.comp ?? 0.75,
+    },
+    master: typeof p.master === 'number' ? p.master : 0.8,
+    loops: typeof p.loops === 'number' ? p.loops : 0,
+  };
 }
 
 function writeStoredJamConfig(cfg: SerializedJamConfig): void {
-  try {
-    const raw = localStorage.getItem(JAM_STORAGE_KEY);
-    const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    localStorage.setItem(
-      JAM_STORAGE_KEY,
-      JSON.stringify({
-        syncMetroBpm: true,
-        muteMetroOnJam: true,
-        ...prev,
-        ...cfg,
-      }),
-    );
-  } catch {
-    // ignore storage errors
-  }
+  const prev = safeGetJson<Record<string, unknown>>(JAM_STORAGE_KEY, {}, isPlainObject);
+  safeSetJson(JAM_STORAGE_KEY, {
+    syncMetroBpm: true,
+    muteMetroOnJam: true,
+    ...prev,
+    ...cfg,
+  });
 }
 import { APP_VERSION } from '../core/version';
 import { ThemePreference } from '../components/HeaderBar';

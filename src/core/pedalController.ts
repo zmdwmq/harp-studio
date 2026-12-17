@@ -3,6 +3,8 @@
  * 同时支持 Web MIDI (CC / NoteOn / ProgramChange) 与键盘模拟踏板（如 AirTurn / PageTurner）
  */
 
+import { isPlainObject, safeGetJson, safeSetJson } from './safeStorage';
+
 export type PedalActionId = 'toggleRecord' | 'togglePlay' | 'toggleLoop' | 'nextPreset';
 
 export type PedalTrigger =
@@ -30,27 +32,22 @@ export const PEDAL_ACTION_META: { id: PedalActionId; label: string; desc: string
 ];
 
 export function loadPedalBindings(): PedalBindings {
-  try {
-    const raw = localStorage.getItem(PEDAL_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_PEDAL_BINDINGS };
-    const parsed = JSON.parse(raw) as Partial<PedalBindings>;
-    return {
-      toggleRecord: parsed.toggleRecord ?? DEFAULT_PEDAL_BINDINGS.toggleRecord,
-      togglePlay: parsed.togglePlay ?? DEFAULT_PEDAL_BINDINGS.togglePlay,
-      toggleLoop: parsed.toggleLoop ?? DEFAULT_PEDAL_BINDINGS.toggleLoop,
-      nextPreset: parsed.nextPreset ?? DEFAULT_PEDAL_BINDINGS.nextPreset,
-    };
-  } catch {
-    return { ...DEFAULT_PEDAL_BINDINGS };
-  }
+  const parsed = safeGetJson<Partial<PedalBindings> | null>(
+    PEDAL_STORAGE_KEY,
+    null,
+    isPlainObject,
+  );
+  if (!parsed) return { ...DEFAULT_PEDAL_BINDINGS };
+  return {
+    toggleRecord: parsed.toggleRecord ?? DEFAULT_PEDAL_BINDINGS.toggleRecord,
+    togglePlay: parsed.togglePlay ?? DEFAULT_PEDAL_BINDINGS.togglePlay,
+    toggleLoop: parsed.toggleLoop ?? DEFAULT_PEDAL_BINDINGS.toggleLoop,
+    nextPreset: parsed.nextPreset ?? DEFAULT_PEDAL_BINDINGS.nextPreset,
+  };
 }
 
 export function savePedalBindings(bindings: PedalBindings): void {
-  try {
-    localStorage.setItem(PEDAL_STORAGE_KEY, JSON.stringify(bindings));
-  } catch {
-    // ignore
-  }
+  safeSetJson(PEDAL_STORAGE_KEY, bindings);
 }
 
 export function formatPedalTrigger(trigger: PedalTrigger | null): string {
