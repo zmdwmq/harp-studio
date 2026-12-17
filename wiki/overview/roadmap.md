@@ -187,3 +187,8 @@
 - [x] **伴奏与谱纸导出打磨**：抽离 4/8 小节多拍鼓组过门 `resolvePhraseDrumFill()` 与力度人味微调，新增 `auditSongAccompanimentDiversity()`；增强谱纸宽孔位胶囊权重与窄小节歌词字号自适应
 - [x] **UI 质感与全面审计**：提升浅色主题 `--hs-muted` 对比度至 WCAG AA，完善 `Button`/`Modal` 微交互及自定义弹窗 `role="dialog"` / `aria-label` 无障碍属性
 - [x] **云端自动发版验证（`v1.2.4`）**：通过 `git push origin v1.2.4` 触发 GitHub Actions 全自动构建、Tauri 签名与主仓 Release 发布
+
+## M49：技术债清理、包体积优化、手册同步与全量回归（已完成 ✅，v1.2.5）
+- [x] **统一存储工具 `safeStorage.ts`**：封装异常/损坏/配额安全的 `safeGetJson`/`safeSetJson`，迁移高风险模块并补充单元测试
+- [x] **包体积与大文件优化**：`vite.config.ts` 拆出 `vendor-spessasynth` / `vendor-onnxruntime` / `vendor-tauri` 消除 >500 kB 告警；`jamBandEngine.ts` 抽离纯合成模块 `jamSynth.ts`（零行为变更）
+- [x] **手册同步与发布 `v1.2.5`**：更新 `manual.html` 与重生成 `HarpStudio_User_Manual_zh.pdf`，完成全量前后端回归并走云端自动发版

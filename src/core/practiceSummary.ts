@@ -1,5 +1,6 @@
 import type { AccuracyDailyRecord } from './pluginSystem';
 import type { PracticePbRecord } from '../components/followAlong/followAlongStorage';
+import { isPlainObject, safeGetItem, safeGetJson, safeSetItem, safeSetJson } from './safeStorage';
 
 const DAILY_GOAL_STORAGE_KEY = 'harpstudio_daily_goal_frames_v1';
 const DETECTED_KEYS_STORAGE_KEY = 'harpstudio_detected_keys_v1';
@@ -92,51 +93,31 @@ export function computePracticeStreak(
 }
 
 export function loadDailyGoalFrames(): number {
-  try {
-    if (typeof localStorage === 'undefined') return 300;
-    const raw = Number(localStorage.getItem(DAILY_GOAL_STORAGE_KEY));
-    return Number.isFinite(raw) && raw >= 50 ? Math.round(raw) : 300;
-  } catch {
-    return 300;
-  }
+  const raw = Number(safeGetItem(DAILY_GOAL_STORAGE_KEY));
+  return Number.isFinite(raw) && raw >= 50 ? Math.round(raw) : 300;
 }
 
 export function saveDailyGoalFrames(frames: number): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(DAILY_GOAL_STORAGE_KEY, String(Math.max(50, Math.round(frames))));
-  } catch {
-    // ignore storage errors
-  }
+  safeSetItem(DAILY_GOAL_STORAGE_KEY, String(Math.max(50, Math.round(frames))));
 }
 
 export function loadDetectedKeyUsage(): DetectedKeyUsageItem[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(DETECTED_KEYS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Record<string, number>;
-    if (!parsed || typeof parsed !== 'object') return [];
-    return Object.entries(parsed)
-      .filter(([, count]) => typeof count === 'number' && count > 0)
-      .map(([label, count]) => ({ label, count }))
-      .sort((a, b) => b.count - a.count);
-  } catch {
-    return [];
-  }
+  const parsed = safeGetJson<Record<string, unknown>>(DETECTED_KEYS_STORAGE_KEY, {}, isPlainObject);
+  return Object.entries(parsed)
+    .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
 }
 
 export function recordDetectedKeyUsage(key: string, mode: 'major' | 'minor'): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    const label = `${key} ${mode === 'major' ? '大调' : '小调'}`;
-    const raw = localStorage.getItem(DETECTED_KEYS_STORAGE_KEY);
-    const map: Record<string, number> = raw ? (JSON.parse(raw) as Record<string, number>) : {};
-    map[label] = (map[label] ?? 0) + 1;
-    localStorage.setItem(DETECTED_KEYS_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage errors
-  }
+  const label = `${key} ${mode === 'major' ? '大调' : '小调'}`;
+  const map = safeGetJson<Record<string, number>>(
+    DETECTED_KEYS_STORAGE_KEY,
+    {},
+    (v): v is Record<string, number> => isPlainObject(v),
+  );
+  map[label] = (Number(map[label]) || 0) + 1;
+  safeSetJson(DETECTED_KEYS_STORAGE_KEY, map);
 }
 
 export function buildWeeklyPracticeReport(params: {

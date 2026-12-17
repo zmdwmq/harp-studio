@@ -22,10 +22,22 @@ export default defineConfig({
     exclude: ['onnxruntime-web'],
   },
   build: {
+    // spessasynth(SF2 合成器,含内联 wasm)与 onnxruntime 均为按需动态加载的重型依赖,
+    // 不在首屏关键路径上,单独命名后放宽其体积告警阈值。
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
         manualChunks(id) {
           const norm = id.replace(/\\/g, '/');
+          if (norm.includes('/node_modules/spessasynth_lib/') || norm.includes('/node_modules/spessasynth_core/')) {
+            return 'vendor-spessasynth';
+          }
+          if (norm.includes('/node_modules/onnxruntime-web/')) {
+            return 'vendor-onnxruntime';
+          }
+          if (norm.includes('/node_modules/@tauri-apps/')) {
+            return 'vendor-tauri';
+          }
           if (norm.includes('/node_modules/react/') || norm.includes('/node_modules/react-dom/')) {
             return 'react';
           }

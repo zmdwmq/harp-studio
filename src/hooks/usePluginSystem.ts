@@ -18,20 +18,18 @@ import {
   serializePluginToJson,
 } from '../core/pluginSystem';
 import { loadCommunityPlugins } from '../plugins';
+import { isPlainObject, safeGetJson } from '../core/safeStorage';
 
 const USER_PLUGINS_STORAGE_KEY = 'harpstudio_user_plugins_v1';
 const USER_JSON_PLUGINS_STORAGE_KEY = 'harpstudio_json_plugins_v1';
 const BUILTIN_PLUGIN_STATES_STORAGE_KEY = 'harpstudio_builtin_plugin_states_v1';
 
 function loadBuiltinPluginStates(): Record<string, boolean> {
-  try {
-    const raw = localStorage.getItem(BUILTIN_PLUGIN_STATES_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, boolean>) : {};
-  } catch {
-    return {};
-  }
+  return safeGetJson<Record<string, boolean>>(
+    BUILTIN_PLUGIN_STATES_STORAGE_KEY,
+    {},
+    (v): v is Record<string, boolean> => isPlainObject(v),
+  );
 }
 
 export function usePluginSystem(setStatusMsg: (msg: string) => void) {
