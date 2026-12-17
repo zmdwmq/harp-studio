@@ -1,4 +1,5 @@
-import { HARMONICA_KEYS, HarmonicaKey } from './harmonicaMap';
+import { HARMONICA_KEYS, HarmonicaKey, HarmonicaType } from './harmonicaMap';
+import { fitMidiNotesToHarmonicaRange } from './scoreRangeFit';
 
 interface RawMidiNote {
   startTick: number;
@@ -84,13 +85,16 @@ function midiPitchToJianpuToken(
  */
 export function midiBytesToJianpu(
   bytes: Uint8Array,
-  songKey: HarmonicaKey = 'C'
+  songKey: HarmonicaKey = 'C',
+  targetHarmonicaType: HarmonicaType = 'diatonic10',
 ): {
   title?: string;
   bpm: number;
   key: HarmonicaKey;
   notation: string;
   noteCount: number;
+  autoTransposedOctaves: number;
+  rangeCoveragePct: number;
 } {
   if (bytes.length < 14 || String.fromCharCode(...bytes.slice(0, 4)) !== 'MThd') {
     throw new Error('无效的 MIDI 文件头（缺少 MThd）');
@@ -227,11 +231,17 @@ export function midiBytesToJianpu(
   }
 
   const keyOffset = HARMONICA_KEYS.find((k) => k.key === songKey)?.semitoneOffset ?? 0;
+  const slicedMono = mono.slice(0, 240);
+  const fit = fitMidiNotesToHarmonicaRange(
+    slicedMono.map((n) => n.midi),
+    targetHarmonicaType,
+    songKey,
+  );
   const tokens: string[] = [];
-  let cursorTick = mono[0].startTick;
+  let cursorTick = slicedMono[0].startTick;
   let barBeats = 0;
 
-  for (const n of mono.slice(0, 240)) {
+  for (const n of slicedMono) {
     const gapBeats = (n.startTick - cursorTick) / ticksPerQuarter;
     if (gapBeats >= 0.45) {
       const restDur = quantizeBeats(gapBeats);
@@ -243,7 +253,7 @@ export function midiBytesToJianpu(
       }
     }
     const durBeats = quantizeBeats(n.durationTicks / ticksPerQuarter);
-    tokens.push(midiPitchToJianpuToken(n.midi, durBeats, keyOffset));
+    tokens.push(midiPitchToJianpuToken(n.midi + fit.shiftSemitones, durBeats, keyOffset));
     cursorTick = n.startTick + n.durationTicks;
     barBeats += durBeats;
     if (barBeats >= 4) {
@@ -258,5 +268,7 @@ export function midiBytesToJianpu(
     key: songKey,
     notation: tokens.join(' ').replace(/\s+\|\s*$/, ''),
     noteCount: mono.length,
+    autoTransposedOctaves: fit.shiftOctaves,
+    rangeCoveragePct: fit.coveragePct,
   };
 }

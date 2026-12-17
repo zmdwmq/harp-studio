@@ -124,6 +124,7 @@ export interface AchievementCardData {
   chromaticTitle: string | null;
   chromaticPassedCount: number;
   chromaticTotalCount: number;
+  insightSummaryLine?: string;
 }
 
 export function buildAchievementCardData(params: {
@@ -132,6 +133,7 @@ export function buildAchievementCardData(params: {
   chromaticRank: TrackRankSummary;
   appVersion?: string;
   dateLabel?: string;
+  insightSummaryLine?: string;
 }): AchievementCardData {
   const { snapshot, diatonicRank, chromaticRank } = params;
   const totalMinutes = Math.max(0, Math.round(snapshot.streak.totalPracticeSeconds / 60));
@@ -159,6 +161,7 @@ export function buildAchievementCardData(params: {
     chromaticTitle: chromaticRank.highestPassedRank?.titleBadge ?? null,
     chromaticPassedCount: chromaticRank.passedCount,
     chromaticTotalCount: chromaticRank.totalCount,
+    insightSummaryLine: params.insightSummaryLine,
   };
 }
 
@@ -405,6 +408,12 @@ export function drawAchievementCard(
       g.fillText(label, cursorX + 17, cursorY + 30);
       cursorX += pillW + 16;
     }
+  }
+
+  if (data.insightSummaryLine) {
+    g.fillStyle = palette.textSecondary;
+    g.font = '600 22px "Segoe UI", "Microsoft YaHei", sans-serif';
+    g.fillText(truncateText(g, data.insightSummaryLine, W - 160), 80, H - 108);
   }
 
   // Footer

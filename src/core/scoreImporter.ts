@@ -1,4 +1,5 @@
-import { HarmonicaKey, midiToJianpuParts } from './harmonicaMap';
+import { HarmonicaKey, HarmonicaType, midiToJianpuParts } from './harmonicaMap';
+import { fitMidiNotesToHarmonicaRange } from './scoreRangeFit';
 
 export interface ImportedScoreResult {
   title: string;
@@ -6,6 +7,8 @@ export interface ImportedScoreResult {
   bpm: number;
   notation: string;
   noteCount: number;
+  autoTransposedOctaves?: number;
+  rangeCoveragePct?: number;
 }
 
 const LETTER_SEMITONE: Record<string, number> = {
@@ -259,7 +262,10 @@ function readXmlTagText(block: string, tag: string): string | null {
 /**
  * 解析 MusicXML (.xml / .musicxml) 第一声部旋律为 HarpStudio 动态简谱格式（零 DOM 依赖）。
  */
-export function musicXmlToJianpu(xmlText: string): ImportedScoreResult {
+export function musicXmlToJianpu(
+  xmlText: string,
+  targetHarmonicaType: HarmonicaType = 'diatonic10',
+): ImportedScoreResult {
   const title =
     readXmlTagText(xmlText, 'work-title') ||
     readXmlTagText(xmlText, 'movement-title') ||
@@ -281,7 +287,8 @@ export function musicXmlToJianpu(xmlText: string): ImportedScoreResult {
     if (parsedTempo >= 30 && parsedTempo <= 240) bpm = parsedTempo;
   }
 
-  const measures: string[] = [];
+  const rawMeasures: Array<Array<{ midi: number | null; beats: number; songKey: HarmonicaKey }>> = [];
+  const allMidis: number[] = [];
   const measureRe = /<measure\b[^>]*>([\s\S]*?)<\/measure>/gi;
   let mm: RegExpExecArray | null;
 
@@ -297,7 +304,7 @@ export function musicXmlToJianpu(xmlText: string): ImportedScoreResult {
       songKey = FIFTHS_TO_KEY[fifths] ?? 'C';
     }
 
-    const barTokens: string[] = [];
+    const barEvents: Array<{ midi: number | null; beats: number; songKey: HarmonicaKey }> = [];
     const noteRe = /<note\b[^>]*>([\s\S]*?)<\/note>/gi;
     let nm: RegExpExecArray | null;
 
@@ -312,7 +319,7 @@ export function musicXmlToJianpu(xmlText: string): ImportedScoreResult {
       const beats = Number.isFinite(durVal) && durVal > 0 ? durVal / Math.max(1, divisions) : 1;
 
       if (/<rest\b/i.test(nBlock)) {
-        barTokens.push(formatJianpuNoteWithBeats(null, beats, songKey));
+        barEvents.push({ midi: null, beats, songKey });
         continue;
       }
 
@@ -322,12 +329,13 @@ export function musicXmlToJianpu(xmlText: string): ImportedScoreResult {
       if (!(step in LETTER_SEMITONE) || !Number.isFinite(octave)) continue;
 
       const midi = (octave + 1) * 12 + LETTER_SEMITONE[step] + (Number.isFinite(alter) ? alter : 0);
-      barTokens.push(formatJianpuNoteWithBeats(midi, beats, songKey));
+      barEvents.push({ midi, beats, songKey });
+      allMidis.push(midi);
       noteCount++;
     }
 
-    if (barTokens.length > 0) {
-      measures.push(barTokens.join(' '));
+    if (barEvents.length > 0) {
+      rawMeasures.push(barEvents);
     }
   }
 
@@ -335,11 +343,26 @@ export function musicXmlToJianpu(xmlText: string): ImportedScoreResult {
     throw new Error('MusicXML 文件中未识别到有效旋律音符');
   }
 
+  const fit = fitMidiNotesToHarmonicaRange(allMidis, targetHarmonicaType, songKey);
+  const measures = rawMeasures.map((bar) =>
+    bar
+      .map((ev) =>
+        formatJianpuNoteWithBeats(
+          ev.midi === null ? null : ev.midi + fit.shiftSemitones,
+          ev.beats,
+          ev.songKey,
+        ),
+      )
+      .join(' '),
+  );
+
   return {
     title,
     songKey,
     bpm,
     notation: measures.join(' | '),
     noteCount,
+    autoTransposedOctaves: fit.shiftOctaves,
+    rangeCoveragePct: fit.coveragePct,
   };
 }

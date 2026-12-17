@@ -29,6 +29,10 @@ import {
   loadRankExamRecords,
 } from '../core/rankExam';
 import { loadTechniqueHistory } from '../core/techniqueHistory';
+import {
+  buildPracticeInsightReport,
+  type InsightTimeframe,
+} from '../core/practiceInsights';
 import { Button, Card, EmptyState, Modal, Pill } from './ui';
 
 const ShareCardModal = React.lazy(() =>
@@ -64,9 +68,9 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
   onLaunchWeakHoleDrill,
   onClose,
 }) => {
-  const recentHistory = history.slice(-7);
   const [dailyGoalFrames, setDailyGoalFrames] = React.useState<number>(() => loadDailyGoalFrames());
   const [dailyGoalMinutes, setDailyGoalMinutes] = React.useState<number>(() => loadDailyMinutesGoal());
+  const [insightTimeframe, setInsightTimeframe] = React.useState<InsightTimeframe>('week');
   const [statsTick, setStatsTick] = React.useState(0);
   const [showShareCard, setShowShareCard] = React.useState(false);
   const [showBackupModal, setShowBackupModal] = React.useState(false);
@@ -132,6 +136,31 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
     const label = meanAbs <= 8 ? '极稳' : meanAbs <= 15 ? '良好' : '需稳音';
     return { meanAbs, label };
   }, [holeStats]);
+
+  const insightReport = React.useMemo(() => {
+    void statsTick;
+    return buildPracticeInsightReport({
+      timeframe: insightTimeframe,
+      practiceLog: loadPracticeDailyLog(),
+      accuracyHistory: history,
+      techniqueHistory: loadTechniqueHistory(),
+      pbRecords: pbMap,
+    });
+  }, [statsTick, insightTimeframe, history, pbMap]);
+
+  const insightShareSummaryLine = React.useMemo(() => {
+    const tfLabel = insightTimeframe === 'week' ? '近7天周报' : '近30天月报';
+    const accPart =
+      insightReport.avgAccuracyPct !== null ? ` · 均准音 ${insightReport.avgAccuracyPct}%` : '';
+    const weakPart =
+      insightReport.weakHolesTop.length > 0
+        ? ` · 重点巩固 ${insightReport.weakHolesTop
+            .slice(0, 2)
+            .map((w) => w.hole)
+            .join('/')}`
+        : '';
+    return `${tfLabel}：累计 ${insightReport.totalMinutes} 分钟（活跃 ${insightReport.activeDays} 天）${accPart}${weakPart}`;
+  }, [insightTimeframe, insightReport]);
 
   return (
     <Modal
@@ -493,36 +522,226 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
         )}
       </Card>
 
-      {/* 近期趋势 */}
-      <Card variant="inset" padding="sm" className="p-3.5">
-        <div className="mb-2.5 flex items-center justify-between">
-          <span className="font-semibold text-hs-text">近期练琴准音率趋势（最近 7 天）</span>
-          <span className="text-hs-2xs text-hs-muted">自动持久化至本地浏览器存储</span>
-        </div>
-        {recentHistory.length === 0 ? (
-          <EmptyState compact title="暂无历史打卡记录，开启麦克风吹奏即可自动累计统计。" />
-        ) : (
-          <div className="grid grid-cols-7 gap-2 items-end h-24 pt-2">
-            {recentHistory.map((day) => (
-              <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
-                <span className="font-mono text-hs-2xs text-hs-good-fg">{day.accuracyPct}%</span>
-                <div className="w-full max-w-[32px] flex-1 flex items-end rounded-hs-control bg-hs-panel overflow-hidden">
-                  <div
-                    className={`w-full rounded-t transition-all ${
-                      day.accuracyPct >= 80
-                        ? 'bg-emerald-500/80'
-                        : day.accuracyPct >= 60
-                          ? 'bg-amber-500/80'
-                          : 'bg-rose-500/80'
-                    }`}
-                    style={{ height: `${Math.max(8, day.accuracyPct)}%` }}
-                  />
-                </div>
-                <span className="font-mono text-hs-2xs text-hs-muted">{day.date.slice(5)}</span>
-              </div>
-            ))}
+      {/* 练习数据洞察（周报 / 月报） */}
+      <Card variant="inset" padding="sm" className="p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="font-semibold text-hs-text">
+              练习数据洞察（{insightTimeframe === 'week' ? '最近 7 天周报' : '最近 30 天月报'}）
+            </span>
+            <div className="text-hs-2xs text-hs-muted">
+              {insightReport.startDateKey} ~ {insightReport.endDateKey} · 含断档日与环比对比
+            </div>
           </div>
-        )}
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-hs-pill border border-hs-border bg-hs-panel p-0.5 text-hs-2xs">
+              <button
+                type="button"
+                onClick={() => setInsightTimeframe('week')}
+                className={`rounded-hs-pill px-2.5 py-0.5 font-medium transition ${
+                  insightTimeframe === 'week'
+                    ? 'bg-hs-good-soft text-hs-good-fg'
+                    : 'text-hs-muted hover:text-hs-text'
+                }`}
+              >
+                周报 (7天)
+              </button>
+              <button
+                type="button"
+                onClick={() => setInsightTimeframe('month')}
+                className={`rounded-hs-pill px-2.5 py-0.5 font-medium transition ${
+                  insightTimeframe === 'month'
+                    ? 'bg-hs-good-soft text-hs-good-fg'
+                    : 'text-hs-muted hover:text-hs-text'
+                }`}
+              >
+                月报 (30天)
+              </button>
+            </div>
+            <Button
+              type="button"
+              size="xs"
+              variant="subtle"
+              leftIcon={<ImageIcon className="h-3 w-3" />}
+              onClick={() => setShowShareCard(true)}
+            >
+              导出洞察卡
+            </Button>
+          </div>
+        </div>
+
+        {/* 周期核心指标 */}
+        <div className="grid grid-cols-3 gap-2 text-hs-xs">
+          <div className="rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-2">
+            <div className="text-hs-2xs text-hs-muted">周期练习时长</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-hs-base font-bold text-hs-text">
+                {insightReport.totalMinutes} 分钟
+              </span>
+              {insightReport.minutesDelta !== 0 && (
+                <span
+                  className={`font-mono text-hs-2xs ${
+                    insightReport.minutesDelta > 0 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {insightReport.minutesDelta > 0
+                    ? `+${insightReport.minutesDelta}m↑`
+                    : `${insightReport.minutesDelta}m↓`}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-2">
+            <div className="text-hs-2xs text-hs-muted">活跃天数 / 日均</div>
+            <div className="mt-0.5 font-mono text-hs-base font-bold text-hs-text">
+              {insightReport.activeDays}/{insightReport.windowDays} 天
+              <span className="ml-1.5 text-hs-2xs font-normal text-hs-muted">
+                ({insightReport.avgDailyMinutes}m/天)
+              </span>
+            </div>
+          </div>
+          <div className="rounded-hs-control border border-hs-border bg-hs-panel px-2.5 py-2">
+            <div className="text-hs-2xs text-hs-muted">周期平均音准</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-hs-base font-bold text-hs-good-fg">
+                {insightReport.avgAccuracyPct !== null ? `${insightReport.avgAccuracyPct}%` : '--'}
+              </span>
+              {insightReport.accuracyDeltaPct !== null && insightReport.accuracyDeltaPct !== 0 && (
+                <span
+                  className={`font-mono text-hs-2xs ${
+                    insightReport.accuracyDeltaPct > 0 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {insightReport.accuracyDeltaPct > 0
+                    ? `+${insightReport.accuracyDeltaPct}%↑`
+                    : `${insightReport.accuracyDeltaPct}%↓`}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 每日时长与音准柱状条（断档日补 0 占位） */}
+        {(() => {
+          const maxMin = Math.max(15, ...insightReport.dailySeries.map((d) => d.minutes));
+          const isMonth = insightReport.timeframe === 'month';
+          return (
+            <div
+              className={`grid items-end h-24 pt-2 ${
+                isMonth ? 'grid-cols-[repeat(30,minmax(0,1fr))] gap-1' : 'grid-cols-7 gap-2'
+              }`}
+            >
+              {insightReport.dailySeries.map((day) => {
+                const heightPct = day.minutes > 0 ? Math.max(10, Math.round((day.minutes / maxMin) * 100)) : 4;
+                const barTone =
+                  day.minutes === 0
+                    ? 'bg-hs-border/40'
+                    : day.accuracyPct !== null && day.accuracyPct >= 80
+                      ? 'bg-emerald-500/80'
+                      : day.accuracyPct !== null && day.accuracyPct >= 60
+                        ? 'bg-amber-500/80'
+                        : 'bg-sky-500/80';
+                return (
+                  <div
+                    key={day.date}
+                    title={`${day.date}：${day.minutes} 分钟${
+                      day.accuracyPct !== null ? ` · 音准 ${day.accuracyPct}%` : ''
+                    }`}
+                    className="flex flex-col items-center gap-1 h-full justify-end"
+                  >
+                    {!isMonth && (
+                      <span className="font-mono text-hs-2xs text-hs-muted">
+                        {day.minutes > 0 ? `${day.minutes}m` : '0'}
+                      </span>
+                    )}
+                    <div className="w-full max-w-[32px] flex-1 flex items-end rounded-hs-control bg-hs-panel overflow-hidden">
+                      <div className={`w-full rounded-t transition-all ${barTone}`} style={{ height: `${heightPct}%` }} />
+                    </div>
+                    {!isMonth && (
+                      <span className="font-mono text-hs-2xs text-hs-muted">{day.date.slice(5)}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {/* 技巧三维趋势 & 高频薄弱孔位 & 曲目星级 */}
+        <div className="grid grid-cols-1 gap-2 border-t border-hs-border pt-2.5 md:grid-cols-2 text-hs-xs">
+          <div className="space-y-1.5">
+            <div className="font-medium text-hs-text">
+              技巧评估趋势（{insightReport.technique.sessionCount} 次分析）
+            </div>
+            {insightReport.technique.sessionCount === 0 ? (
+              <div className="text-hs-2xs text-hs-muted">
+                周期内暂无录音技巧评估，录音后可在「技巧教练」生成评分。
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5 text-hs-2xs">
+                {[
+                  {
+                    label: '压音控制',
+                    val: insightReport.technique.bendAvg,
+                    delta: insightReport.technique.bendDelta,
+                  },
+                  {
+                    label: '颤音稳定',
+                    val: insightReport.technique.vibratoAvg,
+                    delta: insightReport.technique.vibratoDelta,
+                  },
+                  {
+                    label: '吐音换气',
+                    val: insightReport.technique.articulationAvg,
+                    delta: insightReport.technique.articulationDelta,
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-hs-control border border-hs-border bg-hs-panel px-2 py-1.5"
+                  >
+                    <div className="text-hs-muted">{item.label}</div>
+                    <div className="mt-0.5 font-mono font-semibold text-hs-text">
+                      {item.val !== null ? `${item.val}分` : '--'}
+                      {item.delta !== null && item.delta !== 0 && (
+                        <span
+                          className={`ml-1 ${item.delta > 0 ? 'text-emerald-400' : 'text-rose-400'}`}
+                        >
+                          {item.delta > 0 ? `+${item.delta}` : item.delta}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-hs-text">高频薄弱孔位 & 曲目掌握</span>
+              <span className="font-mono text-hs-2xs text-hs-warn-fg">
+                3★:{insightReport.mastery.star3Count} · 2★:{insightReport.mastery.star2Count} · 1★:{insightReport.mastery.star1Count}
+              </span>
+            </div>
+            {insightReport.weakHolesTop.length === 0 ? (
+              <div className="text-hs-2xs text-hs-muted">
+                周期内暂无高频薄弱孔位告警，继续保持！
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {insightReport.weakHolesTop.map((w) => (
+                  <span
+                    key={w.hole}
+                    className="rounded-hs-pill border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-hs-2xs font-medium text-hs-warn-fg"
+                  >
+                    {w.hole} ×{w.count}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </Card>
 
       {/* 孔位偏差诊断 */}
@@ -613,6 +832,7 @@ export const AccuracyTrackerModal: React.FC<AccuracyTrackerModalProps> = ({
               diatonicRank: rankSummaries.diatonic,
               chromaticRank: rankSummaries.chromatic,
               appVersion: APP_VERSION,
+              insightSummaryLine: insightShareSummaryLine,
             })}
             onClose={() => setShowShareCard(false)}
           />

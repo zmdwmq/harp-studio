@@ -57,14 +57,16 @@ export function useFollowImport({
         let importedBpm = fallback.bpm;
         let importedKey: HarmonicaKey = fallback.songKey;
         let importedNotation = '';
+        let autoTransposedOctaves = 0;
 
         if (lowerName.endsWith('.mid') || lowerName.endsWith('.midi')) {
           const buf = await file.arrayBuffer();
-          const midRes = midiBytesToJianpu(new Uint8Array(buf), fallback.songKey);
+          const midRes = midiBytesToJianpu(new Uint8Array(buf), fallback.songKey, harmonicaType);
           importedTitle = midRes.title || importedTitle;
           importedBpm = midRes.bpm;
           importedKey = midRes.key;
           importedNotation = midRes.notation;
+          autoTransposedOctaves = midRes.autoTransposedOctaves;
         } else if (lowerName.endsWith('.abc')) {
           const text = await file.text();
           const abcRes = abcToJianpu(text);
@@ -74,11 +76,12 @@ export function useFollowImport({
           importedNotation = abcRes.notation;
         } else if (lowerName.endsWith('.xml') || lowerName.endsWith('.musicxml')) {
           const text = await file.text();
-          const xmlRes = musicXmlToJianpu(text);
+          const xmlRes = musicXmlToJianpu(text, harmonicaType);
           importedTitle = xmlRes.title || importedTitle;
           importedBpm = xmlRes.bpm;
           importedKey = xmlRes.songKey;
           importedNotation = xmlRes.notation;
+          autoTransposedOctaves = xmlRes.autoTransposedOctaves ?? 0;
         } else {
           const text = await file.text();
           importedNotation = text;
@@ -129,7 +132,11 @@ export function useFollowImport({
         setShowCustomEditor(false);
         setSelectedTabId(newSong.id);
         setBpm(importedBpm);
-        onStatusMessage(`已导入简谱：${newSong.title}（共 ${testParsed.length} 个音符）`);
+        const transposeMsg =
+          autoTransposedOctaves !== 0
+            ? `（已自动移调 ${autoTransposedOctaves > 0 ? `+${autoTransposedOctaves}` : autoTransposedOctaves} 八度以适配口琴舒适音域）`
+            : '';
+        onStatusMessage(`已导入简谱：${newSong.title}（共 ${testParsed.length} 个音符）${transposeMsg}`);
       } catch (err) {
         onStatusMessage(`导入简谱失败：${err instanceof Error ? err.message : String(err)}`);
       }

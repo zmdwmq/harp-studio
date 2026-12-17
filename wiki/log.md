@@ -2,6 +2,19 @@
 
 > 早期历史日志（2026-11）已归档至 [archive/log-2026-11.md](archive/log-2026-11.md)。
 
+## [2026-12-17] release | HarpStudio v1.4.0（Phase 2 学习闭环深化：M55–M56）
+- **M55 练习数据洞察**：新增 `practiceInsights.ts`（7 天周报 / 30 天月报聚合、断档日补零、环比对比、技巧三维趋势与薄弱孔位排行），升级 `AccuracyTrackerModal.tsx` 视图并支持在 `shareCard.ts` 导出带周期洞察的 PNG 分享卡。
+- **M56 曲库与内容生态**：新增 `songCatalogAudit.ts`（42 首内置曲目授权台账与元数据门禁）、加固 `harpPack.ts`（防膨胀与音频头/调性白名单校验）及 `scoreRangeFit.ts`（MIDI / MusicXML 舒适音域自动移调）。
+
+## [2026-12-17] milestone | M56 曲库与内容生态（授权审计、.harppack 校验与舒适音域移调，未发版）
+- **内置曲库授权审计（[songCatalogAudit.ts](file:///f:/google/harp-studio/src/core/songCatalogAudit.ts)）**：为全部 42 首内置曲目建立授权台账并校验元数据与简谱有效性。
+- **`.harppack` 安全校验（[harpPack.ts](file:///f:/google/harp-studio/src/core/harpPack.ts)）**：增加体积防膨胀限制、乐器/调性白名单、有效音符与 `RIFF/WAVE` 音频头校验。
+- **舒适音域自动移调（[scoreRangeFit.ts](file:///f:/google/harp-studio/src/core/scoreRangeFit.ts) / [midiParser.ts](file:///f:/google/harp-studio/src/core/midiParser.ts) / [scoreImporter.ts](file:///f:/google/harp-studio/src/core/scoreImporter.ts)）**：导入 MIDI/MusicXML 自动按目标口琴类型进行整八度移调并提示；补充 [songEcosystem.test.ts](file:///f:/google/harp-studio/src/core/__tests__/songEcosystem.test.ts)（3 项）。
+
+## [2026-12-17] milestone | M55 练习数据洞察（周/月报告、技巧趋势、薄弱孔位与分享卡联动，未发版）
+- **练习洞察引擎（[practiceInsights.ts](file:///f:/google/harp-studio/src/core/practiceInsights.ts)）**：实现 7 天周报 / 30 天月报聚合、断档日补 0 对齐、环比涨跌、压音/颤音/吐音三维趋势、Top 5 高频薄弱孔位与曲目星级分布。
+- **弹窗与分享卡联动（[AccuracyTrackerModal.tsx](file:///f:/google/harp-studio/src/components/AccuracyTrackerModal.tsx) / [shareCard.ts](file:///f:/google/harp-studio/src/core/shareCard.ts)）**：支持周/月报切换、趋势柱状条、薄弱孔位徽章及一键导出带周期摘要的 PNG 洞察卡；补充 [practiceInsights.test.ts](file:///f:/google/harp-studio/src/core/__tests__/practiceInsights.test.ts)（3 项）。
+
 ## [2026-12-17] release | HarpStudio v1.3.0（Phase 1 引导与工程地基：M50–M54）
 - **M50 架构拆分与存储安全**：全量迁移 `localStorage` 至 `safeStorage`，拆出 `AudioEngine`（`audioEngineUtils` / `audioEnginePlayback` / `audioEngineMic`）与 `App` 业务 hooks。
 - **M51 引导/工作台模式与 30 天课程自动推进**：新增「引导 / 工作台」双模式（与 Pro 权益正交）及达标（≥ 75 分）自动通关、薄弱孔位加练闭环。

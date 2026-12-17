@@ -217,3 +217,12 @@
 - [x] **`AudioEngine` 拆分模块测试**：新增 `audioEnginePlayback.test.ts`（3 项）与 `audioEngineMic.test.ts`（2 项），覆盖回放调度、循环缩放、设备枚举与 WASAPI/WebAudio 回落
 - [x] **Playwright Web 端关键流程 E2E**：新增 `playwright.config.ts` 与 `e2e/core-flow.spec.ts`，验证模式切换、选琴、跟吹流程与谱纸导出入口（Chromium 稳定通过）
 - [x] **Bundle 体积预算与 CI 门禁**：新增 `scripts/check-bundle-budget.mjs`（+10% 体积红线），并将 `check:bundle`、Playwright E2E、`npm audit --audit-level=high` 与 `rustsec/audit-check@v2` 接入 `.github/workflows/ci.yml`
+
+## M55：练习数据洞察（已完成 ✅，v1.4.0）
+- [x] **周/月报告聚合引擎 `practiceInsights.ts`**：统一输出 7 天/30 天时长、活跃天数、断档日补零、环比涨跌、技巧三维趋势与高频薄弱孔位 Top 5
+- [x] **准音弹窗与分享卡联动**：升级 `AccuracyTrackerModal.tsx` 周/月报视图与 `shareCard.ts` 周期洞察 PNG 导出，新增 `practiceInsights.test.ts`（3 项）通过回归
+
+## M56：曲库与内容生态（已完成 ✅，v1.4.0）
+- [x] **内置曲库授权审计**：新增 `songCatalogAudit.ts`，覆盖全部 42 首内置曲目的授权台账与元数据一致性校验
+- [x] **`.harppack` 导入安全校验**：加固 `harpPack.ts` 体积限制、合法类型/调性白名单、简谱有效性及 WAV 头校验
+- [x] **MIDI/MusicXML 舒适音域移调**：新增 `scoreRangeFit.ts` 并在 `midiParser.ts`、`scoreImporter.ts`、`useFollowImport.ts` 自动适配目标口琴音域，新增 `songEcosystem.test.ts`（3 项）通过回归
